@@ -101,9 +101,6 @@ def main():
     resat = '--resat' in sys.argv
     sys.argv = [a for a in sys.argv if a != '--resat']
     path = sys.argv[1]
-    import satcert
-    certified = {r['cnf_sha256'] for r in satcert.load_records(path).values()
-                 if r.get('result') == 'UNSAT' and r.get('drat') == 'VERIFIED'}
     facts, lines = {}, {}
     for fn in sorted(os.listdir(path)):
         if fn.startswith('facts-') and fn.endswith('.jsonl'):
@@ -191,6 +188,9 @@ def main():
             or (resat and facts[fid].get('step', {}).get('rule') == 'sat')]
     nsat = sum(1 for fid in need if facts[fid].get('step', {}).get('rule') == 'sat')
     if nsat:
+        import satcert
+        certified = {r['cnf_sha256'] for r in satcert.load_records(path).values()
+                     if r.get('result') == 'UNSAT' and r.get('drat') == 'VERIFIED'}
         print(f'{nsat} needed facts rest on SAT certificates ({"re-solved and re-checked" if resat else "drat-trim verdicts recorded in sat_certs.jsonl"})', flush=True)
     print(f'{len(facts)} facts, {len(need)} needed by {len(want)} statements, {len(todo)} to check', flush=True)
     newly = []

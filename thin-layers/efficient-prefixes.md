@@ -756,6 +756,12 @@ active depends on the other blocks present.
 
 ## 9. The $D(13)$ level: tokens at (11, 4) (probe)
 
+[The nine-real scheduling rule](late-layer-rules.md#1-transfer-at-the-same-depth)
+deduces 4,203 of the 4,561 ten-channel refutations and two of the 216
+direct eleven-channel cases from $\mathrm{SS}(9,8,2,3)$. The fourth-layer
+deadline rule rules out 1,929,706 fourth matchings in the remaining direct
+cases before any token search.
+
 **The statement.** The hand descent $(13,6)\to(12,5)\to(11,4)$ reduces $D(13)\ge9$ to
 $T_3(11,4)\ge9$ (README §5.15). It cannot descend further, because SS(10, 8, 3, 3) is false.
 * In token terms, every sparse 11-channel prefix (at most 4 comparators in each of layers 1–3) must
@@ -909,6 +915,13 @@ merge-matching filter. It still refutes the same prefixes, almost all at layer 6
 * Lemma 2 and the cone bound.
 
 ## 10. $D(17)$: the same strategy (probe)
+
+**Current fourth-layer coverage.** [Gate deadlines and landing transversals](late-layer-rules.md)
+exclude 737 of the 787 saved exceptional-only classes at $(12,3)$ and
+4,232 of the 6,238 at $(13,4)$. The rule uses the nine-real statement
+$\mathrm{SS}(9,8,2,3)$ alongside S11, so a class can close even when the
+eleven-real restriction fails to give a useful schedule. The four tested
+$(14,5)$ diamond representatives still have surviving fourth matchings.
 
 **Fourth-layer matching reduction.** [Signed-prefix compression](prefix-compression.md)
 uses S11 to exclude 51 of the 787 saved exceptional-only $(12,3)$ classes and

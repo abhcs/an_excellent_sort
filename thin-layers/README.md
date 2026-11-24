@@ -1414,6 +1414,12 @@ was proved here, in a scratch store.
 
 ## 9. Toward a hand proof for the efficient prefixes
 
+[The follow-up rules](late-layer-rules.md) use $\mathrm{SS}(9,8,2,3)$ to
+replace 4,203 of the ten-channel D(13) token refutations. At the next
+depth, they use fourth-layer deadlines and sentinel landing transversals
+to exclude 737 of 787 saved $(12,3)$ classes and 4,232 of 6,238 saved
+$(13,4)$ classes in the D(17) descent.
+
 [Signed-prefix compression](prefix-compression.md) transfers H9 to 2,210
 ten-channel refutations in the $D(13)$ proof and uses S11 to screen the
 fourth matching in the $D(17)$ descent. The screen excludes 51 of 787 saved

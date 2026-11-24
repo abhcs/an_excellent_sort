@@ -36,6 +36,12 @@ def variable_tables(count):
 
 def restricted_prefix(prefix, kinds):
     """Return ordered real comparisons and the original-wire to track map at the cut."""
+    gates, tracks, _ = restriction_state(prefix, kinds)
+    return gates, tracks
+
+
+def restriction_state(prefix, kinds):
+    """Also return the restricted Boolean function on each real track."""
     tracks = list(range(len(kinds)))
     real_tracks = [t for t in tracks if kinds[t] == 0]
     functions = dict(zip(real_tracks, variable_tables(len(real_tracks))))
@@ -57,7 +63,7 @@ def restricted_prefix(prefix, kinds):
             functions[lo] = low_function & high_function
             functions[hi] = low_function | high_function
             gates.append((lo, hi))
-    return gates, tracks
+    return gates, tracks, functions
 
 
 def two_layer_schedules(gates, cap):
