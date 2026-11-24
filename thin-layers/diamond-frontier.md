@@ -171,9 +171,9 @@ The replay considers all 415,394 normalized fifth matchings. The
 sampled signed cuts leave 199. The full cuts through width 9 then leave
 zero. This is a finite matching certificate using only the earlier
 depth and sparse-start bounds. The two preceding examples instead
-give direct hand certificates for their individual fourth matchings.
-Every tested third-layer representative still has surviving fourth
-matchings.
+give direct hand certificates for their individual fourth matchings. At
+this stage all four third-layer representatives still have candidate
+fourths. The certificates in §4 settle the complete four-prefix frontier.
 
 Run from `thin-layers/` with Python's standard library.
 
@@ -182,3 +182,66 @@ python3 hand/diamond_frontier.py --hand-cases
 python3 hand/diamond_frontier.py 0 1 2 3
 python3 hand/diamond_frontier.py --fifth-case
 ```
+
+## 4. Complete certificates for the four-prefix frontier
+
+First group the 86,131 surviving fourth matchings by their reachable
+binary images. A channel permutation and optional global bit complement
+transfer any sorting suffix between equivalent images. The transfer is
+by generalized comparators followed by untangling, so it preserves depth.
+The replay uses a permutation invariant to select candidates, then
+checks each recorded permutation on every state. The 23,146 invariant
+buckets each give one verified image class. Some classes span more than
+one third-layer representative.
+
+One more reduction uses idle wires. Let $Y$ be the image after a
+fourth matching $M$, and let $C$ compare two wires idle in $M$. Then
+$M\cup\{C\}$ is a fourth matching with image $C(Y)$. If $C(Y)$ is
+a strict subset of $Y$, any suffix sorting $Y$ also sorts $C(Y)$.
+It therefore suffices to refute the enlarged matching. For example,
+on representative 0, adding $(0,9)$ to
+`(1,3) (2,6) (4,10) (5,7) (8,11) (12,13)` gives a strict subset of
+321 states inside the original image of 342 states. The replay finds
+1,177 such links between the image classes. Image size strictly
+decreases along every link, leaving 21,969 independent classes for a
+proof using only these reductions.
+
+| Representative | Fourths after §3 | Image buckets within this representative | Fourths admitting a depth-nine completion |
+| ---: | ---: | ---: | ---: |
+| 0 | 29,770 | 6,424 | 0 |
+| 1 | 19,649 | 1,100 | 0 |
+| 2 | 23,066 | 8,984 | 0 |
+| 3 | 13,646 | 6,818 | 0 |
+
+To close the frontier, use the repository's exact six-layer suffix
+encoding on each fixed three-layer prefix. It allows every first free
+matching after deletion of redundant comparators, then applies the
+usual last-two-layer normal form and encodes the comparisons on every
+unsorted binary image. A completion of any fourth matching would give a
+completion of the three-layer prefix and hence a satisfying assignment
+in normal form. The formula ranges over all such fourth matchings, so
+the UNSAT certificate does not rely on the §3 filters or the class
+grouping.
+
+CaDiCaL 2.1.2 generated LRAT proofs for all four formulas. An independent
+`lrat-check` run verified each proof against the regenerated DIMACS file.
+The [certificate index](results/diamond-prefix-certificates.json)
+records the exact prefixes, formula sizes, and SHA-256 digests. The
+compressed proof files and replay logs are in the local
+`results/diamond-prefix-lrat/` directory. This closes the four tested
+starts by a computational proof. The hand rules in §§1–3 cover the
+stated subcases, and the other 32 exceptional diamond starts remain
+outside this certificate result.
+
+From `thin-layers/`, generate and group the hand-screened frontier, then
+recheck the saved proofs with an LRAT checker.
+
+```sh
+python3 hand/diamond_frontier.py 0 1 2 3 --matchings > /tmp/diamond-fourths.jsonl
+python3 hand/diamond_classes.py /tmp/diamond-fourths.jsonl
+python3 hand/diamond_certificates.py check --checker /path/to/lrat-check
+```
+
+Use `diamond_certificates.py solve --solver /path/to/cadical --checker
+/path/to/lrat-check` to regenerate and check the proofs. CNF encoding
+and proof replay do not require Python SAT bindings.

@@ -214,7 +214,7 @@ def remove_schedules(bank, live, rules):
     return live
 
 
-def screen(index, data, previous_signs):
+def fourth_frontier(index, data, previous_signs):
     third = tuple(map(tuple, data['L3s'][index]))
     prefix = [data['L1'], data['L2'], third]
     bank = matching_bank(WIDTH)
@@ -233,7 +233,7 @@ def screen(index, data, previous_signs):
     for forbidden in sorted(rules):
         live ^= bank.at_most(live, 0, forbidden)
     counts['after_third_order_templates'] = live.bit_count()
-    return counts
+    return counts, rows, live
 
 
 def fifth_case(data, rng):
@@ -302,6 +302,7 @@ def main():
     parser.add_argument('indices', type=int, nargs='*', default=[0, 1, 2, 3])
     parser.add_argument('--fifth-case', action='store_true', help='replay the fixed fourth matching through layer five')
     parser.add_argument('--hand-cases', action='store_true', help='verify the two explicit recomposition certificates')
+    parser.add_argument('--matchings', action='store_true', help='include the surviving fourth matchings')
     args = parser.parse_args()
     data = json.loads((HAND / 'case0_exceptional.json').read_text())
     if args.hand_cases:
@@ -313,7 +314,11 @@ def main():
         print(json.dumps(fifth_case(data, rng)))
         return
     for index in args.indices:
-        print(json.dumps({'representative': index, **screen(index, data, signs)}), flush=True)
+        counts, rows, live = fourth_frontier(index, data, signs)
+        if args.matchings:
+            mask = live.to_bytes((len(rows) + 7) // 8, 'little')
+            counts['fourths'] = [layer for i, layer in enumerate(rows) if mask[i // 8] & (1 << (i % 8))]
+        print(json.dumps({'representative': index, **counts}), flush=True)
 
 
 if __name__ == '__main__':

@@ -263,7 +263,9 @@ refutations of two fixed fourth matchings that survived the initial
 deadline screen. Their finite second- and third-cut tests reduce the
 fourth matchings across the first four representatives from 180,074 to
 86,131. A fifth-layer test closes another fixed fourth matching of
-representative 3.
+representative 3. Exact image equivalence groups the 86,131 candidates
+into 23,146 classes, and the [checked LRAT certificates](diamond-frontier.md#4-complete-certificates-for-the-four-prefix-frontier)
+close all four starts at depth nine.
 
 * **Spread.** After the exceptional S14 prefixes of case 0, outputs 3–10 each have tokens on all 14
   channels: $|T_3(k)|=5,8,11,14,\dots,14,11,8,5$. After feasible prefixes (two-infinity

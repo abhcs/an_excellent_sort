@@ -53,7 +53,11 @@ import random
 import sys
 import time
 
-from pysat.solvers import Solver
+
+def Solver(*args, **kwargs):
+    from pysat.solvers import Solver as PySATSolver
+
+    return PySATSolver(*args, **kwargs)
 
 
 # ------------------------------------------------------------------ networks on ints
@@ -199,12 +203,12 @@ def neg(l):
 
 class Model:
     def __init__(self, n, r, U, sym=False, phi=True, cosat=False, nored0=True, lex=False,
-                 solver='cadical195'):
+                 solver='cadical195', *, clause_sink=None):
         assert r >= 1
         self.n, self.r, self.sym, self.phi = n, r, sym, phi
         self.nv = 0
         self.ncl = 0
-        self.S = Solver(name=solver)
+        self.S = Solver(name=solver) if clause_sink is None else clause_sink
         nonred0 = None
         if nored0 and r >= 3:
             nonred0 = {(i, j) for i in range(n) for j in range(i + 1, n)

@@ -6,6 +6,7 @@ fastcore.dylib
 fastcore.so
 # large proof dumps (regenerable; their summaries are in results/ and the README)
 results/*.drat
+results/diamond-prefix-lrat/
 results/sentinel_proof_*.jsonl
 # compiled token tools in hand/ (sources tok*.c, drivers tok*.py are kept)
 hand/tok*
