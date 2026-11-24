@@ -245,3 +245,15 @@ python3 hand/diamond_certificates.py check --checker /path/to/lrat-check
 Use `diamond_certificates.py solve --solver /path/to/cadical --checker
 /path/to/lrat-check` to regenerate and check the proofs. CNF encoding
 and proof replay do not require Python SAT bindings.
+
+## 5. Rank-block lemmas from the proof audit
+
+[Joint rank-block constraints](diamond-rank-blocks.md) trace short
+gate clauses in the four LRATs and derive a common matching bound
+from probe transport. The finite SAT-free replay closes all
+19,649 fourth matchings of representative 1 that survived §3.
+The same lemmas refute one fixed fourth matching of each of
+the other 32 diamond starts. Explicit probe banks give a shared-merge
+contradiction at a fixed fifth matching of every diamond start.
+A separate forward-cone witness excludes every layer-six choice
+for wire 13 at a fixed fifth matching of representative 21.
