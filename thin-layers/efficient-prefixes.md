@@ -258,6 +258,13 @@ of a comparator. Overlaps accumulate over layers, and a hand argument has to tra
 
 ## 6. Fourteen channels (measured)
 
+[Cut-poset rules for the diamond starts](diamond-frontier.md) give hand
+refutations of two fixed fourth matchings that survived the initial
+deadline screen. Their finite second- and third-cut tests reduce the
+fourth matchings across the first four representatives from 180,074 to
+86,131. A fifth-layer test closes another fixed fourth matching of
+representative 3.
+
 * **Spread.** After the exceptional S14 prefixes of case 0, outputs 3–10 each have tokens on all 14
   channels: $|T_3(k)|=5,8,11,14,\dots,14,11,8,5$. After feasible prefixes (two-infinity
   restrictions of the depth-9 16-sorter), no output has more than 13.

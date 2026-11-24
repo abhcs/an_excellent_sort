@@ -1414,6 +1414,11 @@ was proved here, in a scratch store.
 
 ## 9. Toward a hand proof for the efficient prefixes
 
+[The fourteen-channel diamond rules](diamond-frontier.md) replace a
+cut by a small network that enforces its order and then test the next
+matching. Two earlier surviving fourth matchings have direct hand
+refutations, and a fifth-layer deadline replay closes a third.
+
 [The follow-up rules](late-layer-rules.md) use $\mathrm{SS}(9,8,2,3)$ to
 replace 4,203 of the ten-channel D(13) token refutations. At the next
 depth, they use fourth-layer deadlines and sentinel landing transversals

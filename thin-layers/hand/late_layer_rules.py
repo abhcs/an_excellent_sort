@@ -113,13 +113,17 @@ def matchings(wires):
 class FourthMatchings:
     """Represent the candidate matchings by a bit set, with one index per matching."""
 
-    def __init__(self, width):
-        telephone = [1, 1]
-        for n in range(2, width + 1):
-            telephone.append(telephone[-1] + (n - 1) * telephone[-2])
-        count = telephone[width]
+    def __init__(self, width, rows=None):
+        if rows is None:
+            telephone = [1, 1]
+            for n in range(2, width + 1):
+                telephone.append(telephone[-1] + (n - 1) * telephone[-2])
+            count = telephone[width]
+            rows = matchings(list(range(width)))
+        else:
+            count = len(rows)
         by_edge = {edge: bytearray((count + 7) // 8) for edge in pairs(width)}
-        for index, matching in enumerate(matchings(list(range(width)))):
+        for index, matching in enumerate(rows):
             for edge in matching:
                 by_edge[edge][index // 8] |= 1 << (index % 8)
         self.edges = {edge: int.from_bytes(mask, 'little') for edge, mask in by_edge.items()}
