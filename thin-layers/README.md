@@ -1414,9 +1414,16 @@ was proved here, in a scratch store.
 
 ## 9. Toward a hand proof for the efficient prefixes
 
-The route of §8.15 settles the exceptional configurations by SAT. A hand proof of $D(17)\ge10$
-needs an argument for them instead. [efficient-prefixes.md](efficient-prefixes.md) collects what
-is known.
+[Signed-prefix compression](prefix-compression.md) transfers H9 to 2,210
+ten-channel refutations in the $D(13)$ proof and uses S11 to screen the
+fourth matching in the $D(17)$ descent. The screen excludes 51 of 787 saved
+exceptional-only classes at $(12,3)$ and 2,985 of 6,238 at $(13,4)$.
+The note gives hand proofs for one representative at each width and
+derives a necessary dependency condition for depth-ten networks at width 18.
+
+The route of §8.15 uses SAT on exceptional configurations and has completed the base statement.
+[efficient-prefixes.md](efficient-prefixes.md) tracks the remaining cases for a hand proof
+of $D(17)\ge10$.
 * **Structure theorem (proved).** Exceptional configurations have full second and third layers,
   and the tracks that meet layer 2 land on layer 3's idle channels. At (14, 5), layer 2 contains at
   least two merges.

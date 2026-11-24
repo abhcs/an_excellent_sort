@@ -4,8 +4,9 @@ The goal is a hand proof of $D(17)\ge10$. The descent of README §4 does most of
 reduces the theorem to sparse-start statements, with one obstruction left at every level, the
 **exceptional configurations** of §4.1. These are the efficient, merge-like prefixes. The same
 obstruction appears at the $D(11)$ level, at (9, 3), (8, 2) and (7, 1), and at the $D(17)$ level,
-at (14, 5), (13, 4) and (12, 3). At the $D(17)$ level they have been settled only by SAT (README
-§5, §8.14–§8.15). At the $D(11)$ level probe tokens now settle all of them without SAT (§4).
+at (14, 5), (13, 4) and (12, 3). At the $D(17)$ level the original route uses SAT for them (README
+§5, §8.14–§8.15). Section 10 records a later matching reduction. At the $D(11)$ level probe tokens
+settle all of them without SAT (§4).
 
 This note records what is known about them, what provably cannot settle them, and the
 measurements that point to an argument that might. Proved statements are marked as such;
@@ -909,6 +910,12 @@ merge-matching filter. It still refutes the same prefixes, almost all at layer 6
 
 ## 10. $D(17)$: the same strategy (probe)
 
+**Fourth-layer matching reduction.** [Signed-prefix compression](prefix-compression.md)
+uses S11 to exclude 51 of the 787 saved exceptional-only $(12,3)$ classes and
+2,985 of the 6,238 at $(13,4)$. It gives short hand certificates for examples
+at both widths. The same two-layer scheduling lemma replaces 2,210 of the
+ten-channel token refutations in §9 by H9.
+
 **Where the work is.** The descent with exceptions (README §8.14) reduces $D(17)\ge10$ to the
 exceptional children at three levels:
 
@@ -919,7 +926,7 @@ exceptional children at three levels:
 | (12, 3) | 3,748 |
 
 * The bottom of the descent, $T_3(11,2)\ge10$ (SS(11, 9, 2, 3)), is proved.
-* Today every exceptional child needs SAT, 1–6 minutes each.
+* The prior route used SAT for the exceptional children, at 1–6 minutes each.
 
 **What carries over from $D(13)$: classes.** By subsumption, one refutation settles a whole
 reachable-set class. A class that also contains a non-exceptional prefix needs no refutation at all:
@@ -939,15 +946,17 @@ So the measured levels need about 4.5 times fewer refutations.
 * Each level relies on the level below being settled first, as the descent does anyway.
 
 **What does not carry over.**
-* **Residuals.** An exceptional prefix has no good track, so every sentinel residual keeps a full
-  layer. Its class is then never the class of a sparser prefix: at (12, 3), none of the 787 classes
-  has a residual in an (11, 2) class.
+* **The original residual lookup.** An exceptional prefix has no good track, so every single-sentinel
+  residual keeps a full layer. At $(12,3)$, none of the 787 classes has a residual in an $(11,2)$
+  reachable-set class. The fourth-layer reduction fits the retained comparisons into two layers
+  of up to four gates each, then uses S11 to constrain layer four. The residual can keep a full
+  layer and still give this constraint.
 * **Tokens.** At depth 9 the cone is four layers after the prefix.
   * For one exceptional-only (12, 3) class, 64 s cover only 32 of its fourth layers, at about 60,000
     fifth layers each.
   * That is roughly 16 CPU-hours per class, against minutes for SAT.
 
-**What it means.** The strategy cuts the SAT work but does not remove SAT.
+**Original cost estimate before the fourth-layer reduction.**
 * The count drops to about 787 + 6,238 + an estimated 2,500 at (14, 5), about 9,500 refutations
   instead of 43,000.
 * At the measured 2–4 minutes each, that is roughly 300–650 CPU-hours instead of 1,200–1,600.
@@ -955,4 +964,5 @@ So the measured levels need about 4.5 times fewer refutations.
   `hand/exconly_13_4.json`, ready for the SAT pipeline of README §8.15.
 * (14, 5) needs its family enumerated: about 100 times (13, 4), so hundreds of CPU-hours with this
   tool.
-* A $D(17)$ proof without SAT needs an argument across four layers, which tokens do not give.
+* The matching reduction handles some of the four-layer cases. The saved $(14,5)$ diamond starts
+  still need a rule for restrictions whose retained comparisons require three layers.
