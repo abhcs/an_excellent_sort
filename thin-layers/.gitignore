@@ -26,3 +26,5 @@ hand/witness
 # compiled independent D(13) checker in hand/indep13/ (sources are kept)
 hand/indep13/tok
 hand/indep13/cls
+
+results/diamond-transfer-local/

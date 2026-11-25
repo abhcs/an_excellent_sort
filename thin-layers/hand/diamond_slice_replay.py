@@ -14,7 +14,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from diamond_block_replay import CASES, CHANNELS, check_coverage, run_prefix
-from diamond_classes import fastcore
+from diamond_classes import fastcore, mapped_image
 from diamond_frontier import HAND, convex, third_orders, variable_tables
 from late_layer_rules import FourthMatchings
 
@@ -96,7 +96,7 @@ def check_binary(witnesses, templates, classes, data):
     for width, layers in templates:
         check_premise(layers, width)
     roots = [fastcore.outputs(CHANNELS, [data['L1'], data['L2'], third])
-             for third in data['L3s'][:4]]
+             for third in data['L3s']]
 
     @cache
     def image(template):
@@ -116,13 +116,10 @@ def check_binary(witnesses, templates, classes, data):
             raise ValueError(f'Invalid binary witness for class {case}')
         rep, layer = classes[case]['representative']
         target = fastcore.apply_layer(CHANNELS, roots[rep], layer)
-        destinations = [1 << reals[slot] for slot in permutation]
-        complement = (1 << width) - 1 if dual else 0
-        for state in image(template):
-            word = state ^ complement
-            mapped = fixed | sum(mask for bit, mask in enumerate(destinations) if word >> bit & 1)
-            if mapped not in target:
-                raise ValueError(f'Class {case} slice is missing binary state {mapped}')
+        destinations = [reals[slot] for slot in permutation]
+        for state in mapped_image(image(template), destinations, dual):
+            if (fixed | state) not in target:
+                raise ValueError(f'Class {case} slice is missing binary state {fixed | state}')
         closed.add(case)
         widths[width] += 1
     return closed, dict(sorted(widths.items()))
@@ -130,7 +127,7 @@ def check_binary(witnesses, templates, classes, data):
 
 def check_subsets(records, classes, data):
     roots = [fastcore.outputs(CHANNELS, [data['L1'], data['L2'], third])
-             for third in data['L3s'][:4]]
+             for third in data['L3s']]
 
     @cache
     def image(case):
@@ -141,11 +138,7 @@ def check_subsets(records, classes, data):
         if (not 0 <= source < len(classes) or not 0 <= target < len(classes)
                 or not isinstance(dual, bool) or sorted(permutation) != list(range(CHANNELS))):
             raise ValueError(f'Invalid fourth-image map from {source} to {target}')
-        flipped = FULL if dual else 0
-        mask = [1 << wire for wire in permutation]
-        mapped = {sum(bit for i, bit in enumerate(mask) if (state ^ flipped) >> i & 1)
-                  for state in image(source)}
-        if not mapped < image(target):
+        if not mapped_image(image(source), permutation, dual) < image(target):
             raise ValueError(f'Class {source} does not strictly embed in class {target}')
 
 

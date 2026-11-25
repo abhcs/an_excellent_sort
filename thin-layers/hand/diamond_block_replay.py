@@ -4,7 +4,7 @@
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
-from functools import cache
+from functools import cache, lru_cache
 import gzip
 from itertools import combinations
 import json
@@ -143,18 +143,22 @@ def check_forward_cases(binary, data, cases):
 
 
 def check_coverage(path, data, anchors):
+    with gzip.open(path, 'rt') as stream:
+        proof_map = json.load(stream)
+    return verify_image_coverage(proof_map, data, anchors)
+
+
+def verify_image_coverage(proof_map, data, anchors, membership=None):
     from diamond_classes import check_map, fastcore
 
     if not fastcore.available:
         raise RuntimeError('Coverage replay requires fastcore')
-    with gzip.open(path, 'rt') as stream:
-        proof_map = json.load(stream)
     classes = proof_map['classes']
 
     def key(index, layer):
         return index, tuple(map(tuple, layer))
 
-    @cache
+    @lru_cache(maxsize=2048)
     def image(index, layer):
         return fastcore.apply_layer(CHANNELS, roots[index], layer)
 
@@ -162,14 +166,15 @@ def check_coverage(path, data, anchors):
         return image(*key(*classes[class_id]['representative']))
 
     roots = [fastcore.outputs(CHANNELS, [data['L1'], data['L2'], third])
-             for third in data['L3s'][:4]]
-    membership = {}
-    for class_id, group in enumerate(classes):
-        for representative, fourth, *_ in [group['representative'], *group['members']]:
-            case = key(representative, fourth)
-            if case in membership:
-                raise ValueError(f'Duplicate fourth matching in class {class_id}')
-            membership[case] = class_id
+             for third in data['L3s']]
+    if membership is None:
+        membership = {}
+        for class_id, group in enumerate(classes):
+            for representative, fourth, *_ in [group['representative'], *group['members']]:
+                case = key(representative, fourth)
+                if case in membership:
+                    raise ValueError(f'Duplicate fourth matching in class {class_id}')
+                membership[case] = class_id
     covered = {membership[key(case['representative'], case['fourth'])] for case in anchors}
     reverse = defaultdict(list)
     for link in proof_map['idle_dominations']:

@@ -271,7 +271,8 @@ partition to constrain one matching across several ranks. The
 SAT-free replay closes the whole third-layer start of representative
 1 and one fixed fourth matching of each of the 32 remaining starts.
 The [signed-cut replay](diamond-cut-slices.md) closes the other three
-tested third-layer starts without SAT.
+tested third-layer starts without SAT. The [transfer census](diamond-transfer.md)
+applies the two cut lemmas to every other diamond representative.
 
 * **Spread.** After the exceptional S14 prefixes of case 0, outputs 3–10 each have tokens on all 14
   channels: $|T_3(k)|=5,8,11,14,\dots,14,11,8,5$. After feasible prefixes (two-infinity
@@ -999,7 +1000,9 @@ probe contractions for several output ranks with a forward cone bound
 on each wire. They apply to the four certified $(14,5)$ starts and to
 fixed fourth matchings of the other 32 diamond starts. The
 [signed-cut continuation](diamond-cut-slices.md) reduces the
-four tested frontiers and closes them by SAT-free replay.
+four tested frontiers and closes them by SAT-free replay. The
+[transfer census](diamond-transfer.md) covers representatives 4–35 and
+records what remains for each start after cuts and suffix replay.
 
 **Original cost estimate before the fourth-layer reduction.**
 * The count drops to about 787 + 6,238 + an estimated 2,500 at (14, 5), about 9,500 refutations

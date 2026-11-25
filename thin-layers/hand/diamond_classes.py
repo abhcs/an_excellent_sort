@@ -2,7 +2,9 @@
 """Group screened fourth matchings by explicitly checked image equivalences."""
 
 import argparse
+from array import array
 from collections import defaultdict
+from functools import lru_cache
 import gzip
 from itertools import combinations
 import json
@@ -16,16 +18,45 @@ sys.path.insert(0, str(HAND.parent))
 import fastcore
 
 
+@lru_cache(maxsize=1024)
+def permutation_tables(permutation):
+    tables = []
+    for start in (0, 7):
+        table = [0]
+        for wire in permutation[start:start + 7]:
+            table += [mask | (1 << wire) for mask in table]
+        tables.append(table)
+    return tables
+
+
+def mapped_image(source, permutation, complement):
+    low, high = permutation_tables(tuple(permutation))
+    flip = (1 << len(permutation)) - 1 if complement else 0
+    return {low[(word ^ flip) & 127] | high[(word ^ flip) >> 7] for word in source}
+
+
 def check_map(source, target, permutation, complement):
-    image = {sum(1 << target_wire for source_wire, target_wire in enumerate(permutation)
-                 if (bool(word & (1 << source_wire)) != complement)) for word in source}
-    return image == target
+    mapped = mapped_image(source, permutation, complement)
+    return len(mapped) == len(target) and all(word in mapped for word in target)
 
 
-def group(frontiers, data):
+def group(frontiers, data, previous=()):
     records = []
     buckets = defaultdict(list)
     summaries = []
+    seeds = defaultdict(list)
+    for index, record in enumerate(previous):
+        representative, layer = record['representative']
+        seeds[representative].append((index, tuple(map(tuple, layer))))
+    records.extend((record, None) for record in previous)
+    for representative, rows in seeds.items():
+        prefix = [data['L1'], data['L2'], data['L3s'][representative]]
+        root = fastcore.outputs(14, prefix)
+        keys = fastcore.child_keys(14, root, [layer for _, layer in rows])
+        for (index, layer), key in zip(rows, keys):
+            image = array('H', sorted(fastcore.apply_layer(14, root, layer)))
+            records[index] = previous[index], image
+            buckets[key[3]].append(index)
     for frontier in sorted(frontiers, key=lambda row: row['representative']):
         index = frontier['representative']
         prefix = [data['L1'], data['L2'], data['L3s'][index]]
@@ -39,7 +70,7 @@ def group(frontiers, data):
             bucket = buckets[key[3]]
             for group_index in bucket:
                 record, representative_image = records[group_index]
-                if image == representative_image:
+                if len(image) == len(representative_image) and all(word in image for word in representative_image):
                     witness = tuple(range(14)), False
                 else:
                     witness = fastcore.equivalent(image, representative_image, 14)
@@ -54,7 +85,7 @@ def group(frontiers, data):
                 break
             else:
                 bucket.append(len(records))
-                records.append(({'representative': [index, layer], 'members': []}, image))
+                records.append(({'representative': [index, layer], 'members': []}, array('H', sorted(image))))
         summaries.append({**census, 'cumulative_checked_classes': len(records)})
     return summaries, records, len(buckets)
 
@@ -64,17 +95,19 @@ def idle_dominations(records, data):
     membership = {}
     for class_index, (record, _) in enumerate(records):
         index, layer = record['representative']
-        membership[index, layer] = class_index
+        membership[index, tuple(map(tuple, layer))] = class_index
         for index, layer, _, _ in record['members']:
-            membership[index, layer] = class_index
+            membership[index, tuple(map(tuple, layer))] = class_index
 
     links = {}
-    for index in sorted({index for index, _ in membership}):
+    by_representative = defaultdict(list)
+    for index, layer in membership:
+        if len(layer) < 7:
+            by_representative[index].append(layer)
+    for index in sorted(by_representative):
         image = fastcore.outputs(14, [data['L1'], data['L2'], data['L3s'][index]])
         nonredundant = set(fastcore.nonredundant(14, image))
-        for prefix_index, layer in membership:
-            if prefix_index != index or len(layer) == 7:
-                continue
+        for layer in by_representative[index]:
             source = membership[index, layer]
             if source in links:
                 continue
@@ -99,6 +132,7 @@ def idle_dominations(records, data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('frontier', type=Path, help='JSONL from diamond_frontier.py --matchings')
+    parser.add_argument('--prior-map', type=Path, help='extend an existing set of checked image classes')
     parser.add_argument('--witnesses', type=Path, help='write a gzip-compressed JSON file of checked maps')
     args = parser.parse_args()
     if not fastcore.available:
@@ -106,7 +140,11 @@ def main():
     with args.frontier.open() as stream:
         frontiers = [json.loads(line) for line in stream if line.strip()]
     data = json.loads((HAND / 'case0_exceptional.json').read_text())
-    summaries, records, buckets = group(frontiers, data)
+    previous = []
+    if args.prior_map:
+        with gzip.open(args.prior_map, 'rt') as stream:
+            previous = json.load(stream)['classes']
+    summaries, records, buckets = group(frontiers, data, previous)
     links = idle_dominations(records, data)
     if args.witnesses:
         with gzip.open(args.witnesses, 'wt') as stream:

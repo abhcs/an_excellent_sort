@@ -128,3 +128,6 @@ python3 hand/diamond_slice_replay.py --jobs 8
 For a partial witness set, `--finish PATH` continues through
 the open image classes and checkpoints each completed suffix
 refutation.
+
+The [transfer census for representatives 4–35](diamond-transfer.md) records
+how far these lemmas carry across all the remaining diamond starts.
