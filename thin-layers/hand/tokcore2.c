@@ -215,6 +215,29 @@ static int maxmatch(uint32_t m, const uint32_t *adj) {
     return best;
 }
 
+/* Most callers need a matching of a given size. Stop at the first witness. */
+static int can_merge(uint32_t mask, const uint32_t *adjacent, int required) {
+    if (required <= 0) return 1;
+    uint32_t unseen = mask;
+    int a = -1, degree = MAXN + 1;
+    while (unseen) {
+        int b = __builtin_ctz(unseen);
+        unseen &= unseen - 1;
+        int d = __builtin_popcount(adjacent[b] & mask);
+        if (!d) mask &= ~(1u << b);
+        else if (d < degree) {
+            a = b;
+            degree = d;
+        }
+    }
+    if (__builtin_popcount(mask) < 2 * required) return 0;
+    uint32_t available = mask & ~(1u << a);
+    for (uint32_t choices = adjacent[a] & available; choices; choices &= choices - 1) {
+        if (can_merge(available & ~(choices & -choices), adjacent, required - 1)) return 1;
+    }
+    return can_merge(available, adjacent, required);
+}
+
 /* The two outputs of a final comparator have the same backwards cone.
  * A block of size b can therefore hold a union of at most b * limit probes.
  * Decide whether the output path admits disjoint one- and two-rank blocks. */
@@ -238,7 +261,38 @@ typedef struct {
     int demand, saturated;
 } Block;
 
-static int block_merges(const Tok *tk, int k, int b, int lim, Block *block) {
+typedef struct {
+    uint32_t zero[MAXN][MAXN], one[MAXN][MAXN];
+    unsigned ready;
+} Symmetric;
+
+/* Each row reports the other wires observed from one token wire. OR it
+ * with its transpose to report observations from either end of each edge.
+ * Four passes exchange the off-diagonal quadrants at each scale. */
+static void two_directions(const uint32_t *from, uint32_t *to) {
+    static const uint32_t lower[4] = {0x5555u, 0x3333u, 0x0f0fu, 0x00ffu};
+    memcpy(to, from, MAXN * sizeof(*to));
+    for (int round = 0; round < 4; round++) {
+        int step = 1 << round;
+        for (int group = 0; group < MAXN; group += 2 * step) {
+            for (int i = group; i < group + step; i++) {
+                uint32_t bits = ((to[i] >> step) ^ to[i + step]) & lower[round];
+                to[i] ^= bits << step;
+                to[i + step] ^= bits;
+            }
+        }
+    }
+    for (int i = 0; i < n; i++) to[i] |= from[i];
+}
+
+static void check_symmetric(const Tok *tk, Symmetric *sym, int rank) {
+    if (sym->ready & (1u << rank)) return;
+    two_directions(tk->s0[rank], sym->zero[rank]);
+    two_directions(tk->s1[rank], sym->one[rank]);
+    sym->ready |= 1u << rank;
+}
+
+static int block_merges(const Tok *tk, int k, int b, int lim, Block *block, Symmetric *sym) {
     uint32_t support = tk->T[k] | (b == 2 ? tk->T[k + 1] : 0);
     int size = __builtin_popcount(support);
     block->support = support;
@@ -254,28 +308,23 @@ static int block_merges(const Tok *tk, int k, int b, int lim, Block *block) {
         /* Even splitting every probe wire would fit at the next cut. */
         if (2 * size <= lim) return 1;
     }
-    for (uint32_t left = blockmode >= 4 ? FULL : support; left; left &= left - 1) {
-        int i = __builtin_ctz(left);
-        for (uint32_t right = left & (left - 1); right; right &= right - 1) {
-            int j = __builtin_ctz(right);
-            int before = ((support >> i) & 1) + ((support >> j) & 1);
-            if (!before) continue;
-            int s0 = ((tk->s0[k][i] >> j) | (tk->s0[k][j] >> i)) & 1;
-            int s1 = ((tk->s1[k][i] >> j) | (tk->s1[k][j] >> i)) & 1;
-            if (b == 2) {
-                s0 |= ((tk->s0[k + 1][i] >> j) | (tk->s0[k + 1][j] >> i)) & 1;
-                s1 |= ((tk->s1[k + 1][i] >> j) | (tk->s1[k + 1][j] >> i)) & 1;
-            }
-            if (before == 2 && !(s0 && s1)) {
-                adj[i] |= 1u << j;
-                adj[j] |= 1u << i;
-            } else if (before == 1 && s0 && s1 && blockmode >= 4) {
-                block->split[i] |= 1u << j;
-                block->split[j] |= 1u << i;
-            }
+    check_symmetric(tk, sym, k);
+    if (b == 2) check_symmetric(tk, sym, k + 1);
+    for (int i = 0; i < n; i++) {
+        uint32_t z = sym->zero[k][i], o = sym->one[k][i];
+        if (b == 2) {
+            z |= sym->zero[k + 1][i];
+            o |= sym->one[k + 1][i];
+        }
+        uint32_t both = z & o;
+        if (support & (1u << i)) {
+            adj[i] = support & ~both & ~(1u << i);
+            if (blockmode >= 4) block->split[i] = (~support & FULL) & both;
+        } else if (blockmode >= 4) {
+            block->split[i] = support & both;
         }
     }
-    return size <= lim || size - maxmatch(support, adj) <= lim;
+    return can_merge(support, adj, size - lim);
 }
 
 typedef struct {
@@ -299,7 +348,7 @@ static int blocks_compatible(Ending *ending, int a, int b) {
     } else if (required > 0) {
         uint32_t adjacent[MAXN];
         for (int i = 0; i < n; i++) adjacent[i] = x->adjacent[i] & y->adjacent[i];
-        good = maxmatch(shared, adjacent) >= required;
+        good = can_merge(shared, adjacent, required);
     }
     *known = good ? 1 : -1;
     ending->compatible[b][a] = *known;
@@ -368,7 +417,7 @@ static int enough_total_merges(const Ending *ending, int count) {
                 uint32_t joint[MAXN];
                 for (int v = 0; v < n; v++)
                     joint[v] = x->adjacent[v] & y->adjacent[v] & z->adjacent[v];
-                if (maxmatch(x->support & y->support & z->support, joint) < required) return 0;
+                if (!can_merge(x->support & y->support & z->support, joint, required)) return 0;
             }
         }
     }
@@ -405,7 +454,7 @@ static int choose_merges(const Ending *ending, int count, uint32_t available,
     if (need[target] <= 0) return meet_demands(ending, count, available, need);
     const Block *block = &ending->blocks[ending->chosen[target]];
     uint32_t remaining = available & block->support & ~((1u << first) - 1u);
-    if (maxmatch(remaining, block->adjacent) < need[target]) return 0;
+    if (!can_merge(remaining, block->adjacent, need[target])) return 0;
     for (uint32_t left = remaining; left; left &= left - 1) {
         int a = __builtin_ctz(left);
         uint32_t eligible = block->adjacent[a];
@@ -537,14 +586,16 @@ static int joint_ending(Ending *ending, const Tok *tk, int rank, int count) {
 
 static int block_lookahead(const Tok *tk, int t) {
     int limit = 1 << (D - t - 2);
+    Symmetric sym;
+    sym.ready = 0;
     if (blockmode >= 2) {
         Ending ending;
         memset(ending.compatible, 0, sizeof(ending.compatible));
         ending.suffix[n] = 1;
         for (int k = n - 1; k >= 0; k--) {
-            ending.allowed[2 * k] = ending.suffix[k + 1] && block_merges(tk, k, 1, limit, &ending.blocks[2 * k]);
+            ending.allowed[2 * k] = ending.suffix[k + 1] && block_merges(tk, k, 1, limit, &ending.blocks[2 * k], &sym);
             ending.allowed[2 * k + 1] = k + 1 < n && ending.suffix[k + 2]
-                && block_merges(tk, k, 2, 2 * limit, &ending.blocks[2 * k + 1]);
+                && block_merges(tk, k, 2, 2 * limit, &ending.blocks[2 * k + 1], &sym);
             ending.suffix[k] = ending.allowed[2 * k] || ending.allowed[2 * k + 1];
         }
         if (!ending.suffix[0]) return 0;
@@ -555,8 +606,8 @@ static int block_lookahead(const Tok *tk, int t) {
     Block block;
     int current = 1, previous = 0;
     for (int k = 0; k < n; k++) {
-        int next = current && block_merges(tk, k, 1, limit, &block);
-        if (!next && k && previous) next = block_merges(tk, k - 1, 2, 2 * limit, &block);
+        int next = current && block_merges(tk, k, 1, limit, &block, &sym);
+        if (!next && k && previous) next = block_merges(tk, k - 1, 2, 2 * limit, &block, &sym);
         if (!next && !current) return 0;
         previous = current;
         current = next;

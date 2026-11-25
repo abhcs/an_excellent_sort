@@ -257,3 +257,10 @@ the other 32 diamond starts. Explicit probe banks give a shared-merge
 contradiction at a fixed fifth matching of every diamond start.
 A separate forward-cone witness excludes every layer-six choice
 for wire 13 at a fixed fifth matching of representative 21.
+
+## 6. Signed slices of the fourth-layer image
+
+[Signed cut replacements](diamond-cut-slices.md) use the known
+smaller-width bounds on actual fourth-layer images. The new poset
+and binary slice witnesses remove 41,116 of the 65,756 remaining
+fourth matchings before suffix replay.
