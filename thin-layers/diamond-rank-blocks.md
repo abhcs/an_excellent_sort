@@ -257,9 +257,10 @@ dominance. For representative 1, the 882 independent cases
 cover all 1,100 image classes and all 19,649 fourths left by the
 previous rules. Together the cut-poset screen and the rank-block
 replay close that entire three-layer start without SAT. The
-earlier checked LRATs already close representatives 0–3. Full
-SAT-free coverage remains open for representatives 0, 2, 3 and
-for the 32 transferred starts.
+earlier checked LRATs already close representatives 0–3. The later
+[signed-cut replay](diamond-cut-slices.md) closes representatives
+0, 2, and 3 without SAT. Full SAT-free coverage remains open for
+the 32 transferred starts.
 
 From `thin-layers/`, check the explicit probes, replay the fixed
 fourths, and audit the local LRAT archives. Generate the class map

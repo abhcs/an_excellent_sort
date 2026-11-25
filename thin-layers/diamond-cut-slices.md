@@ -17,10 +17,13 @@ wire relabelling and optional global complement.
 If a five-layer suffix sorts $Y$, put negative sentinels on the
 fixed zero wires and positive sentinels on the fixed one wires.
 Trace them through the suffix. Their wire routes are independent
-of the real inputs. For each binary input to the synthetic prefix,
-inserting the fixed bits gives a state in $Y$. The restricted
-suffix therefore sorts the real wires on every binary input to
-the synthetic prefix. Untangling and the zero-one principle give
+of the real inputs. Replacing the sentinels by their fixed bits commutes with
+each comparison on binary reals. For each binary input to
+the synthetic prefix, inserting the fixed bits gives a state
+in $Y$. The restricted suffix therefore sorts the real wires
+on every binary input to the synthetic prefix. Complementing
+a synthetic image reverses the orientations of its comparators.
+Untangling and the zero-one principle give
 a sorter on $|R|$ wires in at most eight layers, with the first
 three layer sizes of the synthetic prefix.
 
@@ -81,9 +84,12 @@ Suppose a fourth-layer image $Z$ has no five-layer suffix.
 If a relabelling and optional complement of $Z$ is contained in
 another image $Y$, any suffix sorting $Y$ would sort the mapped
 $Z$. Untangling the mapped suffix would give a completion for $Z$.
-The witness file includes strict inclusions from 17 images
-of representative 1 into images of representative 2. These
-transfer the earlier SAT-free refutations directly.
+Both images contain every sorted binary word, so the output
+permutation after untangling fixes each of those words and
+must be the identity. The witness file includes strict
+inclusions from 17 images of representative 1 into images
+of representative 2. These transfer the earlier SAT-free
+refutations directly.
 
 ## Census and replay
 
@@ -95,18 +101,19 @@ lookup supplies 13,670 class witnesses, using
 
 | Representative | Fourths left by the previous replay | After poset replacements | After binary slices and image transfer | After recorded suffix replays |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 29,336 | 27,962 | 10,327 | 7,559 |
-| 2 | 22,888 | 22,002 | 11,619 | 9,117 |
+| 0 | 29,336 | 27,962 | 10,327 | 0 |
+| 2 | 22,888 | 22,002 | 11,619 | 0 |
 | 3 | 13,532 | 12,886 | 2,694 | 0 |
-| Total | 65,756 | 62,850 | 24,640 | 16,676 |
+| Total | 65,756 | 62,850 | 24,640 | 0 |
 
 The direct slice witnesses have widths 9, 11, and 12 in
 10,871, 2,792, and 7 cases, respectively.
 Together the new cut rules and image transfers remove 41,116
-fourths before suffix replay. The 3,268 recorded suffix
-refutations all stop before any seventh layer. Propagating their
-refutations leaves 4,794 independent image classes.
-Representative 3 is closed without SAT. Full SAT-free coverage remains open for representatives 0, 2.
+fourths before suffix replay. The 8,062 recorded suffix
+refutations all stop before any seventh layer. The archive
+includes some cases that later acquired a slice witness.
+Propagating the refutations closes every independent image
+class of representatives 0, 2, and 3 without SAT.
 The [four checked LRATs](diamond-frontier.md#4-complete-certificates-for-the-four-prefix-frontier)
 already settle all four starts.
 
@@ -116,10 +123,8 @@ made by the [fourth replay](diamond-frontier.md#4-complete-certificates-for-the-
 ```sh
 python3 hand/diamond_slice_replay.py --cuts-only
 python3 hand/diamond_slice_replay.py --jobs 8
-python3 hand/diamond_slice_replay.py --jobs 8 --finish /tmp/diamond-suffix-checkpoint.jsonl
 ```
 
-The last command checks the stored witnesses and continues
-through the remaining independent images. It appends verified
-suffix counts to the checkpoint as cases finish and rechecks
-checkpointed cases on a later replay.
+For a partial witness set, `--finish PATH` continues through
+the open image classes and checkpoints each completed suffix
+refutation.
