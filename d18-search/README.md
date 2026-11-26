@@ -38,6 +38,11 @@ The same certificates exclude 68,587 fifth matchings across the six
 four-layer ancestors of the beam. A direct six-layer catalogue screen
 at those ancestors excludes 117,743,247 of their 357,709,018 fifth
 matchings.
+The [nine-wire two-layer criterion](nine-wire-two-layer.md) shows that
+an eight-layer nine-wire sorter needs three nonredundant comparisons
+in its first two layers. Every D(18) cover case has a third and fourth
+matching that satisfies this criterion on all its first-two-blind
+restrictions.
 A verified eight-layer prefix with 50 outputs passes degree and parity,
 disproving the proposed universal obstruction from those two tests alone.
 The [two-value hand proofs](two-real-hand-proofs.md) give
