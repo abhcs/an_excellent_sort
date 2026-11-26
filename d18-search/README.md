@@ -50,7 +50,9 @@ cover the full two-layer image. Its complete third-layer census has
 98,740 symmetry classes. Adding comparisons on idle wires reduces
 the cover needed for an exclusion to 13,894 classes. This
 [augmentation rule](r0381-third-cover.md#augmentation-across-the-full-d18-cover)
-also reduces the search across the full two-layer cover.
+and the [layer-shift rule](r0381-third-cover.md#moving-a-fourth-comparison-into-the-third-layer)
+reduce the search across the full two-layer cover to third layers
+with at least five comparisons.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes
 with at most three nonredundant comparisons, six four-comparison

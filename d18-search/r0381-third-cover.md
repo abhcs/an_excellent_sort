@@ -144,8 +144,43 @@ single-sentinel test. Checking augmentation on the actual
 third-layer images leaves 24 and 31, in three and seven
 symmetry classes respectively.
 
+### Moving a fourth comparison into the third layer
+
+Fix a two-layer case and choose a depth-ten completion with as many
+nonredundant third comparisons as possible. Delete redundant fourth
+comparisons. If a fourth comparison uses two wires idle in the third
+layer, it commutes with all third comparisons and with the other fourth
+comparisons. Move it to the third layer. Its input values are the same,
+so it is nonredundant there as well. This contradicts maximality.
+Therefore every fourth comparison in this choice of completion uses
+at least one wire used in the third layer.
+
+Write $U$ for the wires used in layer three and $R$ for the real
+wires after a first-two-blind nine-real restriction. Set $h=|R\cap U|$
+and let $k$ be the number of third comparisons within $R$. A signed
+comparison in layer three may move a real value to another wire in
+$U$, so the number of real wires in $U$ stays $h$. The restricted
+fourth layer can contribute at most $h$ real comparisons, since
+each must use a different real wire in $U$. By the
+[nine-wire two-layer criterion](nine-wire-two-layer.md), $k+h\ge3$.
+In particular, $h=2$ forces the third layer to pair those two real
+wires. An $h$ of zero or one rules out the whole set $U$.
+
+In each of `n18-r0173` and `n18-r0177`, a first-two-blind nine-real
+restriction has all its real wires in the unique eligible idle set
+for a size-four third matching. This rules out all 64 labelled
+matchings in those two cases. Thus it suffices to search third layers
+with **at least five comparisons in every two-layer case**.
+
+In the 136 cases that can still have five comparisons after
+augmentation, there are 858,764 labelled size-five candidates.
+The layer-shift test reduces them to 481,915 candidates in 107
+cases. All these candidates also pass the single-sentinel test
+on layer three. For the other 304 cases, the search can start at
+six comparisons or more.
+
 ```sh
-python3 d18-search/augmentation_cover.py
+python3 d18-search/augmentation_cover.py --size-five
 ```
 
 Among the 13,894 remaining orbits, 38 compare exclusively across the lower and upper
