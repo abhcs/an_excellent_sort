@@ -187,19 +187,26 @@ def mate_constraints(atlas):
     return check
 
 
+def signed_prefix_view(prefix, placement, locate, *, blind_layers=0):
+    normalized, positions = normalized_residual(prefix, placement)
+    if any(normalized[:blind_layers]):
+        raise ValueError('A half-blind restriction retained an early comparison')
+    _, tracks, _ = restriction_state(prefix, placement)
+    free = [tracks.index(v) for v, sign in enumerate(placement) if sign == 0]
+    dest = [free[j] for j in sorted(range(9), key=positions.__getitem__)]
+    # A contradiction on the catalogued slices suffices.
+    known = locate(tuple(tuple(map(tuple, layer)) for layer in normalized[blind_layers:]))
+    if known is None:
+        return None
+    ref, perm = known
+    return ref, tuple(dest[j] for j in perm)
+
+
 def sixth_views(prefix, signs, locate):
     for placement in signs:
-        normalized, positions = normalized_residual(prefix, placement)
-        if any(normalized[:2]):
-            raise ValueError('A half-blind restriction retained an early comparison')
-        _, tracks, _ = restriction_state(prefix, placement)
-        free = [tracks.index(v) for v, sign in enumerate(placement) if sign == 0]
-        dest = [free[j] for j in sorted(range(9), key=positions.__getitem__)]
-        # A contradiction on the catalogued slices suffices.
-        known = locate(tuple(tuple(map(tuple, layer)) for layer in normalized[2:]))
-        if known is not None:
-            ref, perm = known
-            yield ref, tuple(dest[j] for j in perm)
+        view = signed_prefix_view(prefix, placement, locate, blind_layers=2)
+        if view is not None:
+            yield view
 
 
 def write_atlas(stream, atlas):
@@ -228,7 +235,7 @@ def has_shared_matching(screen, path, size, *, catalogue_choice=False):
     return [row[1] == '1' for row in rows]
 
 
-def enumerate_fifths(directory, screen, prefix, fourths, states, atlas, locate):
+def enumerate_fifths(directory, screen, prefix, fourths, states, atlas, locate, *, catalogue_choice=False):
     image = fastcore.outputs(WIDTH, prefix)
     path = directory / 'enumerate-fifths.txt'
     with path.open('w') as stream:
@@ -237,8 +244,9 @@ def enumerate_fifths(directory, screen, prefix, fourths, states, atlas, locate):
             write_views(stream, index, signed_views(fourth, states, locate), atlas)
             active = fastcore.nonredundant(WIDTH, fastcore.apply_layer(WIDTH, image, fourth))
             print(len(active), *(v for edge in active for v in edge), file=stream)
+    mode = '--choice-enumerate' if catalogue_choice else '--enumerate'
     with path.open() as stream:
-        result = subprocess.run([str(screen), '--enumerate'], stdin=stream, text=True,
+        result = subprocess.run([str(screen), mode], stdin=stream, text=True,
                                 capture_output=True, check=True)
 
     matches = [[] for _ in fourths]
@@ -351,9 +359,9 @@ def replay(item):
 
 
 def verify_sparse_cover(prefix, active, root_generators, group, replays, through, two_block_fourths,
-                        one_per_square=False):
+                        one_per_square=False, all_internal=False):
     generators_and_others = root_generators + sorted(group - set(root_generators))
-    maximum = 4 if two_block_fourths or one_per_square else through
+    maximum = 4 if two_block_fourths or one_per_square or all_internal else through
     thirds = {(), *fastcore.canonical_layers(WIDTH, active, maximum, generators_and_others)}
     scopes = single_sentinel_scopes(prefix)
     bits = edge_bits(WIDTH)
@@ -371,7 +379,12 @@ def verify_sparse_cover(prefix, active, root_generators, group, replays, through
             if len(two_block) != 6:
                 raise ValueError('The census of four-comparison third layers on two blocks changed')
             covered.update(two_block)
-        if one_per_square:
+        if all_internal:
+            internal = {layer for layer in four_comparisons if all(a // 4 == b // 4 for a, b in layer)}
+            if len(internal) != 6:
+                raise ValueError('The census of internal four-comparison third layers changed')
+            covered.update(internal)
+        elif one_per_square:
             internal = {layer for layer in four_comparisons
                         if all(a // 4 == b // 4 for a, b in layer) and len({a // 4 for a, _ in layer}) == 4}
             if len(internal) != 3:
@@ -429,7 +442,8 @@ def main():
             not 0 <= i < len(sixth_templates) for i in four_comparison_refs):
         raise ValueError('Invalid sixth catalogue references for four-comparison third layers')
     verify_sparse_cover(prefix, active, root_generators, group, third_orbits, proof.get('through', 2),
-                        bool(four_comparison_refs), proof.get('one_internal_per_square', False))
+                        bool(four_comparison_refs), proof.get('one_internal_per_square', False),
+                        proof.get('all_internal_fourths', False))
     with TemporaryDirectory(prefix='d18-r0381-') as temporary:
         directory = Path(temporary)
         token = directory / 'tokcore2'

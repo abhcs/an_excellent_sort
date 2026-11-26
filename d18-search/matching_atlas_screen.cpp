@@ -211,8 +211,22 @@ struct CatalogueJoin {
     Words domain;
     std::vector<std::pair<std::size_t, Mask>> undo;
     const std::array<EdgeSet, ambient_edges>& conflicts;
+    int id;
+    bool enumerate;
+    std::uint64_t solutions = 0;
 
-    explicit CatalogueJoin(const std::array<EdgeSet, ambient_edges>& conflicts) : conflicts(conflicts) {}
+    CatalogueJoin(const std::array<EdgeSet, ambient_edges>& conflicts, int id, bool enumerate)
+        : conflicts(conflicts), id(id), enumerate(enumerate) {}
+
+    void emit(const EdgeSet& selected) {
+        ++solutions;
+        std::cout << "m " << id << ' ' << selected.count();
+        int edge = 0;
+        for (int a = 0; a < width; ++a)
+            for (int b = a + 1; b < width; ++b)
+                if (selected[edge++]) std::cout << ' ' << a << ' ' << b;
+        std::cout << '\n';
+    }
 
     bool restrict_edge(int edge, bool chosen) {
         for (const auto& [offset, support] : updates[edge]) {
@@ -266,11 +280,18 @@ struct CatalogueJoin {
                 if (count <= 2) break;
             }
         }
-        if (!tight) return true;
-
+        std::vector<std::pair<int, const Words*>> extensions;
+        if (!tight) {
+            if (!enumerate) return true;
+            emit(selected);
+            // Unscoped edges can still matter to a later layer.
+            for (int edge = 0; edge < ambient_edges; ++edge)
+                if (available[edge]) extensions.emplace_back(edge, nullptr);
+        }
+        const auto& candidates = tight ? tight->choices : extensions;
         const auto mark = undo.size();
-        for (const auto& [edge, support] : tight->choices) {
-            if (!available[edge] || !intersects(tight->offset, *support)) continue;
+        for (const auto& [edge, support] : candidates) {
+            if (!available[edge] || (tight && !intersects(tight->offset, *support))) continue;
             const auto branch = undo.size();
             bool possible = restrict_edge(edge, true);
             const auto conflicts_now = available & conflicts[edge];
@@ -292,8 +313,9 @@ struct CatalogueJoin {
     }
 };
 
-bool catalogue_driven(const std::vector<View>& views, const std::vector<Catalogue>& atlas,
-                      const std::vector<MatchRows>& rows) {
+std::uint64_t catalogue_driven(const std::vector<View>& views, const std::vector<Catalogue>& atlas,
+                                const std::vector<MatchRows>& rows, int id,
+                                const std::array<Wires, width>* active) {
     static const auto numbering = [] {
         std::array<std::array<int, width>, width> index{};
         int k = 0;
@@ -315,7 +337,7 @@ bool catalogue_driven(const std::vector<View>& views, const std::vector<Catalogu
                 sets[numbering[a][b]] = incident[a] | incident[b];
         return sets;
     }();
-    CatalogueJoin join(conflicts);
+    CatalogueJoin join(conflicts, id, active != nullptr);
     EdgeSet possible, forbidden;
     for (const auto& [catalogue, dest] : views) {
         const auto& match_rows = rows[catalogue - atlas.data()];
@@ -336,23 +358,32 @@ bool catalogue_driven(const std::vector<View>& views, const std::vector<Catalogu
         join.domain.insert(join.domain.end(), match_rows.all.begin(), match_rows.all.end());
         join.views.push_back(std::move(view));
     }
+    EdgeSet available = possible;
+    if (active) {
+        available.reset();
+        for (int a = 0; a < width; ++a)
+            for (int b = a + 1; b < width; ++b)
+                if ((*active)[a] >> b & 1) available.set(numbering[a][b]);
+    }
     for (int i = 0; i < ambient_edges; ++i) {
-        if (forbidden[i] && possible[i] && !join.restrict_edge(i, false)) return false;
+        if ((forbidden[i] || !available[i]) && possible[i] && !join.restrict_edge(i, false)) return 0;
     }
     join.undo.clear();
     for (auto& view : join.views)
         std::sort(view.choices.begin(), view.choices.end(), [&](const auto& a, const auto& b) {
             return join.updates[a.first].size() > join.updates[b.first].size();
         });
-    return join.search(possible & ~forbidden, {});
+    const bool found = join.search(available & ~forbidden, {});
+    return active ? join.solutions : found;
 }
 
 }
 
 int main(int argc, char** argv) {
     std::cin.sync_with_stdio(false);
-    const bool enumerate = argc == 2 && std::string_view(argv[1]) == "--enumerate";
-    const bool catalogue_choice = argc == 2 && std::string_view(argv[1]) == "--choice";
+    const bool choice_enum = argc == 2 && std::string_view(argv[1]) == "--choice-enumerate";
+    const bool enumerate = choice_enum || (argc == 2 && std::string_view(argv[1]) == "--enumerate");
+    const bool catalogue_choice = choice_enum || (argc == 2 && std::string_view(argv[1]) == "--choice");
     if (argc != 1 && !enumerate && !catalogue_choice) return 1;
     for (int a = 0; a < narrow; ++a) {
         for (int b = a + 1; b < narrow; ++b) edges.emplace_back(a, b);
@@ -405,7 +436,7 @@ int main(int argc, char** argv) {
                 active[a] |= 1u << b;
             }
         }
-        const auto matches = catalogue_choice ? catalogue_driven(views, atlas, rows) :
+        const auto matches = catalogue_choice ? catalogue_driven(views, atlas, rows, id, enumerate ? &active : nullptr) :
             common_matching(views, id, enumerate ? &active : nullptr);
         if (enumerate) std::cout << "s ";
         std::cout << id << ' ' << matches << '\n';

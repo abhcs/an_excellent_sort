@@ -66,12 +66,61 @@ The [matching replays](r0381-sparse-thirds.md)
 exclude the other 47 classes with at most two comparisons and all
 362 classes with exactly three. They also exclude all six
 four-comparison classes supported on two of the original blocks
-and all three with one internal comparison in each square.
-The other 98,314 third-layer classes remain open under this cover.
+and the five other four-comparison classes that stay within
+the blocks. The other 98,312 third-layer classes remain open
+under this cover.
 
 ```sh
 python3 d18-search/r0381_third_cover.py
 ```
+
+## Adding comparisons on idle wires
+
+Let $X$ be the image before the third matching. A comparison
+on two idle wires can be added whenever some orientation of
+it maps $X$ into $X$. The added comparisons commute with the
+original matching, because they have disjoint endpoints.
+Consequently the augmented image is contained in the original
+third-layer image, with the output wires of any reversed
+comparisons exchanged. Apply the original sorting suffix with
+those input wires permuted and untangle its comparators. This
+gives an ascending network which sorts into a fixed output
+order. Its action on the already sorted inputs forces that
+order to be the natural one.
+
+For `n18-r0381`, the augmentable nonredundant pairs are the
+eight same-side pairs in the squares and the 64 pairs joining
+a lower wire to an upper wire of a different block. A
+same-side swap preserves the image. A comparison between
+blocks preserves it when it lowers the lower-side wire and
+raises the upper-side wire. The verifier checks both orientations
+of every nonredundant pair directly.
+
+If an augmented matching leaves both lower and upper wires
+idle, the idle wires must all be in the same block. Within a
+square at most one idle wire is allowed on each side. If only
+one role is idle, there can be at most one idle wire per block.
+The number of idle wires is even, so in every case there are
+at most four. Thus a hypothetical depth-ten completion gives
+one with a third matching of at least seven comparisons that
+admits no further addition.
+
+| Comparisons in a maximal augmented third matching | Orbits |
+| ---: | ---: |
+| 7 | 894 |
+| 8 | 10,639 |
+| 9 | 2,403 |
+| **Total** | **13,936** |
+
+It suffices to exclude these 13,936 orbits in place of the
+full census of 98,740.
+
+Of these orbits, 38 compare exclusively across the lower and upper
+roles. Their cut-three images retain the height-two form, with nine
+wires in each role after tracking the comparator outputs. The two
+role sets are disjoint nine-wire antichains. The
+[first-matching bound](height-two-image-closure.md#3-the-next-matching-must-destroy-large-independent-sets)
+requires at least three fourth comparisons within each set.
 
 ## The third layers with only internal comparisons
 
@@ -131,5 +180,79 @@ python3 d18-search/r0381_block_merger.py
 The [merger replay](r0381_block_merger.py) verifies each signed
 inclusion and uses no SAT calls. The five-comparison lower
 bound is for the first merger layer, which is network layer
-four after the fully internal third matching. The seven-layer
-merger question remains open.
+four after the fully internal third matching. Equivalently,
+every completion with a purely internal third layer needs
+at least five cross-block comparisons in layer four.
+
+In a separate reproducible sample of 256 labelled perfect
+fourth matchings, 30 supported a fifth matching on all 594
+slices. The replay enumerates all 369 compatible fifth matchings
+at those 30 starts, including comparisons outside the signed
+scopes. Nine of the known sixth-layer catalogues suffice to
+force a wire to be compared and rule out every mate for each
+of the 369 choices.
+
+```sh
+python3 d18-search/r0381_block_merger.py --perfect-sample
+```
+
+The complete seven-layer merger question remains open.
+
+## Transfer to four other two-layer starts
+
+The perfect first layer makes every interaction component even.
+Only five cases in the two-layer cover have all components of
+size at most four. In each case the components are the same four
+consecutive quadruples and the final pair. For every third matching
+confined to those blocks, the independently sorted runs are fixed
+by all three layers. The five-crossing lower bound in the first
+merger layer therefore applies to any such third matching.
+
+| Two-layer case | Internal third matchings | Pass the single-sentinel test | Comparisons in a block-sorting third layer |
+| --- | ---: | ---: | ---: |
+| `n18-r0002` | 16 | 15 | 4 |
+| `n18-r0009` | 32 | 29 | 5 |
+| `n18-r0042` | 64 | 59 | 6 |
+| `n18-r0171` | 128 | 121 | 7 |
+| `n18-r0381` | 256 | 247 | 8 |
+| **Total** | **496** | **471** | |
+
+Counts are for labelled matchings, including the empty matching
+before the single-sentinel test. Each case also has a specific
+internal third matching whose image is exactly the chain product.
+A seven-layer merger would give a depth-ten sorter from any of
+these five starts. Excluding that merger would close all their
+internal third matchings.
+
+```sh
+python3 d18-search/block_merger_transfer.py
+```
+
+### Internal singleton third layers
+
+Ten internal singleton third matchings pass the single-sentinel
+test in the four other cases. Within each case the eligible
+singletons are equivalent under exchanges of identical quadruples.
+Their fourth layer needs at least six nonredundant comparisons.
+
+To check size five, the sorted-block bound first requires all
+five comparisons to cross the original blocks. Choose nine reals
+as before, using two in four blocks and one in the other. In each
+block one can use an arbitrary pair when the signed values permit
+all four binary words, or a sorted pair when they permit its three
+words. The block images are independent. Thus if a slice has
+$k$ sorted pairs before the fourth layer, that layer must retain
+at least $3-k$ nonredundant comparisons there. After applying
+these counts, the 32 signed views with the smallest catalogues
+suffice to rule out a common fifth matching.
+
+| Two-layer case | Equivalent internal singleton thirds | Size-five fourth orbits | Pass the count rules | Have a common fifth |
+| --- | ---: | ---: | ---: | ---: |
+| `n18-r0002` | 4 | 358,643 | 2,677 | 0 |
+| `n18-r0009` | 3 | 668,826 | 380 | 0 |
+| `n18-r0042` | 2 | 420,664 | 0 | 0 |
+| `n18-r0171` | 1 | 89,662 | 0 | 0 |
+
+```sh
+python3 d18-search/block_merger_singletons.py
+```

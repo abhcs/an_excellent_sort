@@ -145,6 +145,17 @@ within each side. These counts and the odd-cycle condition are
 necessary, not sufficient: a nonbipartite graph can still have an
 independent set of size nine.
 
+**Three-comparison rule.** If exactly seven layers remain, every
+nine-wire antichain must retain at least three comparisons in the next
+matching. The signed restriction leaves nine arbitrary reals, as in
+Section 2. Prepend an empty layer to its seven-layer suffix. The
+[nine-wire two-layer criterion](nine-wire-two-layer.md) requires three
+nonredundant comparisons in the first two layers of the resulting
+eight-layer sorter. All three must occur in the first matching of the
+restricted suffix. In particular, two disjoint nine-wire antichains
+together require at least six comparisons in that layer, three internal
+to each antichain.
+
 ## Scope and verification
 
 The proofs use the established smaller-width depth bounds, principally

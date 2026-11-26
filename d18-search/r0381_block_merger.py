@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay sparse first-layer exclusions for the r0381 sorted-block merger."""
+"""Replay signed matching exclusions for the r0381 sorted-block merger."""
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
@@ -15,9 +15,10 @@ from tempfile import TemporaryDirectory
 
 from r0381_sparse_thirds import (
     CASE, CERTIFICATE, COVER, HAND, HERE, WIDTH, burnside, checked_prefix, count_tests, edge_bits,
-    fastcore, fourth_group, generators, has_shared_matching, image_lookup, mapped_image,
-    regenerate_catalogue, signed_views, symmetry_group, trace_cut, trace_third, validate_generators,
-    verify_signed_image, write_atlas, write_views,
+    enumerate_fifths, fastcore, fourth_group, generators, has_shared_matching, image_lookup,
+    mapped_image, mate_constraints, regenerate_catalogue, signed_prefix_view, signed_views,
+    symmetry_group, trace_cut, trace_third, validate_generators, verify_signed_image, write_atlas,
+    write_views,
 )
 
 
@@ -82,14 +83,83 @@ def check_batch(batch):
             fourths = [fourth for fourth, flag in zip(fourths, flags, strict=True) if flag]
             path.unlink()
         survivors.append(len(fourths))
-    return survivors, fourths[:1]
+    return survivors, fourths
+
+
+def prepare_sixths(directory, screen, prefix, states, templates, atlas, sixth_templates, sixth_atlas):
+    prepare(directory, screen, states, templates, atlas)
+    global sixth_state
+    cuts = [(signs, tuple(sorted(pairs))) for signs, pairs, _, _ in states]
+    sixth_state = (prefix, cuts, sixth_atlas, image_lookup(sixth_templates, allow_missing=True),
+                   mate_constraints(sixth_atlas))
+
+
+def check_sixth_batch(batch):
+    offset, fourths = batch
+    directory, screen, states, atlas, lookup = worker_state
+    prefix, cuts, sixth_atlas, sixth_lookup, check_mates = sixth_state
+    scratch = directory / f'sixths-{offset}'
+    scratch.mkdir()
+    fifths = enumerate_fifths(scratch, screen, prefix, fourths, states, atlas, lookup,
+                              catalogue_choice=True)
+    pending, open_without_views = [], []
+    isolated = 0
+    path = scratch / 'sixth-catalogues.txt'
+    with path.open('w') as stream:
+        write_atlas(stream, sixth_atlas)
+        for fourth, matchings in zip(fourths, fifths, strict=True):
+            for fifth in matchings:
+                views = (signed_prefix_view([pairs, fourth, fifth], signs, sixth_lookup)
+                         for signs, pairs in cuts)
+                checked = check_mates(view for view in views if view is not None)
+                if checked is None:
+                    isolated += 1
+                elif checked:
+                    write_views(stream, len(pending), checked, sixth_atlas)
+                    pending.append((fourth, fifth))
+                else:
+                    open_without_views.append((fourth, fifth))
+    flags = has_shared_matching(screen, path, len(pending), catalogue_choice=True)
+    remaining = open_without_views + [row for row, flag in zip(pending, flags, strict=True) if flag]
+    return sum(map(len, fifths)), isolated, len(remaining), remaining[:1]
+
+
+def sample_perfect_fourths(active, requirements):
+    rng = Random(918)
+    sample = {}
+    while len(sample) < 256:
+        wires = list(range(WIDTH))
+        rng.shuffle(wires)
+        layer = tuple(sorted(tuple(sorted(pair)) for pair in zip(wires[::2], wires[1::2], strict=True)))
+        edges = set(layer)
+        if edges <= active and all(len(edges & scope) >= minimum for scope, minimum in requirements):
+            sample[layer] = None
+    return list(sample)
+
+
+def replay_catalogues(token, records, depth, jobs):
+    templates = [checked_prefix(9, layers, depth=depth) for layers, _ in records]
+
+    def catalogue(row):
+        return regenerate_catalogue(token, *row)
+
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        atlas = list(pool.map(catalogue, zip(templates, (row[1] for row in records), strict=True)))
+    return templates, atlas
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--cap', type=int, choices=range(1, 10), default=4)
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument('--cap', type=int, choices=range(1, 10), default=4)
+    scope.add_argument('--perfect-sample', action='store_true')
+    parser.add_argument('--minimum', type=int, choices=range(10), default=0)
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error('--jobs must be positive')
+    if args.minimum > args.cap or (args.perfect_sample and args.minimum):
+        parser.error('--minimum is only available within the selected census range')
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
     source = COVER.read_bytes()
@@ -113,11 +183,17 @@ def main():
     bits = edge_bits(WIDTH)
     rules = [({edge for edge, bit in bits.items() if bit & mask}, minimum)
              for mask, minimum in count_tests(prefix, THIRD, trace_third(prefix, THIRD))]
-    others = sorted(group - set(gens))
-    Random(18).shuffle(others)
-    fourths = fastcore.canonical_layers(WIDTH, active, args.cap, gens + others, requirements=rules)
-    print(f'{sum(sizes[:args.cap + 1]):,} first-matching orbits, {len(fourths):,} pass the count rules', flush=True)
-    templates = [checked_prefix(9, layers, depth=2) for layers, _ in proof['templates']]
+    if args.perfect_sample:
+        fourths = sample_perfect_fourths(set(active), rules)
+        print(f'{len(fourths):,} sampled perfect matchings pass the count rules', flush=True)
+    else:
+        others = sorted(group - set(gens))
+        Random(18).shuffle(others)
+        if args.minimum:
+            rules.append((set(active), args.minimum))
+        fourths = fastcore.canonical_layers(WIDTH, active, args.cap, gens + others, requirements=rules)
+        before_counts = sum(sizes[args.minimum:args.cap + 1])
+        print(f'{before_counts:,} first-matching orbits, {len(fourths):,} pass the count rules', flush=True)
 
     with TemporaryDirectory(prefix='d18-block-merger-') as temporary:
         directory = Path(temporary)
@@ -127,28 +203,50 @@ def main():
         subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'),
                         '-o', str(screen)], check=True)
 
-        def catalogue(row):
-            narrow, expected = row
-            return regenerate_catalogue(token, narrow, expected)
-
-        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            atlas = list(pool.map(catalogue, zip(templates, (row[1] for row in proof['templates']), strict=True)))
+        templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
         print(f'{len(atlas)} fifth-layer catalogues replayed', flush=True)
         batches = ((i, fourths[i:i + 64]) for i in range(0, len(fourths), 64))
         totals = [0] * len(STAGE_SIZES)
-        witness = []
+        shared_fifths = []
         method = 'fork' if 'fork' in get_all_start_methods() else 'spawn'
         with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method), initializer=prepare,
                                  initargs=(directory, screen, states, templates, atlas)) as pool:
-            for counts, live in pool.map(check_batch, batches):
+            for number, (counts, live) in enumerate(pool.map(check_batch, batches), start=1):
                 totals = [a + b for a, b in zip(totals, counts, strict=True)]
-                if live and not witness:
-                    witness = live
+                shared_fifths.extend(live)
+                if number % 64 == 0:
+                    print(f'Checked {min(number * 64, len(fourths)):,} first matchings. '
+                          f'{len(shared_fifths):,} have a common next matching', flush=True)
+        kind = 'sampled first matchings' if args.perfect_sample else 'first-matching orbits'
         for size, remaining in zip(STAGE_SIZES, totals, strict=True):
-            print(f'{remaining:,} first-layer orbits have a common next matching across {size} slices')
-        if witness:
-            print(f'Example surviving first matching {witness[0]}')
-            raise SystemExit(1)
+            print(f'{remaining:,} {kind} have a common next matching across {size} slices', flush=True)
+        if shared_fifths:
+            sixth_records = proof['sixth_templates']
+            if args.perfect_sample and 'block_merger_sample_sixth_refs' in proof:
+                refs = proof['block_merger_sample_sixth_refs']
+                if len(set(refs)) != len(refs) or any(not 0 <= i < len(sixth_records) for i in refs):
+                    raise ValueError('Invalid sixth catalogue references for the perfect-matching sample')
+                sixth_records = [sixth_records[i] for i in refs]
+            sixth_templates, sixth_atlas = replay_catalogues(token, sixth_records, 3, args.jobs)
+            print(f'{len(sixth_atlas)} sixth-layer catalogues replayed', flush=True)
+            batches = ((i, shared_fifths[i:i + 64]) for i in range(0, len(shared_fifths), 64))
+            fifth_count = isolated = open_count = 0
+            witness = []
+            with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method),
+                                     initializer=prepare_sixths,
+                                     initargs=(directory, screen, [*prefix, THIRD], states, templates, atlas,
+                                               sixth_templates, sixth_atlas)) as pool:
+                for fifths, rejected, remaining, example in pool.map(check_sixth_batch, batches):
+                    fifth_count += fifths
+                    isolated += rejected
+                    open_count += remaining
+                    if example and not witness:
+                        witness = example
+            print(f'{fifth_count:,} fifth matchings, {isolated:,} fail the mandatory-wire test, '
+                  f'{open_count:,} remain after the shared sixth check')
+            if witness:
+                print(f'Example continuation with a fifth matching {witness[0]}')
+                raise SystemExit(1)
 
 
 if __name__ == '__main__':

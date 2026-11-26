@@ -47,15 +47,18 @@ The [shared fifth-matching check](half-blind-fifth.md) excludes 165
 of those sampled four-layer prefixes. In
 [`n18-r0381`](r0381-third-cover.md), the half-blind restrictions
 cover the full two-layer image. Its complete third-layer census has
-98,740 symmetry classes. The $D(17)$ restriction and
+98,740 symmetry classes. Adding comparisons on idle wires reduces
+the cover needed for an exclusion to 13,936 classes. The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes
 with at most three nonredundant comparisons, six four-comparison
-classes supported on two of the original blocks, and three with one
-internal comparison in each square.
+classes supported on two of the original blocks, and all five other
+four-comparison classes that stay within the blocks.
 The [sorted-block reduction](r0381-third-cover.md#the-third-layers-with-only-internal-comparisons)
 reduces all purely internal third layers in this case to one
 seven-layer merger of four sorted quadruples and a sorted pair.
 Its first matching needs at least five nonredundant comparisons.
+The same lower bound on cross-block comparisons applies to
+internal third matchings in four other two-layer cases.
 The [singleton third-layer rule](singleton-third.md) also gives a
 closed description of the single-sentinel test across all 411
 two-layer cases.

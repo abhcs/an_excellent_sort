@@ -94,6 +94,24 @@ check excludes all three.
 | `01 45 (10,11) (14,15)` | 4,318,914 | 167,007 | 0 |
 | **Total** | **11,523,924** | **445,739** | **0** |
 
+## Two comparisons in one square and one each in two others
+
+The two single-comparison squares use either the same side or
+opposite sides. These give two orbits under the same symmetries.
+The nine sixth-layer catalogues used for the two-block cases also
+exclude every fifth continuation here.
+
+| Third matching | Fourth-layer orbits | Pass the fourth-layer rules | Have a common fifth matching | Fifth matchings |
+| --- | ---: | ---: | ---: | ---: |
+| `01 23 45 89` | 17,015,395 | 1,816,311 | 183 | 4,058 |
+| `01 23 45 (10,11)` | 16,997,454 | 1,812,283 | 144 | 5,447 |
+| **Total** | **34,012,849** | **3,628,594** | **327** | **9,505** |
+
+The remaining arrangement of four internal comparisons places two
+in each of two squares. Its single orbit is the `01 23 45 67`
+row in the two-block table. Thus every four-comparison third
+layer needs a comparison between different original blocks.
+
 ## Covering the fourth layer
 
 Start with the [two-layer image of n18-r0381](r0381-third-cover.md).
@@ -227,7 +245,8 @@ python3 d18-search/r0381_sparse_thirds.py
 
 The replay uses no SAT calls. To replay the six two-block cases,
 select branches 409 through 414. Branches 415 through 417 cover
-one internal comparison in each square.
+one internal comparison in each square. Branches 418 and 419
+cover the other two internal cases.
 
 ```sh
 python3 d18-search/r0381_sparse_thirds.py \

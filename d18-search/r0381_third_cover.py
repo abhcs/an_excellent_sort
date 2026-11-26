@@ -165,6 +165,21 @@ def single_sentinel_scopes(prefix):
     return scopes
 
 
+def augmentable_pairs(image, active):
+    """Nonredundant pairs whose comparator preserves the image in some orientation."""
+    result = set()
+    for a, b in active:
+        output = set(fastcore.apply_layer(WIDTH, image, [(a, b)]))
+        if output <= image:
+            result.add((a, b))
+            continue
+        first, second = 1 << a, 1 << b
+        pair = first | second
+        if all((word ^ pair if (word & pair) in (first, second) else word) in image for word in output):
+            result.add((a, b))
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--count-only', action='store_true')
@@ -193,13 +208,35 @@ def main():
         raise ValueError('The generated representatives disagree with the orbit count')
     scopes = single_sentinel_scopes(prefix)
     bits = edge_bits(WIDTH)
+    safe = augmentable_pairs(image, active)
+    lower = {*range(0, 16, 4), *range(1, 16, 4), 16}
+    expected_safe = {(a, a + 1) for a in range(0, 16, 2)} | {
+        (a, b) for a, b in active if (a in lower) != (b in lower) and a // 4 != b // 4
+    }
+    if safe != expected_safe or len(safe) != 72:
+        raise ValueError('The augmentable-pair census changed')
+    safe_masks = [(1 << a) | (1 << b) for a, b in safe]
     excluded = Counter()
+    maximal = Counter()
+    height_two = Counter()
     for layer in representatives:
         mask = sum(bits[edge] for edge in layer)
         if any(not mask & scope for scope in scopes):
             excluded[len(layer)] += 1
+        used = sum(1 << v for edge in layer for v in edge)
+        if all(used & pair for pair in safe_masks):
+            maximal[len(layer)] += 1
+            if all((a in lower) != (b in lower) for a, b in layer):
+                height_two[len(layer)] += 1
     print(f'{sum(excluded.values())} third-layer orbits excluded by D(17), '
           f'with counts by size {dict(sorted(excluded.items()))}')
+    if maximal != {7: 894, 8: 10_639, 9: 2_403}:
+        raise ValueError('The augmentation-reduced census changed')
+    if height_two != {8: 24, 9: 14}:
+        raise ValueError('The height-two census after augmentation changed')
+    print(f'{sum(maximal.values()):,} third-layer orbits remain after augmentation, '
+          f'with counts by size {dict(sorted(maximal.items()))}')
+    print(f'{sum(height_two.values())} of those orbits compare exclusively across the lower and upper roles')
 
 
 if __name__ == '__main__':
