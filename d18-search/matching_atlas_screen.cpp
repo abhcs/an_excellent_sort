@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <iostream>
 #include <numeric>
+#include <string_view>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -43,29 +44,46 @@ struct View {
 };
 
 struct Screen {
-    int size;
+    int size, id;
+    bool enumerate;
+    std::uint64_t solutions = 0;
+    std::array<int, width> order;
+    std::vector<std::pair<int, int>> selected;
     std::array<std::array<Choices, width>, width> lifts{};
     std::array<std::array<const Domain*, max_views>, width + 1> allowed{};
     std::array<std::vector<int>, width> mates;
 
-    bool compatible(int first, Wires occupied, const Choices& prefix) const {
+    bool search(int first, Wires occupied, const Choices& prefix) {
         for (int j = 0; j < size; ++j) {
             if (!allowed[first][j]->count(prefix[j])) return false;
         }
-        if (first == width) return true;
+        if (first == width) {
+            if (!enumerate) return true;
+            ++solutions;
+            std::cout << "m " << id << ' ' << selected.size();
+            for (auto [a, b] : selected) std::cout << ' ' << a << ' ' << b;
+            std::cout << '\n';
+            return false;
+        }
         if (!(occupied >> first & 1)) {
             for (int mate : mates[first]) {
                 if (occupied >> mate & 1) continue;
                 auto next = prefix;
                 for (int j = 0; j < size; ++j) next[j] |= lifts[first][mate][j];
-                if (compatible(first + 1, occupied | (1u << mate), next)) return true;
+                if (enumerate) selected.push_back(std::minmax(order[first], order[mate]));
+                const bool stop = search(first + 1, occupied | (1u << mate), next);
+                if (enumerate) selected.pop_back();
+                if (stop) return true;
             }
         }
-        return compatible(first + 1, occupied, prefix);
+        return search(first + 1, occupied, prefix);
     }
 };
 
-bool common_matching(const std::vector<View>& views) {
+// When the ambient edge graph is provided, list every matching on it.
+// Otherwise unscoped edges may be omitted and the first witness suffices.
+std::uint64_t common_matching(const std::vector<View>& views, int id,
+                              const std::array<Wires, width>* active) {
     std::array<Wires, width> can{}, blocked{};
     std::array<int, width> occurrences{};
     Wires required = 0;
@@ -96,14 +114,15 @@ bool common_matching(const std::vector<View>& views) {
     std::array<int, width> order{}, position{};
     for (int a = 0; a < width; ++a) {
         for (int b = a + 1; b < width; ++b) {
-            if ((can[a] >> b & 1) && !(blocked[a] >> b & 1) && !(blocked[b] >> a & 1)) {
+            const Wires available = active ? (*active)[a] : can[a];
+            if ((available >> b & 1) && !(blocked[a] >> b & 1) && !(blocked[b] >> a & 1)) {
                 adjacency[a] |= 1u << b;
                 adjacency[b] |= 1u << a;
             }
         }
     }
     for (int v = 0; v < width; ++v) {
-        if ((required >> v & 1) && !adjacency[v]) return false;
+        if ((required >> v & 1) && !adjacency[v]) return 0;
     }
 
     std::iota(order.begin(), order.end(), 0);
@@ -115,6 +134,9 @@ bool common_matching(const std::vector<View>& views) {
 
     Screen screen{};
     screen.size = static_cast<int>(views.size());
+    screen.id = id;
+    screen.enumerate = active != nullptr;
+    screen.order = order;
     for (int j = 0; j < screen.size; ++j) {
         const auto& [catalogue, dest] = views[j];
         std::array<Mask, width + 1> decides{};
@@ -136,11 +158,17 @@ bool common_matching(const std::vector<View>& views) {
             if (adjacency[order[a]] >> order[b] & 1) screen.mates[a].push_back(b);
         }
     }
-    return screen.compatible(0, 0, Choices{});
-}
+    const bool exists = screen.search(0, 0, Choices{});
+    return active ? screen.solutions : exists;
 }
 
-int main() {
+
+}
+
+int main(int argc, char** argv) {
+    std::cin.sync_with_stdio(false);
+    const bool enumerate = argc == 2 && std::string_view(argv[1]) == "--enumerate";
+    if (argc != 1 && !enumerate) return 1;
     for (int a = 0; a < narrow; ++a) {
         for (int b = a + 1; b < narrow; ++b) edges.emplace_back(a, b);
     }
@@ -179,7 +207,18 @@ int main() {
                 used |= 1u << v;
             }
         }
-        std::cout << id << ' ' << common_matching(views) << '\n';
+        std::array<Wires, width> active{};
+        if (enumerate) {
+            int available;
+            if (!(std::cin >> available) || available < 0) return 1;
+            for (int k = 0, a, b; k < available; ++k) {
+                if (!(std::cin >> a >> b) || a < 0 || a >= b || b >= width) return 1;
+                active[a] |= 1u << b;
+            }
+        }
+        const auto matches = common_matching(views, id, enumerate ? &active : nullptr);
+        if (enumerate) std::cout << "s ";
+        std::cout << id << ' ' << matches << '\n';
     }
     return std::cin.eof() ? 0 : 1;
 }

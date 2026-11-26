@@ -1,10 +1,19 @@
 # Complete sparse third-layer exclusions for n18-r0381
 
 **The third layer of a depth-ten completion of n18-r0381 needs at
-least three nonredundant comparisons.** There are 55 third-layer
-orbits with zero, one or two comparisons. The single-sentinel test
-excludes eight of them. The shared fifth-matching test excludes the
-other 47, covering every fourth matching in each class.
+least four nonredundant comparisons.** There are 417 third-layer
+orbits with zero through three comparisons. The single-sentinel test
+excludes eight. The replay covers every fourth matching for the
+remaining 409.
+
+| Comparisons in the third layer | Third-layer orbits replayed | Fourth-layer orbits | Pass the fourth-layer rules | Have a common fifth matching |
+| ---: | ---: | ---: | ---: | ---: |
+| 2 | 47 | 442,492,634 | 221,387 | 0 |
+| 3 | 362 | 10,310,786,580 | 12,988,865 | 119 |
+
+The 119 fourth orbits admit 2,462 fifth matchings in total under the
+shared fifth-layer constraints. The shared sixth-layer constraints
+exclude all of them.
 
 | Remaining third-layer orbits | Fourth-layer orbits | Reach the fifth-matching check | Survive that check |
 | --- | ---: | ---: | ---: |
@@ -12,8 +21,9 @@ other 47, covering every fourth matching in each class.
 | 34 supported on three or four blocks | 388,117,660 | 139,167 | 0 |
 | **47 total** | **442,492,634** | **221,387** | **0** |
 
-The first 13 third matchings are listed below. Wire numbers start
-at zero. All 47 are listed in the replay archive.
+The first 13 two-comparison third matchings are listed below. Wire
+numbers start at zero. The replay archive lists every third matching
+used in the two rows above.
 
 | Third matching | Fourth-layer orbits | Reach the fifth-matching check | Survive that check |
 | --- | ---: | ---: | ---: |
@@ -71,13 +81,13 @@ specified scope, the remaining edges in that scope must touch at
 least $2k$ unused wires. The enumeration drops the branch when this
 condition fails.
 
-## Closing every fourth layer that remains
+## Joining the fifth and sixth matchings
 
 For each surviving fourth matching, trace the half-blind
 restrictions through the third and fourth layers. Each produces a
 two-layer nine-wire image with a physical wire map. The
-[certificate](results/r0381-sparse-thirds.json.gz) has 34 narrow
-catalogues. Every catalogue lists the first of six suffix matchings
+[certificate](results/r0381-sparse-thirds.json.gz) has 75 narrow
+fifth-layer catalogues. Each lists the first of six suffix matchings
 that can complete its nine-wire image. They are replayed by reducing
 the first matching by image symmetries and testing each remaining
 five-layer suffix.
@@ -89,13 +99,33 @@ matches. It then checks every possible matching of the remaining
 edges. During this search each projected edge has been decided once
 the earlier of its endpoints has been processed. A partial matching
 can be dropped as soon as no catalogue entry agrees with its decided
-edges. Edges outside all scopes can be omitted. This test finds no
-fifth matching for any of the 221,387 surviving fourth orbits.
+edges. Edges outside all scopes can be omitted for the existence
+test.
+
+For each fourth orbit with a common fifth, the verifier enumerates
+every compatible matching on the full nonredundant ambient edge
+graph, including edges outside the scopes. It traces each of the 32
+half-blind restrictions through that fifth matching. Now five layers
+remain, so the same projection rule constrains the sixth matching.
+The certificate gives 130 further narrow catalogues for this step.
+In every compatible fifth case, the catalogues force some physical
+wire to participate in the sixth layer and eliminate every possible
+mate for it. No backtracking at the sixth layer is needed.
+
+For example, one surviving fifth belongs to the following continuation.
+
+```text
+L3  (0,1) (2,3) (4,5)
+L4  (0,4) (1,5) (2,16) (3,17) (6,7) (8,9) (10,11) (12,13) (14,15)
+L5  (0,2) (3,16) (4,6) (5,7) (8,12) (9,15) (10,14) (11,13)
+```
+
+Two nine-wire catalogues both require wire 6 to be compared in the
+sixth layer. Its possible mates are $\{3,13,14,15,16,17\}$ in one
+and $\{2,5,11\}$ in the other.
 
 ```sh
 python3 d18-search/r0381_sparse_thirds.py
 ```
 
-Together with the eight direct single-sentinel exclusions, this
-closes the 55 classes with at most two comparisons among the 98,740
-third-layer classes of `n18-r0381`.
+The replay uses no SAT calls.

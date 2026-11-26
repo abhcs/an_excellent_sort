@@ -47,10 +47,12 @@ The [shared fifth-matching check](half-blind-fifth.md) excludes 165
 of those sampled four-layer prefixes. In
 [`n18-r0381`](r0381-third-cover.md), the half-blind restrictions
 cover the full two-layer image. Its complete third-layer census has
-98,740 symmetry classes. The $D(17)$ restriction excludes eight, and
-[complete fourth-layer replays](r0381-sparse-thirds.md) exclude 47
-more. Every third matching with at most two nonredundant comparisons
-is excluded.
+98,740 symmetry classes. The $D(17)$ restriction and
+[complete fourth- and fifth-layer replays](r0381-sparse-thirds.md)
+exclude all 417 classes with at most three nonredundant comparisons.
+The [singleton third-layer rule](singleton-third.md) also gives a
+closed description of the single-sentinel test across all 411
+two-layer cases.
 A verified eight-layer prefix with 50 outputs passes degree and parity,
 disproving the proposed universal obstruction from those two tests alone.
 The [two-value hand proofs](two-real-hand-proofs.md) give

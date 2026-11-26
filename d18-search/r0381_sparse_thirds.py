@@ -3,11 +3,12 @@
 
 import argparse
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
-from functools import cache
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import cache, lru_cache
 import gzip
 from hashlib import sha256
 import json
+from multiprocessing import get_all_start_methods, get_context
 from pathlib import Path
 from random import Random
 import subprocess
@@ -19,8 +20,11 @@ from r0381_third_cover import (
     symmetry_group, validate_generators, verify_signed_image,
 )
 from sixth_matching_compatibility import HAND, HERE, checked_prefix
-from d17_fifth_intersection import edge_bits, nonredundant_mask
+from d17_fifth_intersection import edge_bits, nonredundant_mask, suffix_matchings
+from d17_fourth_compatibility import edges_in
+from d17_residual_replay import normalized_residual
 from diamond_classes import fastcore, mapped_image
+from prefix_compression import restriction_state
 from two_layer_cover import half_blind_family, type_step
 
 
@@ -66,9 +70,8 @@ def image_lookup(templates):
         bins[fastcore.child_keys(9, image, [()])[0][-1]].append(ref)
 
     @cache
-    def locate(first_size, second):
-        first = tuple((2 * k, 2 * k + 1) for k in range(first_size))
-        image = fastcore.outputs(9, [first, second])
+    def locate(prefix):
+        image = fastcore.outputs(9, prefix)
         key = fastcore.child_keys(9, image, [()])[0][-1]
         for ref in bins[key]:
             result = fastcore.equivalent(images[ref], image, 9, budget=120_000)
@@ -77,7 +80,7 @@ def image_lookup(templates):
                 if mapped_image(images[ref], perm, dual) != image:
                     raise ValueError('An output-image isomorphism failed direct replay')
                 return ref, perm
-        raise ValueError(f'Missing narrow image for {first}, {second}')
+        raise ValueError(f'Missing narrow image for {prefix}')
 
     return locate
 
@@ -85,36 +88,176 @@ def image_lookup(templates):
 def trace_third(prefix, third):
     """Describe each narrow image as one min-first matching and a physical wire map."""
     result = []
+    bits = edge_bits(9)
     for signs in half_blind_family(WIDTH, prefix).values():
         at_two = type_step(signs, prefix[1])
         at_three = type_step(at_two, third)
         retained = {edge for edge in third if all(at_two[v] == 0 for v in edge)}
         dest = [v for edge in sorted(retained) for v in edge]
         dest.extend(v for v in IDENTITY if at_three[v] == 0 and v not in dest)
-        result.append((at_three, retained, tuple(dest), {v: j for j, v in enumerate(dest)}))
+        position = {v: j for j, v in enumerate(dest)}
+        effects = {}
+        for a, b in edge_bits(WIDTH):
+            x, y = at_three[a], at_three[b]
+            if x == y == 0 and (a, b) not in retained:
+                u, v = position[a], position[b]
+                if u < v:
+                    effects[a, b] = bits[u, v], -1, -1
+                else:
+                    effects[a, b] = bits[v, u], v, u
+            elif x == 0 and y < 0:
+                effects[a, b] = 0, position[a], b + WIDTH
+            elif x > 0 and y == 0:
+                effects[a, b] = 0, position[b], a + WIDTH
+        result.append((at_three, retained, tuple(dest), effects))
     return result
 
 
+@cache
+def narrow_layers(first_size, second_mask):
+    first = tuple((2 * j, 2 * j + 1) for j in range(first_size))
+    edges = tuple(edge_bits(9))
+    return first, tuple(edges[j] for j in edges_in(second_mask))
+
+
 def signed_views(fourth, states, locate):
-    views = set()
-    for signs, first, dest, position in states:
+    for _, first, dest, effects in states:
         route = list(dest)
-        second = []
+        second = 0
         for edge in fourth:
-            a, b = edge
-            x, y = signs[a], signs[b]
-            if x == y == 0 and edge not in first:
-                u, v = position[a], position[b]
-                second.append(tuple(sorted((u, v))))
-                if u > v:
-                    route[u], route[v] = route[v], route[u]
-            elif x == 0 and y < 0:
-                route[position[a]] = b
-            elif x > 0 and y == 0:
-                route[position[b]] = a
-        ref, perm = locate(len(first), tuple(sorted(second)))
-        views.add((ref, tuple(route[k] for k in perm)))
+            effect = effects.get(edge)
+            if effect is None:
+                continue
+            bit, a, b = effect
+            second |= bit
+            if b >= WIDTH:
+                route[a] = b - WIDTH
+            elif a >= 0:
+                route[a], route[b] = route[b], route[a]
+        ref, perm = locate(narrow_layers(len(first), second))
+        yield ref, tuple(route[k] for k in perm)
+
+
+def mate_constraints(atlas):
+    bits = edge_bits(WIDTH)
+    incident = [sum(bit for edge, bit in bits.items() if v in edge) for v in IDENTITY]
+    source_edges = tuple(edge_bits(9))
+    endpoints = [(1 << a) | (1 << b) for a, b in source_edges]
+    summaries = []
+    for scope, matches in atlas:
+        common, possible = (1 << 9) - 1, 0
+        for mask in matches:
+            occupied = 0
+            for j in edges_in(mask):
+                occupied |= endpoints[j]
+            common &= occupied
+            possible |= mask
+        summaries.append((common, tuple(edges_in(scope & ~possible)), tuple(edges_in(possible))))
+
+    @lru_cache(maxsize=32768)
+    def restrictions(ref, dest):
+        common, absent, possible = summaries[ref]
+        lift = tuple(bits[tuple(sorted((dest[a], dest[b])))] for a, b in source_edges)
+        required = sum(1 << dest[v] for v in edges_in(common))
+        banned = sum(lift[i] for i in absent)
+        allowed = sum(lift[i] for i in possible)
+        for v in edges_in(required):
+            banned |= incident[v] & ~allowed
+        return required, banned
+
+    def check(views):
+        required = banned = 0
+        checked = set()
+        for view in views:
+            checked.add(view)
+            need, block = restrictions(*view)
+            required |= need
+            banned |= block
+            if any(not incident[v] & ~banned for v in edges_in(required)):
+                return None
+        return checked
+
+    return check
+
+
+def sixth_views(prefix, signs, locate):
+    views = set()
+    for placement in signs:
+        normalized, positions = normalized_residual(prefix, placement)
+        if any(normalized[:2]):
+            raise ValueError('A half-blind restriction retained an early comparison')
+        _, tracks, _ = restriction_state(prefix, placement)
+        free = [tracks.index(v) for v, sign in enumerate(placement) if sign == 0]
+        dest = [free[j] for j in sorted(range(9), key=positions.__getitem__)]
+        ref, perm = locate(tuple(tuple(map(tuple, layer)) for layer in normalized[2:]))
+        views.add((ref, tuple(dest[j] for j in perm)))
     return views
+
+
+def write_atlas(stream, atlas):
+    print(len(atlas), file=stream)
+    for scope, matches in atlas:
+        print(scope, len(matches), *matches, file=stream)
+
+
+def write_views(stream, index, views, atlas):
+    views = set(views)
+    print(index, len(views), file=stream)
+    for ref, dest in sorted(views, key=lambda item: (len(atlas[item[0]][1]), item)):
+        print(ref, *dest, file=stream)
+
+
+def has_shared_matching(screen, path, size):
+    with path.open() as stream:
+        result = subprocess.run([str(screen)], stdin=stream, text=True, capture_output=True, check=True)
+    rows = [row.split() for row in result.stdout.splitlines()]
+    if len(rows) != size or any(len(row) != 2 or row[0] != str(i) or row[1] not in ('0', '1')
+                                for i, row in enumerate(rows)):
+        raise ValueError('Invalid shared-matching result')
+    return [row[1] == '1' for row in rows]
+
+
+def enumerate_fifths(directory, screen, prefix, fourths, states, atlas, locate):
+    image = fastcore.outputs(WIDTH, prefix)
+    path = directory / 'enumerate-fifths.txt'
+    with path.open('w') as stream:
+        write_atlas(stream, atlas)
+        for index, fourth in enumerate(fourths):
+            write_views(stream, index, signed_views(fourth, states, locate), atlas)
+            active = fastcore.nonredundant(WIDTH, fastcore.apply_layer(WIDTH, image, fourth))
+            print(len(active), *(v for edge in active for v in edge), file=stream)
+    with path.open() as stream:
+        result = subprocess.run([str(screen), '--enumerate'], stdin=stream, text=True,
+                                capture_output=True, check=True)
+
+    matches = [[] for _ in fourths]
+    done = set()
+    for row in result.stdout.splitlines():
+        kind, *fields = row.split()
+        index, size, *wires = map(int, fields)
+        if not 0 <= index < len(fourths) or index in done:
+            raise ValueError('Unexpected fourth matching in fifth enumeration')
+        if kind == 'm':
+            fifth = tuple(sorted(zip(wires[::2], wires[1::2], strict=True)))
+            if len(fifth) != size:
+                raise ValueError('Invalid enumerated fifth matching')
+            matches[index].append(fifth)
+        elif kind == 's' and not wires and len(set(matches[index])) == len(matches[index]) == size and size:
+            done.add(index)
+        else:
+            raise ValueError('Invalid fifth enumeration count')
+    if len(done) != len(fourths):
+        raise ValueError('The fifth enumeration missed a fourth matching')
+    return matches
+
+
+def verify_sixths(prefix, third, fourths, fifths, check_mates, locate):
+    signs = tuple(half_blind_family(WIDTH, prefix).values())
+    for fourth, matchings in zip(fourths, fifths, strict=True):
+        for fifth in matchings:
+            views = sixth_views([*prefix, third, fourth, fifth], signs, locate)
+            if check_mates(views) is not None:
+                raise ValueError(f'No isolated mandatory sixth wire after {third}, {fourth}, {fifth}')
 
 
 def count_tests(prefix, third, states):
@@ -131,8 +274,8 @@ def count_tests(prefix, third, states):
     return sorted(tests.items(), key=lambda item: item[0].bit_count() / item[1])
 
 
-def verify_branch(directory, screen, prefix, group, atlas, locate, branch):
-    third, expected_orbits, expected_survivors = branch
+def verify_branch(directory, screen, prefix, group, atlas, locate, check_mates, sixth_mates, sixth_lookup, branch):
+    third, expected_orbits, expected_survivors, expected_open_fourths, expected_fifths = branch
     image = fastcore.outputs(WIDTH, [*prefix, third])
     active = fastcore.nonredundant(WIDTH, image)
     symmetries = fourth_group(third, group)
@@ -153,35 +296,54 @@ def verify_branch(directory, screen, prefix, group, atlas, locate, branch):
     if len(fourths) != expected_survivors:
         raise ValueError(f'The fourth-matching survivor count changed after {third}')
     input_path = directory / 'fifth-catalogues.txt'
+    pending = []
     with input_path.open('w') as stream:
-        print(len(atlas), file=stream)
-        for scope, matches in atlas:
-            print(scope, len(matches), *matches, file=stream)
-        for index, fourth in enumerate(fourths):
-            mask = sum(edges[edge] for edge in fourth)
-            if any((mask & scope).bit_count() < bound for scope, bound in tests):
-                raise ValueError('The canonical generator emitted a fourth matching that fails a bound')
-            views = signed_views(fourth, states, locate)
-            print(index, len(views), file=stream)
-            for ref, dest in sorted(views, key=lambda item: (len(atlas[item[0]][1]), item)):
-                print(ref, *dest, file=stream)
-    with input_path.open() as stream:
-        result = subprocess.run([str(screen)], stdin=stream, text=True, capture_output=True, check=True)
-    rows = result.stdout.splitlines()
-    if len(rows) != len(fourths) or any(row.split() != [str(i), '0'] for i, row in enumerate(rows)):
-        raise ValueError(f'A fourth orbit after {third} still has a fifth matching')
-    print(f'{third}: {sum(sizes):,} fourth-layer orbits closed, {len(fourths):,} by the catalogue check',
-          flush=True)
+        write_atlas(stream, atlas)
+        for fourth in fourths:
+            views = check_mates(signed_views(fourth, states, locate))
+            if views is not None:
+                write_views(stream, len(pending), views, atlas)
+                pending.append(fourth)
+    flags = has_shared_matching(screen, input_path, len(pending))
+    live = [fourth for fourth, flag in zip(pending, flags, strict=True) if flag]
+    if len(live) != expected_open_fourths:
+        raise ValueError(f'The number of fourth orbits with a fifth changed after {third}')
+    fifth_count = 0
+    if live:
+        fifths = enumerate_fifths(directory, screen, [*prefix, third], live, states, atlas, locate)
+        fifth_count = sum(map(len, fifths))
+        verify_sixths(prefix, third, live, fifths, sixth_mates, sixth_lookup)
+    if fifth_count != expected_fifths:
+        raise ValueError(f'The enumerated fifth count changed after {third}')
+    print(f'{third}: {sum(sizes):,} fourth-layer orbits closed, {len(fourths):,} passed the counts, '
+          f'{fifth_count:,} fifths checked at cut five', flush=True)
 
 
-def verify_sparse_cover(prefix, active, root_generators, group, replays):
+def prepare_replay(directory, screen, prefix, group, templates, atlas, sixth_templates, sixth_atlas):
+    global worker_state
+    locate = image_lookup(templates)
+    worker_state = (directory, screen, prefix, group, atlas, locate, mate_constraints(atlas),
+                    mate_constraints(sixth_atlas), image_lookup(sixth_templates))
+
+
+def replay(item):
+    index, branch = item
+    directory, *state = worker_state
+    scratch = directory / str(index)
+    scratch.mkdir()
+    verify_branch(scratch, *state, branch)
+
+
+def verify_sparse_cover(prefix, active, root_generators, group, replays, through):
     generators_and_others = root_generators + sorted(group - set(root_generators))
-    thirds = {(), *fastcore.canonical_layers(WIDTH, active, 2, generators_and_others)}
+    thirds = {(), *fastcore.canonical_layers(WIDTH, active, through, generators_and_others)}
     scopes = single_sentinel_scopes(prefix)
     bits = edge_bits(WIDTH)
     direct = {layer for layer in thirds if any(not scope & sum(bits[e] for e in layer) for scope in scopes)}
-    if len(thirds) != 55 or len(direct) != 8 or thirds - direct != {layer for layer in replays if len(layer) <= 2}:
-        raise ValueError('The cover of third layers with at most two comparisons changed')
+    expected = {2: 55, 3: 417}
+    if len(thirds) != expected[through] or len(direct) != 8 or thirds - direct != {
+            layer for layer in replays if len(layer) <= through}:
+        raise ValueError(f'The cover of third layers with at most {through} comparisons changed')
 
 
 def main():
@@ -194,7 +356,10 @@ def main():
     source = COVER.read_bytes()
     if sha256(source).hexdigest() != proof['cover_sha256']:
         raise ValueError('The two-layer cover changed')
-    branches = [(tuple(map(tuple, layer)), orbits, survivors) for layer, orbits, survivors in proof['branches']]
+    branches = []
+    for layer, orbits, survivors, *tail in proof['branches']:
+        opened, fifths = tail or (0, 0)
+        branches.append((tuple(map(tuple, layer)), orbits, survivors, opened, fifths))
     if args.branch is not None and not 0 <= args.branch < len(branches):
         parser.error(f'--branch must be between 0 and {len(branches) - 1}')
     prefix = json.loads(source.splitlines()[CASE])['layers']
@@ -203,17 +368,19 @@ def main():
     validate_generators(image, root_generators, group)
     active = set(fastcore.nonredundant(WIDTH, image))
     if any(not set(third) <= active or len({v for edge in third for v in edge}) != 2 * len(third)
-           for third, _, _ in branches):
+           for third, *_ in branches):
         raise ValueError('A third-layer branch changed')
     third_orbits = {
         min(tuple(sorted(tuple(sorted((perm[a], perm[b]))) for a, b in third)) for perm, _ in group)
-        for third, _, _ in branches
+        for third, *_ in branches
     }
     if len(third_orbits) != len(branches):
         raise ValueError('The exclusions refer to overlapping third-layer orbits')
-    verify_sparse_cover(prefix, active, root_generators, group, third_orbits)
+    verify_sparse_cover(prefix, active, root_generators, group, third_orbits, proof.get('through', 2))
 
     templates = [checked_prefix(9, layers, depth=2) for layers, _ in proof['templates']]
+    sixth_records = proof.get('sixth_templates', [])
+    sixth_templates = [checked_prefix(9, layers, depth=3) for layers, _ in sixth_records]
     with TemporaryDirectory(prefix='d18-r0381-') as temporary:
         directory = Path(temporary)
         token = directory / 'tokcore2'
@@ -223,25 +390,24 @@ def main():
                         '-o', str(screen)], check=True)
 
         def catalogue(row):
-            prefix, (_, expected) = row
-            actual = orbit_catalogue(token, 9, prefix)
+            prefix, expected = row
+            actual = orbit_catalogue(token, 9, prefix) if len(prefix) == 2 else list(suffix_matchings(token, 9, prefix))
             if actual != expected or not actual:
                 raise ValueError(f'The catalogue changed for {prefix}')
             return nonredundant_mask(9, fastcore.outputs(9, prefix)), actual
 
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
-            atlas = list(pool.map(catalogue, zip(templates, proof['templates'])))
-        print(f'{len(atlas)} exact narrow catalogues replayed', flush=True)
-        locate = image_lookup(templates)
+            atlas = list(pool.map(catalogue, ((prefix, row[1]) for prefix, row in zip(templates, proof['templates']))))
+            sixth_atlas = list(pool.map(catalogue, ((prefix, row[1])
+                                                  for prefix, row in zip(sixth_templates, sixth_records))))
+        print(f'{len(atlas)} fifth and {len(sixth_atlas)} sixth catalogues replayed', flush=True)
         selected = enumerate(branches) if args.branch is None else [(args.branch, branches[args.branch])]
-
-        def replay(item):
-            index, branch = item
-            scratch = directory / str(index)
-            scratch.mkdir()
-            verify_branch(scratch, screen, prefix, group, atlas, locate, branch)
-
-        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        method = 'fork' if 'fork' in get_all_start_methods() else 'spawn'
+        with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method),
+                                 initializer=prepare_replay,
+                                 initargs=(directory, screen, prefix, group, templates, atlas,
+                                           sixth_templates, sixth_atlas,
+                                           min(4, max(len(row[0]) for row in branches)))) as pool:
             list(pool.map(replay, selected))
 
 
