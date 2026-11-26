@@ -76,8 +76,8 @@ def validate_generators(image, generators, group):
     todo = list(known)
     for perm, dual in generators:
         mapped = {sum(1 << perm[i] for i in edges_in(word ^ (FULL if dual else 0))) for word in image}
-        if mapped != image or tuple(perm[i] for i in perm) != IDENTITY:
-            raise ValueError('A claimed involution fails on the wide image')
+        if sorted(perm) != list(IDENTITY) or mapped != image:
+            raise ValueError('A claimed symmetry fails on the wide image')
     for perm, dual in todo:
         for left, reflect in generators:
             candidate = tuple(left[i] for i in perm), dual ^ reflect
@@ -126,13 +126,14 @@ def burnside(active, generators, group):
     if len(pending) != len(group):
         raise ValueError('The group action by wire permutations is not faithful')
     totals = [0] * 10
+    conjugators = [(h, tuple(h.index(i) for i in IDENTITY)) for h, _ in generators]
     while pending:
         representative = min(pending)
         pending.remove(representative)
         orbit = [representative]
         for perm in orbit:
-            for h, _ in generators:
-                conjugate = tuple(h[perm[h[i]]] for i in IDENTITY)
+            for h, inverse in conjugators:
+                conjugate = tuple(h[perm[i]] for i in inverse)
                 if conjugate in pending:
                     pending.remove(conjugate)
                     orbit.append(conjugate)
@@ -155,7 +156,7 @@ def single_sentinel_scopes(prefix):
             scope = 0
             for (a, b), bit in edge_bits(WIDTH).items():
                 x, y = tracks[a], tracks[b]
-                if x not in functions or y not in functions or max(height[x], height[y]) < 2:
+                if x not in functions or y not in functions or max(height[x], height[y]) < len(prefix):
                     continue
                 f, g = functions[x], functions[y]
                 if f & ~g and g & ~f:

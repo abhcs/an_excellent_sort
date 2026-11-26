@@ -62,9 +62,9 @@ height two. If it does not, the restricted prefix fits in two
 layers, and the seven remaining layers would give a depth-nine
 sorter on seventeen wires.
 
-The remaining 98,732 third-layer classes need further exclusion.
-The [shared fifth-matching proof](half-blind-fifth.md) already
-excludes one fixed third-and-fourth-layer continuation of this case.
+The [complete fourth-layer replays](r0381-sparse-thirds.md) exclude
+13 additional third-layer classes. The remaining 98,719 classes
+need further exclusion.
 
 ```sh
 python3 d18-search/r0381_third_cover.py

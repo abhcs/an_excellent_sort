@@ -33,6 +33,9 @@ def _load():
     lib.fc_canonical_layers.argtypes = [ctypes.c_int, ctypes.c_int, intp, ctypes.c_int, ctypes.c_int, intp,
                                         ctypes.c_long, intp]
     lib.fc_canonical_layers.restype = ctypes.c_long
+    lib.fc_scoped_canonical_layers.argtypes = [ctypes.c_int, ctypes.c_int, intp, ctypes.c_int, ctypes.c_int,
+                                               intp, ctypes.c_int, u64p, intp, ctypes.c_long, intp]
+    lib.fc_scoped_canonical_layers.restype = ctypes.c_long
     lib.fc_qcover.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, intp, u64p, u32p, intp, intp, intp, intp,
                               intp, intp, intp, intp, intp, intp, ctypes.c_int, intp, ctypes.c_long, ctypes.c_int,
                               intp, intp, intp, ctypes.c_char_p]
@@ -108,16 +111,27 @@ def automorphisms(X, n, maxg=2000, budget=200000):
     return [(tuple(perms[g * n:(g + 1) * n]), bool(comps[g])) for g in range(k)], r >= 0
 
 
-def canonical_layers(n, pairs, cap, auts):
+def canonical_layers(n, pairs, cap, auts, *, requirements=()):
     """Non-empty layers over pairs with at most cap comparators, in the order of the prover's
-    enumeration, keeping only those that no relabeling in auts maps to a smaller layer."""
+    enumeration, keeping only those that no relabeling in auts maps to a smaller layer.
+
+    Each requirement pairs a set of edges with a minimum number of retained edges from that set.
+    """
     pairs = sorted(pairs, key=lambda p: p[0] * 32 + p[1])
     flat = _ints([v for p in pairs for v in p])
     perms = _ints([v for p, _ in auts for v in p])
+    if len(requirements) > 64:
+        raise ValueError('The canonical layer enumerator supports at most 64 requirements')
+    hit_masks = [sum(1 << j for j, (scope, _) in enumerate(requirements) if edge in scope) for edge in pairs]
+    hits = (ctypes.c_uint64 * len(hit_masks))(*hit_masks) if requirements else None
+    minimum = _ints(bound for _, bound in requirements) if requirements else None
     room = 1 << 16
     while True:
         out = (ctypes.c_int * (room * (cap + 1)))()
-        cnt = LIB.fc_canonical_layers(n, len(pairs), flat, cap, len(auts), perms, room, out)
+        cnt = LIB.fc_scoped_canonical_layers(n, len(pairs), flat, cap, len(auts), perms,
+                                             len(requirements), hits, minimum, room, out)
+        if cnt < 0:
+            raise MemoryError('Unable to allocate the canonical layer enumeration')
         if cnt <= room:
             break
         room = cnt

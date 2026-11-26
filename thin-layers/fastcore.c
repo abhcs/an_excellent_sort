@@ -290,6 +290,10 @@ typedef struct {
     int cur[16], ncur;         /* indices into pairs */
     int *out;                  /* layers: for each, cap + 1 ints: size, then pair indices */
     long cnt, maxout;
+    int rules, selected[64];
+    const u64 *hits;
+    const int *minimum;
+    const u32 *suffix_vertices;
 } Enum;
 
 static int canonical(Enum *e) {
@@ -314,41 +318,77 @@ static int canonical(Enum *e) {
     return 1;
 }
 
-static void enum_rec(Enum *e, int start, u32 used) {
+static void enum_rec(Enum *e, int start, u32 used, u64 unmet) {
+    for (u64 rules = unmet; rules; rules &= rules - 1) {
+        int j = __builtin_ctzll(rules);
+        int still_needed = e->minimum[j] - e->selected[j];
+        u32 possible = e->suffix_vertices[(size_t)start * e->rules + j] & ~used;
+        if (still_needed > e->cap - e->ncur || 2 * still_needed > __builtin_popcount(possible))
+            return;
+    }
     if (e->ncur > 0) {
         /* Edges are appended in increasing order. If a permutation
            decreases this prefix, the image of any extension has a
            first segment no greater than the image of the prefix. */
         if (!canonical(e)) return;
-        if (e->cnt < e->maxout) {
-            int *o = e->out + (size_t)e->cnt * (e->cap + 1);
-            o[0] = e->ncur;
-            for (int c = 0; c < e->ncur; c++) o[1 + c] = e->cur[c];
+        if (!unmet) {
+            if (e->cnt < e->maxout) {
+                int *o = e->out + (size_t)e->cnt * (e->cap + 1);
+                o[0] = e->ncur;
+                for (int c = 0; c < e->ncur; c++) o[1 + c] = e->cur[c];
+            }
+            e->cnt++;
         }
-        e->cnt++;
     }
     if (e->ncur == e->cap) return;
     for (int k = start; k < e->np; k++) {
         int i = e->pi[k], j = e->pj[k];
         if (((used >> i) & 1) || ((used >> j) & 1)) continue;
+        u64 hits = e->hits ? e->hits[k] : 0;
+        u64 next_unmet = unmet;
+        for (u64 rules = hits & unmet; rules; rules &= rules - 1) {
+            int r = __builtin_ctzll(rules);
+            if (++e->selected[r] == e->minimum[r]) next_unmet &= ~(UINT64_C(1) << r);
+        }
         e->cur[e->ncur++] = k;
-        enum_rec(e, k + 1, used | (1u << i) | (1u << j));
+        enum_rec(e, k + 1, used | (1u << i) | (1u << j), next_unmet);
         e->ncur--;
+        for (u64 rules = hits & unmet; rules; rules &= rules - 1)
+            --e->selected[__builtin_ctzll(rules)];
     }
 }
 
 /* pairs: np pairs (2 ints each), sorted by code. Writes canonical layers into out (maxout slots of
    cap + 1 ints) and returns their total number (which may exceed maxout: call again with room). */
-long fc_canonical_layers(int n, int np, const int *pairs, int cap, int ng, const int *perms, long maxout, int *out) {
+long fc_scoped_canonical_layers(int n, int np, const int *pairs, int cap, int ng, const int *perms,
+                                int rules, const u64 *hits, const int *minimum, long maxout, int *out) {
     Enum e;
     memset(&e, 0, sizeof(e));
     int *pi = malloc(sizeof(int) * (size_t)(np > 0 ? np : 1)), *pj = malloc(sizeof(int) * (size_t)(np > 0 ? np : 1));
+    u32 *suffix = rules ? calloc((size_t)(np + 1) * rules, sizeof(*suffix)) : NULL;
+    if (!pi || !pj || (rules && !suffix)) {
+        free(pi); free(pj); free(suffix);
+        return -1;
+    }
     for (int k = 0; k < np; k++) { pi[k] = pairs[2 * k]; pj[k] = pairs[2 * k + 1]; }
+    for (int k = np - 1; k >= 0 && rules; --k) {
+        u32 *current = suffix + (size_t)k * rules;
+        memcpy(current, current + rules, (size_t)rules * sizeof(*current));
+        for (u64 mask = hits[k]; mask; mask &= mask - 1)
+            current[__builtin_ctzll(mask)] |= (1u << pi[k]) | (1u << pj[k]);
+    }
     e.n = n; e.np = np; e.cap = cap; e.ng = ng; e.pi = pi; e.pj = pj; e.perms = perms;
+    e.rules = rules; e.hits = hits; e.minimum = minimum; e.suffix_vertices = suffix;
     e.out = out; e.maxout = maxout;
-    enum_rec(&e, 0, 0);
-    free(pi); free(pj);
+    u64 unmet = 0;
+    for (int j = 0; j < rules; j++) if (minimum[j] > 0) unmet |= UINT64_C(1) << j;
+    enum_rec(&e, 0, 0, unmet);
+    free(pi); free(pj); free(suffix);
     return e.cnt;
+}
+
+long fc_canonical_layers(int n, int np, const int *pairs, int cap, int ng, const int *perms, long maxout, int *out) {
+    return fc_scoped_canonical_layers(n, np, pairs, cap, ng, perms, 0, NULL, NULL, maxout, out);
 }
 
 /* ---------- child keys for a split ---------- */
