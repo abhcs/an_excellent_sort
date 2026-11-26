@@ -6,6 +6,9 @@ from collections import Counter
 from functools import cache
 from itertools import combinations
 import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
 
 from r0381_third_cover import (
     COVER, FULL, WIDTH, augmentable_after_layer, augmentable_pairs, fastcore, pack_image,
@@ -122,7 +125,7 @@ def size_five_counts(prefix, active, pairs, collect_up_to):
         shifted += matching_count(rest)
         for matching in sentinel_matchings(rest, sum(bits[edge] for edge in forced)):
             sentinel += 1
-            if sentinel <= collect_up_to:
+            if collect_up_to is None or sentinel <= collect_up_to:
                 candidates.append(matching)
     return (raw, shifted, sentinel), candidates
 
@@ -148,35 +151,87 @@ def idle_signed_slice(image, used):
     return None
 
 
-def check_idle_slices(image, active, masks):
-    """Count candidates surviving actual-image augmentation and the idle signed slices."""
+def maximal_thirds(image, active, masks):
+    """Keep candidates that do not admit augmentation on their third-layer images."""
     states = pack_image(image)
     edges = tuple(edge_bits(WIDTH))
-    augmented = sliced = 0
     for mask in masks:
         layer = tuple(edges[i] for i in edges_in(mask))
-        if augmentable_after_layer(states, active, layer):
+        if not augmentable_after_layer(states, active, layer):
+            yield layer
+
+
+def screen_flags(screen, mode, records, expected):
+    result = subprocess.run([str(screen), mode], input='\n'.join(records), text=True,
+                            capture_output=True, check=True)
+    flags = result.stdout.strip()
+    if len(flags) != expected or set(flags) - {'0', '1'}:
+        raise ValueError('The size-five screening program returned an invalid census')
+    return tuple(flag == '1' for flag in flags)
+
+
+def screen_maximal_thirds(screen, image, active, masks):
+    edges = tuple(edge_bits(WIDTH))
+    layers = [tuple(edges[i] for i in edges_in(mask)) for mask in masks]
+    records = [f'{len(image)} {len(active)} {len(layers)}', ' '.join(map(str, image)),
+               ' '.join(str(v) for edge in sorted(active) for v in edge)]
+    records.extend(' '.join(str(v) for edge in layer for v in edge) for layer in layers)
+    flags = screen_flags(screen, '--maximal', records, len(layers))
+    sample = list(maximal_thirds(image, active, masks[:2]))
+    if sample != [layer for layer, keep in zip(layers[:2], flags[:2]) if keep]:
+        raise ValueError('The native and packed augmentation checks disagree')
+    return [layer for layer, keep in zip(layers, flags, strict=True) if keep]
+
+
+def third_representatives(image, layers):
+    """Cover third-layer candidates by validated two-layer image symmetries."""
+    group, complete = fastcore.automorphisms(image, WIDTH, maxg=12_500, budget=1_000_000)
+    if not complete:
+        raise ValueError('The two-layer image symmetry census is incomplete')
+    group = set(group)
+    validate_generators(image, generators(group), group)
+    remaining = set(layers)
+    for layer in sorted(layers):
+        if layer not in remaining:
             continue
-        augmented += 1
+        yield layer
+        remaining.difference_update(
+            tuple(sorted(tuple(sorted((perm[a], perm[b]))) for a, b in layer)) for perm, _ in group
+        )
+
+
+def check_idle_slices(image, candidates):
+    """Count candidates surviving the idle signed slices."""
+    sliced = 0
+    for layer in candidates:
         used = sum(1 << v for edge in layer for v in edge)
         output = fastcore.apply_layer(WIDTH, image, layer)
         if idle_signed_slice(output, used) is None:
             sliced += 1
-    return augmented, sliced
+    return sliced
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--size-five', action='store_true', help='count labelled size-five survivors')
-    parser.add_argument('--idle-slices', type=int, default=0, metavar='MAX',
-                        help='test idle signed slices in cases with at most MAX size-five candidates')
-    args = parser.parse_args()
-    if args.idle_slices < 0:
-        parser.error('--idle-slices must be nonnegative')
+def screen_idle_slices(screen, image, candidates):
+    records = [str(len(candidates))]
+    for layer in candidates:
+        used = sum(1 << v for edge in layer for v in edge)
+        output = fastcore.apply_layer(WIDTH, image, layer)
+        records.append(' '.join(map(str, (len(output), used, *output))))
+    flags = screen_flags(screen, '--idle', records, len(candidates))
+    sample = tuple(bool(check_idle_slices(image, [layer])) for layer in candidates[:2])
+    if flags[:2] != sample:
+        raise ValueError('The native and direct idle-slice checks disagree')
+    return sum(flags)
+
+
+def replay(args, screen):
     counts = Counter()
     exceptions = {}
     by_size_five = []
     idle_slices = {}
+    size_five_orbits = []
+    idle_orbits = []
+    orbit_replay = args.size_five_orbits or args.idle_orbits
     for row in map(json.loads, COVER.read_text().splitlines()):
         prefix = row['layers']
         image = fastcore.outputs(WIDTH, prefix)
@@ -184,12 +239,26 @@ def main():
         pairs = augmentable_pairs(image, active)
         minimum = (WIDTH - maximum_idle_size(pairs) + 1) // 2
         counts[minimum] += 1
-        if (args.size_five or args.idle_slices) and minimum <= 5:
-            census, candidates = size_five_counts(prefix, active, pairs, args.idle_slices)
+        if (args.size_five or args.idle_slices or orbit_replay) and minimum <= 5:
+            collection_limit = None if orbit_replay else args.idle_slices
+            census, candidates = size_five_counts(prefix, active, pairs, collection_limit)
             by_size_five.append(census)
-            if 0 < census[2] <= args.idle_slices:
-                after_augmentation, after_slice = check_idle_slices(image, active, candidates)
-                idle_slices[row['case_id']] = census[2], after_augmentation, after_slice
+            inspect_slices = 0 < census[2] <= args.idle_slices
+            if candidates and (orbit_replay or inspect_slices):
+                maximal = (screen_maximal_thirds(screen, image, active, candidates) if orbit_replay
+                           else list(maximal_thirds(image, active, candidates)))
+                if orbit_replay:
+                    representatives = list(third_representatives(image, maximal))
+                    size_five_orbits.append((len(maximal), len(representatives)))
+                    suffix = ''
+                    if args.idle_orbits:
+                        remaining = screen_idle_slices(screen, image, representatives)
+                        idle_orbits.append(remaining)
+                        suffix = f', with {remaining:,} after idle signed slices'
+                    print(f"{row['case_id']} has {len(maximal):,} maximal candidates in "
+                          f"{len(representatives):,} symmetry classes{suffix}.", flush=True)
+                if inspect_slices:
+                    idle_slices[row['case_id']] = census[2], len(maximal), check_idle_slices(image, maximal)
         if minimum <= 4:
             idle, total, survivors = size_four_thirds(prefix, active, pairs)
             states = pack_image(image)
@@ -230,6 +299,42 @@ def main():
                   f'augmentation and {after_slice:,} after idle signed slices.')
         skipped = sum(after_slice == 0 for _, _, after_slice in idle_slices.values())
         print(f'{skipped} more cases require at least six third comparisons.')
+    if size_five_orbits:
+        maximal, representatives = map(sum, zip(*size_five_orbits))
+        open_cases = sum(count > 0 for count, _ in size_five_orbits)
+        if (maximal, representatives, open_cases) != (142_663, 12_974, 106):
+            raise ValueError('The maximal size-five orbit census changed')
+        print(f'{maximal:,} labelled maximal thirds give {representatives:,} symmetry classes '
+              f'across {open_cases} two-layer cases.')
+    if idle_orbits:
+        remaining = sum(idle_orbits)
+        closed = idle_orbits.count(0)
+        if (remaining, closed) != (6_089, 50):
+            raise ValueError('The size-five idle-orbit census changed')
+        print(f'{remaining:,} size-five representatives pass the idle signed slices. '
+              f'Among the 107 starting cases, {closed} have no size-five candidate left.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--size-five', action='store_true', help='count labelled size-five survivors')
+    parser.add_argument('--idle-slices', type=int, default=0, metavar='MAX',
+                        help='test idle signed slices in cases with at most MAX size-five candidates')
+    parser.add_argument('--size-five-orbits', action='store_true',
+                        help='replay actual-image augmentation and symmetry reduction on all size-five candidates')
+    parser.add_argument('--idle-orbits', action='store_true',
+                        help='apply idle signed slices after the full size-five symmetry reduction')
+    args = parser.parse_args()
+    if args.idle_slices < 0:
+        parser.error('--idle-slices must be nonnegative')
+    if not (args.size_five_orbits or args.idle_orbits):
+        replay(args, None)
+        return
+    with TemporaryDirectory(prefix='d18-size-five-') as temporary:
+        screen = Path(temporary) / 'size-five-screen'
+        source = Path(__file__).with_name('size_five_screen.cpp')
+        subprocess.run(['c++', '-O3', '-std=c++17', str(source), '-o', str(screen)], check=True)
+        replay(args, screen)
 
 
 if __name__ == '__main__':

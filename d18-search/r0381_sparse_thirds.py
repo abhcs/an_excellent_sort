@@ -141,8 +141,10 @@ def signed_views(fourth, states, locate):
                 route[a] = b - WIDTH
             elif a >= 0:
                 route[a], route[b] = route[b], route[a]
-        ref, perm = locate(narrow_layers(len(first), second))
-        yield ref, tuple(route[k] for k in perm)
+        known = locate(narrow_layers(len(first), second))
+        if known is not None:
+            ref, perm = known
+            yield ref, tuple(route[k] for k in perm)
 
 
 def mate_constraints(atlas):

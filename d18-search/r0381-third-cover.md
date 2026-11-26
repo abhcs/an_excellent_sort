@@ -183,6 +183,17 @@ six comparisons or more.
 python3 d18-search/augmentation_cover.py --size-five
 ```
 
+Testing augmentation on the actual third-layer image leaves
+142,663 labelled candidates. This rules out every remaining
+size-five third in `n18-r0152`. The two-layer image symmetries
+reduce the other 106 cases to 12,974 representatives. Each
+symmetry carries a candidate to the representative and transfers
+the suffix through the fixed output permutation of its comparators.
+
+```sh
+python3 d18-search/augmentation_cover.py --size-five-orbits
+```
+
 ### Signed slices after the third layer
 
 The same comparison bound applies to a signed slice taken directly
@@ -225,6 +236,62 @@ exclusion search at six comparisons, bringing that total to
 
 ```sh
 python3 d18-search/augmentation_cover.py --idle-slices 106
+```
+
+Increasing the cap from 106 to 500 checks 29 cases. Of 5,216
+labelled thirds, 2,627 pass augmentation on the actual image and
+488 pass the idle signed slices. The five-comparison option closes
+in 21 of those cases.
+
+Across all cases, applying the idle signed slices to the 12,974
+representatives leaves 6,089 representatives in 57 cases. The
+other 50 of the 107 cases are closed at size five, including the
+one already closed by actual-image augmentation.
+
+```sh
+python3 d18-search/augmentation_cover.py --idle-orbits
+```
+
+### Shared fifth-layer mates
+
+Choose a completion with as many nonredundant third comparisons
+as possible and, subject to that, as many fourth comparisons as
+possible. Every fourth comparison touches a wire used in layer
+three. Every pair that can augment the fourth matching on the
+third-layer image has at least one endpoint used in layer four.
+
+For each signed nine-real fiber of the third image, the replay
+looks for a full cube or a matching image of one or two comparisons.
+Such an image has at least 288 states. When $q$ comparisons give
+that image, a candidate fourth matching must add at least $3-q$
+nonredundant comparisons within the real wires. The replay also
+imposes the original half-blind tests and the single-sentinel
+scopes on the fourth matching.
+
+For a fourth matching that passes these tests, route each signed
+fiber through it. Each resulting nine-wire image that occurs in the
+[fifth-layer catalogue](half-blind-fifth.md) imposes restrictions
+on the same physical fifth matching. If one view requires a wire
+to compare, its mate must come from that view's allowed set.
+Other views can reduce that set, including to the empty set.
+Every candidate fourth matching in these three cases leaves a
+required wire with no possible mate.
+
+| Two-layer case | Labelled maximal size-five thirds | Have a candidate fourth | Fourth matchings with no shared fifth |
+| --- | ---: | ---: | ---: |
+| `n18-r0059` | 60 | 36 | 55,074 |
+| `n18-r0195` | 36 | 12 | 55,632 |
+| `n18-r0254` | 17 | 6 | 1,008 |
+
+In `n18-r0254`, two signed views already suffice for each fourth
+matching. One forces a wire to compare and the other rules out
+all of its mates. Together with the idle-slice replay, the three
+exclusions leave 6,039 size-five representatives in 54 two-layer
+cases. The other **357 of the 411 cases** can start the search
+at six comparisons or more.
+
+```sh
+python3 d18-search/signed_fourth_cover.py
 ```
 
 Among the 13,894 remaining orbits, 38 compare exclusively across the lower and upper

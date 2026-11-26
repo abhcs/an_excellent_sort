@@ -53,8 +53,9 @@ the cover needed for an exclusion to 13,894 classes. This
 and the [layer-shift rule](r0381-third-cover.md#moving-a-fourth-comparison-into-the-third-layer)
 reduce the search across the full two-layer cover to third layers
 with at least five comparisons. With the
-[signed slices at cut three](r0381-third-cover.md#signed-slices-after-the-third-layer),
-313 of the 411 cases require at least six.
+[signed slices at cut three](r0381-third-cover.md#signed-slices-after-the-third-layer)
+and the [shared fifth-mate test](r0381-third-cover.md#shared-fifth-layer-mates),
+the search can start at six comparisons in 357 of the 411 cases.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes
 with at most three nonredundant comparisons, six four-comparison
