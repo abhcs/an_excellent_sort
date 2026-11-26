@@ -294,6 +294,49 @@ at six comparisons or more.
 python3 d18-search/signed_fourth_cover.py
 ```
 
+### Three-pair signed slices at cut four
+
+At cut four only six layers remain. If a nine-real fiber contains
+the image of three independent sorted pairs and three free wires,
+prepend those pairs to the restricted suffix. This gives a
+seven-layer nine-wire sorter. By the
+[nine-real peak condition](d17_feedback_round10_order.md#2-a-seven-layer-nine-real-sorter-starts-with-at-least-three-gates),
+layer five must give the view four nonredundant comparisons.
+Thus precisely one wire in the real set lacks a mate in that set.
+Comparing one of the already sorted pairs would leave two such
+wires, so every one of those pairs is forbidden in layer five.
+
+For a family of these views, assign each wire the set of views it
+belongs to. An edge contributes one missing mate in the symmetric
+difference of its endpoints' view sets. An idle wire contributes
+one missing mate in each of its own views. The nonempty
+contributions must partition the views.
+
+There is a two-view obstruction when the real sets are
+$S\cup\{a,b\}$ and $S\cup\{c,d\}$, with $|S|=7$ and disjoint
+two-element tails. Suppose the first view already sorts $(a,b)$
+and the second already sorts $(c,d)$. Each view must compare one
+of its tail wires to a wire in $S$ to reach four comparisons.
+Each such comparison uses the other view's one allowed missing
+mate in $S$. Hence there is exactly one comparison from each
+tail to $S$. The other five common wires must all pair within
+$S$, which is impossible.
+
+For a concrete example, use `n18-r0047` with the third matching
+`0–1 2–5 4–14 9–11 15–16` and the fourth matching
+`0–3 1–6 2–7 4–10 5–11 8–9 12–15 13–14 16–17`.
+Put the signed extremes at the inputs shown below. Tracing the
+real wires to their output positions gives the listed pairs.
+The first view retains the comparison on output wires 16 and 17
+in layers one and four. The second view compares output wires
+10 and 15 in layer two. Both views compare 1 and 6, and 8 and 9,
+in layer four. The common real set is $\{1,2,3,6,8,9,13\}$.
+
+| Negative inputs | Positive inputs | Sorted pairs at cut four |
+| --- | --- | --- |
+| 4, 8, 10, 14, 15 | 1, 3, 7, 13 | `1–6 8–9 16–17` |
+| 4, 8, 12 | 1, 3, 7, 11, 15, 17 | `1–6 8–9 10–15` |
+
 Among the 13,894 remaining orbits, 38 compare exclusively across the lower and upper
 roles. Their cut-three images retain the height-two form, with nine
 wires in each role after tracking the comparator outputs. The two
