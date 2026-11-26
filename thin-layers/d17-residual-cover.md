@@ -82,7 +82,8 @@ three. Direct signed-image checks also transfer all 7,091 children to
 those 52 cases. The two wider families therefore reduce to 102 specific
 width-11 cases in total. The 52 additional images still require specific
 refutations because the unrestricted $(3,3,3)$ profile admits depth-nine
-sorters. Nine diamond starts already have separate SAT-free proofs.
+sorters. The separate cut-four transfer now closes all 36 diamond
+starts. [Diamond proof census](diamond-transfer.md)
 
 All 623 width-12 references survive the earlier fourth-layer screens,
 with 13,792,506 fourth matchings. On the 52 smaller references, the

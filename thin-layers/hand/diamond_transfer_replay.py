@@ -11,6 +11,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
+from d17_residual_replay import verify_replayed_templates
 from diamond_block_replay import verify_image_coverage
 from diamond_classes import fastcore, mapped_image
 from diamond_slice_replay import (ARTIFACTS, CHANNELS, HAND, WITNESSES, anchor, case_key,
@@ -20,6 +21,7 @@ from diamond_slice_replay import (ARTIFACTS, CHANNELS, HAND, WITNESSES, anchor, 
 
 LOCAL = ARTIFACTS / 'diamond-transfer-local'
 RECORDS = ARTIFACTS / 'diamond-transfer-cases.json.gz'
+NARROW_CUTS = ARTIFACTS / 'diamond-narrow-cuts.json.gz'
 TRANSFER = set(range(4, 36))
 
 
@@ -134,11 +136,24 @@ def verify_cuts(records, proof_map, frontier, data):
     return seeds, reverse, linked, stages
 
 
+def verify_narrow_cuts(classes, data):
+    records = load_gzip(NARROW_CUTS)
+    if digest(classes) != records['class_digest']:
+        raise ValueError('The grouped images differ from the narrow cut archive')
+    templates = records['templates']
+    verify_replayed_templates(templates, [9] * len(templates), records['replayed_templates'])
+    closed, widths = check_binary(records['binary'], templates, classes, data, checked_templates=True)
+    print(f'Checked narrow fourth-image cuts by width {widths}', flush=True)
+    return closed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--classes', type=Path, default=LOCAL / 'classes.json.gz')
     parser.add_argument('--frontier', type=Path, default=LOCAL / 'frontier.jsonl')
     parser.add_argument('--cuts-only', action='store_true')
+    parser.add_argument('--narrow-cuts', action='store_true',
+                        help='also check cuts from nine- and ten-wire suffix refutations')
     parser.add_argument('--finish', type=Path, metavar='CHECKPOINT')
     parser.add_argument('--representatives', nargs='+', type=int, metavar='REP',
                         help='focus --finish on these representatives, in order')
@@ -156,6 +171,7 @@ def main():
     seeds, reverse, linked, stages = verify_cuts(records, proof_map, frontier, data)
     cut_total = sum(stages[-1].get(i, 0) for i in TRANSFER)
     print(f'{cut_total:,} fourths closed before suffix replay', flush=True)
+    narrow = verify_narrow_cuts(classes, data) if args.narrow_cuts else set()
     if not args.cuts_only:
         replay = records['replay']
         extra = [] if not args.finish or not args.finish.is_file() else [
@@ -175,10 +191,11 @@ def main():
             check_census(frontier, stages, records['census'])
             seeds.update(row[0] for row in extra)
             if args.finish:
-                pending = pending_cases(proof_map, seeds, reverse, linked, args.representatives)
+                pending = pending_cases(proof_map, seeds | narrow, reverse, linked, args.representatives)
                 print(f'{len(pending):,} terminal images to replay', flush=True)
                 seeds.update(complete_remaining(binary, pending, classes, data, args.jobs, args.finish))
 
+    seeds.update(narrow)
     covered = propagate(seeds, reverse)
     actual = verify_image_coverage(proof_map, data, (anchor(classes, case) for case in seeds), membership)
     if actual != totals(classes, covered):

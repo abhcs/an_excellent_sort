@@ -7,6 +7,26 @@ refuted fourth-layer images. [Earlier signed-cut proof](diamond-cut-slices.md)
 The fourth-layer screens leave 842,936 of the 26,084,158 normalized fourth
 matchings across representatives 4–35. [Fourth-layer screens](diamond-frontier.md)
 
+## Narrow suffix refutations close the diamond frontier
+
+A signed slice at cut four can transfer a refutation of a particular
+four-layer prefix. If a slice contains that prefix's image after a wire
+map, a five-layer suffix for the diamond image would complete the
+shorter-width prefix. The narrow prefix can be refuted by the rank-block
+checker at depth nine. This uses the same signed-slice lemma as the
+depth-eight cuts below, with a fixed-prefix certificate as its premise.
+[Narrow suffix refutations](d17-residual-cover.md#refutations-transfer-at-cut-four)
+
+After the earlier cuts, the 344,418 remaining fourth matchings lead to
+121,741 terminal images. The new archive supplies a signed cut for each
+terminal image, using ten wires for 121,126 images and nine wires for
+615. The narrow witnesses use 505 distinct prefixes. Exact inclusions
+and the previous idle-edge links close all **32** starts in this family.
+Together with representatives 0–3, this closes all **36** diamond
+starts without SAT. The new transfer uses the narrower five-layer
+replays and needs no further fourteen-wire suffix replay.
+[Narrow cut witnesses](results/diamond-narrow-cuts.json.gz)
+
 ## Cuts before suffix replay
 
 For a fourth-layer image $Y$, keep nine or eleven real wires and fix
@@ -122,6 +142,7 @@ python3 hand/diamond_classes.py results/diamond-transfer-local/frontier.jsonl \
   --prior-map results/diamond-prefix-lrat/matching-isomorphisms.json.gz \
   --witnesses results/diamond-transfer-local/classes.json.gz
 python3 hand/diamond_transfer_replay.py --cuts-only
+python3 hand/diamond_transfer_replay.py --cuts-only --narrow-cuts
 python3 hand/diamond_transfer_replay.py --jobs 8
 ```
 

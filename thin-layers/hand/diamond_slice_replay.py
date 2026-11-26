@@ -92,9 +92,10 @@ def check_posets(witnesses, frontier, members, data, already):
     return closed, direct
 
 
-def check_binary(witnesses, templates, classes, data):
-    for width, layers in templates:
-        check_premise(layers, width)
+def check_binary(witnesses, templates, classes, data, *, checked_templates=False):
+    if not checked_templates:
+        for width, layers in templates:
+            check_premise(layers, width)
     roots = [fastcore.outputs(CHANNELS, [data['L1'], data['L2'], third])
              for third in data['L3s']]
 
