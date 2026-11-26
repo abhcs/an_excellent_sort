@@ -25,21 +25,6 @@ from two_layer_cover import half_blind_family, type_step
 
 
 CERTIFICATE = HERE / 'results' / 'r0381-sparse-thirds.json.gz'
-BRANCHES = (
-    (((0, 1), (2, 3)), 1_010_426, 17_813),
-    (((0, 1), (4, 5)), 3_065_403, 6_042),
-    (((0, 1), (6, 7)), 3_060_408, 5_959),
-    (((0, 16), (1, 17)), 1_169_215, 832),
-    (((0, 16), (2, 17)), 951_836, 691),
-    (((0, 17), (2, 16)), 1_018_404, 1_248),
-    (((0, 4), (1, 5)), 1_640_396, 1_456),
-    (((0, 6), (1, 7)), 1_583_987, 641),
-    (((0, 4), (1, 6)), 10_533_942, 5_734),
-    (((0, 4), (2, 6)), 4_447_259, 1_194),
-    (((0, 6), (2, 4)), 4_717_510, 4_724),
-    (((0, 1), (2, 4)), 10_656_383, 21_458),
-    (((0, 1), (2, 6)), 10_519_805, 14_428),
-)
 
 
 def fourth_group(third, group):
@@ -189,42 +174,44 @@ def verify_branch(directory, screen, prefix, group, atlas, locate, branch):
           flush=True)
 
 
-def verify_two_block_cover(prefix, active, root_generators, group, replays):
+def verify_sparse_cover(prefix, active, root_generators, group, replays):
     generators_and_others = root_generators + sorted(group - set(root_generators))
-    thirds = fastcore.canonical_layers(WIDTH, active, 2, generators_and_others)
-    two_block = {layer for layer in thirds if len(layer) == 2
-                 and len({v // 4 for edge in layer for v in edge}) <= 2}
+    thirds = {(), *fastcore.canonical_layers(WIDTH, active, 2, generators_and_others)}
     scopes = single_sentinel_scopes(prefix)
     bits = edge_bits(WIDTH)
-    direct = {layer for layer in two_block if any(not scope & sum(bits[e] for e in layer) for scope in scopes)}
-    if len(two_block) != 15 or len(direct) != 2 or two_block - direct != replays:
-        raise ValueError('The two-comparison cover on at most two blocks changed')
+    direct = {layer for layer in thirds if any(not scope & sum(bits[e] for e in layer) for scope in scopes)}
+    if len(thirds) != 55 or len(direct) != 8 or thirds - direct != {layer for layer in replays if len(layer) <= 2}:
+        raise ValueError('The cover of third layers with at most two comparisons changed')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=6)
-    parser.add_argument('--branch', type=int, choices=range(len(BRANCHES)))
+    parser.add_argument('--branch', type=int)
     args = parser.parse_args()
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
     source = COVER.read_bytes()
     if sha256(source).hexdigest() != proof['cover_sha256']:
         raise ValueError('The two-layer cover changed')
+    branches = [(tuple(map(tuple, layer)), orbits, survivors) for layer, orbits, survivors in proof['branches']]
+    if args.branch is not None and not 0 <= args.branch < len(branches):
+        parser.error(f'--branch must be between 0 and {len(branches) - 1}')
     prefix = json.loads(source.splitlines()[CASE])['layers']
     image = verify_signed_image(prefix)
     root_generators, group = symmetry_group()
     validate_generators(image, root_generators, group)
     active = set(fastcore.nonredundant(WIDTH, image))
-    if any(not set(third) <= active for third, _, _ in BRANCHES):
+    if any(not set(third) <= active or len({v for edge in third for v in edge}) != 2 * len(third)
+           for third, _, _ in branches):
         raise ValueError('A third-layer branch changed')
     third_orbits = {
         min(tuple(sorted(tuple(sorted((perm[a], perm[b]))) for a, b in third)) for perm, _ in group)
-        for third, _, _ in BRANCHES
+        for third, _, _ in branches
     }
-    if len(third_orbits) != len(BRANCHES):
+    if len(third_orbits) != len(branches):
         raise ValueError('The exclusions refer to overlapping third-layer orbits')
-    verify_two_block_cover(prefix, active, root_generators, group, third_orbits)
+    verify_sparse_cover(prefix, active, root_generators, group, third_orbits)
 
     templates = [checked_prefix(9, layers, depth=2) for layers, _ in proof['templates']]
     with TemporaryDirectory(prefix='d18-r0381-') as temporary:
@@ -246,9 +233,16 @@ def main():
             atlas = list(pool.map(catalogue, zip(templates, proof['templates'])))
         print(f'{len(atlas)} exact narrow catalogues replayed', flush=True)
         locate = image_lookup(templates)
-        branches = BRANCHES if args.branch is None else (BRANCHES[args.branch],)
-        for branch in branches:
-            verify_branch(directory, screen, prefix, group, atlas, locate, branch)
+        selected = enumerate(branches) if args.branch is None else [(args.branch, branches[args.branch])]
+
+        def replay(item):
+            index, branch = item
+            scratch = directory / str(index)
+            scratch.mkdir()
+            verify_branch(scratch, screen, prefix, group, atlas, locate, branch)
+
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            list(pool.map(replay, selected))
 
 
 if __name__ == '__main__':

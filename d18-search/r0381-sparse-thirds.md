@@ -1,8 +1,19 @@
 # Complete sparse third-layer exclusions for n18-r0381
 
-The following thirteen possibilities for the third matching are excluded
-in their entirety. Wire numbers start at zero. The reduction covers
-every fourth matching after each third layer.
+**The third layer of a depth-ten completion of n18-r0381 needs at
+least three nonredundant comparisons.** There are 55 third-layer
+orbits with zero, one or two comparisons. The single-sentinel test
+excludes eight of them. The shared fifth-matching test excludes the
+other 47, covering every fourth matching in each class.
+
+| Remaining third-layer orbits | Fourth-layer orbits | Reach the fifth-matching check | Survive that check |
+| --- | ---: | ---: | ---: |
+| 13 supported on at most two blocks | 54,374,974 | 82,220 | 0 |
+| 34 supported on three or four blocks | 388,117,660 | 139,167 | 0 |
+| **47 total** | **442,492,634** | **221,387** | **0** |
+
+The first 13 third matchings are listed below. Wire numbers start
+at zero. All 47 are listed in the replay archive.
 
 | Third matching | Fourth-layer orbits | Reach the fifth-matching check | Survive that check |
 | --- | ---: | ---: | ---: |
@@ -65,7 +76,7 @@ condition fails.
 For each surviving fourth matching, trace the half-blind
 restrictions through the third and fourth layers. Each produces a
 two-layer nine-wire image with a physical wire map. The
-[certificate](results/r0381-sparse-thirds.json.gz) has 30 narrow
+[certificate](results/r0381-sparse-thirds.json.gz) has 34 narrow
 catalogues. Every catalogue lists the first of six suffix matchings
 that can complete its nine-wire image. They are replayed by reducing
 the first matching by image symmetries and testing each remaining
@@ -79,11 +90,12 @@ edges. During this search each projected edge has been decided once
 the earlier of its endpoints has been processed. A partial matching
 can be dropped as soon as no catalogue entry agrees with its decided
 edges. Edges outside all scopes can be omitted. This test finds no
-fifth matching for any of the 82,220 surviving fourth orbits.
+fifth matching for any of the 221,387 surviving fourth orbits.
 
 ```sh
 python3 d18-search/r0381_sparse_thirds.py
 ```
 
 Together with the eight direct single-sentinel exclusions, this
-closes 21 of the 98,740 third-layer classes of `n18-r0381`.
+closes the 55 classes with at most two comparisons among the 98,740
+third-layer classes of `n18-r0381`.

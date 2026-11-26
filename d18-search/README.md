@@ -48,9 +48,9 @@ of those sampled four-layer prefixes. In
 [`n18-r0381`](r0381-third-cover.md), the half-blind restrictions
 cover the full two-layer image. Its complete third-layer census has
 98,740 symmetry classes. The $D(17)$ restriction excludes eight, and
-[complete fourth-layer replays](r0381-sparse-thirds.md) exclude 13
-more. Every two-comparison third layer supported on at most two
-original blocks is excluded.
+[complete fourth-layer replays](r0381-sparse-thirds.md) exclude 47
+more. Every third matching with at most two nonredundant comparisons
+is excluded.
 A verified eight-layer prefix with 50 outputs passes degree and parity,
 disproving the proposed universal obstruction from those two tests alone.
 The [two-value hand proofs](two-real-hand-proofs.md) give

@@ -63,8 +63,9 @@ layers, and the seven remaining layers would give a depth-nine
 sorter on seventeen wires.
 
 The [complete fourth-layer replays](r0381-sparse-thirds.md) exclude
-13 additional third-layer classes. The remaining 98,719 classes
-need further exclusion.
+the other 47 third-layer classes with at most two comparisons.
+The 98,685 third-layer classes with three or more comparisons need
+further exclusion.
 
 ```sh
 python3 d18-search/r0381_third_cover.py
