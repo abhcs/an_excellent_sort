@@ -20,6 +20,8 @@ from r0381_sparse_thirds import (
     symmetry_group, trace_cut, trace_third, validate_generators, verify_signed_image, write_atlas,
     write_views,
 )
+from r0381_third_cover import FULL, augmentable_pairs
+from two_run_connectivity import possible_next_connection
 
 
 BLOCKS = tuple(tuple(range(i, min(i + 4, WIDTH))) for i in range(0, WIDTH, 4))
@@ -31,6 +33,20 @@ def chain_product():
     return {sum(words) for words in product(*(
         [sum(1 << v for v in block[k:]) for k in range(len(block) + 1)] for block in BLOCKS
     ))}
+
+
+def maximal_census(image, active, gens, group):
+    pairs = augmentable_pairs(image, active)
+    expected = {tuple(sorted((A[0], B[-1]))) for A in BLOCKS for B in BLOCKS if A != B}
+    if pairs != expected or any({tuple(sorted((p[a], p[b]))) for a, b in pairs} != pairs for p, _ in gens):
+        raise ValueError('The augmentable pairs changed or are not preserved by the symmetry group')
+    masks = [(1 << a) | (1 << b) for a, b in pairs]
+    idle_sets = [idle for idle in range(FULL + 1)
+                 if idle.bit_count() % 2 == 0 and all(idle & mask != mask for mask in masks)]
+    sizes = burnside(active, gens, group, idle_sets=idle_sets)
+    if sizes != [0, 0, 0, 10, 827, 24_987, 299_160, 1_264_579, 1_399_268, 151_832]:
+        raise ValueError('The augmentation-reduced merger census changed')
+    return pairs, sizes
 
 
 def pair_slices(prefix, image):
@@ -103,7 +119,7 @@ def check_sixth_batch(batch):
     fifths = enumerate_fifths(scratch, screen, prefix, fourths, states, atlas, lookup,
                               catalogue_choice=True)
     pending, open_without_views = [], []
-    isolated = 0
+    isolated = disconnected = 0
     path = scratch / 'sixth-catalogues.txt'
     with path.open('w') as stream:
         write_atlas(stream, sixth_atlas)
@@ -111,9 +127,13 @@ def check_sixth_batch(batch):
             for fifth in matchings:
                 views = (signed_prefix_view([pairs, fourth, fifth], signs, sixth_lookup)
                          for signs, pairs in cuts)
-                checked = check_mates(view for view in views if view is not None)
-                if checked is None:
+                constraints = check_mates((view for view in views if view is not None), include_bans=True)
+                if constraints is None:
                     isolated += 1
+                    continue
+                checked, banned = constraints
+                if banned and not possible_next_connection([*prefix, fourth, fifth], banned):
+                    disconnected += 1
                 elif checked:
                     write_views(stream, len(pending), checked, sixth_atlas)
                     pending.append((fourth, fifth))
@@ -121,7 +141,7 @@ def check_sixth_batch(batch):
                     open_without_views.append((fourth, fifth))
     flags = has_shared_matching(screen, path, len(pending), catalogue_choice=True)
     remaining = open_without_views + [row for row, flag in zip(pending, flags, strict=True) if flag]
-    return sum(map(len, fifths)), isolated, len(remaining), remaining[:1]
+    return sum(map(len, fifths)), isolated, disconnected, len(remaining), remaining[:1]
 
 
 def sample_perfect_fourths(active, requirements):
@@ -154,12 +174,16 @@ def main():
     scope.add_argument('--cap', type=int, choices=range(1, 10), default=4)
     scope.add_argument('--perfect-sample', action='store_true')
     parser.add_argument('--minimum', type=int, choices=range(10), default=0)
+    parser.add_argument('--maximal', action='store_true', help='require maximal augmentation on the idle wires')
+    parser.add_argument('--count-only', action='store_true', help='count first-matching orbits without the suffix replay')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
     if args.minimum > args.cap or (args.perfect_sample and args.minimum):
         parser.error('--minimum is only available within the selected census range')
+    if args.perfect_sample and (args.maximal or args.count_only):
+        parser.error('--perfect-sample runs the complete replay on a sample')
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
     source = COVER.read_bytes()
@@ -178,6 +202,14 @@ def main():
     sizes = burnside(active, gens, group)
     if sum(sizes) != 6_121_273:
         raise ValueError('The first-matching census of the merger changed')
+    pairs = set()
+    if args.maximal:
+        pairs, sizes = maximal_census(image, active, gens, group)
+    before_counts = sum(sizes[args.minimum:args.cap + 1])
+    if args.count_only:
+        print(f'{before_counts:,} first-matching orbits in the selected range')
+        print('Orbits by size', sizes)
+        return
 
     states = pair_slices(prefix, image)
     bits = edge_bits(WIDTH)
@@ -191,8 +223,9 @@ def main():
         Random(18).shuffle(others)
         if args.minimum:
             rules.append((set(active), args.minimum))
+        for a, b in sorted(pairs):
+            rules.append(({edge for edge in active if a in edge or b in edge}, 1))
         fourths = fastcore.canonical_layers(WIDTH, active, args.cap, gens + others, requirements=rules)
-        before_counts = sum(sizes[args.minimum:args.cap + 1])
         print(f'{before_counts:,} first-matching orbits, {len(fourths):,} pass the count rules', flush=True)
 
     with TemporaryDirectory(prefix='d18-block-merger-') as temporary:
@@ -230,19 +263,21 @@ def main():
             sixth_templates, sixth_atlas = replay_catalogues(token, sixth_records, 3, args.jobs)
             print(f'{len(sixth_atlas)} sixth-layer catalogues replayed', flush=True)
             batches = ((i, shared_fifths[i:i + 64]) for i in range(0, len(shared_fifths), 64))
-            fifth_count = isolated = open_count = 0
+            fifth_count = isolated = disconnected = open_count = 0
             witness = []
             with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method),
                                      initializer=prepare_sixths,
                                      initargs=(directory, screen, [*prefix, THIRD], states, templates, atlas,
                                                sixth_templates, sixth_atlas)) as pool:
-                for fifths, rejected, remaining, example in pool.map(check_sixth_batch, batches):
+                for fifths, rejected, cannot_connect, remaining, example in pool.map(check_sixth_batch, batches):
                     fifth_count += fifths
                     isolated += rejected
+                    disconnected += cannot_connect
                     open_count += remaining
                     if example and not witness:
                         witness = example
             print(f'{fifth_count:,} fifth matchings, {isolated:,} fail the mandatory-wire test, '
+                  f'{disconnected:,} fail the connectivity test, '
                   f'{open_count:,} remain after the shared sixth check')
             if witness:
                 print(f'Example continuation with a fifth matching {witness[0]}')

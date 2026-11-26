@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exclude fourth matchings of size five after internal singleton third layers."""
+"""Exclude sparse fourth matchings after internal singleton third layers."""
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
@@ -20,7 +20,7 @@ from r0381_sparse_thirds import (
     generators, has_shared_matching, image_lookup, signed_views, trace_cut, trace_third,
     validate_generators, write_atlas, write_views,
 )
-from r0381_third_cover import single_sentinel_scopes
+from r0381_third_cover import augmentable_pairs, single_sentinel_scopes
 from singleton_third import hidden_wires
 
 
@@ -82,9 +82,8 @@ def internal_singletons(prefix):
     return choices
 
 
-def fourth_candidates(prefix, third, image, states):
+def fourth_tests(prefix, third, active, states):
     bits = edge_bits(WIDTH)
-    active = fastcore.nonredundant(WIDTH, image)
     active_mask = sum(bits[edge] for edge in active)
     tests = {sum(bits[a, b] for a, b in active if a // 4 != b // 4): 5}
     for mask, minimum in count_tests(prefix, third, trace_third(prefix, third)):
@@ -95,7 +94,10 @@ def fourth_candidates(prefix, third, image, states):
         if minimum > 0:
             mask = sum(bits[a, b] for a, b in active if signs[a] == signs[b] == 0 and (a, b) not in first)
             tests[mask] = max(minimum, tests.get(mask, 0))
+    return sorted(tests.items(), key=lambda row: (row[0].bit_count() / row[1], -row[1], row[0]))
 
+
+def fourth_symmetries(image):
     automorphisms, complete = fastcore.automorphisms(image, WIDTH, maxg=12_500, budget=750_000)
     if not complete:
         raise ValueError('The fourth-layer symmetry census is incomplete')
@@ -104,7 +106,14 @@ def fourth_candidates(prefix, third, image, states):
     validate_generators(image, gens, group)
     others = sorted(group - set(gens))
     Random(18).shuffle(others)
-    tests = sorted(tests.items(), key=lambda row: (row[0].bit_count() / row[1], -row[1], row[0]))
+    return gens, others, group
+
+
+def fourth_candidates(prefix, third, image, states):
+    bits = edge_bits(WIDTH)
+    active = fastcore.nonredundant(WIDTH, image)
+    tests = fourth_tests(prefix, third, active, states)
+    gens, others, group = fourth_symmetries(image)
     rules = [({edge for edge in active if bits[edge] & mask}, minimum) for mask, minimum in tests[:64]]
     candidates = []
     for layer in fastcore.canonical_layers(WIDTH, active, 5, gens + others, requirements=rules):
@@ -114,27 +123,72 @@ def fourth_candidates(prefix, third, image, states):
     return burnside(active, gens, group)[5], candidates
 
 
+def five_crossing_candidates(prefix, third, image, states):
+    bits = edge_bits(WIDTH)
+    active = set(fastcore.nonredundant(WIDTH, image))
+    inside = {edge for edge in active if edge[0] // 4 == edge[1] // 4}
+    if len({v for edge in inside for v in edge}) != 2 * len(inside) or any(
+            not set(fastcore.apply_layer(WIDTH, image, [edge])) <= image for edge in inside):
+        raise ValueError('The internal comparisons are not disjoint image-preserving additions')
+    cross = active - inside
+    cross_mask = sum(bits[edge] for edge in cross)
+    inside_mask = sum(bits[edge] for edge in inside)
+    tests = fourth_tests(prefix, third, active, states)
+    bounds = {cross_mask: 5}
+    for mask, minimum in tests:
+        # Allow every possible internal comparison until the cross matching is known.
+        needed = minimum - (mask & inside_mask).bit_count()
+        if needed > 0:
+            key = mask & cross_mask
+            bounds[key] = max(needed, bounds.get(key, 0))
+    del bounds[cross_mask]
+    early = [(cross_mask, 5), *sorted(bounds.items(), key=lambda row: (
+        row[0].bit_count() / row[1], -row[1], row[0]))[:63]]
+    rules = [({edge for edge in cross if bits[edge] & mask}, minimum) for mask, minimum in early]
+    gens, others, group = fourth_symmetries(image)
+    blocks = {frozenset(block) for block in BLOCKS}
+    if any({frozenset(perm[v] for v in block) for block in BLOCKS} != blocks for perm, _ in gens):
+        raise ValueError('A symmetry fails to preserve the component blocks')
+    candidates = []
+    for layer in fastcore.canonical_layers(WIDTH, cross, 5, gens + others, requirements=rules):
+        used = {v for edge in layer for v in edge}
+        augmented = tuple(sorted((*layer, *(edge for edge in inside if not used.intersection(edge)))))
+        mask = sum(bits[edge] for edge in augmented)
+        if all((mask & scope).bit_count() >= minimum for scope, minimum in tests):
+            candidates.append(augmented)
+    return burnside(cross, gens, group)[5], candidates
+
+
 def prepare(directory, screen, templates, atlas):
     global worker_state
     worker_state = directory, screen, image_lookup(templates), atlas
 
 
 def check_case(task):
-    case_id, prefix, singletons = task
+    case_id, prefix, singletons, five_crossings = task
     directory, screen, lookup, atlas = worker_state
     third = (singletons[0],)
     image = fastcore.outputs(WIDTH, [*prefix, third])
     states = signed_slices(image)
-    orbit_count, candidates = fourth_candidates(prefix, third, image, states)
+    if five_crossings:
+        orbit_count, candidates = five_crossing_candidates(prefix, third, image, states)
+        fewer_pairs = [state for state in states if len(state[1]) < 3]
+        fewest = [state for state in fewer_pairs if len(state[1]) < 2]
+        middle = [state for state in fewer_pairs if len(state[1]) == 2]
+        Random(182).shuffle(middle)
+        views_by_stage = ((fewest + middle)[:48], fewer_pairs, states)
+    else:
+        orbit_count, candidates = fourth_candidates(prefix, third, image, states)
+        views_by_stage = (states,) * len(STAGE_SIZES)
     counts = [len(candidates)]
     path = directory / f'{case_id}.txt'
-    for size in STAGE_SIZES:
+    for size, selected in zip(STAGE_SIZES, views_by_stage, strict=True):
         if not candidates:
             break
         with path.open('w') as stream:
             write_atlas(stream, atlas)
             for i, fourth in enumerate(candidates):
-                views = sorted(set(signed_views(fourth, states, lookup)),
+                views = sorted(set(signed_views(fourth, selected, lookup)),
                                key=lambda view: (len(atlas[view[0]][1]), view))
                 write_views(stream, i, views[:size], atlas)
         flags = has_shared_matching(screen, path, len(candidates), catalogue_choice=True)
@@ -148,6 +202,8 @@ def check_case(task):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=4)
+    parser.add_argument('--five-crossings', action='store_true',
+                        help='allow internal comparisons when the fourth layer has five crossings')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
@@ -162,8 +218,8 @@ def main():
         if tuple(components(prefix)) == BLOCKS:
             edges = internal_singletons(prefix)
             if edges:
-                cases.append((row['case_id'], prefix, edges))
-    if len(cases) != 4 or sum(len(edges) for _, _, edges in cases) != 10:
+                cases.append((row['case_id'], prefix, edges, args.five_crossings))
+    if len(cases) != 4 or sum(len(edges) for _, _, edges, _ in cases) != 10:
         raise ValueError('The internal singleton case cover changed')
 
     with TemporaryDirectory(prefix='d18-block-singletons-') as temporary:

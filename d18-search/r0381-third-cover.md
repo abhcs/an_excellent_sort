@@ -112,10 +112,43 @@ admits no further addition.
 | 9 | 2,403 |
 | **Total** | **13,936** |
 
-It suffices to exclude these 13,936 orbits in place of the
-full census of 98,740.
+The same argument can use the actual image after the chosen
+third comparisons. An unused pair can be added if some orientation
+of its comparator preserves that image. Comparisons on disjoint
+wires commute, so this is still an augmentation of the third
+matching. It removes 42 more orbits from the exclusion search.
+It suffices to exclude the remaining 13,894 orbits, comprising
+874 with seven comparisons, 10,617 with eight, and 2,403 with nine.
 
-Of these orbits, 38 compare exclusively across the lower and upper
+### Augmentation across the full D(18) cover
+
+Make a graph of all augmentable nonredundant pairs of a two-layer
+image. The idle wires of a maximal augmented third matching form
+an independent set in this graph. If the largest independent
+set has size $\alpha$, a maximal third matching therefore has at
+least $\lceil(18-\alpha)/2\rceil$ comparisons. This gives the
+following lower bounds for the search by augmentation.
+
+| Comparisons required after augmentation | Two-layer cases |
+| ---: | ---: |
+| 4 | 2 |
+| 5 | 134 |
+| 6 | 272 |
+| 7 | 3 |
+| **Total** | **411** |
+
+The two cases with a bound of four are `n18-r0173` and
+`n18-r0177`. Each has one eligible set of ten idle wires.
+Their 33 and 31 labelled size-four matchings all pass the
+single-sentinel test. Checking augmentation on the actual
+third-layer images leaves 24 and 31, in three and seven
+symmetry classes respectively.
+
+```sh
+python3 d18-search/augmentation_cover.py
+```
+
+Among the 13,894 remaining orbits, 38 compare exclusively across the lower and upper
 roles. Their cut-three images retain the height-two form, with nine
 wires in each role after tracking the comparator outputs. The two
 role sets are disjoint nine-wire antichains. The
@@ -151,15 +184,16 @@ the original two-wire block and
 $4\cdot4\cdot3^3=432$ with the singleton in a quadruple.
 The 594 patterns include all 32 original half-blind slices.
 
-**A seven-layer merger of these runs requires at least five
+**A seven-layer merger of these runs requires at least six
 nonredundant comparisons in its first layer.** The single-sentinel
 rules and the shared next-matching test give these counts.
 
-| First-layer comparisons | Orbits | Pass the single-sentinel rules | Have a common next matching on 32 slices | On 96 slices |
-| --- | ---: | ---: | ---: | ---: |
-| 0 through 3 | 4,062 | 4,043 | 17 | 0 |
-| 4 | 48,909 | 48,909 | 1,930 | 0 |
-| **Total** | **52,971** | **52,952** | **1,947** | **0** |
+| First-layer comparisons | Orbits | Pass the single-sentinel rules | Have a common next matching on 32 slices | On 96 slices | On 594 slices |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 through 3 | 4,062 | 4,043 | 17 | 0 | 0 |
+| 4 | 48,909 | 48,909 | 1,930 | 0 | 0 |
+| 5 | 361,054 | 361,054 | 79,611 | 7 | 0 |
+| **Total** | **414,025** | **414,006** | **81,558** | **7** | **0** |
 
 The 96 slices consist of the original 32 and 64 more contiguous
 slices from the sorted-block construction.
@@ -174,15 +208,15 @@ inconsistent with that choice or with its matching conflicts.
 An empty domain excludes the branch.
 
 ```sh
-python3 d18-search/r0381_block_merger.py
+python3 d18-search/r0381_block_merger.py --cap 5
 ```
 
 The [merger replay](r0381_block_merger.py) verifies each signed
-inclusion and uses no SAT calls. The five-comparison lower
+inclusion and uses no SAT calls. The six-comparison lower
 bound is for the first merger layer, which is network layer
 four after the fully internal third matching. Equivalently,
 every completion with a purely internal third layer needs
-at least five cross-block comparisons in layer four.
+at least six cross-block comparisons in layer four.
 
 In a separate reproducible sample of 256 labelled perfect
 fourth matchings, 30 supported a fifth matching on all 594
@@ -198,6 +232,37 @@ python3 d18-search/r0381_block_merger.py --perfect-sample
 
 The complete seven-layer merger question remains open.
 
+### Augmenting the first merger matching
+
+In the chain product, a comparison between different runs
+preserves the input image when it places the minimum at the
+first position of one run and the maximum at the last position
+of the other. These are exactly the 20 augmentable nonredundant
+pairs. At any other position, lowering a value can violate
+its order with a predecessor, or raising it can violate
+its order with a successor.
+
+This reduces the merger census from 6,121,273 to 3,140,663
+first-matching orbits. For each symmetry, the replay counts
+fixed matchings on the complement of each permitted idle set.
+The count uses disjoint whole edge orbits. An idle set is
+permitted when it contains no augmentable pair.
+
+| Comparisons in a maximal augmented first matching | Orbits |
+| ---: | ---: |
+| 3 | 10 |
+| 4 | 827 |
+| 5 | 24,987 |
+| 6 | 299,160 |
+| 7 | 1,264,579 |
+| 8 | 1,399,268 |
+| 9 | 151,832 |
+| **Total** | **3,140,663** |
+
+```sh
+python3 d18-search/r0381_block_merger.py --cap 9 --maximal --count-only
+```
+
 ## Transfer to four other two-layer starts
 
 The perfect first layer makes every interaction component even.
@@ -205,7 +270,7 @@ Only five cases in the two-layer cover have all components of
 size at most four. In each case the components are the same four
 consecutive quadruples and the final pair. For every third matching
 confined to those blocks, the independently sorted runs are fixed
-by all three layers. The five-crossing lower bound in the first
+by all three layers. The six-crossing lower bound in the first
 merger layer therefore applies to any such third matching.
 
 | Two-layer case | Internal third matchings | Pass the single-sentinel test | Comparisons in a block-sorting third layer |
@@ -233,10 +298,11 @@ python3 d18-search/block_merger_transfer.py
 Ten internal singleton third matchings pass the single-sentinel
 test in the four other cases. Within each case the eligible
 singletons are equivalent under exchanges of identical quadruples.
-Their fourth layer needs at least six nonredundant comparisons.
+Their fourth layer needs at least six comparisons between blocks.
 
-To check size five, the sorted-block bound first requires all
-five comparisons to cross the original blocks. Choose nine reals
+This smaller replay uses the earlier lower bound of five crossings,
+which requires all five comparisons of a size-five matching to
+cross the original blocks. Choose nine reals
 as before, using two in four blocks and one in the other. In each
 block one can use an arbitrary pair when the signed values permit
 all four binary words, or a sorted pair when they permit its three
@@ -255,4 +321,23 @@ suffice to rule out a common fifth matching.
 
 ```sh
 python3 d18-search/block_merger_singletons.py
+```
+
+The five-crossing check also allows comparisons inside the
+blocks. Each nonredundant internal pair preserves the cut-three
+image, and these pairs have disjoint endpoints. Thus, for each
+cross matching, add every internal pair whose endpoints remain
+idle. This one augmented matching suffices for all internal
+choices on the same crossing pattern.
+
+| Two-layer case | Augmented five-crossing fourth orbits that pass counts | Have a common fifth |
+| --- | ---: | ---: |
+| `n18-r0002` | 52,916 | 0 |
+| `n18-r0009` | 48,451 | 0 |
+| `n18-r0042` | 12,356 | 0 |
+| `n18-r0171` | 1,120 | 0 |
+| **Total** | **114,843** | **0** |
+
+```sh
+python3 d18-search/block_merger_singletons.py --five-crossings
 ```

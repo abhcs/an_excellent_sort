@@ -12,7 +12,7 @@ from nine_wire_two_layer import COVER
 from d17_fifth_intersection import edge_bits
 from d17_fourth_compatibility import edges_in
 from diamond_classes import fastcore
-from prefix_compression import restriction_state
+from prefix_compression import restriction_state, variable_tables
 from two_layer_cover import half_blind_family, type_step
 
 
@@ -88,7 +88,7 @@ def validate_generators(image, generators, group):
         raise ValueError('The named generators do not yield the claimed group')
 
 
-def fixed_matchings(active, perm):
+def fixed_matchings(active, perm, *, idle_sets=None):
     """Count fixed matchings by taking disjoint whole edge orbits."""
     pending = set(active)
     through = [[] for _ in IDENTITY]
@@ -104,6 +104,21 @@ def fixed_matchings(active, perm):
         if vertices.bit_count() == 2 * len(orbit):
             for v in edges_in(vertices):
                 through[v].append((vertices, len(orbit)))
+
+    if idle_sets is not None:
+        @cache
+        def exact_cover(remaining):
+            if not remaining:
+                return 1
+            v = (remaining & -remaining).bit_length() - 1
+            return sum(exact_cover(remaining ^ vertices) for vertices, _ in through[v]
+                       if vertices & remaining == vertices)
+
+        totals = [0] * (WIDTH // 2 + 1)
+        for idle in idle_sets:
+            matched = FULL ^ idle
+            totals[matched.bit_count() // 2] += exact_cover(matched)
+        return totals
 
     @cache
     def count(free):
@@ -121,7 +136,9 @@ def fixed_matchings(active, perm):
     return count(FULL)
 
 
-def burnside(active, generators, group):
+def burnside(active, generators, group, *, idle_sets=None):
+    if idle_sets is not None:
+        idle_sets = tuple(idle_sets)
     pending = {perm for perm, _ in group}
     if len(pending) != len(group):
         raise ValueError('The group action by wire permutations is not faithful')
@@ -137,7 +154,7 @@ def burnside(active, generators, group):
                 if conjugate in pending:
                     pending.remove(conjugate)
                     orbit.append(conjugate)
-        for k, n in enumerate(fixed_matchings(active, representative)):
+        for k, n in enumerate(fixed_matchings(active, representative, idle_sets=idle_sets)):
             totals[k] += len(orbit) * n
     if any(n % len(group) for n in totals):
         raise ValueError('The fixed-matching sums are not divisible by the group order')
@@ -165,19 +182,50 @@ def single_sentinel_scopes(prefix):
     return scopes
 
 
-def augmentable_pairs(image, active):
-    """Nonredundant pairs whose comparator preserves the image in some orientation."""
+def pack_image(image):
+    packed = bytearray(1 << (WIDTH - 3))
+    for word in image:
+        packed[word >> 3] |= 1 << (word & 7)
+    return int.from_bytes(packed, 'little')
+
+
+def packed_layer(states, layer):
+    ones = variable_tables(WIDTH)
+    for a, b in layer:
+        inverted = states & ones[a] & ~ones[b]
+        states = (states ^ inverted) | (inverted << ((1 << b) - (1 << a)))
+    return states
+
+
+def packed_augmentable_pairs(states, active):
+    active = tuple(active)
+    outside = ~states
+    ones = variable_tables(WIDTH)
+    vertices = {v for edge in active for v in edge}
+    high = {v: states & ones[v] for v in vertices}
+    low = {v: states & ~ones[v] for v in vertices}
     result = set()
     for a, b in active:
-        output = set(fastcore.apply_layer(WIDTH, image, [(a, b)]))
-        if output <= image:
-            result.add((a, b))
-            continue
-        first, second = 1 << a, 1 << b
-        pair = first | second
-        if all((word ^ pair if (word & pair) in (first, second) else word) in image for word in output):
+        # Swapping bits a=1 and b=0 adds this offset to the word.
+        offset = (1 << b) - (1 << a)
+        forward = ((high[a] & low[b]) << offset) & outside
+        reverse = ((high[b] & low[a]) >> offset) & outside
+        if not forward or not reverse:
             result.add((a, b))
     return result
+
+
+def augmentable_pairs(image, active):
+    """Nonredundant pairs whose comparator preserves the image in some orientation."""
+    return packed_augmentable_pairs(pack_image(image), active)
+
+
+def augmentable_after_layer(states, active, layer):
+    """Additional pairs that preserve the actual image of the layer."""
+    used = {v for edge in layer for v in edge}
+    idle_pairs = [edge for edge in combinations((v for v in IDENTITY if v not in used), 2)
+                  if edge in active]
+    return packed_augmentable_pairs(packed_layer(states, layer), idle_pairs) if idle_pairs else set()
 
 
 def main():
@@ -219,6 +267,9 @@ def main():
     excluded = Counter()
     maximal = Counter()
     height_two = Counter()
+    maximal_after_layer = Counter()
+    packed = pack_image(image)
+    active_set = set(active)
     for layer in representatives:
         mask = sum(bits[edge] for edge in layer)
         if any(not mask & scope for scope in scopes):
@@ -228,15 +279,20 @@ def main():
             maximal[len(layer)] += 1
             if all((a in lower) != (b in lower) for a, b in layer):
                 height_two[len(layer)] += 1
+            if not augmentable_after_layer(packed, active_set, layer):
+                maximal_after_layer[len(layer)] += 1
     print(f'{sum(excluded.values())} third-layer orbits excluded by D(17), '
           f'with counts by size {dict(sorted(excluded.items()))}')
     if maximal != {7: 894, 8: 10_639, 9: 2_403}:
         raise ValueError('The augmentation-reduced census changed')
     if height_two != {8: 24, 9: 14}:
         raise ValueError('The height-two census after augmentation changed')
+    if maximal_after_layer != {7: 874, 8: 10_617, 9: 2_403}:
+        raise ValueError('The census after testing the third-layer images changed')
     print(f'{sum(maximal.values()):,} third-layer orbits remain after augmentation, '
           f'with counts by size {dict(sorted(maximal.items()))}')
     print(f'{sum(height_two.values())} of those orbits compare exclusively across the lower and upper roles')
+    print(f'{sum(maximal_after_layer.values()):,} orbits remain after testing their own third-layer images')
 
 
 if __name__ == '__main__':

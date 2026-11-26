@@ -172,7 +172,7 @@ def mate_constraints(atlas):
             banned |= incident[v] & ~allowed
         return required, banned
 
-    def check(views):
+    def check(views, *, include_bans=False):
         required = banned = 0
         checked = set()
         for view in views:
@@ -182,7 +182,7 @@ def mate_constraints(atlas):
             banned |= block
             if any(not incident[v] & ~banned for v in edges_in(required)):
                 return None
-        return checked
+        return (checked, banned) if include_bans else checked
 
     return check
 

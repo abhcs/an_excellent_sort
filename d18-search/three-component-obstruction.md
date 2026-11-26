@@ -122,27 +122,11 @@ hashes rather than silently claiming verification of later revisions.
 
 ## Related bounds and sharpness
 
-With four layers remaining on seventeen real wires, no union of
-interaction components can have exactly two wires. Such a union
-and its complement would pack as $15+2$. Relabel the tracks and
-untangle as above. The prefix fixes the independently sorted inputs
-of those lengths, and the [saturated-cone lemma](merger711-hand-reduction.md#a-saturated-cone-parity-lemma-at-every-width)
-requires five layers for their merger.
-
-On eighteen real wires, a union of components of size two or three
-is also impossible. For a union of size two, fix a sentinel outside
-it. For a union of size three, fix a sentinel inside it. Neither
-restriction introduces a comparison between the groups, and each
-leaves a $15+2$ partition. In particular, at this cut an eighteen-wire
-prefix needs at most one singleton component and has no component
-of size two or three.
-
-As a next-layer rule, one layer before the cut, each such union must
-have a comparison crossing to its complement. On signed restrictions,
-the comparison must use two reals. In the
-[sorted-block merger](r0381-third-cover.md#the-third-layers-with-only-internal-comparisons),
-the original two-wire block therefore must meet a wire outside
-the block in one of the first three merger layers.
+The [two-run merger bound](two-run-connectivity.md) requires
+connectivity whenever more than $2^d$ real wires remain with
+$d$ layers to go. For D18 this forces connectivity at cut six
+with one or zero sentinels and at cut seven in every restriction
+with at least nine real wires.
 
 The same hand component-count statement holds for three reals with two
 layers remaining, and for five reals with three layers remaining. For
