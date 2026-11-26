@@ -110,7 +110,7 @@ def check_forward_example(data, case):
 
 
 def run_prefix(binary, prefix, block_mode=4, screen=0, idle=False, *, channels=CHANNELS,
-               component_clauses=None, projected=False):
+               component_clauses=None, projected=False, first_matchings=False):
     rows = [f'{channels} {DEPTH} 1', str(len(prefix))]
     for layer in prefix:
         rows.append(' '.join(map(str, [len(layer), *(wire for edge in layer for wire in edge)])))
@@ -121,7 +121,7 @@ def run_prefix(binary, prefix, block_mode=4, screen=0, idle=False, *, channels=C
     env = {**os.environ, 'TOK_BLOCK': str(block_mode), 'TOK_MATCH': '1',
            'TOK_SCREEN_LAYER': str(screen), 'TOK_STATIC': '0', 'TOK_IDLE': str(int(idle)),
            'TOK_COMPONENT': str(int(component_clauses is not None)),
-           'TOK_PROJECTED': str(int(projected))}
+           'TOK_PROJECTED': str(int(projected)), 'TOK_FIRST': str(int(first_matchings))}
     return subprocess.run([str(binary)], input='\n'.join(rows) + '\n', env=env,
                           capture_output=True, text=True, check=True).stdout.split()
 

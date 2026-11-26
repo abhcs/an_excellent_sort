@@ -22,6 +22,8 @@
  * TOK_COMPONENT=1 reads a list of crossing-edge clauses after each fixed
  * prefix at cut D-5. Each clause is a count followed by that many min-first
  * edges. A candidate layer at cut D-4 must hit every supplied clause.
+ * TOK_FIRST=1 lists every first suffix matching with a completion as a
+ * hexadecimal edge mask. For up to 11 wires and a five-layer suffix.
  * TOK_PROJECTED=1 tests the shared final blocks at cut D-3 using only
  * the probes transported from the previous layer, before building the image.
  */
@@ -38,6 +40,7 @@ static int n, D, NW;
 static uint32_t FULL;
 static long long nodes[MAXD + 1], maxnodes, total;
 static int found, stopped;
+static int first_mode, first_layer, first_count;
 static int bound[MAXD + 1];
 static uint32_t OUTMASK = 0xffffffffu;
 static int POS = 1;
@@ -243,6 +246,17 @@ static void rec(int t, const word *X, const Tok *tk, Layer *L, uint32_t used, co
             found = 1; stopped = 1; return;
         }
         search(lev, Y, &t2);
+        if (first_mode && lev == first_layer && found) {
+            uint64_t edges = 0;
+            for (int j = 0; j < L->m; j++) {
+                int a = L->a[j], b = L->b[j];
+                int index = a * (2 * n - a - 1) / 2 + b - a - 1;
+                edges |= UINT64_C(1) << index;
+            }
+            printf("first %llx\n", (unsigned long long)edges);
+            first_count++;
+            found = stopped = 0;
+        }
         return;
     }
     /* c idle */
@@ -732,7 +746,8 @@ static void search(int t, const word *X, Tok *tk) {
     Layer L;
     L.m = 0;
     uint32_t U[MAXN] = {0}, stable[MAXN] = {0};
-    if (idlemode && t + 1 <= D - 2) stable_comparators(X, tk, stable);
+    if (idlemode && t + 1 <= D - 2 && !(first_mode && t + 1 == first_layer))
+        stable_comparators(X, tk, stable);
     rec(t, X, tk, &L, 0, U, stable, 0, 0);
 }
 
@@ -767,6 +782,7 @@ static int read_component_clauses(int prefix_depth) {
 
 int main(int argc, char **argv) {
     maxnodes = argc > 1 ? atoll(argv[1]) : 0;
+    { const char *value = getenv("TOK_FIRST"); first_mode = value && value[0] == '1'; }
     { const char *value = getenv("TOK_PROJECTED"); projected_mode = value && value[0] == '1'; }
     { const char *value = getenv("TOK_COMPONENT"); component_mode = value && value[0] == '1'; }
     { const char *mm = getenv("TOK_MATCH"); matchmode = mm && mm[0] == '1'; }
@@ -777,6 +793,7 @@ int main(int argc, char **argv) {
     if (argc > 3) POS = atoi(argv[3]);
     int P;
     if (scanf("%d %d %d", &n, &D, &P) != 3) return 1;
+    if (first_mode && (n > 11 || maxnodes || screen_layer)) return 1;
     NW = (1 << n) / 64;
     if (NW < 1) NW = 1;
     FULL = (n == 32) ? 0xffffffffu : ((1u << n) - 1);
@@ -798,6 +815,7 @@ int main(int argc, char **argv) {
     for (int idx = 0; idx < P; idx++) {
         int p;
         if (scanf("%d", &p) != 1) return 1;
+        if (first_mode && p != D - 5) return 1;
         word X[1024];
         memset(X, 0, sizeof X);
         for (uint32_t s = 0; s < (1u << n); s++) X[s >> 6] |= 1ull << (s & 63);
@@ -827,6 +845,8 @@ int main(int argc, char **argv) {
         }
         memset(nodes, 0, sizeof nodes);
         found = stopped = 0;
+        first_layer = p + 1;
+        first_count = 0;
         screen_survivors = 0;
         projected_rejected = 0;
         total = 0;
@@ -835,7 +855,7 @@ int main(int argc, char **argv) {
         search(p, X, &tk);
         printf("%d", idx);
         for (int t = p + 1; t <= D; t++) printf(" %lld", nodes[t]);
-        printf(" %s", found ? "FOUND" : stopped ? "LIMIT" : screen_survivors ? "SURVIVOR" : "none");
+        printf(" %s", (found || first_count) ? "FOUND" : stopped ? "LIMIT" : screen_survivors ? "SURVIVOR" : "none");
         if (screen_layer) printf(" cut %lld", screen_survivors);
         if (matchmode) { printf(" pruned"); for (int t = p; t < D; t++) printf(" %ld", pruned_match[t]); memset(pruned_match, 0, sizeof pruned_match); }
         if (blockmode) { printf(" blocks"); for (int t = p; t < D; t++) printf(" %ld", pruned_block[t]); memset(pruned_block, 0, sizeof pruned_block); }
