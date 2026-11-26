@@ -7,11 +7,13 @@ import gzip
 import json
 from pathlib import Path
 import subprocess
+from sys import executable
 from tempfile import TemporaryDirectory
 
 from component_clauses import fourth_clauses
-from d17_component_replay import replay_case, replay_cases
-from d17_fifth_intersection import checked_prefix, verify_intersection
+from d17_component_replay import collect_frontier, replay_case, replay_cases
+from d17_fifth_intersection import checked_prefix, edge_bits, verify_intersection
+from d17_fourth_compatibility import checked_slice, verify_compatibility
 from diamond_block_replay import run_prefix
 from diamond_classes import check_map, fastcore, group_images, mapped_image
 from diamond_slice_discover import check_signed
@@ -25,12 +27,14 @@ ARCHIVE = RESULTS / 'd17-residual-covers.json.gz'
 CUTS = RESULTS / 'd17-residual-cut11.json.gz'
 EXTRA_CUTS = RESULTS / 'd17-residual-extra-cut11.json.gz'
 ALTERNATE_CUTS = RESULTS / 'd17-residual-alternate-cut11.json.gz'
+FOURTH_COMPATIBILITY = RESULTS / 'd17-fourth-compatibility.json.gz'
+EXCEPTIONAL_COVER = RESULTS / 'd17-exceptional-image-covers.json.gz'
 PROFILES_12 = ((3, 4, 3), (3, 3, 4))
 PROFILES_11 = ((2, 3, 3), (3, 2, 3), (3, 3, 2))
 SEVEN_LAYER_PROFILES = {9: ((3, 3), (2, 4)), 10: ((4, 4),), 11: ((5, 5),)}
 
 
-def exceptional(prefix):
+def exceptional(prefix, cap=5):
     """Each signed track from layer one misses a full later layer."""
     later = [(len(layer), {a: b for edge in layer for a, b in (edge, edge[::-1])})
              for layer in prefix[1:]]
@@ -39,33 +43,170 @@ def exceptional(prefix):
             for size, mates in later:
                 if wire in mates:
                     wire = route(wire, mates[wire])
-                elif size == 5:
+                elif size == cap:
                     break
             else:
                 return False
     return True
 
 
-def saved_width14_prefixes():
-    first = json.loads((RESULTS / 'l2classes_14_5.json').read_text())['L1']
+def second_layers(width, cap):
+    cover = json.loads((RESULTS / f'l2classes_{width}_{cap}.json').read_text())
+    first = cover['L1']
+    roots = [(layer, fastcore.outputs(width, [first, layer])) for layer in cover['reps']]
+    return first, sorted(roots, key=lambda item: (len(item[1]), item[0]))
+
+
+def sentinel_landings(first, second, cap):
+    mates = {a: b for edge in second for a, b in (edge, edge[::-1])}
+    return {route(wire, mates.get(wire, wire)) for lo, hi in first
+            for wire, route in ((lo, min), (hi, max)) if len(second) < cap or wire in mates}
+
+
+def saved_exceptional_prefixes(width, cap):
+    first, roots = second_layers(width, cap)
     result = {}
-    with (RESULTS / 'exceptional_census_14_5.jsonl').open() as rows:
-        for row in map(json.loads, rows):
-            if not row['exceptional']:
+    with (RESULTS / f'exceptional_census_{width}_{cap}.jsonl').open() as rows:
+        for case, ((second, image), row) in enumerate(zip(roots, map(json.loads, rows), strict=True)):
+            if row['case'] != case or row['L2'] != second or row['X'] != len(image):
+                raise ValueError(f'Canonical root changed at {(width, case)}')
+            landings = sentinel_landings(first, second, cap)
+            if landings and width - len(landings) < 2 * cap:
+                if row['exceptional']:
+                    raise ValueError(f'Saved exceptions at {(width, case)} cannot be exceptional')
                 continue
-            second = row['L2']
-            image = fastcore.outputs(14, [first, second])
-            symmetries, _ = fastcore.automorphisms(image, 14, maxg=500)
-            thirds = fastcore.canonical_layers(14, fastcore.nonredundant(14, image), 5, symmetries)
-            if len(image) != row['X'] or len(thirds) != row['children']:
-                raise ValueError(f"Canonical children changed for root {row['case']}")
-            for index in row['exceptional']:
-                prefix = [first, second, thirds[index]]
-                key = row['case'], index
-                if key in result or not exceptional(prefix):
-                    raise ValueError(f'Invalid saved exceptional child {key}')
-                result[key] = prefix
+            symmetries, _ = fastcore.automorphisms(image, width, maxg=500)
+            thirds = fastcore.canonical_layers(width, fastcore.nonredundant(width, image), cap, symmetries)
+            exceptional_indices = [i for i, layer in enumerate(thirds) if not landings or (
+                len(layer) == cap and not any(a in landings or b in landings for a, b in layer))]
+            if len(thirds) != row['children'] or exceptional_indices != row['exceptional']:
+                raise ValueError(f'Canonical exceptional children changed at {(width, case)}')
+            for index in exceptional_indices:
+                result[case, index] = [first, second, thirds[index]]
+            if not landings:
+                result[case, -1] = [first, second, ()]
     return result
+
+
+def saved_width14_prefixes():
+    return saved_exceptional_prefixes(14, 5)
+
+
+def verify_second_layer_covers():
+    for width in range(11, 15):
+        cap = width - 9
+        file = RESULTS / f'l2classes_{width}_{cap}.json'
+        result = subprocess.run([executable, str(HAND.parent / 'verify_cover.py'), str(file)],
+                                capture_output=True, text=True, check=True)
+        coverage = json.loads(result.stdout)
+        check_layers([coverage['L1']], set(range(width)))
+        if (coverage['n'] != width or coverage['a'] != cap or len(coverage['L1']) != cap
+                or not coverage['cover_complete']):
+            raise ValueError(f'Incomplete second-layer cover at width {width}')
+        print(f"Width {width} second-layer cover checks {coverage['second_layers_recounted']:,} matchings",
+              flush=True)
+
+
+def verify_base11():
+    first, roots = second_layers(11, 2)
+    counts = Counter()
+    for second, image in roots:
+        symmetries, _ = fastcore.automorphisms(image, 11, maxg=500)
+        thirds = fastcore.canonical_layers(11, fastcore.nonredundant(11, image), 2, symmetries)
+        for third in [(), *thirds]:
+            outcome, mask = d17_frontier((11, (first, second, third), True))
+            if mask:
+                raise ValueError('A width-11 base prefix has a surviving fourth matching')
+            counts[outcome] += 1
+    print(f'{sum(counts.values()):,} width-11 base prefixes closed by the fourth-layer rules', flush=True)
+
+
+def verify_nine_wire_premises(jobs):
+    def children(prefix, cap):
+        image = fastcore.outputs(9, prefix)
+        symmetries, _ = fastcore.automorphisms(image, 9, maxg=500)
+        return [(), *fastcore.canonical_layers(9, fastcore.nonredundant(9, image), cap, symmetries)]
+
+    with TemporaryDirectory() as temp:
+        binary = Path(temp) / 'tokcore2'
+        subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(binary)], check=True)
+        for depth, cap, slots in ((7, 3, 2), (8, 2, 3)):
+            first = [(2 * i, 2 * i + 1) for i in range(cap)]
+            prefixes = [(first, second) for second in children((first,), cap)]
+            if slots == 3:
+                prefixes = [(*prefix, third) for prefix in prefixes for third in children(prefix, cap)]
+
+            def replay(index):
+                prefix = prefixes[index]
+                clauses = fourth_clauses(9, prefix[:-1], prefix[-1])
+                result = run_prefix(binary, prefix, idle=True, channels=9, depth=depth,
+                                    component_clauses=clauses, projected=True)
+                if len(result) < 7 or result[6] != 'none':
+                    raise ValueError(f'Nine-wire depth-{depth} premise failed at prefix {index}')
+
+            for _ in replay_cases(replay, range(len(prefixes)), jobs):
+                pass
+            print(f'{len(prefixes):,} width-9 prefixes refuted at depth {depth}', flush=True)
+
+
+def verify_upper17():
+    sorter = json.loads((RESULTS / 'controls' / 'sorter17_depth10.json').read_text())
+    width, layers = sorter['n'], sorter['layers']
+    if width != 17 or len(layers) != 10:
+        raise ValueError('Expected a ten-layer sorter on seventeen wires')
+    for layer in layers:
+        check_layers([layer], set(range(width)))
+        if any(a >= b for a, b in layer):
+            raise ValueError('The seventeen-wire sorter uses a nonstandard comparator')
+    sorted_words = {(1 << width) - (1 << i) for i in range(width + 1)}
+    if fastcore.outputs(width, layers) != sorted_words:
+        raise ValueError('The seventeen-wire upper bound did not sort all inputs')
+    print(f'The width-17 ten-layer sorter passes all {1 << width:,} binary inputs', flush=True)
+
+
+def verify_exceptional_cover(width, records, solved):
+    cap = width - 9
+    exceptional_prefixes = saved_exceptional_prefixes(width, cap)
+    good = records['good']
+    for prefix in good:
+        if (len(prefix) != 3 or len(prefix[0]) != cap or any(len(layer) > cap for layer in prefix)
+                or any(a >= b for layer in prefix for a, b in layer)):
+            raise ValueError(f'Invalid width-{width} descent witness')
+        check_layers(prefix, set(range(width)))
+        if exceptional(prefix, cap):
+            raise ValueError(f'Width-{width} descent witness has no good sentinel track')
+    sources = [fastcore.outputs(width, prefix) for prefix in [*solved, *good]]
+    seen = set()
+    for key, index, dual, permutation in records['links']:
+        key = tuple(key)
+        if key in seen or key not in exceptional_prefixes or not 0 <= index < len(sources):
+            raise ValueError(f'Invalid width-{width} exceptional-cover row {key}')
+        target = fastcore.outputs(width, exceptional_prefixes[key])
+        verify_map(width, target, sources[index], permutation, dual)
+        seen.add(key)
+    if seen != exceptional_prefixes.keys():
+        raise ValueError(f'The width-{width} cover misses exceptional children')
+    print(f'{len(seen):,} width-{width} exceptional children have exact image maps to solved or good-track prefixes',
+          flush=True)
+
+
+def verify_width12_cuts(prefixes, proof, jobs):
+    frontier = list(collect_frontier(12, prefixes, jobs))
+    _, grouped, _ = group_images(frontier, prefixes, 12)
+    if digest([row for row, _ in grouped]) != proof['class_digest']:
+        raise ValueError('The width-12 fourth classes differ from the cut archive')
+    templates = proof['templates']
+    verify_replayed_templates(templates, [9] * len(templates), proof['replayed_templates'])
+    seen = set()
+    for case, template, real, fixed, dual, permutation in proof['binary']:
+        if case in seen or not 0 <= case < len(grouped) or not 0 <= template < len(templates):
+            raise ValueError(f'Invalid width-12 fourth-image cut for class {case}')
+        checked_slice(set(grouped[case][1]), templates, template, real, fixed, dual, permutation,
+                      templates[template][0], ambient=12)
+        seen.add(case)
+    if len(seen) != len(grouped):
+        raise ValueError('The width-12 cut archive leaves fourth-image classes open')
+    print(f'All {len(grouped):,} surviving width-12 fourth-image classes close by signed cuts', flush=True)
 
 
 def checked_gates(prefix, signs, reals):
@@ -306,7 +447,7 @@ def verify_sorters(prefixes, classes, covered, records):
     return references
 
 
-def verify_fourth_cuts(prefixes, candidates, path, replay_jobs=0):
+def verify_fourth_cuts(prefixes, candidates, path, replay_jobs=0, *, catalogues=None):
     frontiers = [{'representative': rep, 'fourths': list(selected_matchings(11, mask))}
                  for rep, mask in candidates.items() if mask]
     _, grouped, _ = group_images(frontiers, prefixes, 11)
@@ -379,6 +520,13 @@ def verify_fourth_cuts(prefixes, candidates, path, replay_jobs=0):
     print(f'{len(pending - linked):,} terminal images remain', flush=True)
     open_refs = {rep for i in pending for rep, *_ in [classes[i]['representative'], *classes[i]['members']]}
     closed_refs = prefixes.keys() - open_refs
+    if catalogues is not None:
+        cat = {i: set() for i in prefixes}
+        bits = edge_bits(11)
+        for i in pending:
+            for ref, layer, *_ in [classes[i]['representative'], *classes[i]['members']]:
+                cat[ref].add(sum(bits[tuple(edge)] for edge in layer))
+        catalogues.update(cat)
     print(f'{len(closed_refs):,} width-11 references are closed', flush=True)
     return closed_refs, positive
 
@@ -391,14 +539,34 @@ def main():
     parser.add_argument('--extra-cuts', action='store_true', help='verify fourth-image cuts for the extra references')
     parser.add_argument('--alternate-cuts', action='store_true',
                         help='verify fourth-image cuts for the four new alternative references')
+    parser.add_argument('--fourth-compatibility', action='store_true',
+                        help='check all remaining width-14 parents against the narrow catalogues')
+    parser.add_argument('--descent-cover', action='store_true',
+                        help='check the second-layer, base and exceptional image covers for the descent')
     parser.add_argument('--replay', type=int, metavar='JOBS', default=0,
                         help='also verify the saved suffix refutations with this many workers')
     args = parser.parse_args()
     if args.replay < 0:
         parser.error('Expected a nonnegative replay worker count')
+    if args.fourth_compatibility:
+        args.replay = args.replay or 4
+        args.extra_cuts = args.alternate_cuts = True
+    catalogues = {} if args.fourth_compatibility else None
+    closed14 = set()
     with gzip.open(args.archive, 'rt') as stream:
         data = json.load(stream)
     width13 = json.loads((HAND / 'exconly_13_4.json').read_text())['reps']
+    if args.descent_cover:
+        verify_second_layer_covers()
+        verify_nine_wire_premises(args.replay or 4)
+        verify_base11()
+        verify_upper17()
+        width12 = json.loads((HAND / 'exconly_12_3.json').read_text())['reps']
+        with gzip.open(EXCEPTIONAL_COVER, 'rt') as stream:
+            exceptional_cover = json.load(stream)
+        verify_width12_cuts(width12, exceptional_cover['width12_cuts'], args.replay or 4)
+        verify_exceptional_cover(12, exceptional_cover['12'], width12)
+        verify_exceptional_cover(13, exceptional_cover['13'], width13)
     refs = verify_width13(data['width13'], width13)
     width11 = verify_width11(data['width11'], refs)
     alternatives13 = data.get('width13_alternatives', ())
@@ -443,10 +611,12 @@ def main():
         print(f'{sum(map(bool, candidates.values())):,} width-11 cases survive with '
               f'{sum(mask.bit_count() for mask in candidates.values()):,} fourth matchings', flush=True)
         if args.cuts or args.replay:
-            closed, _ = verify_fourth_cuts(width11, candidates, CUTS, args.replay)
+            closed, _ = verify_fourth_cuts(width11, candidates, CUTS, args.replay, catalogues=catalogues)
             closed12 = {parent for parent, case, *_ in data['width11']['links'] if case in closed}
             closed13 = {parent for parent, case, *_ in data['width13']['links'] if case in closed12} | direct13
             closed13.update(parent for parent, case, *_ in alternatives13 if case in closed)
+            if args.fourth_compatibility and len(closed13) != len(width13):
+                raise ValueError('The proof must close every saved width-13 representative')
             closed14 = {tuple(parent) for parent, case, *_ in data['wide_slices'] if case in closed}
             closed14.update(tuple(parent) for parent, case, *_ in alternatives if case in closed)
             print(f'The first reference family and direct rules close {len(closed13):,} width-13 '
@@ -455,7 +625,7 @@ def main():
         candidates = {rep: d17_frontier((11, prefix, True))[1] for rep, prefix in extra.items()}
         print(f'{sum(mask.bit_count() for mask in candidates.values()):,} fourth matchings '
               f'for the {len(extra):,} extra width-11 references', flush=True)
-        closed, positive = verify_fourth_cuts(extra, candidates, EXTRA_CUTS, args.replay)
+        closed, positive = verify_fourth_cuts(extra, candidates, EXTRA_CUTS, args.replay, catalogues=catalogues)
         count14 = sum(case in closed for _, case, *_ in data['wide11_slices'])
         print(f'The extra reference family closes {count14:,} width-14 parents', flush=True)
         if positive:
@@ -480,7 +650,17 @@ def main():
         candidates = {rep: d17_frontier((11, prefix, True))[1] for rep, prefix in alternative_refs.items()}
         print(f'{sum(mask.bit_count() for mask in candidates.values()):,} fourth matchings '
               f'for the {len(alternative_refs):,} new alternative references', flush=True)
-        verify_fourth_cuts(alternative_refs, candidates, ALTERNATE_CUTS, args.replay)
+        verify_fourth_cuts(alternative_refs, candidates, ALTERNATE_CUTS, args.replay, catalogues=catalogues)
+    if args.fourth_compatibility:
+        with gzip.open(FOURTH_COMPATIBILITY, 'rt') as stream:
+            proof = json.load(stream)
+        templates = proof['templates']
+        verify_replayed_templates(templates, [9] * len(templates), proof['replayed_templates'])
+        closed14.update(verify_compatibility(width14, width11 | extra | alternative_refs, catalogues,
+                                             templates, proof['parents']))
+        if closed14 != width14.keys():
+            raise ValueError(f'{len(width14.keys() - closed14):,} width-14 parents have no proof')
+        print(f'All {len(closed14):,} exceptional width-14 parents are closed', flush=True)
 
 
 if __name__ == '__main__':

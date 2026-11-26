@@ -27,8 +27,8 @@ def nonredundant_mask(width, image):
 
 
 def checked_prefix(width, layers):
-    if width not in (9, 10) or len(layers) != 4:
-        raise ValueError('Expected a four-layer prefix on nine or ten wires')
+    if width not in (9, 10, 11) or len(layers) != 4:
+        raise ValueError('Expected a four-layer prefix on nine, ten or eleven wires')
     for layer in layers:
         check_layers([layer], set(range(width)))
         if any(a >= b for a, b in layer):

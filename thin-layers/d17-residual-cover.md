@@ -1,8 +1,9 @@
 # Smaller-width residuals for the D(17) descent
 
-The width-12 exceptional frontier is closed. This pass applies signed
-restrictions and exact image equivalence at cut three to the two wider
-families in the descent. [Width-12 proof](d17-component-frontier.md)
+The case cover gives $D(17)\ge10$ through the sentinel descent, using
+the established smaller-depth premises below. The saved ten-layer
+sorter also passes all 131,072 binary inputs, giving $D(17)=10$.
+[Seventeen-wire sorter](results/controls/sorter17_depth10.json)
 
 ## Transfer at cut three
 
@@ -171,9 +172,80 @@ The 15 width-14 parents that used references 106 and 115 also have
 checked alternatives. Fourteen transfer to a reference refuted by the
 width-13 work. The last now transfers to reference 345. This brings
 the number of width-14 parents closed through the first reference
-family to 4,310. The extra family and the new references still require
-refutations. The positive completions are checked on all 2,048 binary
-inputs each.
+family to 4,310. The positive completions are checked on all 2,048
+binary inputs each.
+
+## Compatibility of the fourth matching closes width 14
+
+Consider a signed slice at cut three that contains an embedded
+eleven-wire prefix image. Let $A$ be the set of pairs of free physical
+wires that are unordered on that embedded image, so the image attests
+both relative bit orders. In any hypothetical completion, let $M$ be its
+fourth matching. The projection $M\cap A$ must be an allowed fourth
+matching for the eleven-wire reference, mapped to the physical wires
+of the slice.
+
+Trace the fixed wires as sentinels through the fourth layer. A
+comparison with a sentinel or on a pair ordered throughout the
+reference image has a deterministic effect on the track map. Each
+remaining real-real comparison gives one edge of $M\cap A$. Orienting
+it min-first can interchange its two output tracks, which the suffix
+wire map absorbs. Untangling then gives an eleven-wire completion with
+that fourth matching. The earlier fourth-layer rules and the checked
+five-layer refutations therefore constrain $M\cap A$. This applies to
+slices whose reference has a valid depth-nine sorter.
+
+Two projected matchings must agree on every edge in their common scope,
+and their union must be a matching. The same test joins any number of
+projections. Keep the edges selected so far and the scope on which their
+presence or absence has been assigned. At the next slice, require
+equality on the overlap before taking the union, and reject any shared
+endpoints on distinct edges. After the last slice, further comparisons
+can only use unassigned edges and unused wires.
+
+For width-14 parent `(22, 51575)`, a slice using reference 106 leaves five
+projected fourth matchings. A second slice, using reference 439, rules
+out every joint choice. The first reference admits a depth-nine sorter.
+Its five projections all contain $(0,8)$ and $(1,12)$. Of the 458
+projections for reference 439, only the following numbers agree on the
+30 common edges. Every agreement has a shared endpoint on distinct
+edges.
+
+| Other edges in the projection for 106 | Agreements |
+| --- | ---: |
+| $(3,10),(4,9),(5,6)$ | 0 |
+| $(3,9),(4,10),(5,6)$ | 0 |
+| $(3,6),(4,10),(5,9)$ | 1 |
+| $(3,6),(4,9),(5,10)$ | 1 |
+| $(3,6),(4,5),(9,10)$ | 2 |
+
+The compatibility archive covers the 7,092 parents outside the earlier
+4,310 transfer proofs, including all 36 diamond starts. The joined
+catalogues have no compatible matching for 7,044 parents. Across the
+last 48 parents, they leave 299 fourth matchings, each excluded by a
+checked signed cut-four inclusion. [Fourth-matching archive](results/d17-fourth-compatibility.json.gz)
+
+## Assembling the descent
+
+The second-layer covers are checked on widths 11–14. At width 11 the
+earlier fourth-layer rules close all 934 canonical three-layer prefixes
+for $T_3(11,2)$, counting an empty third layer at each root. At width 12
+the 3,749 exceptional children have exact image maps to the 787 saved
+refuted prefixes or to a prefix with a good sentinel track. The checked
+maps include one empty exceptional third layer. Signed slices on nine
+or ten wires refute all 1,607 surviving width-12 fourth-image classes,
+providing a second route to the width-12 bound. At width 13 the same
+test covers all 27,582 exceptional children using the 6,238 saved
+refutations and good-track prefixes. The witnesses give explicit wire
+permutations and optional complements. [Exact exceptional image maps](results/d17-exceptional-image-covers.json.gz)
+
+Good-track prefixes descend to the next smaller proved statement. This
+gives $T_3(12,3)\ge10$, then $T_3(13,4)\ge10$, then $T_3(14,5)\ge10$.
+The track lemma gives $D(17)\ge T_3(14,5)$. The proof uses the established
+smaller bounds H9, its first-layer refinement, $D(11)\ge8$,
+$\mathrm{SS}(9,8,2,3)$ and S11, along with the nine-real component
+theorem. The descent checker also replays H9 on 50 prefixes and
+$\mathrm{SS}(9,8,2,3)$ on 632 prefixes. [Sentinel descent](README.md#4-the-descent) · [Smaller-depth replay for S11](efficient-prefixes.md#92-an-independent-check-hash-free-fewer-facts)
 
 ## Replay
 
@@ -185,14 +257,21 @@ options replay the narrower witness images before using their cuts.
 They also check the fifth-matching intersections and positive
 completions. `--alternate-cuts` checks the four new alternative
 references. `--replay` adds the recorded eleven-wire fixed-fourth
-refutations for each selected family. These commands use no SAT solver.
+refutations for each selected family. `--fourth-compatibility` uses the
+checked narrow catalogues to close every exceptional width-14 parent.
+`--descent-cover` verifies the second-layer covers, base, upper bound
+and exact width-12 and width-13 exceptional image maps. It also checks
+the signed cuts for the width-12 representatives. The first command
+below replays the full case cover. The second uses the earlier
+width-12 suffix checkpoint as an independent check. These commands use
+no SAT solver.
 
 ```sh
-python3 hand/d17_residual_replay.py
-python3 hand/d17_residual_replay.py --frontier
-python3 hand/d17_residual_replay.py --cuts --extra-cuts
-python3 hand/d17_residual_replay.py --replay 8 --extra-cuts --alternate-cuts
+python3 hand/d17_residual_replay.py --descent-cover --fourth-compatibility --replay 8
+python3 hand/d17_component_replay.py --width 12 --verify --jobs 8 --checkpoint results/d17-component-width12.jsonl
 ```
+
+[Earlier independent replay of the diamond starts](diamond-transfer.md#reproducing-the-checks)
 
 [Transfer witnesses](results/d17-residual-covers.json.gz) ·
 [Cuts for the first 50 references](results/d17-residual-cut11.json.gz) ·

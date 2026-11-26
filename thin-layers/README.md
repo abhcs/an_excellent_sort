@@ -15,7 +15,7 @@ The statements that matter, with short names:
 | **S9** | SS(9, 7, 3, 3): same, first **three** layers ≤ 3 (weaker than H9) | D(11) ≥ 8 | true: SAT, 258 s, DRAT-checked |
 | **S11** | SS(11, 8, 4, 3): 11 channels, depth 8, first three layers ≤ 4 | **D(13) ≥ 9** | **true**: all 177 cases UNSAT (median 5.3 min), all 177 DRAT-verified; 87 cases after subsumption (§8.2); and **without SAT in the proof**: sentinel proof of 382,318 checked facts in [facts_s11g/](facts_s11g) (§8.8) |
 | **S12** | SS(12, 8, 5, 3) (implied by S11) | D(13) ≥ 9 | 18/387 cases UNSAT (hedge, stopped) |
-| **S14** | SS(14, 9, 5, 3): 14 channels, depth 9, first three layers ≤ 5 | **D(17) ≥ 10** | open: 682 cases; one probe case is slow |
+| **S14** | SS(14, 9, 5, 3): 14 channels, depth 9, first three layers ≤ 5 | **D(17) ≥ 10** | closed by the [case cover and fourth-matching compatibility proof](d17-residual-cover.md) |
 | S8, S6 | SS(8, 6, 3, 3), SS(6, 5, 2, 3) | D(9) ≥ 7, D(7) ≥ 6 | true: SAT under a second, DRAT-checked; SS(6, 5, 2, 3) also by hand certificates |
 
 The function $T_3(n,a)$ below is the least depth of an $n$-channel sorter whose first three layers
@@ -30,14 +30,15 @@ below 11 channels.
 (H9: 3,172 lines; all 17 proved statements: 1,178 facts) and pass an independent checker. $D(13)\ge9$ follows from the descent below plus
 S11, which is settled twice: by SAT (177 cases, median 5.3 minutes each, all DRAT-verified) and, since
 2026-11-20, by the sentinel prover with SAT only as a guide (382,318 facts in [facts_s11g/](facts_s11g),
-all checked; §8.8). $D(17)$ is reduced to S14, which is not yet settled. This note proves, by hand, that
+all checked; §8.8). The [S14 case cover](d17-residual-cover.md) closes the
+remaining $D(17)$ descent using signed cuts and narrow suffix replays.
+The hand reduction below gives
 
 $$D(13)\ \ge\ T_3(11,4)\qquad\text{and}\qquad D(17)\ \ge\ T_3(14,5),$$
 
 so $D(13)\ge 9$ follows from **S11** alone and $D(17)\ge10$ from **S14** alone. These replace
-the 117 and 609 two-layer prefix cases of the classical computer proofs. Whether S11 and S14 are
-true, and how fast a SAT solver settles them, is recorded under "Results" below: S11 is true,
-S14 is open.
+the 117 and 609 two-layer prefix cases of the classical computer proofs. The sections below
+record the earlier searches and the derivation of the sentinel descent.
 
 The method does not reach $D(18)$: see the last section.
 
