@@ -1,14 +1,13 @@
 #include <array>
 #include <cstdint>
 #include <iostream>
+#include <string_view>
 #include <vector>
 
 namespace {
 constexpr unsigned width = 18;
 constexpr unsigned full = (1u << width) - 1;
 constexpr unsigned narrow = 9;
-// Five independent bits and two independent ordered pairs give 288 states.
-constexpr unsigned minimum = (1u << 5) * 3 * 3;
 
 using Word = std::uint64_t;
 using Packed = std::vector<Word>;
@@ -38,7 +37,8 @@ void emit(const std::vector<unsigned>& image, const Packed& fiber, unsigned real
 }
 
 void find_fibers(const std::vector<unsigned>& image, const Signatures& signatures, Work& work,
-                 unsigned depth, unsigned first, unsigned outside, unsigned high, unsigned count) {
+                 unsigned minimum, unsigned depth, unsigned first, unsigned outside, unsigned high,
+                 unsigned count) {
     if (depth == width - narrow) {
         emit(image, work[depth], full ^ outside, high, count);
         return;
@@ -55,15 +55,18 @@ void find_fibers(const std::vector<unsigned>& image, const Signatures& signature
             }
             // Fixing more signs only shrinks the fiber.
             if (size >= minimum)
-                find_fibers(image, signatures, work, depth + 1, wire + 1, outside | (1u << wire),
+                find_fibers(image, signatures, work, minimum, depth + 1, wire + 1, outside | (1u << wire),
                             high | (sign << wire), size);
         }
     }
 }
 }
 
-int main() {
+int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
+    if (argc > 2 || (argc == 2 && std::string_view(argv[1]) != "--three-pairs")) return 1;
+    // The two- and three-pair images have 288 and 216 states respectively.
+    const unsigned minimum = argc == 1 ? 288 : 216;
     unsigned count;
     if (!(std::cin >> count) || !count || count > full + 1) return 1;
     std::vector<unsigned> image(count);
@@ -81,5 +84,5 @@ int main() {
         for (unsigned wire = 0; wire < width; ++wire)
             signatures[wire][word >> wire & 1][i / 64] |= bit;
     }
-    find_fibers(image, signatures, work, 0, 0, 0, 0, count);
+    find_fibers(image, signatures, work, minimum, 0, 0, 0, 0, count);
 }

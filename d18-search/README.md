@@ -55,7 +55,7 @@ reduce the search across the full two-layer cover to third layers
 with at least five comparisons. With the
 [signed slices at cut three](r0381-third-cover.md#signed-slices-after-the-third-layer)
 and the [shared fifth-mate test](r0381-third-cover.md#shared-fifth-layer-mates),
-the search can start at six comparisons in 357 of the 411 cases.
+the search can start at six comparisons in 361 of the 411 cases.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes
 with at most three nonredundant comparisons, six four-comparison

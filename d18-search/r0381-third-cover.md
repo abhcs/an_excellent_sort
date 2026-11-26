@@ -274,20 +274,26 @@ fiber through it. Each resulting nine-wire image that occurs in the
 on the same physical fifth matching. If one view requires a wire
 to compare, its mate must come from that view's allowed set.
 Other views can reduce that set, including to the empty set.
-Every candidate fourth matching in these three cases leaves a
-required wire with no possible mate.
+The listed fourth matchings are excluded by this mate test or
+by the three-pair slice bounds below. For four of the cases,
+the replay selects only the symmetry representatives that survive
+the idle signed slices.
 
-| Two-layer case | Labelled maximal size-five thirds | Have a candidate fourth | Fourth matchings with no shared fifth |
-| --- | ---: | ---: | ---: |
-| `n18-r0059` | 60 | 36 | 55,074 |
-| `n18-r0195` | 36 | 12 | 55,632 |
-| `n18-r0254` | 17 | 6 | 1,008 |
+| Two-layer case | Labelled maximal size-five thirds | Thirds replayed | Have a candidate fourth | Fourth matchings excluded |
+| --- | ---: | ---: | ---: | ---: |
+| `n18-r0011` | 1,104 | 4 | 4 | 165,890 |
+| `n18-r0045` | 96 | 6 | 6 | 193,327 |
+| `n18-r0048` | 1,320 | 22 | 14 | 24,880 |
+| `n18-r0059` | 60 | 60 | 36 | 55,074 |
+| `n18-r0195` | 36 | 36 | 12 | 55,632 |
+| `n18-r0254` | 17 | 17 | 6 | 1,008 |
+| `n18-r0391` | 37 | 21 | 21 | 938,322 |
 
 In `n18-r0254`, two signed views already suffice for each fourth
 matching. One forces a wire to compare and the other rules out
-all of its mates. Together with the idle-slice replay, the three
-exclusions leave 6,039 size-five representatives in 54 two-layer
-cases. The other **357 of the 411 cases** can start the search
+all of its mates. Together with the idle-slice replay, the seven
+exclusions leave 5,986 size-five representatives in 50 two-layer
+cases. The other **361 of the 411 cases** can start the search
 at six comparisons or more.
 
 ```sh
@@ -336,6 +342,43 @@ in layer four. The common real set is $\{1,2,3,6,8,9,13\}$.
 | --- | --- | --- |
 | 4, 8, 10, 14, 15 | 1, 3, 7, 13 | `1–6 8–9 16–17` |
 | 4, 8, 12 | 1, 3, 7, 11, 15, 17 | `1–6 8–9 10–15` |
+
+The first-layer and peak bounds also apply when the smaller
+value in one of the sorted pairs is on the higher-numbered
+wire. An oriented pair with smaller value at $a$ forbids
+the inversion $x_a=1,x_b=0$. A disjoint matching's image lies
+in the fiber exactly when the inversions of its comparisons
+cover every missing binary word. The verifier branches on a
+missing word and chooses an oriented pair that forbids it.
+
+In `n18-r0011`, 778 fourths survive the shared mate check.
+Signed fibers with at most two sorted pairs rule out 298, and
+the peak bound rules out 480. The corresponding numbers in
+`n18-r0045` are 16, 12, and 4.
+
+### Six-layer mergers of sorted pairs on nine wires
+
+The exact nine-wire replay strengthens the peak test. Prepend
+the sorted-pair matching and test each first merger matching
+for a five-layer tail. For three pairs the peak condition already
+requires four merger comparisons. Permutations of pairs,
+permutations of singletons, and simultaneous reversal with
+duality leave just 18 orbits of these four-comparison matchings.
+
+| Sorted pairs | First matchings tested | Orbits tested | Admit a five-layer tail | Admitting orbits |
+| --- | ---: | ---: | ---: | ---: |
+| 3 | 672 | 18 | 90 | 3 |
+| 4 | 1,833 | 67 | 937 | 29 |
+
+With three sorted pairs, each of the three admitting
+representatives compares two of the singleton wires. It follows
+that a three-pair signed view at cut four forces layer five to
+compare two of its singletons. With four sorted pairs, 348
+admitting matchings have three comparisons and 589 have four.
+
+```sh
+python3 d18-search/nine_wire_merge_atlas.py
+```
 
 Among the 13,894 remaining orbits, 38 compare exclusively across the lower and upper
 roles. Their cut-three images retain the height-two form, with nine
