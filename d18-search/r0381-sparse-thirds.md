@@ -79,6 +79,21 @@ In every enumerated fifth continuation, the sixth-layer rules force
 a wire to be compared and eliminate all of its mates. This excludes
 all six third-layer orbits.
 
+## One internal comparison in each square
+
+Each square has two possible internal comparisons, one on each side.
+Permuting the squares and exchanging both sides simultaneously by
+duality gives three orbits, according to whether two, three, or four
+of the comparisons use the lower side. The common fifth-matching
+check excludes all three.
+
+| Third matching | Fourth-layer orbits | Pass the fourth-layer rules | Have a common fifth matching |
+| --- | ---: | ---: | ---: |
+| `01 45 89 (12,13)` | 1,447,247 | 56,476 | 0 |
+| `01 45 89 (14,15)` | 5,757,763 | 222,256 | 0 |
+| `01 45 (10,11) (14,15)` | 4,318,914 | 167,007 | 0 |
+| **Total** | **11,523,924** | **445,739** | **0** |
+
 ## Covering the fourth layer
 
 Start with the [two-layer image of n18-r0381](r0381-third-cover.md).
@@ -117,11 +132,14 @@ condition fails.
 For each surviving fourth matching, trace the half-blind
 restrictions through the third and fourth layers. Each produces a
 two-layer nine-wire image with a physical wire map. The
-[certificate](results/r0381-sparse-thirds.json.gz) has 75 narrow
+[certificate](results/r0381-sparse-thirds.json.gz) has 112 narrow
 fifth-layer catalogues. Each lists the first of six suffix matchings
 that can complete its nine-wire image. They are replayed by reducing
 the first matching by image symmetries and testing each remaining
-five-layer suffix.
+five-layer suffix. The cases supported on at most two blocks and the
+cases with at most three third-layer comparisons use the original 75
+catalogues. Allowing one internal comparison in each square can
+retain four comparisons on one slice, bringing in 37 more.
 
 The ambient fifth matching would have to project to an allowed
 narrow matching on every slice. The checker deletes edges forbidden
@@ -208,7 +226,8 @@ python3 d18-search/r0381_sparse_thirds.py
 ```
 
 The replay uses no SAT calls. To replay the six two-block cases,
-select branches 409 through 414.
+select branches 409 through 414. Branches 415 through 417 cover
+one internal comparison in each square.
 
 ```sh
 python3 d18-search/r0381_sparse_thirds.py \

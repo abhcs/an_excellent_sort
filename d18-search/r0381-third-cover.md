@@ -65,9 +65,71 @@ sorter on seventeen wires.
 The [matching replays](r0381-sparse-thirds.md)
 exclude the other 47 classes with at most two comparisons and all
 362 classes with exactly three. They also exclude all six
-four-comparison classes supported on two of the original blocks.
-The other 98,317 third-layer classes remain open under this cover.
+four-comparison classes supported on two of the original blocks
+and all three with one internal comparison in each square.
+The other 98,314 third-layer classes remain open under this cover.
 
 ```sh
 python3 d18-search/r0381_third_cover.py
 ```
+
+## The third layers with only internal comparisons
+
+Let $C_m$ be the binary image of a sorted run of length $m$.
+Every third matching confined to the original blocks leaves the
+same $C_4^4\times C_2$ family in its output image. Indeed, every
+member is already sorted inside every block, so it is fixed by
+the first two layers and by any such third matching. The third
+matching that compares both sides in every square produces exactly
+this family. It orders the two lower wires and the two upper
+wires, and the other four within-block pair orders already hold.
+Thus a depth-ten completion with some purely internal third layer
+exists precisely when four sorted quadruples and a sorted pair
+can be merged in seven layers.
+
+The sorted runs give more nine-wire slices. Keep a contiguous
+sorted pair in four runs and a singleton in the fifth. In each
+run fix the lower omitted entries to negative infinity and the
+upper omitted entries to positive infinity. These are valid
+restrictions of the full product. They are all four independent
+sorted pairs and a singleton before the first merger matching.
+That first matching, followed by the physical routing of the
+sentinel comparisons, gives the same two-layer nine-wire
+catalogue problem as in the earlier signed-slice check.
+
+There are $3^4\cdot 2=162$ patterns with the singleton in
+the original two-wire block and
+$4\cdot4\cdot3^3=432$ with the singleton in a quadruple.
+The 594 patterns include all 32 original half-blind slices.
+
+**A seven-layer merger of these runs requires at least five
+nonredundant comparisons in its first layer.** The single-sentinel
+rules and the shared next-matching test give these counts.
+
+| First-layer comparisons | Orbits | Pass the single-sentinel rules | Have a common next matching on 32 slices | On 96 slices |
+| --- | ---: | ---: | ---: | ---: |
+| 0 through 3 | 4,062 | 4,043 | 17 | 0 |
+| 4 | 48,909 | 48,909 | 1,930 | 0 |
+| **Total** | **52,971** | **52,952** | **1,947** | **0** |
+
+The 96 slices consist of the original 32 and 64 more contiguous
+slices from the sorted-block construction.
+
+The next-matching search keeps a domain of catalogue entries
+for each slice. Selected comparisons must be in its domain
+entries and excluded comparisons must be absent. If the
+selected matching is rejected by a slice, any continuation
+must add a comparison from its scope. The search branches on
+the first such new comparison and discards domain entries
+inconsistent with that choice or with its matching conflicts.
+An empty domain excludes the branch.
+
+```sh
+python3 d18-search/r0381_block_merger.py
+```
+
+The [merger replay](r0381_block_merger.py) verifies each signed
+inclusion and uses no SAT calls. The five-comparison lower
+bound is for the first merger layer, which is network layer
+four after the fully internal third matching. The seven-layer
+merger question remains open.

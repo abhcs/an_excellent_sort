@@ -1,6 +1,8 @@
 // Decide many common-matching problems using a shared atlas of narrow catalogues.
 #include <algorithm>
 #include <array>
+#include <bitset>
+#include <limits>
 #include <cstdint>
 #include <iostream>
 #include <numeric>
@@ -15,6 +17,7 @@ namespace {
 constexpr int width = 18;
 constexpr int narrow = 9;
 constexpr int max_views = 32;
+constexpr int max_choice_views = 594;
 using Mask = std::uint64_t;
 using Wires = std::uint32_t;
 using Choices = std::array<Mask, max_views>;
@@ -163,12 +166,194 @@ std::uint64_t common_matching(const std::vector<View>& views, int id,
 }
 
 
+constexpr int ambient_edges = width * (width - 1) / 2;
+using EdgeSet = std::bitset<ambient_edges>;
+using Words = std::vector<Mask>;
+
+struct MatchRows {
+    Words all;
+    std::array<Words, narrow / 2 + 1> by_size;
+    std::array<Words, narrow * (narrow - 1) / 2> support;
+
+    explicit MatchRows(const Catalogue& catalogue) {
+        const auto count = (catalogue.matches.size() + 63) / 64;
+        all.resize(count);
+        for (auto& size : by_size) size.resize(count);
+        for (auto& edge : support) edge.resize(count);
+        for (std::size_t i = 0; i < catalogue.matches.size(); ++i) {
+            const auto word = i / 64;
+            const auto bit = Mask(1) << (i % 64);
+            all[word] |= bit;
+            const auto matching = catalogue.matches[i];
+            by_size[__builtin_popcountll(matching)][word] |= bit;
+            for (auto rest = matching; rest; rest &= rest - 1) {
+                support[__builtin_ctzll(rest)][word] |= bit;
+            }
+        }
+    }
+};
+
+struct ChoiceView {
+    std::size_t offset;
+    const MatchRows* rows;
+    EdgeSet scope;
+    std::vector<std::pair<int, const Words*>> choices;
+};
+
+struct EdgeUpdate {
+    std::size_t offset;
+    const Words* support;
+};
+
+struct CatalogueJoin {
+    std::vector<ChoiceView> views;
+    std::array<std::vector<EdgeUpdate>, ambient_edges> updates;
+    Words domain;
+    std::vector<std::pair<std::size_t, Mask>> undo;
+    const std::array<EdgeSet, ambient_edges>& conflicts;
+
+    explicit CatalogueJoin(const std::array<EdgeSet, ambient_edges>& conflicts) : conflicts(conflicts) {}
+
+    bool restrict_edge(int edge, bool chosen) {
+        for (const auto& [offset, support] : updates[edge]) {
+            Mask any = 0;
+            for (std::size_t i = 0; i < support->size(); ++i) {
+                const auto previous = domain[offset + i];
+                const auto mask = (*support)[i];
+                const auto next = previous & (chosen ? mask : ~mask);
+                any |= next;
+                if (next != previous) {
+                    undo.emplace_back(offset + i, previous);
+                    domain[offset + i] = next;
+                }
+            }
+            if (!any) return false;
+        }
+        return true;
+    }
+
+    void rewind(std::size_t stop) {
+        while (undo.size() > stop) {
+            const auto [position, value] = undo.back();
+            domain[position] = value;
+            undo.pop_back();
+        }
+    }
+
+    bool intersects(std::size_t offset, const Words& mask) const {
+        for (std::size_t i = 0; i < mask.size(); ++i) {
+            if (domain[offset + i] & mask[i]) return true;
+        }
+        return false;
+    }
+
+    // Once a view rejects the selected matching, every extension must add
+    // an edge in that view. Branch on the first such edge in this order.
+    bool search(EdgeSet available, EdgeSet selected) {
+        const ChoiceView* tight = nullptr;
+        unsigned smallest = std::numeric_limits<unsigned>::max();
+        for (const auto& view : views) {
+            // The domain already contains only supersets of the selected
+            // projection. A row of the same size equals that projection.
+            const auto size = (view.scope & selected).count();
+            if (intersects(view.offset, view.rows->by_size[size])) continue;
+            unsigned count = 0;
+            for (std::size_t i = 0; i < view.rows->all.size(); ++i)
+                count += __builtin_popcountll(domain[view.offset + i]);
+            if (count < smallest) {
+                tight = &view;
+                smallest = count;
+                if (count <= 2) break;
+            }
+        }
+        if (!tight) return true;
+
+        const auto mark = undo.size();
+        for (const auto& [edge, support] : tight->choices) {
+            if (!available[edge] || !intersects(tight->offset, *support)) continue;
+            const auto branch = undo.size();
+            bool possible = restrict_edge(edge, true);
+            const auto conflicts_now = available & conflicts[edge];
+            for (int k = 0; possible && k < ambient_edges; ++k) {
+                if (k != edge && conflicts_now[k]) possible = restrict_edge(k, false);
+            }
+            auto chosen = selected;
+            chosen.set(edge);
+            if (possible && search(available & ~conflicts_now, chosen)) {
+                rewind(mark);
+                return true;
+            }
+            rewind(branch);
+            available.reset(edge);
+            if (!restrict_edge(edge, false)) break;
+        }
+        rewind(mark);
+        return false;
+    }
+};
+
+bool catalogue_driven(const std::vector<View>& views, const std::vector<Catalogue>& atlas,
+                      const std::vector<MatchRows>& rows) {
+    static const auto numbering = [] {
+        std::array<std::array<int, width>, width> index{};
+        int k = 0;
+        for (int a = 0; a < width; ++a) {
+            for (int b = a + 1; b < width; ++b) index[a][b] = index[b][a] = k++;
+        }
+        return index;
+    }();
+    static const auto conflicts = [] {
+        std::array<EdgeSet, width> incident{};
+        for (int a = 0; a < width; ++a)
+            for (int b = a + 1; b < width; ++b) {
+                incident[a].set(numbering[a][b]);
+                incident[b].set(numbering[a][b]);
+            }
+        std::array<EdgeSet, ambient_edges> sets{};
+        for (int a = 0; a < width; ++a)
+            for (int b = a + 1; b < width; ++b)
+                sets[numbering[a][b]] = incident[a] | incident[b];
+        return sets;
+    }();
+    CatalogueJoin join(conflicts);
+    EdgeSet possible, forbidden;
+    for (const auto& [catalogue, dest] : views) {
+        const auto& match_rows = rows[catalogue - atlas.data()];
+        ChoiceView view{join.domain.size(), &match_rows, {}, {}};
+        for (auto todo = catalogue->scope; todo; todo &= todo - 1) {
+            const int k = __builtin_ctzll(todo);
+            const auto [a, b] = edges[k];
+            const int edge = numbering[dest[a]][dest[b]];
+            if (catalogue->possible >> k & 1) {
+                possible.set(edge);
+                view.scope.set(edge);
+                view.choices.emplace_back(edge, &match_rows.support[k]);
+                join.updates[edge].push_back({view.offset, &match_rows.support[k]});
+            } else {
+                forbidden.set(edge);
+            }
+        }
+        join.domain.insert(join.domain.end(), match_rows.all.begin(), match_rows.all.end());
+        join.views.push_back(std::move(view));
+    }
+    for (int i = 0; i < ambient_edges; ++i) {
+        if (forbidden[i] && possible[i] && !join.restrict_edge(i, false)) return false;
+    }
+    join.undo.clear();
+    for (auto& view : join.views)
+        std::sort(view.choices.begin(), view.choices.end(), [&](const auto& a, const auto& b) {
+            return join.updates[a.first].size() > join.updates[b.first].size();
+        });
+    return join.search(possible & ~forbidden, {});
+}
+
 }
 
 int main(int argc, char** argv) {
     std::cin.sync_with_stdio(false);
     const bool enumerate = argc == 2 && std::string_view(argv[1]) == "--enumerate";
-    if (argc != 1 && !enumerate) return 1;
+    const bool catalogue_choice = argc == 2 && std::string_view(argv[1]) == "--choice";
+    if (argc != 1 && !enumerate && !catalogue_choice) return 1;
     for (int a = 0; a < narrow; ++a) {
         for (int b = a + 1; b < narrow; ++b) edges.emplace_back(a, b);
     }
@@ -193,9 +378,13 @@ int main(int argc, char** argv) {
             catalogue.mandatory &= used;
         }
     }
+    std::vector<MatchRows> rows;
+    if (catalogue_choice) {
+        for (const auto& item : atlas) rows.emplace_back(item);
+    }
     int id, size;
     while (std::cin >> id >> size) {
-        if (size <= 0 || size > max_views) return 1;
+        if (size <= 0 || size > (catalogue_choice ? max_choice_views : max_views)) return 1;
         std::vector<View> views(size);
         for (auto& view : views) {
             int ref;
@@ -216,7 +405,8 @@ int main(int argc, char** argv) {
                 active[a] |= 1u << b;
             }
         }
-        const auto matches = common_matching(views, id, enumerate ? &active : nullptr);
+        const auto matches = catalogue_choice ? catalogue_driven(views, atlas, rows) :
+            common_matching(views, id, enumerate ? &active : nullptr);
         if (enumerate) std::cout << "s ";
         std::cout << id << ' ' << matches << '\n';
     }

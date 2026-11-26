@@ -87,31 +87,36 @@ def image_lookup(templates, *, allow_missing=False):
     return locate
 
 
+def trace_cut(signs, first):
+    """Prepare to project the next matching from a signed slice with sorted pairs."""
+    bits = edge_bits(9)
+    dest = [v for edge in sorted(first) for v in edge]
+    dest.extend(v for v in IDENTITY if signs[v] == 0 and v not in dest)
+    position = {v: j for j, v in enumerate(dest)}
+    effects = {}
+    for a, b in edge_bits(WIDTH):
+        x, y = signs[a], signs[b]
+        if x == y == 0 and (a, b) not in first:
+            u, v = position[a], position[b]
+            if u < v:
+                effects[a, b] = bits[u, v], -1, -1
+            else:
+                effects[a, b] = bits[v, u], v, u
+        elif x == 0 and y < 0:
+            effects[a, b] = 0, position[a], b + WIDTH
+        elif x > 0 and y == 0:
+            effects[a, b] = 0, position[b], a + WIDTH
+    return signs, first, tuple(dest), effects
+
+
 def trace_third(prefix, third):
     """Describe each narrow image as one min-first matching and a physical wire map."""
     result = []
-    bits = edge_bits(9)
     for signs in half_blind_family(WIDTH, prefix).values():
         at_two = type_step(signs, prefix[1])
         at_three = type_step(at_two, third)
         retained = {edge for edge in third if all(at_two[v] == 0 for v in edge)}
-        dest = [v for edge in sorted(retained) for v in edge]
-        dest.extend(v for v in IDENTITY if at_three[v] == 0 and v not in dest)
-        position = {v: j for j, v in enumerate(dest)}
-        effects = {}
-        for a, b in edge_bits(WIDTH):
-            x, y = at_three[a], at_three[b]
-            if x == y == 0 and (a, b) not in retained:
-                u, v = position[a], position[b]
-                if u < v:
-                    effects[a, b] = bits[u, v], -1, -1
-                else:
-                    effects[a, b] = bits[v, u], v, u
-            elif x == 0 and y < 0:
-                effects[a, b] = 0, position[a], b + WIDTH
-            elif x > 0 and y == 0:
-                effects[a, b] = 0, position[b], a + WIDTH
-        result.append((at_three, retained, tuple(dest), effects))
+        result.append(trace_cut(at_three, retained))
     return result
 
 
@@ -210,9 +215,12 @@ def write_views(stream, index, views, atlas):
         print(ref, *dest, file=stream)
 
 
-def has_shared_matching(screen, path, size):
+def has_shared_matching(screen, path, size, *, catalogue_choice=False):
+    arguments = [str(screen)]
+    if catalogue_choice:
+        arguments.append('--choice')
     with path.open() as stream:
-        result = subprocess.run([str(screen)], stdin=stream, text=True, capture_output=True, check=True)
+        result = subprocess.run(arguments, stdin=stream, text=True, capture_output=True, check=True)
     rows = [row.split() for row in result.stdout.splitlines()]
     if len(rows) != size or any(len(row) != 2 or row[0] != str(i) or row[1] not in ('0', '1')
                                 for i, row in enumerate(rows)):
@@ -307,7 +315,7 @@ def verify_branch(directory, screen, prefix, group, atlas, locate, check_mates, 
             if views is not None:
                 write_views(stream, len(pending), views, atlas)
                 pending.append(fourth)
-    flags = has_shared_matching(screen, input_path, len(pending))
+    flags = has_shared_matching(screen, input_path, len(pending), catalogue_choice=True)
     live = [fourth for fourth, flag in zip(pending, flags, strict=True) if flag]
     if len(live) != expected_open_fourths:
         raise ValueError(f'The number of fourth orbits with a fifth changed after {third}')
@@ -342,9 +350,10 @@ def replay(item):
     verify_branch(scratch, *state, *(selected if len(branch[0]) == 4 else sixth), branch)
 
 
-def verify_sparse_cover(prefix, active, root_generators, group, replays, through, two_block_fourths):
+def verify_sparse_cover(prefix, active, root_generators, group, replays, through, two_block_fourths,
+                        one_per_square=False):
     generators_and_others = root_generators + sorted(group - set(root_generators))
-    maximum = 4 if two_block_fourths else through
+    maximum = 4 if two_block_fourths or one_per_square else through
     thirds = {(), *fastcore.canonical_layers(WIDTH, active, maximum, generators_and_others)}
     scopes = single_sentinel_scopes(prefix)
     bits = edge_bits(WIDTH)
@@ -354,12 +363,32 @@ def verify_sparse_cover(prefix, active, root_generators, group, replays, through
     if len(sparse) != expected[through] or len(direct) != 8 or sparse - direct != {
             layer for layer in replays if len(layer) <= through}:
         raise ValueError(f'The cover of third layers with at most {through} comparisons changed')
-    if two_block_fourths:
+    if maximum == 4:
         four_comparisons = {layer for layer in thirds if len(layer) == 4}
-        two_block = {layer for layer in four_comparisons if len({v // 4 for edge in layer for v in edge}) <= 2}
-        if len(four_comparisons) != 2308 or len(two_block) != 6 or two_block != {
-                layer for layer in replays if len(layer) == 4}:
-            raise ValueError('The cover of four-comparison third layers on two blocks changed')
+        covered = set()
+        if two_block_fourths:
+            two_block = {layer for layer in four_comparisons if len({v // 4 for edge in layer for v in edge}) <= 2}
+            if len(two_block) != 6:
+                raise ValueError('The census of four-comparison third layers on two blocks changed')
+            covered.update(two_block)
+        if one_per_square:
+            internal = {layer for layer in four_comparisons
+                        if all(a // 4 == b // 4 for a, b in layer) and len({a // 4 for a, _ in layer}) == 4}
+            if len(internal) != 3:
+                raise ValueError('The census of third layers with one internal comparison per square changed')
+            covered.update(internal)
+        if len(four_comparisons) != 2308 or covered != {layer for layer in replays if len(layer) == 4}:
+            raise ValueError('The cover of four-comparison third layers changed')
+
+
+def regenerate_catalogue(token, prefix, expected):
+    if len(prefix) == 2:
+        actual = orbit_catalogue(token, 9, prefix)
+    else:
+        actual = list(suffix_matchings(token, 9, prefix))
+    if actual != expected or not actual:
+        raise ValueError(f'The catalogue changed for {prefix}')
+    return nonredundant_mask(9, fastcore.outputs(9, prefix)), actual
 
 
 def main():
@@ -400,7 +429,7 @@ def main():
             not 0 <= i < len(sixth_templates) for i in four_comparison_refs):
         raise ValueError('Invalid sixth catalogue references for four-comparison third layers')
     verify_sparse_cover(prefix, active, root_generators, group, third_orbits, proof.get('through', 2),
-                        bool(four_comparison_refs))
+                        bool(four_comparison_refs), proof.get('one_internal_per_square', False))
     with TemporaryDirectory(prefix='d18-r0381-') as temporary:
         directory = Path(temporary)
         token = directory / 'tokcore2'
@@ -410,11 +439,7 @@ def main():
                         '-o', str(screen)], check=True)
 
         def catalogue(row):
-            prefix, expected = row
-            actual = orbit_catalogue(token, 9, prefix) if len(prefix) == 2 else list(suffix_matchings(token, 9, prefix))
-            if actual != expected or not actual:
-                raise ValueError(f'The catalogue changed for {prefix}')
-            return nonredundant_mask(9, fastcore.outputs(9, prefix)), actual
+            return regenerate_catalogue(token, *row)
 
         with ThreadPoolExecutor(max_workers=args.jobs) as pool:
             atlas = list(pool.map(catalogue, ((prefix, row[1]) for prefix, row in zip(templates, proof['templates']))))

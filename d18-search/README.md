@@ -49,8 +49,13 @@ of those sampled four-layer prefixes. In
 cover the full two-layer image. Its complete third-layer census has
 98,740 symmetry classes. The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes
-with at most three nonredundant comparisons and the six
-four-comparison classes supported on two of the original blocks.
+with at most three nonredundant comparisons, six four-comparison
+classes supported on two of the original blocks, and three with one
+internal comparison in each square.
+The [sorted-block reduction](r0381-third-cover.md#the-third-layers-with-only-internal-comparisons)
+reduces all purely internal third layers in this case to one
+seven-layer merger of four sorted quadruples and a sorted pair.
+Its first matching needs at least five nonredundant comparisons.
 The [singleton third-layer rule](singleton-third.md) also gives a
 closed description of the single-sentinel test across all 411
 two-layer cases.
