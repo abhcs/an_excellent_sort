@@ -147,14 +147,19 @@ static int find_image(int width, int size, const uint16_t *target, const Profile
     return -1;
 }
 
-int diamond_inclusion(int size, const uint16_t *target, int count, const int *offsets,
+int diamond_inclusion(int width, int ordered, int size, const uint16_t *target, int count,
+                      const int *offsets,
                       const Profile *profiles, const uint16_t *words, int budget, int *permutation) {
     Profile profile;
     diamond_profile(target, size, &profile);
     for (int i = 0; i < count; i++) {
         int length = offsets[i + 1] - offsets[i];
-        if (length < size && try_embed(WIDTH, length, words + offsets[i], profiles + i,
-                                      size, target, &profile, budget, permutation))
+        if (length >= size) {
+            if (ordered) break;
+            continue;
+        }
+        if (try_embed(width, length, words + offsets[i], profiles + i,
+                      size, target, &profile, budget, permutation))
             return i;
     }
     return -1;
@@ -170,13 +175,14 @@ static unsigned project(unsigned input, unsigned real) {
     return result;
 }
 
-int diamond_signed_slice(int width, int size, const uint16_t *target, int count,
+int diamond_signed_slice(int ambient, int width, int size, const uint16_t *target, int count,
                          const int *offsets, const Profile *profiles, const uint16_t *words,
                          int minimum, int budget, int *witness) {
+    unsigned limit = 1u << ambient;
     uint16_t bins[STATES] = {0}, slice[size];
-    for (unsigned real = 1; real < STATES; real++) {
+    for (unsigned real = 1; real < limit; real++) {
         if (__builtin_popcount(real) != width) continue;
-        unsigned fixed = (STATES - 1) ^ real;
+        unsigned fixed = (limit - 1) ^ real;
         for (int i = 0; i < size; i++) bins[target[i] & fixed]++;
         for (int i = 0; i < size; i++) {
             unsigned sign = target[i] & fixed;

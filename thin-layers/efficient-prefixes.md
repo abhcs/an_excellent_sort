@@ -1007,6 +1007,11 @@ Nine-real merger bounds constrain the fifth matching through component
 crossing clauses. The resulting SAT-free replay closes all 1,607 classes
 of the remaining width-12 exceptional frontier.
 [Merger clauses and width-12 closure](d17-component-frontier.md)
+Checked residual maps reduce all 6,238 saved width-13 cases to 50
+eleven-wire cases. Every saved width-14 exceptional child reaches
+the 12-wire profile $(3,4,4)$. Exact cuts cover the wider family with
+the shared eleven-wire cases and 623 twelve-wire references.
+[Smaller-width residual cover](d17-residual-cover.md)
 
 **Original cost estimate before the fourth-layer reduction.**
 * The count drops to about 787 + 6,238 + an estimated 2,500 at (14, 5), about 9,500 refutations

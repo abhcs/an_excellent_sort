@@ -35,9 +35,9 @@ def opened_search(path):
     profiles = ctypes.POINTER(Profile)
     lib.diamond_profile.argtypes = [words, INT, profiles]
     lib.diamond_profile.restype = None
-    lib.diamond_signed_slice.argtypes = [INT, INT, words, INT, offsets, profiles, words, INT, INT, offsets]
+    lib.diamond_signed_slice.argtypes = [INT, INT, INT, words, INT, offsets, profiles, words, INT, INT, offsets]
     lib.diamond_signed_slice.restype = INT
-    lib.diamond_inclusion.argtypes = [INT, words, INT, offsets, profiles, words, INT, offsets]
+    lib.diamond_inclusion.argtypes = [INT, INT, INT, words, INT, offsets, profiles, words, INT, offsets]
     lib.diamond_inclusion.restype = INT
     return lib
 
@@ -57,16 +57,20 @@ class Library:
             raise ValueError('Expected a nonempty image library')
         self.offsets = (INT * len(offsets))(*offsets)
         self.profiles = (Profile * len(self.keys))()
-        self.minimum = min((b - a for a, b in zip(offsets, offsets[1:])), default=0)
+        sizes = [b - a for a, b in zip(offsets, offsets[1:])]
+        self.minimum = min(sizes)
+        self.size_ordered = all(a <= b for a, b in zip(sizes, sizes[1:]))
         for i, (start, end) in enumerate(zip(offsets, offsets[1:])):
             pointer = ctypes.cast(ctypes.byref(self.words, start * ctypes.sizeof(SHORT)),
                                   ctypes.POINTER(SHORT))
             lib.diamond_profile(pointer, end - start, self.profiles[i])
 
-    def signed(self, width, states, budget=700):
+    def signed(self, width, states, budget=700, *, ambient=CHANNELS):
+        if not 0 < width <= ambient <= CHANNELS or not states or states[-1] >= 1 << ambient:
+            raise ValueError('Expected a nonempty image in the ambient width')
         image = (SHORT * len(states)).from_buffer(states)
         out = (INT * (width + 2))()
-        found = self.lib.diamond_signed_slice(width, len(image), image, len(self.keys),
+        found = self.lib.diamond_signed_slice(ambient, width, len(image), image, len(self.keys),
                                              self.offsets, self.profiles, self.words,
                                              self.minimum, budget, out)
         if found >= 0:
@@ -75,11 +79,14 @@ class Library:
             return identifier, real, fixed, dual, permutation
         return None
 
-    def includes(self, states, budget=900):
+    def includes(self, states, budget=900, *, ambient=CHANNELS):
+        if not 0 < ambient <= CHANNELS or not states or states[-1] >= 1 << ambient:
+            raise ValueError('Expected a nonempty image in the ambient width')
         image = (SHORT * len(states)).from_buffer(states)
-        out = (INT * CHANNELS)()
-        found = self.lib.diamond_inclusion(len(image), image, len(self.keys), self.offsets,
-                                          self.profiles, self.words, budget, out)
+        out = (INT * ambient)()
+        found = self.lib.diamond_inclusion(ambient, self.size_ordered, len(image), image,
+                                           len(self.keys), self.offsets, self.profiles, self.words,
+                                           budget, out)
         if found >= 0:
             identifier, dual = self.keys[found]
             return identifier, dual, list(out)
