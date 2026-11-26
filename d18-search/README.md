@@ -52,7 +52,9 @@ the cover needed for an exclusion to 13,894 classes. This
 [augmentation rule](r0381-third-cover.md#augmentation-across-the-full-d18-cover)
 and the [layer-shift rule](r0381-third-cover.md#moving-a-fourth-comparison-into-the-third-layer)
 reduce the search across the full two-layer cover to third layers
-with at least five comparisons.
+with at least five comparisons. With the
+[signed slices at cut three](r0381-third-cover.md#signed-slices-after-the-third-layer),
+313 of the 411 cases require at least six.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes
 with at most three nonredundant comparisons, six four-comparison

@@ -83,7 +83,7 @@ def independent_sets(vertices, neighbors, size):
             yield rest | (1 << v)
 
 
-def size_five_counts(prefix, active, pairs):
+def size_five_counts(prefix, active, pairs, collect_up_to):
     real_masks = half_blind_family(WIDTH, prefix)
     scopes = single_sentinel_scopes(prefix)
     bits = edge_bits(WIDTH)
@@ -97,15 +97,18 @@ def size_five_counts(prefix, active, pairs):
         rest = available ^ (1 << a)
         return sum(matching_count(rest ^ (1 << b)) for b in edges_in(neighbors[a] & rest))
 
-    def sentinel_count(available, edges):
+    def sentinel_matchings(available, edges):
         if not available:
-            return int(all(scope & edges for scope in scopes))
+            if all(scope & edges for scope in scopes):
+                yield edges
+            return
         a = (available & -available).bit_length() - 1
         rest = available ^ (1 << a)
-        return sum(sentinel_count(rest ^ (1 << b), edges | bits[a, b])
-                   for b in edges_in(neighbors[a] & rest))
+        for b in edges_in(neighbors[a] & rest):
+            yield from sentinel_matchings(rest ^ (1 << b), edges | bits[a, b])
 
     raw = shifted = sentinel = 0
+    candidates = []
     for idle in independent_sets(FULL, adjacency(pairs), WIDTH - 10):
         used = FULL ^ idle
         raw += matching_count(used)
@@ -117,17 +120,63 @@ def size_five_counts(prefix, active, pairs):
             continue
         rest = used ^ sum(1 << v for v in used_by_forced)
         shifted += matching_count(rest)
-        sentinel += sentinel_count(rest, sum(bits[edge] for edge in forced))
-    return raw, shifted, sentinel
+        for matching in sentinel_matchings(rest, sum(bits[edge] for edge in forced)):
+            sentinel += 1
+            if sentinel <= collect_up_to:
+                candidates.append(matching)
+    return (raw, shifted, sentinel), candidates
+
+
+def idle_signed_slice(image, used):
+    """Find a nine-real slice needing more fourth comparisons than can touch used wires."""
+    idle = FULL ^ used
+    real_sets = [(idle | (1 << v), 1) for v in edges_in(used)]
+    real_sets.extend(((idle ^ (1 << a)) | (1 << b) | (1 << c), 0)
+                     for a in edges_in(idle) for b, c in combinations(edges_in(used), 2))
+    for real, pair_limit in real_sets:
+        outside = FULL ^ real
+        counts = Counter(word & outside for word in image)
+        for high, size in counts.items():
+            if size == 512:
+                return outside ^ high, high, ()
+            if pair_limit and size >= 384:
+                fiber = [word for word in image if word & outside == high]
+                for a, b in combinations(edges_in(real), 2):
+                    ordered = sum(not (word >> a & 1) or bool(word >> b & 1) for word in fiber)
+                    if ordered == 384:
+                        return outside ^ high, high, ((a, b),)
+    return None
+
+
+def check_idle_slices(image, active, masks):
+    """Count candidates surviving actual-image augmentation and the idle signed slices."""
+    states = pack_image(image)
+    edges = tuple(edge_bits(WIDTH))
+    augmented = sliced = 0
+    for mask in masks:
+        layer = tuple(edges[i] for i in edges_in(mask))
+        if augmentable_after_layer(states, active, layer):
+            continue
+        augmented += 1
+        used = sum(1 << v for edge in layer for v in edge)
+        output = fastcore.apply_layer(WIDTH, image, layer)
+        if idle_signed_slice(output, used) is None:
+            sliced += 1
+    return augmented, sliced
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--size-five', action='store_true', help='count labelled size-five survivors')
+    parser.add_argument('--idle-slices', type=int, default=0, metavar='MAX',
+                        help='test idle signed slices in cases with at most MAX size-five candidates')
     args = parser.parse_args()
+    if args.idle_slices < 0:
+        parser.error('--idle-slices must be nonnegative')
     counts = Counter()
     exceptions = {}
     by_size_five = []
+    idle_slices = {}
     for row in map(json.loads, COVER.read_text().splitlines()):
         prefix = row['layers']
         image = fastcore.outputs(WIDTH, prefix)
@@ -135,8 +184,12 @@ def main():
         pairs = augmentable_pairs(image, active)
         minimum = (WIDTH - maximum_idle_size(pairs) + 1) // 2
         counts[minimum] += 1
-        if args.size_five and minimum <= 5:
-            by_size_five.append(size_five_counts(prefix, active, pairs))
+        if (args.size_five or args.idle_slices) and minimum <= 5:
+            census, candidates = size_five_counts(prefix, active, pairs, args.idle_slices)
+            by_size_five.append(census)
+            if 0 < census[2] <= args.idle_slices:
+                after_augmentation, after_slice = check_idle_slices(image, active, candidates)
+                idle_slices[row['case_id']] = census[2], after_augmentation, after_slice
         if minimum <= 4:
             idle, total, survivors = size_four_thirds(prefix, active, pairs)
             states = pack_image(image)
@@ -163,7 +216,7 @@ def main():
               f'{after_sentinel} pass the single-sentinel test, and {remaining} admit no augmentation '
               f'on their actual third-layer images, giving {orbits} orbits')
     print('The layer-shift rule excludes all 64 labelled size-four matchings from a maximal-third search.')
-    if args.size_five:
+    if by_size_five:
         raw, shifted, sentinel = map(sum, zip(*by_size_five))
         open_cases = sum(row[2] > 0 for row in by_size_five)
         if (raw, shifted, sentinel, open_cases) != (858_764, 481_915, 481_915, 107):
@@ -171,6 +224,12 @@ def main():
         print(f'{raw:,} labelled size-five matchings after augmentation. '
               f'{shifted:,} pass the layer-shift rule and {sentinel:,} pass the single-sentinel '
               f'test, across {open_cases} two-layer cases.')
+    if idle_slices:
+        for case, (before, after_augmentation, after_slice) in sorted(idle_slices.items()):
+            print(f'{case} has {before:,} matches, {after_augmentation:,} after actual-image '
+                  f'augmentation and {after_slice:,} after idle signed slices.')
+        skipped = sum(after_slice == 0 for _, _, after_slice in idle_slices.values())
+        print(f'{skipped} more cases require at least six third comparisons.')
 
 
 if __name__ == '__main__':

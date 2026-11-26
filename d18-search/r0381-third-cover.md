@@ -183,6 +183,50 @@ six comparisons or more.
 python3 d18-search/augmentation_cover.py --size-five
 ```
 
+### Signed slices after the third layer
+
+The same comparison bound applies to a signed slice taken directly
+in the third-layer image. Suppose the fiber on nine real wires
+contains the image of a matching of $q$ comparisons. Prepend that
+matching to the restricted seven-layer suffix to obtain an
+eight-layer nine-wire sorter. If $h$ of the nine real wires were
+used in the third layer, its fourth layer can contribute at most
+$h$ real comparisons. Hence $q+h\ge3$. This uses image inclusion
+for every binary assignment in the matching image, so the slice
+can fix signed extremes directly at cut three.
+
+For example, in `n18-r0213` the four possible size-five third
+matchings are listed below. Fix the indicated extreme wires and
+leave wires $0,5,8,9,12,13,14,16,17$ real. In each row the entire
+family with $x_{16}\le x_{17}$ occurs in the third-layer image.
+Only wire 0 among those nine is used by the third matching.
+Thus $q+h=2$ in every row.
+
+| Third matching | Negative extremes | Positive extremes |
+| --- | --- | --- |
+| `01 23 4–6 7–10 11–15` | 4, 6, 7 | 1, 2, 3, 10, 11, 15 |
+| `01 23 4–10 6–15 7–11` | 4, 6, 10 | 1, 2, 3, 7, 11, 15 |
+| `01 23 4–11 6–10 7–15` | 4, 6, 10 | 1, 2, 3, 7, 11, 15 |
+| `01 23 4–11 6–15 7–10` | 4, 6, 7 | 1, 2, 3, 10, 11, 15 |
+
+For a third matching of size five, there are eight idle wires.
+The verifier tests nine-real slices with all eight idle wires
+and at most one sorted pair, or seven idle wires and a full
+cube. A fiber contains a full cube if it has 512 distinct states.
+It contains a one-pair matching image if it has all 384 distinct
+states that are ordered on that pair.
+
+The 11 cases with one through 106 size-five candidates start with
+493 labelled matchings. Augmentation on the actual third image
+leaves 284, and the idle signed slices leave 77. All 77 belong to
+`n18-r0059` and `n18-r0254`. The other nine cases can start the
+exclusion search at six comparisons, bringing that total to
+**313 of the 411 two-layer cases**.
+
+```sh
+python3 d18-search/augmentation_cover.py --idle-slices 106
+```
+
 Among the 13,894 remaining orbits, 38 compare exclusively across the lower and upper
 roles. Their cut-three images retain the height-two form, with nine
 wires in each role after tracking the comparator outputs. The two
