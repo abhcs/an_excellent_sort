@@ -8,8 +8,8 @@ import json
 import random
 
 from late_layer_rules import (
-    FourthMatchings, active_edges, deadline_rules, matching_bank, matchings,
-    restrict_deadlines,
+    FourthMatchings, active_edges, deadline_rules, matching_bank,
+    restrict_deadlines, selected_matchings,
 )
 from prefix_compression import HAND, restrictions, variable_tables
 
@@ -194,13 +194,6 @@ def template_rules(third):
     return rules
 
 
-def selected_matchings(candidates):
-    mask = candidates.to_bytes((candidates.bit_length() + 7) // 8, 'little')
-    for i, layer in enumerate(matchings(list(range(WIDTH)))):
-        if i // 8 < len(mask) and mask[i // 8] & (1 << (i % 8)):
-            yield layer
-
-
 def remove_schedules(bank, live, rules):
     for rule in sorted(rules, key=lambda row: (len(row), sum(len(e) / (limit + 1) for limit, e in row), row)):
         absorbed = live
@@ -222,7 +215,7 @@ def fourth_frontier(index, data, previous_signs):
     counts = {'normalized_fourths': live.bit_count()}
     # The earlier pilot tests only sampled 9-real and 11-real input restrictions.
     live = restrict_deadlines(prefix, WIDTH, bank, live, FOURTH_TARGETS[2:], previous_signs)
-    rows = list(selected_matchings(live))
+    rows = list(selected_matchings(WIDTH, live))
     counts['after_previous_pilot'] = len(rows)
     bank = FourthMatchings(WIDTH, rows)
     live = bank.all
@@ -248,7 +241,7 @@ def fifth_case(data, rng):
     live = bank.remove_deletable(prefix, WIDTH)
     counts = {'normalized_fifths': live.bit_count()}
     live = restrict_deadlines(prefix, WIDTH, bank, live, sampled, signs)
-    rows = list(selected_matchings(live))
+    rows = list(selected_matchings(WIDTH, live))
     counts['after_sample'] = len(rows)
     bank = FourthMatchings(WIDTH, rows)
     live = bank.all

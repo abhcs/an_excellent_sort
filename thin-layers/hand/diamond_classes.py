@@ -40,7 +40,7 @@ def check_map(source, target, permutation, complement):
     return len(mapped) == len(target) and all(word in mapped for word in target)
 
 
-def group(frontiers, data, previous=()):
+def group_images(frontiers, prefixes, width, previous=()):
     records = []
     buckets = defaultdict(list)
     summaries = []
@@ -50,34 +50,32 @@ def group(frontiers, data, previous=()):
         seeds[representative].append((index, tuple(map(tuple, layer))))
     records.extend((record, None) for record in previous)
     for representative, rows in seeds.items():
-        prefix = [data['L1'], data['L2'], data['L3s'][representative]]
-        root = fastcore.outputs(14, prefix)
-        keys = fastcore.child_keys(14, root, [layer for _, layer in rows])
+        root = fastcore.outputs(width, prefixes[representative])
+        keys = fastcore.child_keys(width, root, [layer for _, layer in rows])
         for (index, layer), key in zip(rows, keys):
-            image = array('H', sorted(fastcore.apply_layer(14, root, layer)))
+            image = array('H', sorted(fastcore.apply_layer(width, root, layer)))
             records[index] = previous[index], image
             buckets[key[3]].append(index)
     for frontier in sorted(frontiers, key=lambda row: row['representative']):
         index = frontier['representative']
-        prefix = [data['L1'], data['L2'], data['L3s'][index]]
-        after_three = fastcore.outputs(14, prefix)
+        after_three = fastcore.outputs(width, prefixes[index])
         rows = [tuple(map(tuple, layer)) for layer in frontier['fourths']]
-        keys = fastcore.child_keys(14, after_three, rows)
+        keys = fastcore.child_keys(width, after_three, rows)
         census = {'representative': index, 'fourths': len(rows),
                   'invariant_buckets': len({key[3] for key in keys})}
         for layer, key in zip(rows, keys):
-            image = fastcore.apply_layer(14, after_three, layer)
+            image = fastcore.apply_layer(width, after_three, layer)
             bucket = buckets[key[3]]
             for group_index in bucket:
                 record, representative_image = records[group_index]
                 if len(image) == len(representative_image) and all(word in image for word in representative_image):
-                    witness = tuple(range(14)), False
+                    witness = tuple(range(width)), False
                 else:
-                    witness = fastcore.equivalent(image, representative_image, 14)
+                    witness = fastcore.equivalent(image, representative_image, width)
                 if witness is None:
                     continue
                 permutation, complement = witness
-                if sorted(permutation) != list(range(14)) or not check_map(
+                if sorted(permutation) != list(range(width)) or not check_map(
                     image, representative_image, permutation, complement
                 ):
                     raise ValueError(f'invalid wire map for representative {index}, layer {layer}')
@@ -88,6 +86,11 @@ def group(frontiers, data, previous=()):
                 records.append(({'representative': [index, layer], 'members': []}, array('H', sorted(image))))
         summaries.append({**census, 'cumulative_checked_classes': len(records)})
     return summaries, records, len(buckets)
+
+
+def group(frontiers, data, previous=()):
+    prefixes = [[data['L1'], data['L2'], third] for third in data['L3s']]
+    return group_images(frontiers, prefixes, 14, previous)
 
 
 def idle_dominations(records, data):

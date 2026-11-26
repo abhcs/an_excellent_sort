@@ -1003,6 +1003,10 @@ fixed fourth matchings of the other 32 diamond starts. The
 four tested frontiers and closes them by SAT-free replay. The
 [transfer census](diamond-transfer.md) covers representatives 4–35 and
 records what remains for each start after cuts and suffix replay.
+Nine-real merger bounds constrain the fifth matching through component
+crossing clauses. The resulting SAT-free replay closes all 1,607 classes
+of the remaining width-12 exceptional frontier.
+[Merger clauses and width-12 closure](d17-component-frontier.md)
 
 **Original cost estimate before the fourth-layer reduction.**
 * The count drops to about 787 + 6,238 + an estimated 2,500 at (14, 5), about 9,500 refutations

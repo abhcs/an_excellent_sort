@@ -110,15 +110,49 @@ def matchings(wires):
             yield ((first, partner),) + later
 
 
+@cache
+def matching_counts(width):
+    count = [1, 1]
+    for n in range(2, width + 1):
+        count.append(count[-1] + (n - 1) * count[-2])
+    return tuple(count)
+
+
+def selected_matchings(width, candidates):
+    if not candidates:
+        return
+    mask = candidates.to_bytes((candidates.bit_length() + 7) // 8, 'little')
+    count = matching_counts(width)
+    if candidates.bit_count() * 20 >= count[width]:
+        for index, layer in enumerate(matchings(list(range(width)))):
+            if index // 8 < len(mask) and mask[index // 8] & (1 << (index % 8)):
+                yield layer
+        return
+
+    def unrank(index):
+        wires = list(range(width))
+        layer = []
+        while len(wires) > 1:
+            n = len(wires)
+            first = wires.pop(0)
+            if index >= count[n - 1]:
+                partner, index = divmod(index - count[n - 1], count[n - 2])
+                layer.append((first, wires.pop(partner)))
+        return tuple(layer)
+
+    for offset, byte in enumerate(mask):
+        while byte:
+            bit = byte & -byte
+            yield unrank(8 * offset + bit.bit_length() - 1)
+            byte ^= bit
+
+
 class FourthMatchings:
     """Represent the candidate matchings by a bit set, with one index per matching."""
 
     def __init__(self, width, rows=None):
         if rows is None:
-            telephone = [1, 1]
-            for n in range(2, width + 1):
-                telephone.append(telephone[-1] + (n - 1) * telephone[-2])
-            count = telephone[width]
+            count = matching_counts(width)[width]
             rows = matchings(list(range(width)))
         else:
             count = len(rows)
@@ -267,7 +301,7 @@ def transversal_pairs(landing_sets, width, count):
     return None
 
 
-def d17_fourth(job):
+def d17_frontier(job):
     width, prefix, deadlines = job
     bank = matching_bank(width)
     cuts, forbidden, landings = {}, set(), {9: set(), 11: set()}
@@ -278,7 +312,7 @@ def d17_fourth(job):
             if last is None:
                 continue
             if (reals == 11 and last <= 2) or (reals == 9 and last == 0):
-                return 'absorption'
+                return 'absorption', 0
             threshold = 5 if reals == 11 else 4 if last == 1 else 3
             edges = active_edges(tracks, functions)
             cuts[edges] = max(cuts.get(edges, 0), threshold)
@@ -298,18 +332,23 @@ def d17_fourth(job):
 
     for reals in (9, 11):
         if transversal_pairs(landings[reals], width, width - reals) is not None:
-            return f'{reals}-real transversal'
+            return f'{reals}-real transversal', 0
     candidates = bank.remove_deletable(prefix, width)
     candidates = bank.at_most(candidates, 0, tuple(forbidden))
     for edges, threshold in sorted(cuts.items(), key=lambda kv: (len(kv[0]) / kv[1], kv[0])):
         candidates ^= bank.at_most(candidates, threshold - 1, edges)
         if not candidates:
-            return 'matching counts'
+            return 'matching counts', 0
     if deadlines:
         targets = ((11, ((4, 4, 4),)), (9, ((2, 2, 2),)))
-        if not restrict_deadlines(prefix, width, bank, candidates, targets):
-            return 'deadlines'
-    return 'open'
+        candidates = restrict_deadlines(prefix, width, bank, candidates, targets)
+        if not candidates:
+            return 'deadlines', 0
+    return 'open', candidates
+
+
+def d17_fourth(job):
+    return d17_frontier(job)[0]
 
 
 def d17_screen(width, jobs, deadlines):

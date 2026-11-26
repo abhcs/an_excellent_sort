@@ -19,6 +19,11 @@
  * 5 the joint test with forward cone constraints on the same matching.
  * TOK_IDLE=1 skips layers extendable by an image-stable active comparator.
  * TOK_SCREEN_LAYER=t counts states reaching the end of the screens at cut t.
+ * TOK_COMPONENT=1 reads a list of crossing-edge clauses after each fixed
+ * prefix at cut D-5. Each clause is a count followed by that many min-first
+ * edges. A candidate layer at cut D-4 must hit every supplied clause.
+ * TOK_PROJECTED=1 tests the shared final blocks at cut D-3 using only
+ * the probes transported from the previous layer, before building the image.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -39,6 +44,12 @@ static int POS = 1;
 static int blockmode, screen_layer, idlemode;
 static long long screen_survivors;
 static long pruned_block[MAXD + 1];
+static int component_mode, projected_mode;
+static long long projected_rejected;
+static uint64_t component_all, component_edges[MAXN][MAXN];
+static uint64_t component_possible[1 << MAXN];
+static long long component_rejected;
+
 static uint32_t allowed[MAXD + 1][MAXN];
 
 typedef struct { int m; int a[MAXN / 2], b[MAXN / 2]; } Layer;
@@ -136,15 +147,86 @@ static int tokens_ok(const Tok *t, int lev) {
 static void search(int t, const word *X, Tok *tk);
 static int blocks_possible(const uint32_t *support, int limit);
 
+/* Test bounds on a subset of probes. With no sign information, any pair
+ * inside a support can merge; sharing and saturated-set parity still hold. */
+typedef struct {
+    uint32_t support[2 * MAXN];
+    int demand[2 * MAXN], saturated[2 * MAXN], chosen[MAXN];
+    unsigned char allowed[2 * MAXN], suffix[MAXN + 1];
+} Projected;
+
+static int projected_partition(Projected *p, int rank, int count) {
+    if (rank == n) {
+        uint32_t seen[MAXN] = {0};
+        for (int i = 0; i < count; i++) {
+            int block = p->chosen[i];
+            if (p->saturated[block])
+                for (uint32_t w = p->support[block]; w; w &= w - 1) seen[__builtin_ctz(w)] |= 1u << i;
+        }
+        for (int i = 0; i < n; i++) {
+            if (!seen[i]) continue;
+            int j = i + 1;
+            while (j < n && seen[j] != seen[i]) j++;
+            if (j == n) return 0;
+            seen[j] = 0;
+        }
+        return 1;
+    }
+    for (int size = 1; size <= 2 && rank + size <= n; size++) {
+        int block = 2 * rank + size - 1;
+        if (!p->allowed[block] || !p->suffix[rank + size]) continue;
+        int j;
+        for (j = 0; j < count; j++) {
+            int other = p->chosen[j];
+            int common = __builtin_popcount(p->support[block] & p->support[other]);
+            if (p->saturated[block] && p->saturated[other] && (common & 1)) break;
+            if (p->demand[block] + p->demand[other] > n / 2 + common / 2) break;
+        }
+        if (j == count) {
+            p->chosen[count] = block;
+            if (projected_partition(p, rank + size, count + 1)) return 1;
+        }
+    }
+    return 0;
+}
+
+static int projected_blocks(int lev, const uint32_t *support) {
+    Projected p;
+    int limit = 1 << (D - lev - 2);
+    p.suffix[n] = 1;
+    for (int k = n - 1; k >= 0; k--) {
+        p.suffix[k] = 0;
+        for (int size = 1; size <= 2 && k + size <= n; size++) {
+            int b = 2 * k + size - 1;
+            uint32_t wires = support[k] | (size == 2 ? support[k + 1] : 0);
+            int weight = __builtin_popcount(wires), cap = size * limit;
+            p.support[b] = wires;
+            p.demand[b] = weight - cap;
+            p.saturated[b] = weight == 2 * cap;
+            p.allowed[b] = weight <= 2 * cap;
+            if (p.allowed[b] && p.suffix[k + size]) p.suffix[k] = 1;
+        }
+    }
+    return p.suffix[0] && projected_partition(&p, 0, 0);
+}
+
 /* choose layer t+1 channel by channel; U[k] = images of the tokens of k so far */
 static void rec(int t, const word *X, const Tok *tk, Layer *L, uint32_t used, const uint32_t *U,
-                const uint32_t *stable, uint32_t idle) {
+                const uint32_t *stable, uint32_t idle, uint64_t hit) {
     if (stopped) return;
     int c = 0;
     while (c < n && (used >> c & 1)) c++;
     uint32_t V[MAXN];
     int lev = t + 1;
+    if (lev == D - 4 && (hit | component_possible[FULL & ~used]) != component_all) {
+        component_rejected++;
+        return;
+    }
     if (c == n) {
+        if (projected_mode && lev == D - 3 && !projected_blocks(lev, U)) {
+            projected_rejected++;
+            return;
+        }
         word Y[1024];
         apply_layer(X, Y, L);
         Tok t2;
@@ -172,7 +254,7 @@ static void rec(int t, const word *X, const Tok *tk, Layer *L, uint32_t used, co
             if (((OUTMASK >> k & 1) && __builtin_popcount(V[k]) > bound[lev]) || (V[k] & ~allowed[lev][k])) ok = 0;
         }
         if (ok && (!blockmode || lev < D - 3 || lev == D || blocks_possible(V, 1 << (D - lev - 1))))
-            rec(t, X, tk, L, used | 1u << c, V, stable, idle | (1u << c));
+            rec(t, X, tk, L, used | 1u << c, V, stable, idle | (1u << c), hit);
     }
     /* c paired with a later free channel j: comparator (c, j), max to j */
     for (int j = c + 1; j < n; j++) {
@@ -191,7 +273,7 @@ static void rec(int t, const word *X, const Tok *tk, Layer *L, uint32_t used, co
         L->a[L->m] = c;
         L->b[L->m] = j;
         L->m++;
-        rec(t, X, tk, L, used | 1u << c | 1u << j, V, stable, idle);
+        rec(t, X, tk, L, used | 1u << c | 1u << j, V, stable, idle, hit | component_edges[c][j]);
         L->m--;
         if (stopped) return;
     }
@@ -651,11 +733,42 @@ static void search(int t, const word *X, Tok *tk) {
     L.m = 0;
     uint32_t U[MAXN] = {0}, stable[MAXN] = {0};
     if (idlemode && t + 1 <= D - 2) stable_comparators(X, tk, stable);
-    rec(t, X, tk, &L, 0, U, stable, 0);
+    rec(t, X, tk, &L, 0, U, stable, 0, 0);
+}
+
+static int read_component_clauses(int prefix_depth) {
+    int clauses;
+    if (prefix_depth != D - 5 || scanf("%d", &clauses) != 1 || clauses < 0 || clauses > 64)
+        return 0;
+    component_all = 0;
+    component_rejected = 0;
+    memset(component_edges, 0, sizeof component_edges);
+    for (int q = 0; q < clauses; q++) {
+        int edges;
+        if (scanf("%d", &edges) != 1 || edges < 1 || edges > n * (n - 1) / 2) return 0;
+        uint64_t bit = UINT64_C(1) << q;
+        component_all |= bit;
+        for (int j = 0; j < edges; j++) {
+            int a, b;
+            if (scanf("%d%d", &a, &b) != 2 || a < 0 || a >= b || b >= n) return 0;
+            component_edges[a][b] |= bit;
+        }
+    }
+    for (uint32_t mask = 1; mask <= FULL; mask++) {
+        uint32_t rest = mask & (mask - 1);
+        int a = __builtin_ctz(mask);
+        uint64_t possible = component_possible[rest];
+        for (uint32_t wires = rest; wires; wires &= wires - 1)
+            possible |= component_edges[a][__builtin_ctz(wires)];
+        component_possible[mask] = possible;
+    }
+    return 1;
 }
 
 int main(int argc, char **argv) {
     maxnodes = argc > 1 ? atoll(argv[1]) : 0;
+    { const char *value = getenv("TOK_PROJECTED"); projected_mode = value && value[0] == '1'; }
+    { const char *value = getenv("TOK_COMPONENT"); component_mode = value && value[0] == '1'; }
     { const char *mm = getenv("TOK_MATCH"); matchmode = mm && mm[0] == '1'; }
     { const char *mode = getenv("TOK_IDLE"); idlemode = mode && mode[0] == '1'; }
     { const char *mode = getenv("TOK_BLOCK"); blockmode = mode ? atoi(mode) : 0; }
@@ -703,6 +816,7 @@ int main(int argc, char **argv) {
                 memcpy(X, Y, NW * sizeof(word));
             }
         }
+        if (component_mode && !read_component_clauses(p)) return 1;
         if (stat) {
             memset(X, 0, sizeof X);
             for (uint32_t s = 0; s < (1u << n); s++) {
@@ -714,6 +828,7 @@ int main(int argc, char **argv) {
         memset(nodes, 0, sizeof nodes);
         found = stopped = 0;
         screen_survivors = 0;
+        projected_rejected = 0;
         total = 0;
         Tok tk;
         tokens(X, &tk);
@@ -724,6 +839,8 @@ int main(int argc, char **argv) {
         if (screen_layer) printf(" cut %lld", screen_survivors);
         if (matchmode) { printf(" pruned"); for (int t = p; t < D; t++) printf(" %ld", pruned_match[t]); memset(pruned_match, 0, sizeof pruned_match); }
         if (blockmode) { printf(" blocks"); for (int t = p; t < D; t++) printf(" %ld", pruned_block[t]); memset(pruned_block, 0, sizeof pruned_block); }
+        if (component_mode) printf(" components %lld", component_rejected);
+        if (projected_mode) printf(" projected %lld", projected_rejected);
         printf("\n");
         fflush(stdout);
     }
