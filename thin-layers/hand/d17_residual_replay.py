@@ -129,7 +129,7 @@ def verify_width13(records, prefixes):
     return refs
 
 
-def verify_width11(records, refs):
+def verify_width11(records, refs, profiles=PROFILES_11):
     sources = {}
     for case, prefix in records['refs']:
         if case in sources or len(prefix) != 3:
@@ -143,7 +143,7 @@ def verify_width11(records, refs):
     seen = set()
     for parent, case, signs, mapping, dual in records['links']:
         gates = checked_gates(refs[parent], signs, 11)
-        if parent in seen or len(signs) != 12 or not fits(gates, 12, PROFILES_11):
+        if parent in seen or len(signs) != 12 or not fits(gates, 12, profiles):
             raise ValueError(f'Invalid transfer to width 11 for reference {parent}')
         source, _ = normalized_residual(refs[parent], signs)
         verify_map(11, fastcore.outputs(11, source), images[case], mapping, dual)
@@ -297,20 +297,35 @@ def main():
     covered = verify_wide_slices(data['wide_slices'], width14, width11, 11)
     smaller = width12_references(data['wide12_refs'], width14)
     covered12 = verify_wide_slices(data['wide12_slices'], width14, smaller, 12)
-    if covered & covered12 or covered | covered12 != width14.keys():
+    extra = verify_width11(data['width11_extra'], smaller, ((3, 3, 3),))
+    covered11_extra = verify_wide_slices(data['wide11_slices'], width14, extra, 11)
+    if (covered & covered12 or covered | covered12 != width14.keys() or covered11_extra != covered12
+            or width11.keys() & extra.keys()):
         raise ValueError('The shared residual cover does not partition the widest family')
     narrow = {tuple(labels) for labels, one_sentinel, transfers in data['width14']
               if one_sentinel is not None or any(cap == [3, 3, 3] for cap, _ in transfers)}
     if not narrow <= covered:
         raise ValueError('The shared width-11 cover is missing a previously recorded transfer')
     print(f'{len(covered):,} width-14 images have signed cuts to the same width-11 cases', flush=True)
-    print(f'{len(covered12):,} other width-14 images transfer to {len(smaller):,} width-12 references', flush=True)
+    print(f'{len(covered12):,} other width-14 images transfer through {len(smaller):,} width-12 references '
+          f'to {len(extra):,} extra width-11 cases', flush=True)
     if args.frontier or args.cuts or args.replay:
         candidates = {rep: d17_frontier((11, prefix, True))[1] for rep, prefix in width11.items()}
         print(f'{sum(map(bool, candidates.values())):,} width-11 cases survive with '
               f'{sum(mask.bit_count() for mask in candidates.values()):,} fourth matchings', flush=True)
         if args.cuts or args.replay:
             verify_fourth_cuts(width11, candidates, CUTS, args.replay)
+    if args.frontier:
+        buckets = set()
+        fourths = 0
+        for prefix in extra.values():
+            _, mask = d17_frontier((11, prefix, True))
+            fourths += mask.bit_count()
+            image = fastcore.outputs(11, prefix)
+            layers = list(selected_matchings(11, mask))
+            buckets.update((size, key) for size, _, _, key in fastcore.child_keys(11, image, layers))
+        print(f'{fourths:,} fourths for the extra width-11 cases occupy at least {len(buckets):,} image classes',
+              flush=True)
 
 
 if __name__ == '__main__':

@@ -73,22 +73,32 @@ transfers into the same 50 width-11 references used for width 13. This
 includes the 224 already closed by width 12 and the 2,588 with the
 one-sentinel width-13 route. No diamond start is in those 4,311.
 The other 7,091 wider children have checked signed cuts to 623
-width-12 reference images. Together the two sets of maps cover every
-saved width-14 exceptional child. Nine diamond starts already have
-separate SAT-free proofs. All 623 references survive the earlier fourth-layer screens, with
-13,792,506 fourth matchings before image grouping. This is the main
-outstanding workload. The general $(3,4,4)$ lower bound remains open. [Diamond proof census](diamond-transfer.md)
+width-12 reference images. A second signed restriction sends those 623
+images to **52 additional width-11 cases**, using three slots of capacity
+three. Direct signed-image checks also transfer all 7,091 children to
+those 52 cases. The two wider families therefore reduce to 102 specific
+width-11 cases in total. The 52 additional images still require specific
+refutations because the unrestricted $(3,3,3)$ profile admits depth-nine
+sorters. Nine diamond starts already have separate SAT-free proofs.
+
+All 623 width-12 references survive the earlier fourth-layer screens,
+with 13,792,506 fourth matchings. The same screens applied to the 52
+smaller references leave 631,732 matchings in at least 307,244 image
+classes, counted by an invariant of exact image equivalence. This is
+still the larger outstanding frontier. The general $(3,4,4)$ lower
+bound remains open. [Diamond proof census](diamond-transfer.md)
 
 ## Replay
 
-From `thin-layers/`, the first command checks all restriction schedules
-and wire maps. The second also regenerates the width-11 fourth-image
-classes and checks all their recorded signed cuts and strict maps.
-The third also reruns the saved suffix refutations. These commands use
-no SAT solver.
+Run from `thin-layers/`. The base command checks all restriction
+schedules and wire maps. `--frontier` recounts fourths and the extra
+family's image invariants. `--cuts` checks the signed cuts and strict
+maps for the original width-11 family. `--replay` adds the recorded
+suffix refutations. These commands use no SAT solver.
 
 ```sh
 python3 hand/d17_residual_replay.py
+python3 hand/d17_residual_replay.py --frontier
 python3 hand/d17_residual_replay.py --cuts
 python3 hand/d17_residual_replay.py --replay 8
 ```
