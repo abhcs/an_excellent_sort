@@ -62,10 +62,11 @@ height two. If it does not, the restricted prefix fits in two
 layers, and the seven remaining layers would give a depth-nine
 sorter on seventeen wires.
 
-The [complete fourth- and fifth-layer replays](r0381-sparse-thirds.md)
+The [matching replays](r0381-sparse-thirds.md)
 exclude the other 47 classes with at most two comparisons and all
-362 classes with exactly three. The 98,323 third-layer classes with
-four or more comparisons need further exclusion.
+362 classes with exactly three. They also exclude all six
+four-comparison classes supported on two of the original blocks.
+The other 98,317 third-layer classes remain open under this cover.
 
 ```sh
 python3 d18-search/r0381_third_cover.py

@@ -48,8 +48,9 @@ of those sampled four-layer prefixes. In
 [`n18-r0381`](r0381-third-cover.md), the half-blind restrictions
 cover the full two-layer image. Its complete third-layer census has
 98,740 symmetry classes. The $D(17)$ restriction and
-[complete fourth- and fifth-layer replays](r0381-sparse-thirds.md)
-exclude all 417 classes with at most three nonredundant comparisons.
+[matching replays](r0381-sparse-thirds.md) exclude all 417 classes
+with at most three nonredundant comparisons and the six
+four-comparison classes supported on two of the original blocks.
 The [singleton third-layer rule](singleton-third.md) also gives a
 closed description of the single-sentinel test across all 411
 two-layer cases.

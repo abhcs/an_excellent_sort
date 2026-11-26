@@ -1,7 +1,9 @@
 # Complete sparse third-layer exclusions for n18-r0381
 
 **The third layer of a depth-ten completion of n18-r0381 needs at
-least four nonredundant comparisons.** There are 417 third-layer
+least four nonredundant comparisons and must use wires from at
+least three of the original blocks.**
+There are 417 third-layer
 orbits with zero through three comparisons. The single-sentinel test
 excludes eight. The replay covers every fourth matching for the
 remaining 409.
@@ -44,9 +46,38 @@ used in the two rows above.
 
 Together with the direct single-sentinel exclusions of `01 2–16`
 and `01 2–17`, these rows cover all 15 two-comparison third-layer
-orbits supported on at most two original blocks. Thus a
-two-comparison third layer must touch at least three of the original
-four squares and final pair, counting the pair as one block.
+orbits supported on at most two original blocks.
+
+## Four comparisons on two blocks
+
+Four disjoint comparisons use eight wires, so two blocks must both
+be squares. Every wire participates. A comparison inside a square
+must join its two lower wires or its two upper wires, since the
+two-layer image already orders each lower wire against each upper
+wire. The number of cross-square comparisons is even.
+Five or more comparisons use at least ten wires and necessarily
+touch at least three blocks.
+
+With zero cross-square comparisons, all four same-side pairs are
+forced. With two cross-square comparisons, the internal pairs
+use either the same side in both squares or opposite sides.
+With four cross-square comparisons, the number of lower-to-lower
+pairs is zero, one, or two. Swaps on each side, exchange of the
+squares, and global duality give a single orbit for each case.
+
+| Third matching | Fourth-layer orbits | Pass the fourth-layer rules | Have a common fifth matching | Fifth matchings |
+| --- | ---: | ---: | ---: | ---: |
+| `01 23 45 67` | 4,223,790 | 1,395,996 | 385 | 20,062 |
+| `01 24 35 67` | 4,335,366 | 245,310 | 64 | 3,476 |
+| `01 26 37 45` | 4,332,724 | 143,376 | 81 | 4,949 |
+| `04 15 26 37` | 1,730,649 | 8,522 | 86 | 7,521 |
+| `04 16 25 37` | 3,965,580 | 49,656 | 33 | 418 |
+| `06 17 24 35` | 1,123,194 | 1,970 | 31 | 606 |
+| **Total** | **19,711,303** | **1,844,830** | **680** | **37,032** |
+
+In every enumerated fifth continuation, the sixth-layer rules force
+a wire to be compared and eliminate all of its mates. This excludes
+all six third-layer orbits.
 
 ## Covering the fourth layer
 
@@ -107,7 +138,8 @@ every compatible matching on the full nonredundant ambient edge
 graph, including edges outside the scopes. It traces each of the 32
 half-blind restrictions through that fifth matching. Now five layers
 remain, so the same projection rule constrains the sixth matching.
-The certificate gives 130 further narrow catalogues for this step.
+The certificate gives 131 further narrow catalogues for this step.
+The checker uses slices whose images appear in those catalogues.
 In every compatible fifth case, the catalogues force some physical
 wire to participate in the sixth layer and eliminate every possible
 mate for it. No backtracking at the sixth layer is needed.
@@ -124,8 +156,61 @@ Two nine-wire catalogues both require wire 6 to be compared in the
 sixth layer. Its possible mates are $\{3,13,14,15,16,17\}$ in one
 and $\{2,5,11\}$ in the other.
 
+## Two-slice and three-slice witnesses
+
+For 36,968 of the fifth matchings in the four-comparison table,
+two signed slices both require the same wire to participate and
+give it disjoint mate sets. The other 64 occur under two fourth
+matchings of `01 23 45 67`. For each of these fifth matchings,
+three signed slices of one nine-wire catalogue suffice.
+
+The replay for these six third-layer classes uses just nine of the
+sixth-layer catalogues. Eight already occur in the certificate for
+the smaller third layers.
+
+| Narrow prefix | First suffix matchings |
+| --- | ---: |
+| `01 / 18 23 45 67 / 01 46` | 24 |
+| `01 / 23 45 67 / 02 13 46` | 4 |
+| `01 / 18 23 45 67 / 13 46` | 3 |
+| `01 23 / 18 45 67 / 02 46` | 1 |
+| `01 / 18 23 45 67 / 37 46` | 4 |
+| `01 23 / 13 45 67 / 38 46` | 3 |
+| `02 / 12 45 67 / 05 16 38` | 4 |
+| `01 23 / 02 18 45 67 / 04 26` | 10 |
+| `∅ / 01 23 45 67 / 02 13 78` | 6 |
+
+For example, take the following continuation.
+
+```text
+L3  01 23 45 67
+L4  (0,6) (1,5) (2,16) (3,17) (8,9) (10,11) (12,13) (14,15)
+L5  (0,10) (2,6) (3,16) (4,12) (5,9) (7,13) (8,14) (11,15)
+```
+
+Each cut-two cube below produces the cut-five image of
+`01 / 18 23 45 67 / 01 46` on nine wires, up to a permutation
+and optional duality. Its 24 first suffix matchings always compare
+narrow wires 2, 5, and 7. The permutations map those three
+requirements onto wide wire 10 as follows.
+
+| Cut-two cube | Narrow wire at wide wire 10 | Possible mates of wide wire 10 |
+| --- | ---: | --- |
+| `00RR 00RR 00RR 00RR 0R` | 5 | $\{6,13,14,16\}$ |
+| `00RR RR11 00RR 00RR R1` | 7 | $\{3,9,12,14\}$ |
+| `00RR RR11 00RR RR11 0R` | 2 | $\{3,7,9,12,16,17\}$ |
+
+Every pair of mate sets intersects. Their triple intersection is
+empty, ruling out a common sixth matching.
+
 ```sh
 python3 d18-search/r0381_sparse_thirds.py
 ```
 
-The replay uses no SAT calls.
+The replay uses no SAT calls. To replay the six two-block cases,
+select branches 409 through 414.
+
+```sh
+python3 d18-search/r0381_sparse_thirds.py \
+    --branch 409 --branch 410 --branch 411 --branch 412 --branch 413 --branch 414
+```

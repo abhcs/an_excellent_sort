@@ -63,7 +63,7 @@ def generators(group):
     return result
 
 
-def image_lookup(templates):
+def image_lookup(templates, *, allow_missing=False):
     images = [fastcore.outputs(9, prefix) for prefix in templates]
     bins = defaultdict(list)
     for ref, image in enumerate(images):
@@ -80,7 +80,9 @@ def image_lookup(templates):
                 if mapped_image(images[ref], perm, dual) != image:
                     raise ValueError('An output-image isomorphism failed direct replay')
                 return ref, perm
-        raise ValueError(f'Missing narrow image for {prefix}')
+        if not allow_missing:
+            raise ValueError(f'Missing narrow image for {prefix}')
+        return None
 
     return locate
 
@@ -181,7 +183,6 @@ def mate_constraints(atlas):
 
 
 def sixth_views(prefix, signs, locate):
-    views = set()
     for placement in signs:
         normalized, positions = normalized_residual(prefix, placement)
         if any(normalized[:2]):
@@ -189,9 +190,11 @@ def sixth_views(prefix, signs, locate):
         _, tracks, _ = restriction_state(prefix, placement)
         free = [tracks.index(v) for v, sign in enumerate(placement) if sign == 0]
         dest = [free[j] for j in sorted(range(9), key=positions.__getitem__)]
-        ref, perm = locate(tuple(tuple(map(tuple, layer)) for layer in normalized[2:]))
-        views.add((ref, tuple(dest[j] for j in perm)))
-    return views
+        # A contradiction on the catalogued slices suffices.
+        known = locate(tuple(tuple(map(tuple, layer)) for layer in normalized[2:]))
+        if known is not None:
+            ref, perm = known
+            yield ref, tuple(dest[j] for j in perm)
 
 
 def write_atlas(stream, atlas):
@@ -319,37 +322,50 @@ def verify_branch(directory, screen, prefix, group, atlas, locate, check_mates, 
           f'{fifth_count:,} fifths checked at cut five', flush=True)
 
 
-def prepare_replay(directory, screen, prefix, group, templates, atlas, sixth_templates, sixth_atlas):
+def prepare_replay(directory, screen, prefix, group, templates, atlas, sixth_templates, sixth_atlas,
+                   four_comparison_refs=()):
     global worker_state
     locate = image_lookup(templates)
-    worker_state = (directory, screen, prefix, group, atlas, locate, mate_constraints(atlas),
-                    mate_constraints(sixth_atlas), image_lookup(sixth_templates))
+    sixth = mate_constraints(sixth_atlas), image_lookup(sixth_templates, allow_missing=True)
+    selected = sixth
+    if four_comparison_refs:
+        selected = (mate_constraints([sixth_atlas[i] for i in four_comparison_refs]),
+                    image_lookup([sixth_templates[i] for i in four_comparison_refs], allow_missing=True))
+    worker_state = directory, screen, prefix, group, atlas, locate, mate_constraints(atlas), sixth, selected
 
 
 def replay(item):
     index, branch = item
-    directory, *state = worker_state
+    directory, *state, sixth, selected = worker_state
     scratch = directory / str(index)
     scratch.mkdir()
-    verify_branch(scratch, *state, branch)
+    verify_branch(scratch, *state, *(selected if len(branch[0]) == 4 else sixth), branch)
 
 
-def verify_sparse_cover(prefix, active, root_generators, group, replays, through):
+def verify_sparse_cover(prefix, active, root_generators, group, replays, through, two_block_fourths):
     generators_and_others = root_generators + sorted(group - set(root_generators))
-    thirds = {(), *fastcore.canonical_layers(WIDTH, active, through, generators_and_others)}
+    maximum = 4 if two_block_fourths else through
+    thirds = {(), *fastcore.canonical_layers(WIDTH, active, maximum, generators_and_others)}
     scopes = single_sentinel_scopes(prefix)
     bits = edge_bits(WIDTH)
-    direct = {layer for layer in thirds if any(not scope & sum(bits[e] for e in layer) for scope in scopes)}
+    sparse = {layer for layer in thirds if len(layer) <= through}
+    direct = {layer for layer in sparse if any(not scope & sum(bits[e] for e in layer) for scope in scopes)}
     expected = {2: 55, 3: 417}
-    if len(thirds) != expected[through] or len(direct) != 8 or thirds - direct != {
+    if len(sparse) != expected[through] or len(direct) != 8 or sparse - direct != {
             layer for layer in replays if len(layer) <= through}:
         raise ValueError(f'The cover of third layers with at most {through} comparisons changed')
+    if two_block_fourths:
+        four_comparisons = {layer for layer in thirds if len(layer) == 4}
+        two_block = {layer for layer in four_comparisons if len({v // 4 for edge in layer for v in edge}) <= 2}
+        if len(four_comparisons) != 2308 or len(two_block) != 6 or two_block != {
+                layer for layer in replays if len(layer) == 4}:
+            raise ValueError('The cover of four-comparison third layers on two blocks changed')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=6)
-    parser.add_argument('--branch', type=int)
+    parser.add_argument('--branch', type=int, action='append')
     args = parser.parse_args()
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
@@ -360,7 +376,7 @@ def main():
     for layer, orbits, survivors, *tail in proof['branches']:
         opened, fifths = tail or (0, 0)
         branches.append((tuple(map(tuple, layer)), orbits, survivors, opened, fifths))
-    if args.branch is not None and not 0 <= args.branch < len(branches):
+    if args.branch is not None and any(not 0 <= index < len(branches) for index in args.branch):
         parser.error(f'--branch must be between 0 and {len(branches) - 1}')
     prefix = json.loads(source.splitlines()[CASE])['layers']
     image = verify_signed_image(prefix)
@@ -376,11 +392,15 @@ def main():
     }
     if len(third_orbits) != len(branches):
         raise ValueError('The exclusions refer to overlapping third-layer orbits')
-    verify_sparse_cover(prefix, active, root_generators, group, third_orbits, proof.get('through', 2))
-
     templates = [checked_prefix(9, layers, depth=2) for layers, _ in proof['templates']]
     sixth_records = proof.get('sixth_templates', [])
     sixth_templates = [checked_prefix(9, layers, depth=3) for layers, _ in sixth_records]
+    four_comparison_refs = proof.get('four_comparison_sixth_refs', [])
+    if len(set(four_comparison_refs)) != len(four_comparison_refs) or any(
+            not 0 <= i < len(sixth_templates) for i in four_comparison_refs):
+        raise ValueError('Invalid sixth catalogue references for four-comparison third layers')
+    verify_sparse_cover(prefix, active, root_generators, group, third_orbits, proof.get('through', 2),
+                        bool(four_comparison_refs))
     with TemporaryDirectory(prefix='d18-r0381-') as temporary:
         directory = Path(temporary)
         token = directory / 'tokcore2'
@@ -401,13 +421,12 @@ def main():
             sixth_atlas = list(pool.map(catalogue, ((prefix, row[1])
                                                   for prefix, row in zip(sixth_templates, sixth_records))))
         print(f'{len(atlas)} fifth and {len(sixth_atlas)} sixth catalogues replayed', flush=True)
-        selected = enumerate(branches) if args.branch is None else [(args.branch, branches[args.branch])]
+        selected = enumerate(branches) if args.branch is None else [(i, branches[i]) for i in dict.fromkeys(args.branch)]
         method = 'fork' if 'fork' in get_all_start_methods() else 'spawn'
         with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method),
                                  initializer=prepare_replay,
                                  initargs=(directory, screen, prefix, group, templates, atlas,
-                                           sixth_templates, sixth_atlas,
-                                           min(4, max(len(row[0]) for row in branches)))) as pool:
+                                           sixth_templates, sixth_atlas, four_comparison_refs)) as pool:
             list(pool.map(replay, selected))
 
 
