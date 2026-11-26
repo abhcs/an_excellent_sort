@@ -43,6 +43,11 @@ an eight-layer nine-wire sorter needs three nonredundant comparisons
 in its first two layers. Every D(18) cover case has a third and fourth
 matching that satisfies this criterion on all its first-two-blind
 restrictions.
+The [shared fifth-matching check](half-blind-fifth.md) excludes 165
+of those sampled four-layer prefixes. In
+[`n18-r0381`](r0381-third-cover.md), the half-blind restrictions
+cover the full two-layer image. Its complete third-layer census has
+98,740 symmetry classes, eight excluded by the $D(17)$ restriction.
 A verified eight-layer prefix with 50 outputs passes degree and parity,
 disproving the proposed universal obstruction from those two tests alone.
 The [two-value hand proofs](two-real-hand-proofs.md) give

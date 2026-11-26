@@ -315,7 +315,11 @@ static int canonical(Enum *e) {
 }
 
 static void enum_rec(Enum *e, int start, u32 used) {
-    if (e->ncur > 0 && canonical(e)) {
+    if (e->ncur > 0) {
+        /* Edges are appended in increasing order. If a permutation
+           decreases this prefix, the image of any extension has a
+           first segment no greater than the image of the prefix. */
+        if (!canonical(e)) return;
         if (e->cnt < e->maxout) {
             int *o = e->out + (size_t)e->cnt * (e->cap + 1);
             o[0] = e->ncur;

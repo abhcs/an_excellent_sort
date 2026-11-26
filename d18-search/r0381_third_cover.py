@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""Verify the signed image and enumerate the third layers of D(18) case r0381."""
+
+import argparse
+from collections import Counter
+from functools import cache
+from itertools import combinations, permutations
+import json
+from random import Random
+
+from nine_wire_two_layer import COVER
+from d17_fifth_intersection import edge_bits
+from d17_fourth_compatibility import edges_in
+from diamond_classes import fastcore
+from prefix_compression import restriction_state
+from two_layer_cover import half_blind_family, type_step
+
+
+WIDTH = 18
+IDENTITY = tuple(range(WIDTH))
+FULL = (1 << WIDTH) - 1
+CASE = 381
+
+
+def cube(real, fixed):
+    words = {fixed}
+    for wire in real:
+        words |= {word | (1 << wire) for word in words}
+    return words
+
+
+def verify_signed_image(prefix):
+    actual = fastcore.outputs(WIDTH, prefix)
+    signed = set()
+    for signs in half_blind_family(WIDTH, prefix).values():
+        state = type_step(signs, prefix[1])
+        real = [wire for wire, value in enumerate(state) if value == 0]
+        fixed = sum(1 << wire for wire, value in enumerate(state) if value == 1)
+        signed.update(cube(real, fixed))
+    square = cube((2, 3), 0) | cube((0, 1), 12)
+    model = {0}
+    for start in range(0, 16, 4):
+        model = {word | (local << start) for word in model for local in square}
+    model = {word | (local << 16) for word in model for local in (0, 2, 3)}
+    if actual != model or signed != model:
+        raise ValueError('The binary image is not the union of the specified signed cubes')
+    return actual
+
+
+def symmetry_group():
+    """Permute the squares and their two-element sides, with optional global duality."""
+    def swap(pairs):
+        perm = list(IDENTITY)
+        for a, b in pairs:
+            perm[a], perm[b] = perm[b], perm[a]
+        return tuple(perm)
+
+    dual = swap([*((a, a + 2) for a in range(16) if not a & 2), (16, 17)])
+    generators = [(swap([(a, a + 1)]), False) for a in range(0, 16, 2)]
+    generators.extend((swap([(4 * i + k, 4 * j + k) for k in range(4)]), False)
+                      for i, j in combinations(range(4), 2))
+    generators.append((dual, True))
+
+    group = set()
+    for order in permutations(range(4)):
+        for sides in range(256):
+            perm = tuple((4 * order[i // 4] + i % 4) ^ (sides >> (i // 2) & 1)
+                         for i in range(16)) + (16, 17)
+            group.add((perm, False))
+            group.add((tuple(dual[i] for i in perm), True))
+    return generators, group
+
+
+def validate_generators(image, generators, group):
+    known = {(IDENTITY, False)}
+    todo = list(known)
+    for perm, dual in generators:
+        mapped = {sum(1 << perm[i] for i in edges_in(word ^ (FULL if dual else 0))) for word in image}
+        if mapped != image or tuple(perm[i] for i in perm) != IDENTITY:
+            raise ValueError('A claimed involution fails on the wide image')
+    for perm, dual in todo:
+        for left, reflect in generators:
+            candidate = tuple(left[i] for i in perm), dual ^ reflect
+            if candidate not in known:
+                known.add(candidate)
+                todo.append(candidate)
+    if known != group:
+        raise ValueError('The named generators do not yield the claimed group')
+
+
+def fixed_matchings(active, perm):
+    """Count fixed matchings by taking disjoint whole edge orbits."""
+    pending = set(active)
+    through = [[] for _ in IDENTITY]
+    while pending:
+        pair = min(pending)
+        orbit = set()
+        vertices = 0
+        while pair not in orbit:
+            orbit.add(pair)
+            vertices |= (1 << pair[0]) | (1 << pair[1])
+            pair = tuple(sorted((perm[pair[0]], perm[pair[1]])))
+        pending.difference_update(orbit)
+        if vertices.bit_count() == 2 * len(orbit):
+            for v in edges_in(vertices):
+                through[v].append((vertices, len(orbit)))
+
+    @cache
+    def count(free):
+        if not free:
+            return (1,)
+        v = (free & -free).bit_length() - 1
+        totals = list(count(free ^ (1 << v)))
+        totals.extend([0] * (free.bit_count() // 2 + 1 - len(totals)))
+        for vertices, size in through[v]:
+            if vertices & free == vertices:
+                for k, n in enumerate(count(free ^ vertices)):
+                    totals[k + size] += n
+        return tuple(totals)
+
+    return count(FULL)
+
+
+def burnside(active, generators, group):
+    pending = {perm for perm, _ in group}
+    if len(pending) != len(group):
+        raise ValueError('The group action by wire permutations is not faithful')
+    totals = [0] * 10
+    while pending:
+        representative = min(pending)
+        pending.remove(representative)
+        orbit = [representative]
+        for perm in orbit:
+            for h, _ in generators:
+                conjugate = tuple(h[perm[h[i]]] for i in IDENTITY)
+                if conjugate in pending:
+                    pending.remove(conjugate)
+                    orbit.append(conjugate)
+        for k, n in enumerate(fixed_matchings(active, representative)):
+            totals[k] += len(orbit) * n
+    if any(n % len(group) for n in totals):
+        raise ValueError('The fixed-matching sums are not divisible by the group order')
+    return [n // len(group) for n in totals]
+
+
+def single_sentinel_scopes(prefix):
+    scopes = set()
+    for v in IDENTITY:
+        for sign in (-1, 1):
+            kinds = tuple(sign if i == v else 0 for i in IDENTITY)
+            gates, tracks, functions = restriction_state(prefix, kinds)
+            height = dict.fromkeys(functions, 0)
+            for a, b in gates:
+                height[a] = height[b] = max(height[a], height[b]) + 1
+            scope = 0
+            for (a, b), bit in edge_bits(WIDTH).items():
+                x, y = tracks[a], tracks[b]
+                if x not in functions or y not in functions or max(height[x], height[y]) < 2:
+                    continue
+                f, g = functions[x], functions[y]
+                if f & ~g and g & ~f:
+                    scope |= bit
+            scopes.add(scope)
+    return scopes
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--count-only', action='store_true')
+    args = parser.parse_args()
+    row = json.loads(COVER.read_text().splitlines()[CASE])
+    if row['case_id'] != 'n18-r0381':
+        raise ValueError('The cover case changed')
+    prefix = row['layers']
+    image = verify_signed_image(prefix)
+    active = fastcore.nonredundant(WIDTH, image)
+    generators, group = symmetry_group()
+    validate_generators(image, generators, group)
+    counts = burnside(active, generators, group)
+    print(f'{len(image):,} states equal the union of the half-blind images', flush=True)
+    print(f'{sum(fixed_matchings(active, IDENTITY)):,} labeled third layers, '
+          f'{sum(counts):,} orbits by Burnside counting', flush=True)
+    print('Orbits by size', counts, flush=True)
+    if args.count_only:
+        return
+
+    rest = sorted(group - set(generators))
+    Random(18).shuffle(rest)
+    representatives = [(), *fastcore.canonical_layers(WIDTH, active, 9, generators + rest)]
+    sizes = Counter(map(len, representatives))
+    if [sizes[k] for k in range(10)] != counts:
+        raise ValueError('The generated representatives disagree with the orbit count')
+    scopes = single_sentinel_scopes(prefix)
+    bits = edge_bits(WIDTH)
+    excluded = Counter()
+    for layer in representatives:
+        mask = sum(bits[edge] for edge in layer)
+        if any(not mask & scope for scope in scopes):
+            excluded[len(layer)] += 1
+    print(f'{sum(excluded.values())} third-layer orbits excluded by D(17), '
+          f'with counts by size {dict(sorted(excluded.items()))}')
+
+
+if __name__ == '__main__':
+    main()
