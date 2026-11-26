@@ -23,7 +23,7 @@
  * prefix at cut D-5. Each clause is a count followed by that many min-first
  * edges. A candidate layer at cut D-4 must hit every supplied clause.
  * TOK_FIRST=1 lists every first suffix matching with a completion as a
- * hexadecimal edge mask. For up to 11 wires and a five-layer suffix.
+ * hexadecimal edge mask. For up to 11 wires and a five- or six-layer suffix.
  * TOK_PROJECTED=1 tests the shared final blocks at cut D-3 using only
  * the probes transported from the previous layer, before building the image.
  */
@@ -815,7 +815,7 @@ int main(int argc, char **argv) {
     for (int idx = 0; idx < P; idx++) {
         int p;
         if (scanf("%d", &p) != 1) return 1;
-        if (first_mode && p != D - 5) return 1;
+        if (first_mode && p != D - 5 && p != D - 6) return 1;
         word X[1024];
         memset(X, 0, sizeof X);
         for (uint32_t s = 0; s < (1u << n); s++) X[s >> 6] |= 1ull << (s & 63);

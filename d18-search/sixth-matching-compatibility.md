@@ -87,6 +87,43 @@ four-layer prefix.
 | 25 | 93 |
 | 26 | 33 |
 
+## One layer earlier
+
+The common matching lemma also applies to six remaining layers. At
+cut four, project the fifth matching onto each selected nine-wire
+slice. The catalogue records all projected fifth matchings that can
+complete that narrow image in six layers. The check uses the last-four
+rank conditions at their usual cuts. It omits the merger clauses that
+apply to the first of five remaining layers.
+
+Each of the 32 narrow catalogues rejects some of the matchings on its
+own scope. The verifier counts the wide matchings that satisfy all the
+catalogues for an ancestor. It processes the wires in order, choosing
+either no later mate or one unused later mate at each wire. At a
+partial assignment, it checks each catalogue on the edges whose
+smaller endpoints have already been processed. An unmatched projection
+cannot acquire support from a decision on a later wire.
+
+| First beam row | Two-layer cover case | Nonredundant fifth matchings | Survive the slice tests |
+| ---: | --- | ---: | ---: |
+| 0 | `n18-r0001` | 60,336,750 | 42,681,025 |
+| 3 | `n18-r0001` | 53,083,460 | 31,359,442 |
+| 19 | `n18-r0000` | 61,495,996 | 31,153,632 |
+| 23 | `n18-r0000` | 61,495,996 | 42,345,096 |
+| 25 | `n18-r0000` | 60,648,408 | 37,275,390 |
+| 26 | `n18-r0000` | 60,648,408 | 55,151,186 |
+
+The six counts give 117,743,247 exclusions at cut four. Some may also
+be excluded by the five-layer certificates above. This screen leaves
+239,965,771 fifth matchings across the six ancestors.
+
+Replay [these certificates](results/fifth-matching-screen.json.gz)
+with a C compiler, a C++17 compiler, and Python 3.
+
+```sh
+python3 d18-search/fifth_matching_screen.py
+```
+
 ## Replay and scope
 
 Run from the repository root with a C compiler and Python 3.

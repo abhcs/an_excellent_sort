@@ -28,16 +28,16 @@ PREFIXES = HERE / 'prefixes' / 'symbeam_pb_d5.jsonl'
 CERTIFICATE = HERE / 'results' / 'sixth-matching-compatibility.json.gz'
 
 
-def verify_catalogues(archive, binary, jobs):
+def verify_catalogues(archive, binary, jobs, *, prefix_depth=DEPTH, remaining=5):
     templates = []
     for layers, _ in archive:
-        templates.append((NARROW, checked_prefix(NARROW, layers, depth=DEPTH)))
+        templates.append((NARROW, checked_prefix(NARROW, layers, depth=prefix_depth)))
 
     def replay(item):
         (width, prefix), (_, expected) = item
-        masks = suffix_matchings(binary, width, prefix)
+        masks = suffix_matchings(binary, width, prefix, remaining=remaining)
         if masks != tuple(expected):
-            raise ValueError(f'The narrow sixth-matching catalogue changed for {prefix}')
+            raise ValueError(f'The narrow first-matching catalogue changed for {prefix}')
         return nonredundant_mask(width, fastcore.outputs(width, prefix)), masks
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:

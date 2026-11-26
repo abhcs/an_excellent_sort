@@ -35,7 +35,9 @@ rules out depth-ten completions for all 48 saved five-layer beam prefixes
 without SAT. It checks signed inclusions into nine-wire images whose
 first suffix matchings cannot be realized by a common width-18 matching.
 The same certificates exclude 68,587 fifth matchings across the six
-four-layer ancestors of the beam.
+four-layer ancestors of the beam. A direct six-layer catalogue screen
+at those ancestors excludes 117,743,247 of their 357,709,018 fifth
+matchings.
 A verified eight-layer prefix with 50 outputs passes degree and parity,
 disproving the proposed universal obstruction from those two tests alone.
 The [two-value hand proofs](two-real-hand-proofs.md) give
