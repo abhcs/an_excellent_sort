@@ -13,8 +13,8 @@ NARROW = 11
 
 
 @cache
-def edge_geometry():
-    return tuple((edge, (1 << edge[0]) | (1 << edge[1])) for edge in edge_bits(AMBIENT))
+def edge_geometry(width=AMBIENT):
+    return tuple((edge, (1 << edge[0]) | (1 << edge[1])) for edge in edge_bits(width))
 
 
 def edges_in(mask):
@@ -64,8 +64,8 @@ def join(views, ambient_active):
     return scope, partial
 
 
-def extensions(scope, partial, ambient_active):
-    geometry = edge_geometry()
+def extensions(scope, partial, ambient_active, *, ambient=AMBIENT):
+    geometry = edge_geometry(ambient)
 
     def match(available, edges):
         if not available:

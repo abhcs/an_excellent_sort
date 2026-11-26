@@ -15,8 +15,8 @@ HERE = Path(__file__).resolve().parent
 HAND = HERE.parent / 'thin-layers' / 'hand'
 sys.path.insert(0, str(HAND))
 
-from d17_fifth_intersection import checked_prefix, nonredundant_mask, suffix_matchings
-from d17_fourth_compatibility import checked_slice, edges_in, join, lift
+from d17_fifth_intersection import checked_prefix, edge_bits, nonredundant_mask, suffix_matchings
+from d17_fourth_compatibility import checked_slice, edge_geometry, edges_in, extensions, join, lift
 from diamond_classes import fastcore
 from diamond_slice_replay import check_layers
 
@@ -45,11 +45,25 @@ def verify_catalogues(archive, binary, jobs):
     return templates, catalogues
 
 
+def signed_inputs(real, fixed):
+    if (not 0 < real < 1 << AMBIENT or real.bit_count() != NARROW
+            or not 0 <= fixed < 1 << AMBIENT or real & fixed):
+        raise ValueError('Invalid signed input placement')
+    words = {fixed}
+    for wire in edges_in(real):
+        words |= {word | (1 << wire) for word in words}
+    return words
+
+
 def verify_parents(prefixes, templates, catalogues, records):
     if sorted(case for case, _ in records) != list(range(len(prefixes))):
         raise ValueError('The certificate must cover each saved prefix exactly once')
 
     all_nonempty = []
+    excluded = {}
+    edge_map = edge_bits(AMBIENT)
+    geometry = edge_geometry(AMBIENT)
+    all_edges = (1 << len(edge_map)) - 1
     for case, witnesses in records:
         row = prefixes[case]
         layers = row['layers']
@@ -64,18 +78,39 @@ def verify_parents(prefixes, templates, catalogues, records):
             raise ValueError(f'The image size changed for case {case}')
 
         views = []
-        for ref, real, fixed, permutation in witnesses:
-            checked_slice(image, templates, ref, real, fixed, False, permutation, NARROW, ambient=AMBIENT)
+        sensitive = 0
+        for ref, real, fixed, permutation, input_real, input_fixed in witnesses:
+            restricted = signed_inputs(input_real, input_fixed)
+            for layer in layers[:-1]:
+                restricted = fastcore.apply_layer(AMBIENT, restricted, layer)
+            low = min(restricted)
+            high = max(restricted)
+            real_at_four = low ^ high
+            if real_at_four.bit_count() != NARROW:
+                raise ValueError(f'Invalid signed cut-four image for case {case}')
+            swapping = nonredundant_mask(AMBIENT, restricted)
+            sensitive |= sum(1 << i for i in edges_in(swapping) if geometry[i][1] & real_at_four)
+
+            after_fifth = fastcore.apply_layer(AMBIENT, restricted, layers[-1])
+            checked_slice(after_fifth, templates, ref, real, fixed, False, permutation, NARROW, ambient=AMBIENT)
             selected = list(edges_in(real))
             destinations = [selected[index] for index in permutation]
             active, masks = catalogues[ref]
             views.append(lift(active, masks, destinations, ambient=AMBIENT))
-        _, remaining = join(views, nonredundant_mask(AMBIENT, image))
+        _, remaining = join(views, all_edges)
         if remaining:
             raise ValueError(f'Sixth matchings remain for case {case}')
         if all(choices for _, choices in views):
             all_nonempty.append(case)
-    return all_nonempty
+
+        four = tuple(tuple(map(tuple, layer)) for layer in layers[:-1])
+        fifth = sum(edge_map[tuple(edge)] for edge in layers[-1])
+        required = fifth & sensitive
+        occupied = sum(geometry[i][1] for i in edges_in(required))
+        active_at_four = nonredundant_mask(AMBIENT, fastcore.outputs(AMBIENT, four))
+        family = extensions(sensitive, {(required, occupied)}, active_at_four, ambient=AMBIENT)
+        excluded.setdefault(four, set()).update(family)
+    return all_nonempty, excluded
 
 
 def main():
@@ -93,11 +128,15 @@ def main():
         binary = Path(directory) / 'tokcore2'
         subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(binary)], check=True)
         templates, catalogues = verify_catalogues(proof['templates'], binary, args.jobs)
-    all_nonempty = verify_parents(prefixes, templates, catalogues, records)
+    all_nonempty, excluded = verify_parents(prefixes, templates, catalogues, records)
+    fifth_counts = sorted(map(len, excluded.values()))
+    if fifth_counts != proof['fifth_counts']:
+        raise ValueError('The counts of excluded fifth matchings changed')
     witness_count = sum(len(witnesses) for _, witnesses in records)
     print(f'{len(prefixes)} saved width-18 prefixes closed by {witness_count} signed inclusions '
           f'and {len(catalogues)} exact narrow catalogues')
     print(f'{len(all_nonempty)} prefixes closed using only nonempty catalogues')
+    print(f'{sum(fifth_counts):,} distinct fifth matchings excluded across {len(excluded)} four-layer starts')
 
 
 if __name__ == '__main__':
