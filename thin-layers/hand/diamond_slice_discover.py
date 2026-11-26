@@ -106,7 +106,7 @@ def synthetic_libraries(lib, templates):
 def check_signed(states, templates, witness):
     key, real, fixed, dual, permutation = witness
     width, layers = templates[key]
-    reals = [wire for wire in range(CHANNELS) if real >> wire & 1]
+    reals = [wire for wire in range(real.bit_length()) if real >> wire & 1]
     image = fastcore.outputs(width, layers)
     mapped = mapped_image(image, [reals[wire] for wire in permutation], dual)
     if not all((fixed | word) in states for word in mapped):

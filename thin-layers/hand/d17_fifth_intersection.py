@@ -26,9 +26,9 @@ def nonredundant_mask(width, image):
     return sum(bits[edge] for edge in fastcore.nonredundant(width, image))
 
 
-def checked_prefix(width, layers):
-    if width not in (9, 10, 11) or len(layers) != 4:
-        raise ValueError('Expected a four-layer prefix on nine, ten or eleven wires')
+def checked_prefix(width, layers, *, depth=4):
+    if width not in (9, 10, 11) or len(layers) != depth:
+        raise ValueError(f'Expected {depth} prefix layers on nine, ten or eleven wires')
     for layer in layers:
         check_layers([layer], set(range(width)))
         if any(a >= b for a, b in layer):
@@ -38,9 +38,9 @@ def checked_prefix(width, layers):
 
 @cache
 def suffix_matchings(binary, width, prefix):
-    clauses = fourth_clauses(width, prefix[:3], prefix[3])
+    clauses = fourth_clauses(width, prefix[:-1], prefix[-1])
     output = run_prefix(binary, prefix, idle=True, channels=width, component_clauses=clauses,
-                        projected=True, first_matchings=True)
+                        projected=True, first_matchings=True, depth=len(prefix) + 5)
     masks = []
     end = 0
     while end < len(output) and output[end] == 'first':

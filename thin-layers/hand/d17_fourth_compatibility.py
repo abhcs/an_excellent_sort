@@ -24,15 +24,15 @@ def edges_in(mask):
         mask ^= bit
 
 
-def lift(active, catalogue, destinations):
-    ambient_bits = edge_bits(AMBIENT)
+def lift(active, catalogue, destinations, *, ambient=AMBIENT):
+    ambient_bits = edge_bits(ambient)
     lifted = [(ambient_bits[tuple(sorted((destinations[a], destinations[b])))],
-               (1 << destinations[a]) | (1 << destinations[b])) for a, b in edge_bits(NARROW)]
+               (1 << destinations[a]) | (1 << destinations[b])) for a, b in edge_bits(len(destinations))]
     scope = sum(lifted[i][0] for i in edges_in(active))
     choices = []
     for matching in catalogue:
         if matching & ~active:
-            raise ValueError('A narrow catalogue contains an ordered fourth edge')
+            raise ValueError('A narrow catalogue contains an ordered edge')
         edges = wires = 0
         for i in edges_in(matching):
             edge, endpoints = lifted[i]
@@ -88,7 +88,7 @@ def checked_slice(image, templates, index, real, fixed, dual, permutation, width
             or not 0 <= fixed < 1 << ambient or real & fixed or real.bit_count() != width
             or templates[index][0] != width or type(dual) is not bool
             or sorted(permutation) != list(range(width))):
-        raise ValueError('Invalid signed slice in the fourth-matching proof')
+        raise ValueError('Invalid signed slice in the matching proof')
     check_signed(image, templates, (index, real, fixed, dual, permutation))
 
 

@@ -76,7 +76,7 @@ def crossing_clauses(width, components):
 
 
 def fourth_clauses(width, prefix, fourth, limit=MAX_CLAUSES):
-    """Each returned clause needs a hit in layer five of a depth-nine sorter."""
+    """Each clause needs a hit in the first of the last five layers."""
     prefix = tuple(tuple(map(tuple, layer)) for layer in prefix)
     groups = {advance(state, fourth)[2] for state in signed_states(width, prefix)}
     rules = {clause for group in groups if len(group) >= 3
