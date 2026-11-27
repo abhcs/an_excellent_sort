@@ -275,25 +275,28 @@ on the same physical fifth matching. If one view requires a wire
 to compare, its mate must come from that view's allowed set.
 Other views can reduce that set, including to the empty set.
 The listed fourth matchings are excluded by this mate test or
-by the three-pair slice bounds below. For four of the cases,
-the replay selects only the symmetry representatives that survive
-the idle signed slices.
+by the combined four-comparison views and slice bounds below.
+For seven of the cases, the replay selects only the symmetry
+representatives that survive the idle signed slices.
 
 | Two-layer case | Labelled maximal size-five thirds | Thirds replayed | Have a candidate fourth | Fourth matchings excluded |
 | --- | ---: | ---: | ---: | ---: |
 | `n18-r0011` | 1,104 | 4 | 4 | 165,890 |
 | `n18-r0045` | 96 | 6 | 6 | 193,327 |
+| `n18-r0046` | 648 | 30 | 30 | 2,170,455 |
 | `n18-r0048` | 1,320 | 22 | 14 | 24,880 |
 | `n18-r0059` | 60 | 60 | 36 | 55,074 |
+| `n18-r0068` | 284 | 26 | 26 | 6,654,250 |
+| `n18-r0109` | 68 | 17 | 17 | 701,811 |
 | `n18-r0195` | 36 | 36 | 12 | 55,632 |
 | `n18-r0254` | 17 | 17 | 6 | 1,008 |
 | `n18-r0391` | 37 | 21 | 21 | 938,322 |
 
 In `n18-r0254`, two signed views already suffice for each fourth
 matching. One forces a wire to compare and the other rules out
-all of its mates. Together with the idle-slice replay, the seven
-exclusions leave 5,986 size-five representatives in 50 two-layer
-cases. The other **361 of the 411 cases** can start the search
+all of its mates. Together with the idle-slice replay, the ten
+exclusions leave 5,913 size-five representatives in 47 two-layer
+cases. The other **364 of the 411 cases** can start the search
 at six comparisons or more.
 
 ```sh
@@ -354,7 +357,37 @@ missing word and chooses an oriented pair that forbids it.
 In `n18-r0011`, 778 fourths survive the shared mate check.
 Signed fibers with at most two sorted pairs rule out 298, and
 the peak bound rules out 480. The corresponding numbers in
-`n18-r0045` are 16, 12, and 4.
+`n18-r0045` are 16, 12, and 4. In `n18-r0109` they are
+15,493, 994, and 14,499.
+
+### Combining views that require four fifth-layer comparisons
+
+The missing-mate partition applies to every nine-real view
+whose catalogue entries all have four comparisons. Every real
+wire except one must have a mate in its real set. An edge
+internal to the real set must appear in some catalogue entry.
+Even a comparison redundant in the restricted image would
+use two real wires and leave too few for the four required
+comparisons. Intersect these edge restrictions across the
+views, then test whether the remaining graph has a matching
+whose cross-view edges and idle wires allocate exactly one
+missing mate per view.
+
+The replay first applies the mate test on the physical graph
+in which each fifth comparison touches a wire used in layer
+four. This follows from choosing a lexicographically maximal
+completion and shifting any comparison with two idle endpoints
+to the earlier layer. The compiled enumeration chooses an
+unmet fourth-layer scope and partitions its completions by
+the first edge they add to that scope. Once every count is
+met, the remaining edges are used to list all matching
+extensions. The two cases below close at size five under the
+missing-mate partition without inspecting fresh cut-four fibers.
+
+| Two-layer case | Fourth matchings passing the shifted mate test | Pass the combined four-comparison views |
+| --- | ---: | ---: |
+| `n18-r0046` | 5,500 | 0 |
+| `n18-r0068` | 134 | 0 |
 
 ### Six-layer mergers of sorted pairs on nine wires
 

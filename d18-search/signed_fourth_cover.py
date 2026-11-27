@@ -4,11 +4,13 @@
 import argparse
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from functools import cache, lru_cache
+from functools import cache, lru_cache, reduce
 import gzip
+from io import StringIO
 from itertools import combinations
 import json
 from multiprocessing import get_all_start_methods, get_context
+from operator import or_
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -17,26 +19,33 @@ from augmentation_cover import idle_signed_slice, maximal_thirds, size_five_coun
 from r0381_block_merger import replay_catalogues
 from r0381_sparse_thirds import (
     CERTIFICATE, COVER, HAND, HERE, IDENTITY, WIDTH, count_tests, edge_bits, edges_in, fastcore,
-    image_lookup, mate_constraints, signed_views, trace_cut, trace_third,
+    image_lookup, mate_constraints, signed_views, trace_cut, trace_third, write_atlas,
 )
 from r0381_third_cover import augmentable_pairs
+from late_layer_rules import matchings
 from prefix_compression import variable_tables
 
 
 CASES = {
     'n18-r0011': (2082, 1104, 4, 165_890),
     'n18-r0045': (188, 96, 6, 193_327),
+    'n18-r0046': (1740, 648, 30, 2_170_455),
     'n18-r0048': (1464, 1320, 14, 24_880),
     'n18-r0059': (87, 60, 36, 55_074),
+    'n18-r0068': (512, 284, 26, 6_654_250),
+    'n18-r0109': (824, 68, 17, 701_811),
     'n18-r0195': (148, 36, 12, 55_632),
     'n18-r0254': (47, 17, 6, 1_008),
     'n18-r0391': (453, 37, 21, 938_322),
 }
 IDLE_ORBITS = {
-    'n18-r0011': (18, 4), 'n18-r0045': (12, 6), 'n18-r0048': (24, 22), 'n18-r0391': (21, 21),
+    'n18-r0011': (18, 4), 'n18-r0045': (12, 6), 'n18-r0046': (81, 30), 'n18-r0048': (24, 22),
+    'n18-r0068': (41, 26),
+    'n18-r0109': (17, 17), 'n18-r0391': (21, 21),
 }
-PEAK_REJECTIONS = {'n18-r0011': (298, 480), 'n18-r0045': (12, 4)}
-ORIENTED_PEAK_CASES = {'n18-r0011'}
+PEAK_REJECTIONS = {'n18-r0011': (298, 480), 'n18-r0045': (12, 4), 'n18-r0109': (994, 14_499)}
+ORIENTED_PEAK_CASES = {'n18-r0011', 'n18-r0109'}
+PROJECTED_PEAK_REJECTIONS = {'n18-r0046': 5500, 'n18-r0068': 134}
 BITS = edge_bits(WIDTH)
 INCIDENT = [sum(bit for edge, bit in BITS.items() if v in edge) for v in IDENTITY]
 
@@ -144,8 +153,8 @@ def image_slices(counter, image):
         yield real, matching, trace_cut(signs, matching)
 
 
-def fourth_matchings(prefix, third, image, ordinary, slices):
-    """Enumerate fourth layers for a lexicographically maximal third and fourth."""
+def fourth_scopes(prefix, third, image, ordinary, slices):
+    """Compute necessary scoped counts for a lexicographically maximal third and fourth."""
     used = {v for edge in third for v in edge}
     active = set(fastcore.nonredundant(WIDTH, image))
     legal = {edge for edge in active if used.intersection(edge)}
@@ -170,6 +179,11 @@ def fourth_matchings(prefix, third, image, ordinary, slices):
     for scope, minimum in ordered:
         if not any(other_min >= minimum and not other & ~scope for other, other_min in minimal):
             minimal.append((scope, minimum))
+    return legal, minimal
+
+
+def fourth_matchings(prefix, third, image, ordinary, slices):
+    legal, minimal = fourth_scopes(prefix, third, image, ordinary, slices)
     if any(scope.bit_count() < minimum for scope, minimum in minimal):
         return
 
@@ -182,13 +196,72 @@ def fourth_matchings(prefix, third, image, ordinary, slices):
             yield layer
 
 
-def prepare(counter, templates, atlas):
-    global worker_state
+def prepare(counter, templates, atlas, screening=None):
+    global worker_state, mate_screen
     worker_state = counter, image_lookup(templates, allow_missing=True), mate_constraints(atlas)
+    mate_screen = None if screening is None else (*screening, catalogue_peak_check(atlas))
+
+
+def projection_input(templates, atlas):
+    """Serialize the checked isomorphisms for signed projections of the fourth layer."""
+    narrow = 9
+    locate = image_lookup(templates, allow_missing=True)
+    bits = edge_bits(narrow)
+    seconds = [(layer, sum(bits[edge] for edge in layer)) for layer in matchings(list(range(narrow)))]
+    projections = []
+    for count in range(5):
+        first = tuple((a, a + 1) for a in range(0, 2 * count, 2))
+        repeats = sum(bits[edge] for edge in first)
+        for second, mask in seconds:
+            if (mask & repeats) or count + len(second) < 3:
+                continue
+            reference = locate((first, second))
+            if reference is not None:
+                index, order = reference
+                projections.append((count, mask, index, *order))
+    result = StringIO()
+    write_atlas(result, atlas)
+    print(len(projections), file=result)
+    for projection in projections:
+        print(*projection, file=result)
+    return result.getvalue()
+
+
+def screen_fourths(screen, header, views, legal, scopes):
+    edges = tuple(BITS)
+    indices = {edge: i for i, edge in enumerate(edges)}
+    request = StringIO()
+    request.write(header)
+    print(len(views), file=request)
+    for _, first, real, effects in views:
+        print(len(first), *real, len(effects), file=request)
+        for edge, effect in effects.items():
+            print(indices[edge], *effect, file=request)
+    print(len(legal), *(indices[edge] for edge in sorted(legal)), file=request)
+    print(len(scopes), file=request)
+    for scope, minimum in scopes:
+        print(scope.bit_count(), minimum, *edges_in(scope), file=request)
+    result = subprocess.run([str(screen)], input=request.getvalue(), text=True, capture_output=True,
+                            check=True).stdout.splitlines()
+    if not result:
+        raise ValueError('No output from the compiled fourth-layer search')
+    marker, count = result[-1].split()
+    if marker != 'c' or int(count) < len(result) - 1:
+        raise ValueError('Invalid compiled fourth-layer count')
+    matchings = []
+    for line in result[:-1]:
+        kind, *words = line.split()
+        selected = tuple(map(int, words))
+        if kind != 'm' or not selected or any(not 0 <= n < len(edges) for n in selected):
+            raise ValueError('Invalid compiled mate-screen output')
+        matchings.append(tuple(sorted(edges[n] for n in selected)))
+    if len(set(matchings)) != len(matchings):
+        raise ValueError('Repeated compiled fourth-layer matching')
+    return int(count), matchings
 
 
 def peak_matchable(active, views):
-    """Assign exactly one wire without a comparison inside each three-pair view."""
+    """Assign exactly one wire without a comparison inside each nine-real view."""
     forbidden = {edge for _, pairs in views for edge in pairs}
     graph = [0] * WIDTH
     for a, b in active - forbidden:
@@ -220,6 +293,35 @@ def peak_matchable(active, views):
     return match((1 << WIDTH) - 1, (1 << len(views)) - 1)
 
 
+def catalogue_peak_check(atlas):
+    """Combine signed views whose catalogue entries all contain four comparisons."""
+    narrow = tuple(edge_bits(9))
+    support = {index: tuple(edges_in(reduce(or_, rows, 0))) for index, (_, rows) in enumerate(atlas)
+               if all(row.bit_count() == 4 for row in rows)}
+
+    @lru_cache(maxsize=32_768)
+    def constraints(index, destination):
+        real = sum(1 << v for v in destination)
+        pairs = tuple(tuple(sorted((destination[a], destination[b]))) for a, b in narrow)
+        available = sum(BITS[pairs[j]] for j in support[index])
+        return real, sum(BITS[edge] for edge in pairs) & ~available
+
+    def check(views, banned, fourth):
+        real_sets = set()
+        for index, destination in views:
+            if index in support:
+                real, absent = constraints(index, destination)
+                real_sets.add(real)
+                banned |= absent
+        if not real_sets:
+            return True
+        used = {v for edge in fourth for v in edge}
+        active = {edge for edge, bit in BITS.items() if not (banned & bit) and used.intersection(edge)}
+        return peak_matchable(active, [(real, ()) for real in sorted(real_sets)])
+
+    return check
+
+
 def peak_obstruction(counter, image, fourth, *, oriented=False):
     """Check the nine-wire first-layer and peak bounds on the fourth-layer image."""
     views = set()
@@ -244,10 +346,23 @@ def check_third(task):
     views = ordinary + [view for _, _, view in slices]
     unique = {(view[0], tuple(sorted(view[1]))): view for view in views}
     views = sorted(unique.values(), key=lambda view: (len(view[1]), view[0], tuple(sorted(view[1]))))
-    count = short = peak = 0
-    for layer in fourth_matchings(prefix, third, image, ordinary, slices):
-        count += 1
-        if check_mates(signed_views(layer, views, locate)) is not None:
+    count = short = peak = projected = 0
+    compiled = case in PROJECTED_PEAK_REJECTIONS
+    if compiled:
+        screen, header, check_catalogue_peaks = mate_screen
+        legal, scopes = fourth_scopes(prefix, third, image, ordinary, slices)
+        count, candidates = screen_fourths(screen, header, views, legal, scopes)
+    else:
+        candidates = fourth_matchings(prefix, third, image, ordinary, slices)
+    for layer in candidates:
+        count += not compiled
+        compatible = check_mates(signed_views(layer, views, locate), include_bans=compiled)
+        if compatible is not None:
+            if compiled:
+                projected_views, banned = compatible
+                if not check_catalogue_peaks(projected_views, banned, layer):
+                    projected += 1
+                    continue
             if case in PEAK_REJECTIONS:
                 output = fastcore.apply_layer(WIDTH, image, layer)
                 obstruction = peak_obstruction(counter, output, layer)
@@ -258,7 +373,9 @@ def check_third(task):
                     peak += obstruction == 'peak'
                     continue
             raise ValueError(f'{case} retains a possible fifth after {third}, {layer}')
-    return case, count, short, peak
+        if compiled:
+            raise ValueError('Compiled mate survivor failed the original mate check')
+    return case, count, short, peak, projected
 
 
 def third_tasks(case, prefix):
@@ -314,28 +431,39 @@ def main():
             proof = json.load(stream)
         templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
         print(f'{len(atlas)} fifth-layer catalogues checked', flush=True)
+        screening = None
+        if cases.intersection(PROJECTED_PEAK_REJECTIONS):
+            screen = directory / 'signed-mate-screen'
+            subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'signed_mate_screen.cpp'),
+                            '-o', str(screen)], check=True)
+            screening = screen, projection_input(templates, atlas)
         method = 'fork' if 'fork' in get_all_start_methods() else 'spawn'
         counts = defaultdict(list)
         with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method), initializer=prepare,
-                                 initargs=(counter, templates, atlas)) as pool:
-            for case, count, short, peak in pool.map(check_third, tasks):
-                counts[case].append((count, short, peak))
+                                 initargs=(counter, templates, atlas, screening)) as pool:
+            for case, count, short, peak, projected in pool.map(check_third, tasks):
+                counts[case].append((count, short, peak, projected))
                 if len(counts[case]) == expected[case]:
-                    total, first_bound, peak_bound = map(sum, zip(*counts[case]))
-                    print(f'{case} has {sum(n > 0 for n, _, _ in counts[case])} thirds with a '
+                    total, first_bound, peak_bound, projected_bound = map(sum, zip(*counts[case]))
+                    print(f'{case} has {sum(row[0] > 0 for row in counts[case])} thirds with a '
                           f'candidate fourth and {total:,} fourths without a fifth', flush=True)
                     if first_bound or peak_bound:
                         print(f'{first_bound} fourths fail the first-layer bound and {peak_bound} '
                               f'fail the peak bound after passing the shared mate check.', flush=True)
+                    if projected_bound:
+                        print(f'{projected_bound:,} fourths fail the combined four-comparison views '
+                              f'after passing the shifted mate check.', flush=True)
 
     for case in cases:
         _, _, live, fourths = CASES[case]
         actual = counts[case]
-        if (len(actual), sum(n > 0 for n, _, _ in actual), sum(n for n, _, _ in actual)) != (
+        if (len(actual), sum(row[0] > 0 for row in actual), sum(row[0] for row in actual)) != (
                 expected[case], live, fourths):
             raise ValueError(f'{case} has a different fourth-layer census')
-        if (sum(short for _, short, _ in actual), sum(peak for _, _, peak in actual)) != PEAK_REJECTIONS.get(case, (0, 0)):
+        if tuple(sum(row[i] for row in actual) for i in (1, 2)) != PEAK_REJECTIONS.get(case, (0, 0)):
             raise ValueError(f'{case} has different three-pair rejections')
+        if sum(row[3] for row in actual) != PROJECTED_PEAK_REJECTIONS.get(case, 0):
+            raise ValueError(f'{case} has different projected-peak rejections')
 
 
 if __name__ == '__main__':
