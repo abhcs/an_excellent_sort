@@ -66,8 +66,14 @@ The [sorted-block reduction](r0381-third-cover.md#the-third-layers-with-only-int
 reduces all purely internal third layers in this case to one
 seven-layer merger of four sorted quadruples and a sorted pair.
 Its first matching needs at least six nonredundant comparisons.
-The same lower bound on cross-block comparisons applies to
-internal third matchings in four other two-layer cases.
+The shared fifth-matching replay excludes all 299,160 maximal
+first matchings of size six, so a maximal first matching needs
+at least seven comparisons.
+The six-crossing lower bound also applies to internal third
+matchings in four other two-layer cases.
+The [four-view omission argument](r0381-third-cover.md#four-signed-views-with-different-comparison-minima)
+excludes a branch of `n18-r0047` by combining signed views
+that require different numbers of fifth-layer comparisons.
 The [two-run merger bound](two-run-connectivity.md) also forces
 the interaction graph at cut six to be connected after any
 single-sentinel restriction.

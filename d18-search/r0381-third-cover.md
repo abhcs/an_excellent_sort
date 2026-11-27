@@ -420,6 +420,63 @@ missing-mate partition without inspecting fresh cut-four fibers.
 | `n18-r0046` | 5,500 | 0 |
 | `n18-r0068` | 134 | 0 |
 
+### Four signed views with different comparison minima
+
+A nine-real view requiring $q$ effective comparisons can omit
+at most $9-2q$ real endpoints. An idle wire or a comparison
+to a fixed wire spends one omission. A redundant comparison
+between two real wires spends two.
+
+Suppose two nine-real views each require four comparisons and
+their real sets differ by a triple on each side. If all three
+wires of one triple are compulsory in their own view, that triple
+must use a comparison to the intersection by parity. This spends
+the other view's sole omission. Its own exclusive triple must
+then use a comparison to the intersection as well. There is
+exactly one such comparison per triple, and every wire in the
+union must have a mate in the union.
+
+For `n18-r0047`, take the third and fourth matchings
+`05 19 2–11 4–14 15–16` and
+`01 23 4–10 59 6–14 7–15 8–16 11–12`, respectively.
+The four cut-four views below suffice to exclude this choice.
+
+| View | Real wires at cut four | Minimum fifth comparisons |
+| --- | --- | ---: |
+| A | 1, 3, 6, 7, 8, 10, 12, 13, 14 | 4 |
+| B | 1, 2, 3, 5, 6, 8, 10, 14, 15 | 3 |
+| C | 1, 3, 8, 12, 13, 14, 15, 16, 17 | 4 |
+| D | 1, 2, 3, 6, 7, 8, 10, 11, 15 | 3 |
+
+The joint mate domains are $3\mapsto\{13,14\}$,
+$7\mapsto\{1,6,8,10,12\}$, and
+$15\mapsto\{13,14,16,17\}$. All of $15,16,17$ are
+compulsory in C, so the triple rule applies to A and C.
+
+1. View D already omits 3 and 15 because their mates lie
+   outside D. The two wires of D outside $A\cup C$ are 2 and
+   11. They must pair, since omitting both would give D at
+   least four omissions.
+2. View B now omits 2 and 5. Besides 2, the only B wire outside
+   $A\cup C$ is 5, and its potential mates in B are already
+   paired in the union or used by $2$–$11$. If 3 pairs with
+   13, B also omits 3. If 3 pairs with 14, B instead omits
+   15, whose sole mate in B would be 14.
+3. All three omissions in B are now spent. Since 7 lies
+   outside B, it cannot pair with 1, 6, 8, or 10. It must
+   pair with 12. This is the sole comparison between A's
+   triple and the intersection, so 6 must pair with 10.
+   The pair $6$–$10$ is already ordered in D. Its two
+   omissions in addition to 3 and 15 exceed D's allowance.
+
+The replay verifies the signed image inclusions and regenerates
+the three nine-wire catalogues used for these premises. The
+argument uses the mate restrictions of the four views directly.
+
+```sh
+python3 d18-search/four_view_omissions.py
+```
+
 ### Six-layer mergers of sorted pairs on nine wires
 
 The exact nine-wire replay strengthens the peak test. Prepend
@@ -557,6 +614,25 @@ permitted when it contains no augmentable pair.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --cap 9 --maximal --count-only
+```
+
+The shared next-matching test excludes all 299,160 maximal
+first matchings with six comparisons. All pass the single-sentinel
+rules. The three successive collections of contiguous signed
+slices give the following counts.
+
+| Signed slices | Orbits with a common next matching |
+| ---: | ---: |
+| 32 | 215,278 |
+| 96 | 171 |
+| 594 | 0 |
+
+Consequently, a seven-layer merger must have a maximal
+augmentation with at least seven comparisons in its first
+matching.
+
+```sh
+python3 d18-search/r0381_block_merger.py --cap 6 --minimum 6 --maximal
 ```
 
 ## Transfer to four other two-layer starts
