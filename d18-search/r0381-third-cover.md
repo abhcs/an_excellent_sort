@@ -183,6 +183,37 @@ six comparisons or more.
 python3 d18-search/augmentation_cover.py --size-five
 ```
 
+### Larger third matchings
+
+The larger-layer census fixes an independent idle set in the
+augmentation graph. It counts perfect matchings on the remaining
+wires by choosing a mate for the least unmatched wire. The recursion
+can also carry the set of single-sentinel requirements still unmet.
+For every size from six through nine the single-sentinel test leaves
+the static augmentation counts unchanged.
+
+| Third comparisons | Labelled matchings across the 411 starts |
+| --- | ---: |
+| 6 | 172,335,832 |
+| 7 | 6,853,847,263 |
+| 8 | 31,964,182,782 |
+| 9 | 4,838,237,579 |
+
+These counts precede symmetry reduction and any check that uses the
+actual third-layer image. The three starts with zero size-six
+candidates are `n18-r0170`, `n18-r0381`, and `n18-r0382`.
+The 364 starts whose search can begin at six or more comparisons
+account for 111,218,205 of the labelled size-six candidates.
+The smallest positive size-six count in that group is 8,894 in
+`n18-r0116`. Actual-image augmentation leaves 4,912 labelled
+matchings there, which give 421 symmetry representatives.
+
+```sh
+python3 d18-search/dense_third_census.py
+```
+
+### Augmentation on the actual third-layer image
+
 Testing augmentation on the actual third-layer image leaves
 142,663 labelled candidates. This rules out every remaining
 size-five third in `n18-r0152`. The two-layer image symmetries
