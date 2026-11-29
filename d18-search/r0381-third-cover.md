@@ -233,6 +233,39 @@ eight-comparison thirds, and 950 nine-comparison thirds.
 python3 d18-search/r0381_third_cover.py --equivalent-prefixes
 ```
 
+### Eight- and ten-wire earlier-start transfers
+
+The same fiber inclusion works on an isolated eight- or ten-wire
+component of layers two and three. Matchings on eight wires are
+enumerated in full. On ten wires, each replacement layer must
+retain all but at most two of its old comparisons. At each binary
+weight every candidate destination needs room for both the ones
+and the zeros of its proposed source wire. The verifier searches
+the resulting permutation domains and checks the resulting
+inclusion against the entire 18-wire cut-three image. It also
+checks equivalence of the revised cut-two image to the earlier
+cover case.
+
+For `n18-r0381`, start with the frontier after the four- and
+six-wire rules on all 81 diamond realizations. Try the original
+realization and the four additional realizations listed above
+at each wider support size.
+
+| Third comparisons | After four and six wires | After eight wires | After ten wires |
+| ---: | ---: | ---: | ---: |
+| 7 | 237 | 178 | 144 |
+| 8 | 4,656 | 3,725 | 3,213 |
+| 9 | 950 | 718 | 516 |
+| **Total** | **5,843** | **4,621** | **3,873** |
+
+The wider supports transfer 1,970 additional orbits. The
+ordered proof can omit all 10,021 transferred branches once
+earlier cover cases have been excluded.
+
+```sh
+python3 d18-search/r0381_third_cover.py --wide-earlier-starts
+```
+
 ### Augmentation across the full D(18) cover
 
 Make a graph of all augmentable nonredundant pairs of a two-layer
@@ -774,6 +807,63 @@ begin at seven third comparisons.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0169-size-six
+```
+
+### Reducing the six-comparison frontier of n18-r0040
+
+Static augmentation permits at most seven idle wires, so the
+third matching needs at least six comparisons. After local
+replacements, 398,208 labelled matchings give 753 representatives.
+Actual-image and paired augmentation leave 694.
+
+The four cut-two components have 3, 3, 5, and 3 equal-image
+realizations with the same layer sizes. The verifier enumerates
+them on their own wires, takes the 135 products, and checks
+each product against the original 18-wire image. Four- and
+six-wire rewrites then transfer 215 thirds to earlier starts.
+Trying the original and the last product realization transfers
+41 more thirds on eight wires and 12 on ten, leaving 426.
+
+For example, in the third
+`0–17 1–15 2–14 4–11 5–9 6–8`, replace the second comparisons
+`0–3 1–2` by `0–2 1–3`. On the same eight-wire component
+replace the third comparisons `0–17 1–15 2–14` by
+`0–15 1–14 2–16 3–17`. The output permutation maps
+`0,1,2,3,14,15,16,17` to `1,2,0,3,15,16,14,17`.
+The replacement transfers to `n18-r0007`.
+
+```sh
+python3 d18-search/dense_third_census.py --case n18-r0040 --earlier-six-frontier --wide
+```
+
+The signed replays below exclude three size-six thirds. The
+first two are among the 426 retained after the transfers.
+
+| Third | Fourth candidates | After the projected fifth test | After cut-four fibers |
+| --- | ---: | ---: | ---: |
+| `0–15 1–13 2–12 3–7 4–17 6–10` | 508,370 | 0 | 0 |
+| `0–16 1–11 2–15 4–14 5–9 6–8` | 1,268,566 | 0 | 0 |
+| `0–11 1–9 2–14 4–5 6–12 8–15` | 1,150,437 | 2 | 1 |
+
+For the last third, the remaining fourth is
+`0–4 1–17 2–8 3–14 5–13 6–10 7–12 9–11 15–16`.
+The shared fifth catalogue has 43 candidates. The same three
+signed products at cut three suffice for all of them.
+
+| View | Real wires | Positive wires | Sorted pairs |
+| --- | --- | --- | --- |
+| A | 3, 6, 7, 9, 11, 13, 14, 15, 16 | 10, 12, 17 | `11–13` |
+| B | 3, 6, 7, 9, 11, 13, 14, 16, 17 | 10, 12 | `11–13 16–17` |
+| C | 3, 4, 5, 9, 10, 11, 14, 15, 16 | 6, 7, 12, 13, 17 | `4–5 9–10` |
+
+After routing through the fourth and fifth matchings, A and B
+require wire 6 to compare and cover all its forbidden mates in
+31 of the fifths. A and C give the corresponding contradiction
+on wire 4 in the other 12. The replay uses three sixth-layer
+catalogues for these checks.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0040-six-pilots
 ```
 
 ### The six-comparison frontier of n18-r0379

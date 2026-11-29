@@ -157,11 +157,12 @@ def signed_views(fourth, states, locate):
             yield ref, tuple(route[k] for k in perm)
 
 
-def mate_constraints(atlas, *, pairwise=False):
+def mate_constraints(atlas, *, pairwise=False, isolated_wire=None):
     bits = edge_bits(WIDTH)
     incident = [sum(bit for edge, bit in bits.items() if v in edge) for v in IDENTITY]
     source_edges = tuple(edge_bits(9))
     endpoints = [(1 << a) | (1 << b) for a, b in source_edges]
+    selected = (1 << WIDTH) - 1 if isolated_wire is None else 1 << isolated_wire
     summaries = []
     for scope, matches in atlas:
         common, possible = (1 << 9) - 1, 0
@@ -185,7 +186,7 @@ def mate_constraints(atlas, *, pairwise=False):
         return required, banned
 
     def isolated(required, banned):
-        return any(not incident[v] & ~banned for v in edges_in(required))
+        return any(not incident[v] & ~banned for v in edges_in(required & selected))
 
     def check(views, *, include_bans=False):
         required = banned = 0

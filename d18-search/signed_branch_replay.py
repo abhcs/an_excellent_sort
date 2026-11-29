@@ -596,6 +596,71 @@ def replay_r0002_dense_six_third(prefix, counter, mate_screen, choice_screen, he
                   sixth_templates, sixth_atlas, rich_slices=True, ten_atlas=ten_atlas, expected=(6_544, 6_544, 0))
 
 
+def replay_r0040_sixth_basis(prefix, third, fourth, counter, screen, templates, atlas, mergers,
+                             sixth_templates, sixth_atlas):
+    from n0116_signed_family import signed_product
+
+    image, _, _, states = cut_three(prefix, third, counter)
+    output = fastcore.apply_layer(WIDTH, image, fourth)
+    fibers = matching_slices(counter, output, 4, oriented=True)
+    refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
+    views = set(sorted_pair_views(fibers, refs))
+    if None in views:
+        raise ValueError('The n18-r0040 fourth admitted a noncompletable cut-four view')
+    views.update(signed_views(fourth, states, image_lookup(templates, allow_missing=True)))
+    fifths = enumerate_shifted_fifths(screen, [*atlas, *mergers.values()], views, shifted_edges(output, fourth))
+    products = (
+        ((3, 6, 7, 9, 11, 13, 14, 15, 16), (10, 12, 17), ((11, 13),)),
+        ((3, 6, 7, 9, 11, 13, 14, 16, 17), (10, 12), ((11, 13), (16, 17))),
+        ((3, 4, 5, 9, 10, 11, 14, 15, 16), (6, 7, 12, 13, 17), ((4, 5), (9, 10))),
+    )
+    checked = [(pairs, signed_product(image, real, positive, pairs)[1]) for real, positive, pairs in products]
+    locate = image_lookup(sixth_templates, allow_missing=True)
+    isolate_six = mate_constraints(sixth_atlas, isolated_wire=6)
+    isolate_four = mate_constraints(sixth_atlas, isolated_wire=4)
+    groups = Counter()
+    for fifth in fifths:
+        common, second, third_view = (signed_prefix_view((pairs, fourth, fifth), signs, locate)
+                                      for pairs, signs in checked)
+        if common is not None and second is not None and isolate_six((common, second)) is None:
+            groups[6] += 1
+        elif common is not None and third_view is not None and isolate_four((common, third_view)) is None:
+            groups[4] += 1
+        else:
+            raise ValueError(f'The n18-r0040 sixth-layer views did not exclude fifth {fifth}')
+    if groups != {6: 31, 4: 12}:
+        raise ValueError('The n18-r0040 fifth census changed')
+    print('Three signed views exclude the 43 fifths by isolating wire 6 in 31 and wire 4 in 12.', flush=True)
+
+
+def replay_r0040_six_pilots(prefix, counter, mate_screen, choice_screen, header, templates, atlas,
+                            mergers, token, proof, jobs):
+    examples = (
+        (((0, 15), (1, 13), (2, 12), (3, 7), (4, 17), (6, 10)), 508_370, 0, ()),
+        (((0, 16), (1, 11), (2, 15), (4, 14), (5, 9), (6, 8)), 1_268_566, 0, ()),
+        (((0, 11), (1, 9), (2, 14), (4, 5), (6, 12), (8, 15)), 1_150_437, 2, (
+            ((0, 4), (1, 17), (2, 8), (3, 14), (5, 13), (6, 10), (7, 12), (9, 11), (15, 16)),
+        )),
+    )
+    screen = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
+                     choice_screen=choice_screen, header=header, templates=templates, atlas=atlas,
+                     mergers=mergers, six_wire_paths=True, retain_fourth=True, sparse_eleven=True,
+                     fourth_rewrite_order='mask', fourth_symmetries=True, fixed_views=True)
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        results = pool.map(screen, (third for third, *_ in examples))
+        for (third, count, kept, expected), (actual, projected, opened) in zip(examples, results, strict=True):
+            if (actual, projected, tuple(opened)) != (count, kept, expected):
+                raise ValueError(f'The n18-r0040 fourth census changed for {third}')
+            print(f'n18-r0040 third {third}. {count:,} canonical fourths and '
+                  f'{len(opened)} after checking cut-four fibers.', flush=True)
+
+    records = [proof['sixth_templates'][ref] for ref in (57, 78, 79)]
+    sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
+    third, _, _, (fourth,) = examples[-1]
+    replay_r0040_sixth_basis(prefix, third, fourth, counter, choice_screen, templates, atlas, mergers,
+                             sixth_templates, sixth_atlas)
+
+
 def verify_fourth_augmentation_census(prefixes, counter, mate_screen):
     cases = (
         ('n18-r0002', R0002_LAST_THIRD, (23, 66, 5_567_432, 5_171_428, 5_138_268)),
@@ -896,6 +961,8 @@ def main():
                            help='replay a six-comparison third of n18-r0002')
     selection.add_argument('--r0002-dense-six-third', action='store_true',
                            help='replay the six-comparison third using the mixed ten-wire join')
+    selection.add_argument('--r0040-six-pilots', action='store_true',
+                           help='replay three six-comparison thirds of n18-r0040')
     selection.add_argument('--fourth-augmentation-census', action='store_true',
                            help='count fourths removed by conditional augmentation in three branches')
     selection.add_argument('--fourth-rewrite-census', action='store_true',
@@ -920,7 +987,8 @@ def main():
         parser.error('--jobs must be positive')
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
-                  args.r0002_six_third, args.r0002_dense_six_third, args.fourth_augmentation_census,
+                  args.r0002_six_third, args.r0002_dense_six_third, args.r0040_six_pilots,
+                  args.fourth_augmentation_census,
                   args.fourth_rewrite_census, args.r0381_dense_thirds, args.r0381_fixed_views, args.r0381_small_basis,
                   args.r0169_size_six, args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
@@ -1002,6 +1070,10 @@ def main():
         if args.r0002_dense_six_third:
             replay_r0002_dense_six_third(prefixes['n18-r0002'], *binaries, header, templates, atlas,
                                          mergers, token, proof, args.jobs)
+            return
+        if args.r0040_six_pilots:
+            replay_r0040_six_pilots(prefixes['n18-r0040'], *binaries, header, templates, atlas,
+                                    mergers, token, proof, args.jobs)
             return
         if args.r0379_size_six:
             replay_r0379_size_six(prefixes['n18-r0379'], *binaries, header, templates, atlas, mergers,

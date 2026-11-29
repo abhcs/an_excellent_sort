@@ -229,20 +229,9 @@ def augmentable_after_layer(states, active, layer):
 
 
 def earlier_start_transfers(prefix, case, frontier):
-    from two_layer_path_shift import earlier_cover_replacement
+    from two_layer_path_shift import transfer_thirds
 
-    replace_four = earlier_cover_replacement(prefix, case)
-    replace_six = earlier_cover_replacement(prefix, case, width=6)
-    four = Counter()
-    six = Counter()
-    retained = []
-    for layer in frontier:
-        if proof := replace_four(layer):
-            four[len(layer), proof[0]] += 1
-        elif proof := replace_six(layer):
-            six[len(layer), proof[0]] += 1
-        else:
-            retained.append(layer)
+    (four, six), retained = transfer_thirds(prefix, case, frontier, widths=(4, 6))
     return four, six, retained
 
 
@@ -257,13 +246,15 @@ def diamond_prefix(choices):
     return first + ((16, 17),), second
 
 
+DIAMOND_SAMPLES = (
+    ((2, 2, 2, 2), (115, 1748, 524)),
+    ((1, 2, 1, 2), (66, 617, 147)),
+    ((0, 0, 1, 2), (18, 198, 46)),
+    ((2, 0, 0, 0), (6, 58, 9)),
+)
+
+
 def replay_equivalent_prefixes(image, case, retained):
-    samples = (
-        ((2, 2, 2, 2), (115, 1748, 524)),
-        ((1, 2, 1, 2), (66, 617, 147)),
-        ((0, 0, 1, 2), (18, 198, 46)),
-        ((2, 0, 0, 0), (6, 58, 9)),
-    )
     def transfer(choices, frontier):
         prefix = diamond_prefix(choices)
         if fastcore.outputs(WIDTH, prefix) != image:
@@ -273,13 +264,13 @@ def replay_equivalent_prefixes(image, case, retained):
         by_size = tuple(sum(n for (size, _), n in counts.items() if size == k) for k in (7, 8, 9))
         return remaining, by_size
 
-    for choices, expected in samples:
+    for choices, expected in DIAMOND_SAMPLES:
         retained, by_size = transfer(choices, retained)
         if by_size != expected:
             raise ValueError(f'The earlier transfers changed for diamond realization {choices}')
         print(f'Diamond realization {choices} transfers {sum(by_size):,} further thirds, '
               f'with counts by size {by_size}.', flush=True)
-    tried = {(0, 0, 0, 0), *(choices for choices, _ in samples)}
+    tried = {(0, 0, 0, 0), *(choices for choices, _ in DIAMOND_SAMPLES)}
     others = sorted(set(product(range(3), repeat=4)) - tried, key=lambda choices: (-choices.count(2), choices))
     before = Counter(map(len, retained))
     for choices in others:
@@ -292,6 +283,29 @@ def replay_equivalent_prefixes(image, case, retained):
     return retained
 
 
+def replay_wide_prefixes(image, case, retained):
+    from two_layer_path_shift import transfer_thirds
+
+    choices = ((0, 0, 0, 0), *(choice for choice, _ in DIAMOND_SAMPLES))
+    variants = [(choice, diamond_prefix(choice)) for choice in choices]
+    if any(fastcore.outputs(WIDTH, prefix) != image for _, prefix in variants):
+        raise ValueError('A wide-replay diamond realization changed the cut-two image')
+    expected = {8: {7: 178, 8: 3725, 9: 718}, 10: {7: 144, 8: 3213, 9: 516}}
+    for width, expected_counts in expected.items():
+        for choice, prefix in variants:
+            (counts,), retained = transfer_thirds(prefix, case, retained, widths=(width,))
+            by_size = Counter()
+            for (size, _), count in counts.items():
+                by_size[size] += count
+            print(f'{width} wires on diamond realization {choice} transfer {counts.total():,} '
+                  f'thirds by size {dict(sorted(by_size.items()))}.', flush=True)
+        counts = Counter(map(len, retained))
+        if counts != expected_counts:
+            raise ValueError(f'The retained census after width {width} changed')
+        print(f'After {width} wires, retained thirds by size {dict(sorted(counts.items()))}.', flush=True)
+    return retained
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -300,6 +314,8 @@ def main():
                       help='count third layers transferred to earlier two-layer cover cases')
     mode.add_argument('--equivalent-prefixes', action='store_true',
                       help='also transfer thirds using all 81 verified diamond realizations')
+    mode.add_argument('--wide-earlier-starts', action='store_true',
+                      help='also replay eight- and ten-wire transfers on five diamond realizations')
     args = parser.parse_args()
     row = json.loads(COVER.read_text().splitlines()[CASE])
     if row['case_id'] != 'n18-r0381':
@@ -351,7 +367,7 @@ def main():
                 height_two[len(layer)] += 1
             if not augmentable_after_layer(packed, active_set, layer):
                 maximal_after_layer[len(layer)] += 1
-                if args.earlier_starts or args.equivalent_prefixes:
+                if args.earlier_starts or args.equivalent_prefixes or args.wide_earlier_starts:
                     frontier.append(layer)
     print(f'{sum(excluded.values())} third-layer orbits excluded by D(17), '
           f'with counts by size {dict(sorted(excluded.items()))}')
@@ -365,7 +381,7 @@ def main():
           f'with counts by size {dict(sorted(maximal.items()))}')
     print(f'{sum(height_two.values())} of those orbits compare exclusively across the lower and upper roles')
     print(f'{sum(maximal_after_layer.values()):,} orbits remain after testing their own third-layer images')
-    if args.earlier_starts or args.equivalent_prefixes:
+    if args.earlier_starts or args.equivalent_prefixes or args.wide_earlier_starts:
         transferred, transferred_six, retained = earlier_start_transfers(prefix, row['case_id'], frontier)
         expected = {
             (7, 'n18-r0169'): 32, (8, 'n18-r0169'): 166,
@@ -389,8 +405,10 @@ def main():
         for width, counts in ((4, transferred), (6, transferred_six)):
             for (size, case), count in sorted(counts.items()):
                 print(f'{count:,} size-{size} thirds transfer to {case} via {width} wires.')
-        if args.equivalent_prefixes:
+        if args.equivalent_prefixes or args.wide_earlier_starts:
             retained = replay_equivalent_prefixes(image, row['case_id'], retained)
+        if args.wide_earlier_starts:
+            retained = replay_wide_prefixes(image, row['case_id'], retained)
         print(f'{len(frontier) - len(retained):,} of {len(frontier):,} thirds transfer to earlier cases.')
 
 

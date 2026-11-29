@@ -2,6 +2,7 @@
 """Count larger third matchings after static augmentation and sentinel screening."""
 
 import argparse
+from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from functools import cache, partial
 from itertools import combinations
@@ -12,7 +13,9 @@ from augmentation_cover import adjacency, independent_sets, third_representative
 from joint_third_augmentation import joint_third_augmentation
 from r0381_sparse_thirds import COVER, WIDTH, edge_bits, edges_in, fastcore, single_sentinel_scopes
 from r0381_third_cover import FULL, augmentable_after_layer, augmentable_pairs, pack_image
-from two_layer_path_shift import local_third_replacement, third_replacement
+from two_layer_path_shift import (
+    equivalent_component_prefixes, local_third_replacement, third_replacement, transfer_thirds,
+)
 
 
 EXPECTED = (172_335_832, 6_853_847_263, 31_964_182_782, 4_838_237_579)
@@ -174,6 +177,36 @@ def six_frontier(case):
     return case['case_id'], labelled, orbits, maximal, surviving
 
 
+def earlier_six_frontier(case, *, wide=False):
+    """Transfer size-six thirds to earlier cover cases through equivalent prefixes."""
+    name, _, _, _, remaining = six_frontier(case)
+    start = len(remaining)
+    image = fastcore.outputs(WIDTH, case['layers'])
+    transferred = Counter()
+    wide_counts = {8: Counter(), 10: Counter()}
+    checked = 0
+    first = last = None
+    for prefix in equivalent_component_prefixes(case['layers']):
+        if not remaining:
+            break
+        if fastcore.outputs(WIDTH, prefix) != image:
+            raise ValueError('A component realization changed the two-layer image')
+        if first is None:
+            first = prefix
+        last = prefix
+        checked += 1
+        counts, remaining = transfer_thirds(prefix, name, remaining, widths=(4, 6))
+        for size_and_target, count in (counts[0] + counts[1]).items():
+            transferred[size_and_target[1]] += count
+    if wide and remaining:
+        for width, totals in wide_counts.items():
+            for prefix in dict.fromkeys((first, last)):
+                (counts,), remaining = transfer_thirds(prefix, name, remaining, widths=(width,))
+                for (_, target), count in counts.items():
+                    totals[target] += count
+    return name, start, checked, transferred, wide_counts, remaining
+
+
 def idle_orbit_jobs(image, prefix, size):
     """Build one perfect-matching problem per orbit of admissible idle sets."""
     active = set(fastcore.nonredundant(WIDTH, image))
@@ -241,18 +274,24 @@ def main():
                       help='replay the six-comparison representatives of the selected cases')
     mode.add_argument('--six-frontier', action='store_true',
                       help='count the six-comparison frontier after replacements and paired augmentations')
+    mode.add_argument('--earlier-six-frontier', action='store_true',
+                      help='transfer six-comparison thirds through equivalent two-layer prefixes')
     mode.add_argument('--idle-orbit-frontier', action='store_true',
                       help='count dense third representatives one idle-set orbit at a time')
     mode.add_argument('--count-replacements', action='store_true',
                       help='count labelled thirds after one-layer replacements')
     parser.add_argument('--size', action='append', type=int, choices=SIZES,
                         help='limit the replacement count to the given third-layer sizes')
+    parser.add_argument('--wide', action='store_true',
+                        help='also try eight- and ten-wire transfers on the first and last realization')
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
     if args.size and not (args.count_replacements or args.idle_orbit_frontier):
         parser.error('--size applies to --count-replacements or --idle-orbit-frontier')
+    if args.wide and not args.earlier_six_frontier:
+        parser.error('--wide applies to --earlier-six-frontier')
     sizes = (7,) if args.idle_orbit_frontier else SIZES
     if args.size:
         sizes = tuple(sorted(set(args.size)))
@@ -275,6 +314,18 @@ def main():
                 print(f'{case}. {labelled:,} labelled thirds after local replacements give {orbits:,} orbits. '
                       f'{maximal:,} survive actual-image augmentation and {len(surviving):,} remain after '
                       'paired augmentation.', flush=True)
+            return
+        if args.earlier_six_frontier:
+            replay = partial(earlier_six_frontier, wide=args.wide)
+            for case, start, checked, transferred, wide_counts, remaining in pool.map(replay, rows):
+                print(f'{case}. {checked:,} equivalent prefixes transfer {transferred.total():,} of '
+                      f'{start:,} thirds to earlier cases.', flush=True)
+                print(dict(sorted(transferred.items())), flush=True)
+                if args.wide:
+                    for width, counts in wide_counts.items():
+                        print(f'{width} wires transfer {counts.total():,} additional thirds. '
+                              f'{dict(sorted(counts.items()))}', flush=True)
+                print(f'{len(remaining):,} thirds remain.', flush=True)
             return
         if args.idle_orbit_frontier:
             for row in rows:
