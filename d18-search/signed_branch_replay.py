@@ -30,6 +30,10 @@ BRANCHES = {
     'n18-r0116': (((0, 8), (1, 14), (2, 13), (4, 7), (6, 16), (10, 12)), (1_379_815, 61)),
 }
 SIZE_FIVE_CASE = 'n18-r0047'
+SIZE_FIVE_PROJECTED = {
+    'n18-r0009': ((17_152, 1_536, 5, 5), 7_449_588),
+    'n18-r0173': ((1_932, 832, 26, 4), 7_655_950),
+}
 VIEW_COUNTS = (8, 32, 128, 594)
 BATCH_SIZE = 256
 WIDE_EDGES = tuple(edge_bits(WIDTH))
@@ -156,13 +160,14 @@ def cut_three(prefix, third, counter):
     return image, ordinary, fibers, states
 
 
-def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False):
+def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False):
     image, ordinary, fibers, states = cut_three(prefix, third, counter)
     legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
     counted = None
     if count_mates:
         counted, survivors = screen_fourths(mate_screen, header, states, legal, scopes)
-    count, fourths = screen_fourths(mate_screen, header, states, legal, scopes, omissions=True)
+    count, fourths = screen_fourths(mate_screen, header, states, legal, scopes, omissions=True,
+                                   catalogue_join=catalogue_join)
     if count_mates and (count != counted or not set(fourths).issubset(survivors)):
         raise ValueError('The two fourth-layer screens disagree')
     return image, states, count, len(survivors) if count_mates else None, fourths
@@ -194,15 +199,22 @@ def replay_size_five_third(third, *, prefix, counter, mate_screen, choice_screen
     return (count, mates, len(fourths), *counts), opened
 
 
-def size_five_replay(prefix, counter, mate_screen, choice_screen, header, templates, atlas, jobs):
+def size_five_frontier(prefix):
     image = fastcore.outputs(WIDTH, prefix)
     active = set(fastcore.nonredundant(WIDTH, image))
     _, masks = size_five_counts(prefix, active, augmentable_pairs(image, active), None)
+    maximal = list(maximal_thirds(image, active, masks))
+    orbits = list(third_representatives(image, maximal))
     pending = []
-    for third in third_representatives(image, list(maximal_thirds(image, active, masks))):
+    for third in orbits:
         used = sum(1 << v for edge in third for v in edge)
         if idle_signed_slice(fastcore.apply_layer(WIDTH, image, third), used) is None:
             pending.append(third)
+    return (len(masks), len(maximal), len(orbits), len(pending)), pending
+
+
+def size_five_replay(prefix, counter, mate_screen, choice_screen, header, templates, atlas, jobs):
+    _, pending = size_five_frontier(prefix)
     if len(pending) != 13:
         raise ValueError('The size-five third census changed')
     check = partial(replay_size_five_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
@@ -223,6 +235,31 @@ def size_five_replay(prefix, counter, mate_screen, choice_screen, header, templa
     for size, remaining in zip(VIEW_COUNTS, joined, strict=True):
         print(f'{remaining:,} fourths admit a common fifth across up to {size} views.', flush=True)
     return residual
+
+
+def check_projected_third(third, *, prefix, counter, mate_screen, header):
+    _, _, count, _, fourths = screen_third(third, prefix=prefix, counter=counter, mate_screen=mate_screen,
+                                           header=header, catalogue_join=True)
+    return count, fourths[:1]
+
+
+def replay_projected_size_five(case, prefix, counter, mate_screen, header, jobs):
+    census, pending = size_five_frontier(prefix)
+    expected, expected_fourths = SIZE_FIVE_PROJECTED[case]
+    if census != expected:
+        raise ValueError(f'The size-five census changed for {case}: {census}')
+    check = partial(check_projected_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
+                    header=header)
+    total = 0
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        for third, (count, opened) in zip(pending, pool.map(check, pending), strict=True):
+            if opened:
+                raise ValueError(f'{case} third {third} retains fourth {opened[0]}')
+            total += count
+    if total != expected_fourths:
+        raise ValueError(f'The fourth-layer census changed for {case}: {total}')
+    print(f'{case}. {len(pending)} size-five third representatives and {total:,} fourths. '
+          'None has a common projected fifth.', flush=True)
 
 
 def enumerate_shifted_fifths(screen, atlas, views, active):
@@ -288,6 +325,8 @@ def main():
     selection.add_argument('--case', choices=tuple(BRANCHES), action='append')
     selection.add_argument('--r0047-size-five', action='store_true',
                            help='replay all size-five third representatives of n18-r0047')
+    selection.add_argument('--size-five', choices=tuple(SIZE_FIVE_PROJECTED), action='append',
+                           help='replay a reduced case with the compiled projected join')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -307,8 +346,12 @@ def main():
             subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{path.name}.cpp'),
                             '-o', str(path)], check=True)
         templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
-        header = projection_input(templates, atlas)
+        header = projection_input(templates, atlas, require_complete=True)
         print(f'{len(atlas)} two-layer catalogues replayed.', flush=True)
+        if args.size_five:
+            for case in args.size_five:
+                replay_projected_size_five(case, prefixes[case], *binaries[:2], header, args.jobs)
+            return
         if args.r0047_size_five:
             prefix = prefixes[SIZE_FIVE_CASE]
             residual = size_five_replay(prefix, *binaries, header, templates, atlas, args.jobs)

@@ -57,8 +57,9 @@ with at least five comparisons. With the
 and the [shared fifth-mate test](r0381-third-cover.md#shared-fifth-layer-mates),
 the search can start at six comparisons in 364 of the 411 cases.
 The [joint omission and signed matching replays](r0381-third-cover.md#screening-fourth-matchings-with-joint-omission-budgets)
-raise that count to 365 by closing the size-five third layer of
-`n18-r0047`. They also close one size-six third of `n18-r0116`.
+raise that count to 367 by closing the size-five thirds of
+`n18-r0047`, `n18-r0009`, and `n18-r0173`. They also close
+one size-six third of `n18-r0116`.
 All 411 starts still have larger third layers to account for.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes

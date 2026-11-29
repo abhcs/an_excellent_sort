@@ -525,6 +525,34 @@ views excludes all 61 remaining fourths.
 python3 d18-search/signed_branch_replay.py --case n18-r0116
 ```
 
+### Two more complete size-five replays
+
+The projected catalogues settle the remaining size-five third
+representatives of `n18-r0009` and `n18-r0173`. The census
+includes every representative surviving augmentation, symmetry
+and the idle signed-slice check. The size-four exclusions above
+also apply to `n18-r0173`.
+
+| Two-layer case | Third representatives | Fourths passing count rules | Pass the omission check | Pass the projected catalogue join |
+| --- | ---: | ---: | ---: | ---: |
+| `n18-r0009` | 5 | 7,449,588 | 66,877 | 0 |
+| `n18-r0173` | 4 | 7,655,950 | 88,796 | 0 |
+
+The compiled replay shares the exact catalogue join with the
+standalone checker. It retains the translated views computed by
+the mate and omission tests, so each fourth matching is
+projected once. The join can also use the mate exclusions
+already derived from all its views. All 10,569 retained
+nine-wire two-layer patterns meeting the comparison bound
+have an exact image isomorphism into the existing atlas.
+These two cases bring the
+number of starts reduced to third matchings of size at least
+six to **367 of 411**.
+
+```sh
+python3 d18-search/signed_branch_replay.py --size-five n18-r0009 --size-five n18-r0173
+```
+
 ### Six-layer mergers of sorted pairs on nine wires
 
 The exact nine-wire replay strengthens the peak test. Prepend

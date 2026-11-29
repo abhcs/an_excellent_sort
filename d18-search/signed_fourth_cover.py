@@ -221,7 +221,7 @@ def prepare(counter, templates, atlas, screening=None):
     mate_screen = None if screening is None else (*screening, catalogue_peak_check(atlas))
 
 
-def projection_input(templates, atlas):
+def projection_input(templates, atlas, *, require_complete=False):
     """Serialize the checked isomorphisms for signed projections of the fourth layer."""
     narrow = 9
     locate = image_lookup(templates, allow_missing=True)
@@ -238,6 +238,8 @@ def projection_input(templates, atlas):
             if reference is not None:
                 index, order = reference
                 projections.append((count, mask, index, *order))
+            elif require_complete:
+                raise ValueError(f'No atlas image for projected prefix {(first, second)}')
     result = StringIO()
     write_atlas(result, atlas)
     print(len(projections), file=result)
@@ -246,9 +248,7 @@ def projection_input(templates, atlas):
     return result.getvalue()
 
 
-def screen_fourths(screen, header, views, legal, scopes, *, omissions=False):
-    edges = tuple(BITS)
-    indices = {edge: i for i, edge in enumerate(edges)}
+def projection_request(header, views, indices):
     request = StringIO()
     request.write(header)
     print(len(views), file=request)
@@ -256,12 +256,21 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False):
         print(len(first), *real, len(effects), file=request)
         for edge, effect in effects.items():
             print(indices[edge], *effect, file=request)
+    return request
+
+
+def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False):
+    edges = tuple(BITS)
+    indices = {edge: i for i, edge in enumerate(edges)}
+    request = projection_request(header, views, indices)
     print(len(legal), *(indices[edge] for edge in sorted(legal)), file=request)
     print(len(scopes), file=request)
     for scope, minimum in scopes:
         print(scope.bit_count(), minimum, *edges_in(scope), file=request)
     command = [str(screen)]
-    if omissions:
+    if catalogue_join:
+        command.append('--join')
+    elif omissions:
         command.append('--omissions')
     result = subprocess.run(command, input=request.getvalue(), text=True, capture_output=True,
                             check=True).stdout.splitlines()
@@ -280,6 +289,21 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False):
     if len(set(matchings)) != len(matchings):
         raise ValueError('Repeated compiled fourth-layer matching')
     return int(count), matchings
+
+
+def check_fourth_list(screen, header, views, fourths):
+    """Check preset matchings with the same projected join as scoped enumeration."""
+    indices = {edge: i for i, edge in enumerate(BITS)}
+    request = projection_request(header, views, indices)
+    print(len(fourths), file=request)
+    for fourth in fourths:
+        print(len(fourth), *(indices[edge] for edge in fourth), file=request)
+    result = subprocess.run([str(screen), '--check-list'], input=request.getvalue(),
+                            text=True, capture_output=True, check=True)
+    rows = [tuple(map(int, line.split())) for line in result.stdout.splitlines()]
+    if len(rows) != len(fourths) or any(i != j or flag not in (0, 1) for i, (j, flag) in enumerate(rows)):
+        raise ValueError('Invalid compiled fourth-matching flags')
+    return [bool(flag) for _, flag in rows]
 
 
 def peak_matchable(active, views):

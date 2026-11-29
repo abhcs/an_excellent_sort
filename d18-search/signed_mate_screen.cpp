@@ -5,31 +5,24 @@
 #include <iostream>
 #include <limits>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
 
+#include "matching_catalogue_join.hpp"
+
 namespace {
-constexpr unsigned width = 18;
-constexpr unsigned narrow = 9;
+using namespace matching_catalogue;
 constexpr unsigned edge_count = width * (width - 1) / 2;
 constexpr unsigned narrow_edges = narrow * (narrow - 1) / 2;
 constexpr unsigned full = (1u << width) - 1;
-using Mask = std::uint64_t;
 using Edges = std::bitset<edge_count>;
 using Edge = std::pair<unsigned, unsigned>;
 
-template <unsigned n> auto ordered_pairs() {
-    std::array<Edge, n * (n - 1) / 2> result{};
-    unsigned index = 0;
-    for (unsigned a = 0; a < n; ++a)
-        for (unsigned b = a + 1; b < n; ++b) result[index++] = {a, b};
-    return result;
-}
-
 const auto edges = ordered_pairs<width>();
-const auto small_edges = ordered_pairs<narrow>();
+const auto& small_edges = narrow_pairs;
 
 struct Catalogue {
     std::array<unsigned, narrow> mates{};
@@ -58,16 +51,11 @@ struct Slice {
 
 using Projections = std::array<std::unordered_map<Mask, Projection>, narrow / 2 + 1>;
 
-struct ProjectedView {
-    unsigned reference;
-    std::array<unsigned, narrow> destination;
-};
-
 // Keep a subset of views if the remaining budget would exceed the memo key.
 constexpr unsigned budget_views = std::numeric_limits<Mask>::digits - width;
 
 struct OmissionSearch {
-    const std::array<unsigned, width>& available;
+    const std::array<Wires, width>& available;
     const unsigned required;
     std::array<Mask, width> real{};
     std::array<std::array<Mask, width>, width> unsupported{};
@@ -114,7 +102,7 @@ struct OmissionSearch {
 };
 
 bool omission_match(const std::vector<Catalogue>& atlas, std::vector<ProjectedView>& views,
-                    const std::array<unsigned, width>& available, unsigned required) {
+                    const std::array<Wires, width>& available, unsigned required) {
     if (views.empty()) return true;
     std::sort(views.begin(), views.end(), [&](const auto& a, const auto& b) {
         const auto& left = atlas[a.reference];
@@ -129,10 +117,10 @@ bool omission_match(const std::vector<Catalogue>& atlas, std::vector<ProjectedVi
     const ProjectedView* previous = nullptr;
     unsigned n = 0;
     for (const auto& view : views) {
-        if (n == budget_views) break;
+        const auto& catalogue = atlas[view.reference];
+        if (n == budget_views || catalogue.minimum < 3) break;
         if (previous && previous->reference == view.reference && previous->destination == view.destination) continue;
         previous = &view;
-        const auto& catalogue = atlas[view.reference];
         const Mask bit = Mask{1} << n++;
         odd |= bit;
         if (catalogue.minimum == 3) extra |= bit;
@@ -147,15 +135,36 @@ bool omission_match(const std::vector<Catalogue>& atlas, std::vector<ProjectedVi
     return search.search(full, odd, extra);
 }
 
-bool has_compulsory_mates(const std::vector<Catalogue>& atlas, const Projections& projections,
-                          const std::vector<Slice>& slices, const std::vector<unsigned>& fourth,
-                          bool use_omissions) {
+bool projected_join(const std::vector<Catalogue>& atlas, const std::vector<MatchRows>& rows,
+                    std::vector<ProjectedView>& views, const std::array<Wires, width>& available) {
+    const auto priority = [&](const auto& view) {
+        return std::tie(atlas[view.reference].size, view.reference, view.destination);
+    };
+    std::sort(views.begin(), views.end(), [&](const auto& a, const auto& b) {
+        return priority(a) < priority(b);
+    });
+    views.erase(std::unique(views.begin(), views.end(), [](const auto& a, const auto& b) {
+        return a.reference == b.reference && a.destination == b.destination;
+    }), views.end());
+    std::vector<ProjectedView> stage;
+    for (unsigned limit : {8u, 32u, 128u, static_cast<unsigned>(max_choice_views)}) {
+        const auto count = std::min<std::size_t>(limit, views.size());
+        if (stage.size() == count) break;
+        stage.insert(stage.end(), views.begin() + stage.size(), views.begin() + count);
+        if (!catalogue_driven(stage, rows, 0, &available, false)) return false;
+    }
+    return true;
+}
+
+bool admits_fifth(const std::vector<Catalogue>& atlas, const Projections& projections,
+                  const std::vector<Slice>& slices, const std::vector<unsigned>& fourth,
+                  bool use_omissions, const std::vector<MatchRows>& join_atlas) {
     unsigned used = 0;
     for (unsigned edge : fourth) {
         auto [a, b] = edges[edge];
         used |= (1u << a) | (1u << b);
     }
-    std::array<unsigned, width> available{};
+    std::array<Wires, width> available{};
     for (unsigned wire = 0; wire < width; ++wire) {
         const unsigned neighbours = used >> wire & 1 ? full : used;
         available[wire] = neighbours & ~(1u << wire);
@@ -178,7 +187,8 @@ bool has_compulsory_mates(const std::vector<Catalogue>& atlas, const Projections
         const auto& catalogue = atlas[projection.reference];
         std::array<unsigned, narrow> destination{};
         for (unsigned i = 0; i < narrow; ++i) destination[i] = route[projection.order[i]];
-        if (use_omissions && catalogue.minimum >= 3) views.push_back({projection.reference, destination});
+        if (!join_atlas.empty() || (use_omissions && catalogue.minimum >= 3))
+            views.push_back({projection.reference, destination});
         for (auto [a, b] : catalogue.absent) {
             const unsigned u = destination[a], v = destination[b];
             available[u] &= ~(1u << v);
@@ -197,7 +207,8 @@ bool has_compulsory_mates(const std::vector<Catalogue>& atlas, const Projections
         for (unsigned rest = required; rest; rest &= rest - 1)
             if (!available[__builtin_ctz(rest)]) return false;
     }
-    return !use_omissions || omission_match(atlas, views, available, required);
+    if (use_omissions && !omission_match(atlas, views, available, required)) return false;
+    return join_atlas.empty() || projected_join(atlas, join_atlas, views, available);
 }
 
 struct Scope {
@@ -211,13 +222,16 @@ struct Fourths {
     const std::vector<Slice>& slices;
     const std::vector<Scope>& scopes;
     const bool use_omissions;
+    const std::vector<MatchRows>& join_atlas;
     std::array<Edges, edge_count> conflicts{};
     std::vector<unsigned> chosen;
     std::uint64_t count = 0;
 
     Fourths(const std::vector<Catalogue>& catalogues, const Projections& labels,
-            const std::vector<Slice>& views, const std::vector<Scope>& bounds, bool omissions)
-        : atlas(catalogues), projections(labels), slices(views), scopes(bounds), use_omissions(omissions) {
+            const std::vector<Slice>& views, const std::vector<Scope>& bounds, bool omissions,
+            const std::vector<MatchRows>& rows)
+        : atlas(catalogues), projections(labels), slices(views), scopes(bounds), use_omissions(omissions),
+          join_atlas(rows) {
         std::array<Edges, width> incident{};
         for (unsigned edge = 0; edge < edges.size(); ++edge) {
             const auto [a, b] = edges[edge];
@@ -232,7 +246,7 @@ struct Fourths {
 
     void report() {
         ++count;
-        if (!has_compulsory_mates(atlas, projections, slices, chosen, use_omissions)) return;
+        if (!admits_fifth(atlas, projections, slices, chosen, use_omissions, join_atlas)) return;
         std::cout << 'm';
         for (unsigned edge : chosen) std::cout << ' ' << edge;
         std::cout << '\n';
@@ -284,14 +298,16 @@ struct Fourths {
     }
 };
 
-bool read_catalogue(Catalogue& catalogue) {
+bool read_catalogue(Catalogue& catalogue, std::vector<MatchRows>* join_atlas) {
     Mask scope;
     if (!(std::cin >> scope >> catalogue.size) || !catalogue.size || scope >> narrow_edges) return false;
     Mask possible = 0;
+    std::vector<Mask> rows;
     for (unsigned i = 0; i < catalogue.size; ++i) {
         Mask row;
         if (!(std::cin >> row) || (row & ~scope)) return false;
         possible |= row;
+        if (join_atlas) rows.push_back(row);
         unsigned occupied = 0;
         for (Mask rest = row; rest; rest &= rest - 1) {
             auto [a, b] = small_edges[__builtin_ctzll(rest)];
@@ -302,6 +318,7 @@ bool read_catalogue(Catalogue& catalogue) {
         catalogue.minimum = std::min(catalogue.minimum, static_cast<unsigned>(__builtin_popcount(occupied) / 2));
         catalogue.required &= occupied;
     }
+    if (join_atlas) join_atlas->emplace_back(scope, rows);
     for (Mask rest = scope; rest; rest &= rest - 1) {
         const unsigned index = __builtin_ctzll(rest);
         const auto [a, b] = small_edges[index];
@@ -346,17 +363,42 @@ bool read_slice(Slice& slice) {
     }
     return true;
 }
+
+int check_fourth_list(const std::vector<Catalogue>& atlas, const Projections& projections,
+                      const std::vector<Slice>& slices, const std::vector<MatchRows>& join_atlas) {
+    unsigned count;
+    if (!(std::cin >> count)) return 1;
+    for (unsigned index = 0; index < count; ++index) {
+        unsigned size;
+        if (!(std::cin >> size) || size > width / 2) return 1;
+        std::vector<unsigned> fourth(size);
+        Wires used = 0;
+        for (unsigned& edge : fourth) {
+            if (!(std::cin >> edge) || edge >= edges.size()) return 1;
+            const auto [a, b] = edges[edge];
+            const Wires endpoints = (1u << a) | (1u << b);
+            if (used & endpoints) return 1;
+            used |= endpoints;
+        }
+        std::cout << index << ' ' << admits_fifth(atlas, projections, slices, fourth, true, join_atlas) << '\n';
+    }
+    return 0;
+}
 }
 
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
-    const bool use_omissions = argc == 2 && std::string_view(argv[1]) == "--omissions";
+    const std::string_view option = argc == 2 ? argv[1] : "";
+    const bool test_list = option == "--check-list";
+    const bool use_join = option == "--join" || test_list;
+    const bool use_omissions = use_join || option == "--omissions";
     if (argc != 1 && !use_omissions) return 1;
     unsigned count;
     if (!(std::cin >> count) || !count) return 1;
     std::vector<Catalogue> atlas(count);
+    std::vector<MatchRows> join_atlas;
     for (auto& catalogue : atlas)
-        if (!read_catalogue(catalogue)) return 1;
+        if (!read_catalogue(catalogue, use_join ? &join_atlas : nullptr)) return 1;
     Projections projections;
     if (!(std::cin >> count)) return 1;
     for (unsigned i = 0; i < count; ++i) {
@@ -373,6 +415,7 @@ int main(int argc, char** argv) {
     std::vector<Slice> slices(count);
     for (auto& slice : slices)
         if (!read_slice(slice)) return 1;
+    if (test_list) return check_fourth_list(atlas, projections, slices, join_atlas);
     Edges available;
     unsigned edge;
     if (!(std::cin >> count) || count > edge_count) return 1;
@@ -390,7 +433,7 @@ int main(int argc, char** argv) {
             scope.edges.set(edge);
         }
     }
-    Fourths fourths(atlas, projections, slices, scopes, use_omissions);
+    Fourths fourths(atlas, projections, slices, scopes, use_omissions, join_atlas);
     fourths.visit(available, {});
     std::cout << "c " << fourths.count << '\n';
 }

@@ -102,6 +102,21 @@ def check_batch(batch):
     return survivors, fourths
 
 
+def prepare_native(screen, states, header):
+    global native_state
+    native_state = screen, states, header
+
+
+def check_native_batch(batch):
+    from signed_fourth_cover import check_fourth_list
+
+    _, fourths = batch
+    screen, states, header = native_state
+    flags = check_fourth_list(screen, header, states, fourths)
+    remaining = [fourth for fourth, flag in zip(fourths, flags, strict=True) if flag]
+    return [len(remaining)], remaining
+
+
 def prepare_sixths(directory, screen, prefix, states, templates, atlas, sixth_templates, sixth_atlas):
     prepare(directory, screen, states, templates, atlas)
     global sixth_state
@@ -176,6 +191,8 @@ def main():
     parser.add_argument('--minimum', type=int, choices=range(10), default=0)
     parser.add_argument('--maximal', action='store_true', help='require maximal augmentation on the idle wires')
     parser.add_argument('--count-only', action='store_true', help='count first-matching orbits without the suffix replay')
+    parser.add_argument('--native-projected', action='store_true',
+                        help='apply the shifted mate, omission and projected join checks in one pass')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -238,20 +255,36 @@ def main():
 
         templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
         print(f'{len(atlas)} fifth-layer catalogues replayed', flush=True)
-        batches = ((i, fourths[i:i + 64]) for i in range(0, len(fourths), 64))
-        totals = [0] * len(STAGE_SIZES)
+        batch_size = 64
+        stages = STAGE_SIZES
+        worker = check_batch
+        initialize = prepare
+        setup = directory, screen, states, templates, atlas
+        if args.native_projected:
+            from signed_fourth_cover import projection_input
+
+            native = directory / 'signed-mate-screen'
+            subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'signed_mate_screen.cpp'),
+                            '-o', str(native)], check=True)
+            batch_size = 1024
+            stages = STAGE_SIZES[-1:]
+            worker = check_native_batch
+            initialize = prepare_native
+            setup = native, states, projection_input(templates, atlas, require_complete=True)
+        batches = ((i, fourths[i:i + batch_size]) for i in range(0, len(fourths), batch_size))
+        totals = [0] * len(stages)
         shared_fifths = []
         method = 'fork' if 'fork' in get_all_start_methods() else 'spawn'
-        with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method), initializer=prepare,
-                                 initargs=(directory, screen, states, templates, atlas)) as pool:
-            for number, (counts, live) in enumerate(pool.map(check_batch, batches), start=1):
+        with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method), initializer=initialize,
+                                 initargs=setup) as pool:
+            for number, (counts, live) in enumerate(pool.map(worker, batches), start=1):
                 totals = [a + b for a, b in zip(totals, counts, strict=True)]
                 shared_fifths.extend(live)
-                if number % 64 == 0:
-                    print(f'Checked {min(number * 64, len(fourths)):,} first matchings. '
+                if number * batch_size % 4096 == 0:
+                    print(f'Checked {min(number * batch_size, len(fourths)):,} first matchings. '
                           f'{len(shared_fifths):,} have a common next matching', flush=True)
         kind = 'sampled first matchings' if args.perfect_sample else 'first-matching orbits'
-        for size, remaining in zip(STAGE_SIZES, totals, strict=True):
+        for size, remaining in zip(stages, totals, strict=True):
             print(f'{remaining:,} {kind} have a common next matching across {size} slices', flush=True)
         if shared_fifths:
             sixth_records = proof['sixth_templates']
