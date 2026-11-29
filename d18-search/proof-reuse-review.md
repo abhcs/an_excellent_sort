@@ -387,6 +387,52 @@ The enumerating entry point also reproduced all 2,727 fifth
 matchings in the same order across 12 fourths.
 Live searches keep their original executable and journals.
 
+#### A three-view exclusion that needs no wide mate graph
+
+The D(17) matching-compatibility lemma can also exclude a
+D(18) fourth using a small collection of views alone. On the
+three-partition control, 7,579 fourths reached the catalogue
+join. Taking the first three views in catalogue order and
+retaining only their relative wire labels gave 2,911 distinct
+placements. Their three-way join excluded 907 fourths even
+with every wide edge available. The ordinary replay gives the
+same final survivors. Running the extra test took 13.27 seconds
+versus 13.34 for the ordinary replay on this sample.
+
+The most frequent excluded placement occurred 36 times. All
+three views use the nine-wire prefix `0–6 / 1–3 2–7`. Its
+verified first suffix catalogue has 90 rows of four comparisons.
+The placements below give the wide wires in reference order.
+
+| View | Wire order |
+| --- | --- |
+| A | `0 1 2 3 4 5 6 7 8` |
+| B | `0 2 9 7 4 5 6 1 8` |
+| C | `6 1 2 3 4 5 10 7 8` |
+
+Joining B and C by the D(17) rule leaves 42 unions. In 30 of
+them, A already has three projected comparisons and at most
+one free wire, too few to reach four. The other twelve have
+four projected comparisons and no free wire in A. In all twelve
+the projected matching uses `1–6` and omits wire 0 or wire 3.
+Among A's 90 rows, the six that use `1–6` omit wire 2 or wire 7.
+This excludes all 42 unions. Joining A with B or with C alone
+leaves 27 unions in either case. An independent check used the
+same overlap-and-disjointness verifier as the D(17) proof.
+[D(17) compatibility rule](../thin-layers/d17-residual-cover.md#compatibility-of-the-fourth-matching-closes-width-14)
+
+For one occurrence on target `11858`, the fourth is
+`0–10 1–9 2–3 4–6 5–16 7–13 11–12 15–17`.
+The three embeddings below were checked directly in its cut-four
+image. The reference is used as written and the other fixed wires
+are set to zero.
+
+| View | Physical wire order | Fixed ones |
+| --- | --- | --- |
+| A | `0 3 14 8 13 12 9 15 5` | `6 10 16 17` |
+| B | `0 14 2 15 13 12 9 3 5` | `6 8 10 16 17` |
+| C | `9 3 14 8 13 12 6 15 5` | `10 16 17` |
+
 On a separate chosen batch of nine partitions of the same
 target, the checked native search counted 72,430 fourths
 and returned 183. The cut-four views left 104, then direct
@@ -400,8 +446,11 @@ excluded before the sixth-layer join. The new snapshot replay reused
 those results after matching their native record digests. It closed
 another seven partitions while the native search continued. The
 25 closed partitions count 261,447 fourths, 1,006 after the native
-screen, 645 after the cut-four views, and 8,181 fifths. Every fifth
-is excluded before the sixth-layer join.
+screen, 645 after the cut-four views, and 8,181 excluded fifths.
+A further snapshot reused their receipts and closed six more.
+The 31 fully checked partitions count 337,446 fourths, with 1,775
+after the native screen, 1,193 after cut-four views, and 24,235
+fifths, all excluded by the suffix checks.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and

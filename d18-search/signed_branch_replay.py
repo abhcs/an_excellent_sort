@@ -1573,6 +1573,7 @@ def fixed_tail_context(prefix, third, counter, choice_screen, templates, atlas, 
 
         inputs += [Path(cut_bank.search_source), ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS,
                    EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY]
+    # Change the version if a proof-rule change invalidates existing suffix receipts.
     data = ('d18-fixed-fourth-tail-v1', proof_sha256, prefix, third, templates, atlas, list(mergers.items()),
             early_cuts, [sha256(path.read_bytes()).hexdigest() for path in inputs])
     return sha256(json.dumps(data).encode())
