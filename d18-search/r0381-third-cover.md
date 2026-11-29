@@ -3201,6 +3201,28 @@ The counts are taken after the D(17) cut-three scopes.
 The one- and two-comparison tests add no transfer for the
 idle pairs `0–4` and `1–5`.
 
+### The idle pair 2 and 5
+
+The four-wire replacements reduce 132,632 first-matching orbits to
+122,866. The 1,144 D(17) cut-three scopes leave 113,630. The
+projected fifth replay on this set leaves 185 fourth matchings,
+of which 24 have the augmentation trigger `1–4 3–6`. Applying
+the trigger before the projected fifth replay removes 746 fourths
+and leaves the same 161 projected survivors that still need a tail
+proof.
+
+The D(17) cut-four bank excludes 36 of these fourths by signed
+image inclusion. The mixed nine- and ten-wire screen excludes 72,
+and one more fails the cut-four signed views. The remaining 52
+fourths admit 483 fifths. Cycle replacements exclude 177,
+ten-wire row constraints exclude 141, and sixth-layer mate
+contradictions exclude 165. This closes nine of the 13 size-eight
+merger idle-set orbits.
+
+```sh
+python3 d18-search/r0381_block_merger.py --idle-pair 2 5 --d17-cut-bank
+```
+
 ## Transfer to four other two-layer starts
 
 The perfect first layer makes every interaction component even.

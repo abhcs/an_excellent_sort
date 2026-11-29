@@ -179,8 +179,10 @@ Mixed nine- and ten-wire views and the sixth-layer mate test
 exclude all eleven survivors.
 The idle pairs [0 and 1](r0381-third-cover.md#the-idle-pair-0-and-1)
 and [0 and 2](r0381-third-cover.md#the-idle-pair-0-and-2) close after
-the D(17) signed cuts and merger tests. Eight of the 13 size-eight
-idle-set orbits are now excluded.
+the D(17) signed cuts and merger tests. The
+[idle pair 2 and 5](r0381-third-cover.md#the-idle-pair-2-and-5)
+also uses conditional augmentation into the closed perfect case.
+Nine of the 13 size-eight idle-set orbits are now excluded.
 The six-crossing lower bound also applies to internal third
 matchings in four other two-layer cases.
 The [four-view omission argument](r0381-third-cover.md#four-signed-views-with-different-comparison-minima)

@@ -367,7 +367,7 @@ that test.
 
 The [conditional idle-pair rule](r0381-third-cover.md#transferring-size-eight-matchings-to-the-closed-perfect-case)
 uses the closed perfect merger case to exclude a further
-3,502 fourth matchings across three open size-eight strata.
+3,502 fourth matchings across three size-eight strata.
 Each transfer is triggered by two comparisons and checked
 on the chain product before any suffix replay.
 
