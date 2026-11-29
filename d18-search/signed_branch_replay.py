@@ -54,9 +54,10 @@ RICH_SEVEN_EXAMPLES = {
     'n18-r0169': (
         (((1, 7), (2, 11), (3, 10), (5, 16), (6, 9), (13, 17), (14, 15)), 53_334, 0),
         (((1, 11), (2, 7), (3, 6), (5, 10), (8, 17), (9, 16), (14, 15)), 139_837, 0),
+        (((1, 9), (2, 7), (3, 6), (5, 8), (10, 17), (11, 16), (14, 15)), 67_234, 6),
     ),
 }
-RICH_SEVEN_SIXTH_REFS = (15, 129)
+RICH_SEVEN_SIXTH_REFS = {'n18-r0116': (15, 129), 'n18-r0169': (8, 78)}
 R0381_DENSE_SIXTH_REFS = (1, 8, 78, 87, 130)
 R0002_LAST_THIRD = ((0, 4), (1, 9), (5, 16), (8, 12), (13, 17))
 R0002_LAST_SIXTH_REFS = (91, 111)
@@ -544,10 +545,11 @@ def replay_rich_seven(case, prefix, counter, mate_screen, choice_screen, header,
         residual.extend((third, fourth) for fourth in opened)
     if residual:
         mergers = {k: merge_catalogue(token, k, jobs)[:2] for k in (3, 4)}
-        records = [proof['sixth_templates'][ref] for ref in RICH_SEVEN_SIXTH_REFS]
+        records = [proof['sixth_templates'][ref] for ref in RICH_SEVEN_SIXTH_REFS[case]]
         sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
         replay_sixths(prefix, residual, counter, choice_screen, templates, atlas, mergers,
-                      sixth_templates, sixth_atlas, expected=(24, 24, 0))
+                      sixth_templates, sixth_atlas, rich_slices=bool(options), pairwise_mates=bool(options),
+                      expected=(14, 14, 0) if options else (24, 24, 0))
 
 
 def verify_r0002_path_count(prefix, third, counter, mate_screen, header):
@@ -876,14 +878,16 @@ def replay_r0381_fourth_transfers(prefix, counter, mate_screen, choice_screen, h
          {(1, 2), (2, 10), (12, 17), (13, 17)}, 657_827),
         (((0, 1), (2, 4), (3, 16), (5, 17), (6, 8), (7, 12), (10, 14), (11, 15)),
          {(1, 3), (8, 17), (12, 17)}, 2_008_617),
+        (((0, 4), (1, 10), (2, 12), (3, 13), (5, 17), (6, 8), (7, 9), (11, 14), (15, 16)),
+         {(2, 15), (3, 15), (8, 17), (9, 17)}, 872_359),
     )
     for third, expected_bans, count in samples:
         image = fastcore.outputs(WIDTH, [*prefix, third])
         bans = r0381_transfer_prohibitions(prefix, third, shifted_edges(image, third), ((0, 0, 0, 0), (2, 2, 2, 2)))
         if bans != expected_bans:
-            raise ValueError(f'The retained size-eight fourth-transfer census changed for {third}')
+            raise ValueError(f'The retained fourth-transfer census changed for {third}')
         if check(third, fourth_bans=tuple(sorted(bans))) != (count, 0, []):
-            raise ValueError(f'The retained size-eight fourth-transfer replay changed for {third}')
+            raise ValueError(f'The retained fourth-transfer replay changed for {third}')
         print(f'Third {third}. {len(bans)} earlier-start prohibitions leave {count:,} fourth candidates. '
               'The projected fifth test rejects all of them.', flush=True)
 
@@ -949,6 +953,25 @@ def verify_r0381_expanded_fourth_pairs(prefix, counter, mate_screen):
         raise ValueError('The expanded paired-transfer structural counts changed')
     print('An extra third comparator adds 71 paired transfers and reduces the structural fourth census '
           'from 376,453 to 375,016.', flush=True)
+    return third, tuple(sorted(singles)), tuple(sorted(expanded))
+
+
+def replay_r0381_expanded_fourth_suffix(prefix, counter, mate_screen, choice_screen, header, templates, atlas,
+                                        mergers, token, proof, jobs, transfers):
+    third, singles, pairs = transfers
+    count, projected, residual = screen_rich_third(
+        third, prefix=prefix, counter=counter, mate_screen=mate_screen, choice_screen=choice_screen,
+        header=header, templates=templates, atlas=atlas, mergers=mergers, six_wire_paths=True,
+        retain_fourth=True, sparse_eleven=True, fourth_rewrite_order='lexicographic',
+        fourth_symmetries=True, fixed_views=True, fourth_bans=singles, fourth_pair_bans=pairs)
+    if (count, projected, len(residual)) != (282_236, 97, 84):
+        raise ValueError('The expanded paired-transfer projected counts changed')
+    print(f'{count:,} fourth candidates enter the projected test. {len(residual)} survive the fifth-layer tests.',
+          flush=True)
+    sixth_templates, sixth_atlas = replay_catalogues(token, proof['sixth_templates'], 3, jobs)
+    replay_sixths(prefix, [(third, fourth) for fourth in residual], counter, choice_screen, templates, atlas,
+                  mergers, sixth_templates, sixth_atlas, rich_slices=True, expected=(1_552, 1_540, 12),
+                  pairwise_mates=True)
 
 
 def r0169_six_basis(third, *, prefix, counter, mate_screen, header):
@@ -1112,7 +1135,7 @@ def main():
     selection.add_argument('--r0381-fourth-pairs', action='store_true',
                            help='exclude a size-nine third using paired fourth transfers')
     selection.add_argument('--r0381-expanded-fourth-pairs', action='store_true',
-                           help='check paired fourth transfers using one extra third comparison')
+                           help='exclude a size-nine third using expanded paired fourth transfers')
     selection.add_argument('--r0381-small-basis', action='store_true',
                            help='replay two seven-comparison n18-r0381 thirds using 33 or 34 signed views')
     selection.add_argument('--r0169-size-six', action='store_true',
@@ -1123,10 +1146,14 @@ def main():
                            help='replay all six-comparison thirds of n18-r0379')
     parser.add_argument('--path-shift', action='store_true',
                         help='apply four-wire path conflicts in the individual branch replay')
+    parser.add_argument('--count-only', action='store_true',
+                        help='stop after verifying the expanded fourth-pair census')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
+    if args.count_only and not args.r0381_expanded_fourth_pairs:
+        parser.error('--count-only applies to --r0381-expanded-fourth-pairs')
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
                   args.r0002_six_third, args.r0002_dense_six_third, args.r0040_six_pilots,
@@ -1163,8 +1190,9 @@ def main():
             verify_r0379_retained_additions(prefixes['n18-r0379'], *binaries[:2])
             return
         if args.r0381_expanded_fourth_pairs:
-            verify_r0381_expanded_fourth_pairs(prefixes['n18-r0381'], *binaries[:2])
-            return
+            expanded = verify_r0381_expanded_fourth_pairs(prefixes['n18-r0381'], *binaries[:2])
+            if args.count_only:
+                return
         templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
         header = projection_input(templates, atlas, require_complete=True)
         print(f'{len(atlas)} two-layer catalogues replayed.', flush=True)
@@ -1201,6 +1229,10 @@ def main():
         if args.r0381_fourth_pairs:
             replay_r0381_fourth_pairs(prefixes['n18-r0381'], *binaries, header, templates, atlas, mergers,
                                       token, proof, args.jobs)
+            return
+        if args.r0381_expanded_fourth_pairs:
+            replay_r0381_expanded_fourth_suffix(prefixes['n18-r0381'], *binaries, header, templates, atlas,
+                                                mergers, token, proof, args.jobs, expanded)
             return
         if args.r0381_dense_thirds or args.r0381_fixed_views:
             prefix = prefixes['n18-r0381']

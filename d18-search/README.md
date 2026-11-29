@@ -69,10 +69,10 @@ realization sends nine to `n18-r0161`. Every
 size-seven branch of `n18-r0381` is covered in the ordered
 search. A [transfer conditioned on a fourth comparison](r0381-third-cover.md#transferring-after-one-fourth-comparison)
 reduces one size-eight replay from 15,164 to 5,560 fourths and
-excludes two retained size-eight thirds.
+excludes two retained size-eight thirds and one size-nine third.
 [Transfers conditioned on two fourth comparisons](r0381-third-cover.md#transferring-after-two-fourth-comparisons)
-and a sixth-layer replay exclude one of the remaining
-size-nine thirds. The ordered frontier has 208 branches.
+and sixth-layer replays exclude two of the remaining
+size-nine thirds. The ordered frontier has 206 branches.
 The [ordered size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
 transfers 10 thirds and excludes the other 22.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)

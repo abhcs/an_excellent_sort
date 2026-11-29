@@ -351,13 +351,14 @@ Closing those prohibitions under verified cut-three symmetries
 and applying the fourth rules reduces the canonical fourth count
 from 15,164 to 5,560. The projected fifth test excludes all 5,560.
 
-For the retained third `0–4 1–10 2–16 5–17 6–12 7–13 8–14 9–15`,
-the prohibited fourth edges are `1–2 2–10 12–17 13–17`.
-The projected fifth test excludes all 657,827 remaining
-canonical fourth candidates in this branch.
-For `0–1 2–4 3–16 5–17 6–8 7–12 10–14 11–15`, the
-prohibitions `1–3 8–17 12–17` leave 2,008,617 canonical
-fourths, also all excluded by the projected fifth test.
+The projected fifth test excludes every remaining fourth
+for three thirds in the ordered frontier.
+
+| Third | Prohibited fourth comparisons | Canonical fourth candidates |
+| --- | --- | ---: |
+| `0–4 1–10 2–16 5–17 6–12 7–13 8–14 9–15` | `1–2 2–10 12–17 13–17` | 657,827 |
+| `0–1 2–4 3–16 5–17 6–8 7–12 10–14 11–15` | `1–3 8–17 12–17` | 2,008,617 |
+| `0–4 1–10 2–12 3–13 5–17 6–8 7–9 11–14 15–16` | `2–15 3–15 8–17 9–17` | 872,359 |
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fourth-transfers
@@ -414,11 +415,18 @@ realizations, compared with 30 before enlarging the support.
 After symmetry and the two single-comparison prohibitions,
 the number of applicable paired prohibitions rises from four
 to six. The structural fourth count falls from 376,453 to
-375,016.
+375,016. The projected screen tests 282,236 fourths after
+the other structural rules. It leaves 97, and the cut-four
+checks leave 84. The richer signed projections admit 1,552
+fifth matchings. The sixth-layer mate tests reject 1,540
+and the catalogue join rejects the other 12.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-expanded-fourth-pairs
 ```
+
+Add `--count-only` to verify the paired prohibitions and
+structural counts before running the suffix replay.
 
 ### Two views with disjoint sixth-layer projections
 
@@ -1006,13 +1014,18 @@ Applying shared second comparisons before a rewrite transfers
 `n18-r0127`, and 173 to `n18-r0161`, leaving 1,161
 size-seven representatives before direct replay.
 
-The projected fifth test rejects every fourth for two of
-these thirds, leaving 1,159 size-seven branches.
+The replays exclude three of these thirds, leaving 1,158
+size-seven branches.
 
-| Third | Canonical fourth candidates |
-| --- | ---: |
-| `1–7 2–11 3–10 5–16 6–9 13–17 14–15` | 53,334 |
-| `1–11 2–7 3–6 5–10 8–17 9–16 14–15` | 139,837 |
+| Third | Canonical fourth candidates | Survive projected fifth test |
+| --- | ---: | ---: |
+| `1–7 2–11 3–10 5–16 6–9 13–17 14–15` | 53,334 | 0 |
+| `1–11 2–7 3–6 5–10 8–17 9–16 14–15` | 139,837 | 0 |
+| `1–9 2–7 3–6 5–8 10–17 11–16 14–15` | 67,234 | 6 |
+
+The six fourths of the last third admit 14 fifth matchings.
+Each has a two-view sixth-layer mate contradiction, using
+only the catalogues numbered 8 and 78.
 
 ```sh
 python3 d18-search/dense_third_census.py --case n18-r0169 --earlier-seven-frontier
