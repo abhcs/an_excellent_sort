@@ -303,11 +303,15 @@ def main():
         from two_layer_path_shift import earlier_cover_replacement
 
         replace = earlier_cover_replacement(prefix, row['case_id'])
+        replace_six = earlier_cover_replacement(prefix, row['case_id'], width=6)
         transferred = Counter()
+        transferred_six = Counter()
         for layer in frontier:
             proof = replace(layer)
             if proof is not None:
                 transferred[len(layer), proof[0]] += 1
+            elif (proof := replace_six(layer)) is not None:
+                transferred_six[len(layer), proof[0]] += 1
         expected = {
             (7, 'n18-r0169'): 32, (8, 'n18-r0169'): 166,
             (8, 'n18-r0170'): 78,
@@ -316,9 +320,22 @@ def main():
         }
         if transferred != expected:
             raise ValueError('The census of replacements into earlier two-layer starts changed')
-        for (size, case), count in sorted(transferred.items()):
-            print(f'{count:,} size-{size} thirds transfer to {case}.')
-        print(f'{sum(transferred.values()):,} of {len(frontier):,} thirds transfer to earlier cases.')
+        expected_six = {
+            (7, 'n18-r0161'): 6, (8, 'n18-r0161'): 30, (9, 'n18-r0161'): 3,
+            (7, 'n18-r0162'): 1, (8, 'n18-r0162'): 29, (9, 'n18-r0162'): 8,
+            (7, 'n18-r0169'): 61, (8, 'n18-r0169'): 377, (9, 'n18-r0169'): 72,
+            (7, 'n18-r0170'): 9, (8, 'n18-r0170'): 23,
+            (7, 'n18-r0171'): 140, (8, 'n18-r0171'): 241,
+            (7, 'n18-r0216'): 8, (8, 'n18-r0216'): 101, (9, 'n18-r0216'): 32,
+            (7, 'n18-r0377'): 2, (8, 'n18-r0377'): 1,
+        }
+        if transferred_six != expected_six:
+            raise ValueError('The census of six-wire replacements into earlier starts changed')
+        for width, counts in ((4, transferred), (6, transferred_six)):
+            for (size, case), count in sorted(counts.items()):
+                print(f'{count:,} size-{size} thirds transfer to {case} via {width} wires.')
+        total = sum(transferred.values()) + sum(transferred_six.values())
+        print(f'{total:,} of {len(frontier):,} thirds transfer to earlier cases.')
 
 
 if __name__ == '__main__':

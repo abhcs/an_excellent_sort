@@ -57,7 +57,7 @@ with at least five comparisons. With the
 and the [shared fifth-mate test](r0381-third-cover.md#shared-fifth-layer-mates),
 the search can start at six comparisons in 364 of the 411 cases.
 [Rewriting layers two and three](r0381-third-cover.md#transferring-thirds-to-earlier-two-layer-starts)
-transfers 2,096 of the 13,894 third orbits of `n18-r0381` to
+transfers 3,240 of the 13,894 third orbits of `n18-r0381` to
 earlier cases in the ordered cover.
 The [joint omission and signed matching replays](r0381-third-cover.md#screening-fourth-matchings-with-joint-omission-budgets)
 raise that count to 367 by closing the size-five thirds of
@@ -88,6 +88,9 @@ reduce 3,122,986 fourths to 608,789 across three of those thirds.
 Four eight-comparison thirds of `n18-r0381` are also excluded.
 For the one that reaches layer six, two-view mate obstructions
 eliminate all 101 fifth matchings.
+[Replays with 33 and 34 views](r0381-third-cover.md#third-branches-using-33-and-34-signed-views)
+close two seven-comparison thirds, using the same views for each
+branch's fourth comparison bounds and projected fifth test.
 All 411 starts still have larger third layers to account for.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes

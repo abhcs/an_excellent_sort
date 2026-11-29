@@ -21,7 +21,8 @@ from nine_wire_merge_atlas import merge_catalogue
 from r0381_block_merger import replay_catalogues
 from r0381_sparse_thirds import (
     CERTIFICATE, COVER, HAND, HERE, WIDTH, cut_three_symmetry_orders, edge_bits, fastcore, image_lookup,
-    mate_constraints, read_enumerated_matchings, signed_prefix_view, signed_views, trace_third, write_atlas, write_views,
+    mate_constraints, read_enumerated_matchings, signed_prefix_view, signed_views, trace_cut, trace_third,
+    write_atlas, write_views,
 )
 from r0381_third_cover import augmentable_pairs
 from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, projection_input, screen_fourths
@@ -179,10 +180,19 @@ def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths)
     return rejected, remaining
 
 
-def cut_three(prefix, third, counter, *, rich_slices=False):
+def cut_three(prefix, third, counter, *, rich_slices=False, signed_products=None):
     image = fastcore.outputs(WIDTH, [*prefix, third])
     ordinary = trace_third(prefix, third)
-    fibers = list(image_slices(counter, image, maximum=4 if rich_slices else 2))
+    if signed_products is None:
+        fibers = list(image_slices(counter, image, maximum=4 if rich_slices else 2))
+    else:
+        from n0116_signed_family import signed_product
+
+        fibers = []
+        for real, positive, pairs in signed_products:
+            _, signs = signed_product(image, real, positive, pairs)
+            matching = set(pairs)
+            fibers.append((sum(1 << v for v in real), matching, trace_cut(signs, matching)))
     states = {(view[0], tuple(sorted(view[1]))): view for view in ordinary + [row[2] for row in fibers]}
     states = [states[key] for key in sorted(states, key=lambda key: (len(key[1]), key))]
     return image, ordinary, fibers, states
@@ -202,8 +212,9 @@ def restrict_fourth_constraints(legal, scopes, pairs, triples, singles, doubles)
 def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False,
                  path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False,
                  retain_fourth=False, sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
-                 fixed_views=False):
-    image, ordinary, fibers, states = cut_three(prefix, third, counter, rich_slices=rich_slices)
+                 fixed_views=False, signed_products=None):
+    image, ordinary, fibers, states = cut_three(prefix, third, counter, rich_slices=rich_slices,
+                                                signed_products=signed_products)
     legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
     conflicts = set(fourth_path_conflicts(prefix, third, legal)) if path_shift else set()
     rewrites = (list(fourth_order_replacements(prefix, third, legal, order=fourth_rewrite_order))
@@ -679,6 +690,28 @@ def verify_fixed_view_routes(mate_screen):
         raise ValueError('A fixed-view contradiction left a fourth extension')
 
 
+def replay_r0381_small_basis(prefix, counter, mate_screen, header):
+    samples = (
+        (((0, 4), (1, 5), (2, 8), (6, 9), (10, 12), (11, 13), (14, 16)),
+         (((3, 7, 8, 9, 12, 13, 14, 15, 17), (16,), ((14, 17),)),), 147_255),
+        (((0, 4), (1, 5), (2, 10), (3, 14), (6, 16), (8, 12), (9, 13)),
+         (
+             ((3, 4, 5, 6, 10, 11, 13, 15, 17), (7, 14, 16), ((6, 17), (13, 15))),
+             ((0, 1, 2, 4, 6, 11, 13, 15, 17), (3, 5, 7, 10, 14, 16), ((0, 4), (6, 17), (13, 15))),
+         ), 102_774),
+    )
+    for third, products, expected in samples:
+        _, states, count, _, opened = screen_third(
+            third, prefix=prefix, counter=counter, mate_screen=mate_screen, header=header,
+            catalogue_join=True, path_shift=True, six_wire_paths=True, retain_fourth=True,
+            fourth_rewrite_order='lexicographic', fourth_symmetries=True, signed_products=products,
+        )
+        if len(states) != 32 + len(products) or count != expected or opened:
+            raise ValueError(f'The small signed basis did not close n18-r0381 third {third}')
+        print(f'n18-r0381 third {third}. {len(states)} signed views exclude all {count:,} canonical fourths.',
+              flush=True)
+
+
 def replay_r0381_dense_thirds(size, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
                              mergers, jobs, *, fixed_views=False):
     seven = ((0, 4), (1, 5), (2, 10), (3, 14), (6, 16), (8, 12), (9, 13))
@@ -814,6 +847,8 @@ def main():
                            help='replay selected dense n18-r0381 thirds with cut-three symmetries')
     selection.add_argument('--r0381-fixed-views', action='store_true',
                            help='replay two n18-r0381 thirds using views fixed by a partial fourth matching')
+    selection.add_argument('--r0381-small-basis', action='store_true',
+                           help='replay two seven-comparison n18-r0381 thirds using 33 or 34 signed views')
     selection.add_argument('--r0379-retained-additions', action='store_true',
                            help='check eight retained-fourth addition examples')
     selection.add_argument('--r0379-size-six', action='store_true',
@@ -827,7 +862,7 @@ def main():
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
                   args.r0002_six_third, args.r0002_dense_six_third, args.fourth_augmentation_census,
-                  args.fourth_rewrite_census, args.r0381_dense_thirds, args.r0381_fixed_views,
+                  args.fourth_rewrite_census, args.r0381_dense_thirds, args.r0381_fixed_views, args.r0381_small_basis,
                   args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
         parser.error('--path-shift applies to --case replays')
@@ -859,6 +894,9 @@ def main():
         templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
         header = projection_input(templates, atlas, require_complete=True)
         print(f'{len(atlas)} two-layer catalogues replayed.', flush=True)
+        if args.r0381_small_basis:
+            replay_r0381_small_basis(prefixes['n18-r0381'], *binaries[:2], header)
+            return
         if args.rich_seven:
             case = args.rich_seven
             replay_rich_seven(case, prefixes[case], *binaries, header, templates, atlas,

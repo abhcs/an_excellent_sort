@@ -22,6 +22,8 @@ SIX_MOVES = {
              (1 << b) - (1 << a))
     for a, b in combinations(range(6), 2)
 }
+SIX_RANKS = tuple(sum(1 << word for word in range(64) if word.bit_count() == rank) for rank in range(7))
+SIX_ONES = tuple(sum(1 << word for word in range(64) if word >> v & 1) for v in range(6))
 
 
 def relabel_word(word, order):
@@ -88,8 +90,10 @@ def replacement(fibers, first_options, old_third, old_fourth, second_options=LAY
     return None
 
 
-def earlier_cover_replacement(prefix, case):
+def earlier_cover_replacement(prefix, case, *, width=4):
     """Find a cut-three replacement whose first two layers have an earlier cover case."""
+    if width not in (4, 6):
+        raise ValueError('Earlier cover replacements use four or six wires')
     first, second = (tuple(map(tuple, layer)) for layer in prefix)
     earlier = {}
     for row in map(json.loads, COVER.read_text().splitlines()):
@@ -100,11 +104,13 @@ def earlier_cover_replacement(prefix, case):
     fibers = local_input_fibers((first,), at_one)
 
     @lru_cache(maxsize=None)
-    def target(new_second):
+    def earlier_case(new_second):
         sentence = signature(WIDTH, first, new_second)
-        row = earlier.get(min(sentence, reflection(sentence)))
-        if row is None:
-            return None
+        return earlier.get(min(sentence, reflection(sentence)))
+
+    @lru_cache(maxsize=None)
+    def target(new_second):
+        row = earlier_case(new_second)
         new_image = fastcore.apply_layer(WIDTH, at_one, new_second)
         representative = fastcore.outputs(WIDTH, row['layers'])
         result = fastcore.equivalent(new_image, representative, WIDTH, budget=120_000)
@@ -116,28 +122,38 @@ def earlier_cover_replacement(prefix, case):
             raise ValueError('An earlier two-layer image map failed direct replay')
         return row['case_id'], new_image
 
-    def witness(third):
-        for wires in components((second, third)):
-            if len(wires) != 4:
+    @lru_cache(maxsize=None)
+    def local_problem(wires):
+        position = {wire: i for i, wire in enumerate(wires)}
+        inside = tuple(edge for edge in second if edge[0] in position)
+        outside = set(second).difference(inside)
+        old = tuple((position[a], position[b]) for a, b in inside)
+        candidates = []
+        for layer in LAYERS if width == 4 else SIX_LAYERS:
+            if layer == old:
                 continue
-            position = {wire: i for i, wire in enumerate(wires)}
-            inside_second = tuple(edge for edge in second if edge[0] in position)
+            updated = tuple(sorted(outside | {(wires[a], wires[b]) for a, b in layer}))
+            if earlier_case(updated) is not None:
+                candidates.append((layer, updated))
+        return position, old, tuple(candidates)
+
+    def replace(third, supports, *, permute):
+        for wires in supports:
+            position, local_second, candidates = local_problem(wires)
             inside_third = tuple(edge for edge in third if edge[0] in position)
-            outside_second = set(second).difference(inside_second)
             outside_third = set(third).difference(inside_third)
-            local_second = tuple((position[a], position[b]) for a, b in inside_second)
             local_third = tuple((position[a], position[b]) for a, b in inside_third)
-            for layer in LAYERS:
-                if layer == local_second:
+            for layer, new_second in candidates:
+                if width == 4:
+                    proof = replacement(fibers(wires), (layer,), local_second, local_third)
+                elif permute:
+                    proof = relabeled_six_wire_replacement(fibers(wires), layer, local_second, local_third)
+                else:
+                    fixed = six_wire_replacement(fibers(wires), (layer,), local_second, local_third)
+                    proof = (*fixed, tuple(range(6))) if fixed is not None else None
+                if proof is None or (earlier_image := target(new_second)) is None:
                     continue
-                new_second = tuple(sorted(outside_second | {(wires[a], wires[b]) for a, b in layer}))
-                earlier_case = target(new_second)
-                if earlier_case is None:
-                    continue
-                proof = replacement(fibers(wires), (layer,), local_second, local_third)
-                if proof is None:
-                    continue
-                name, new_image = earlier_case
+                name, new_image = earlier_image
                 _, following, order = proof
                 new_third = tuple(sorted(outside_third | {(wires[a], wires[b]) for a, b in following}))
                 permutation = list(range(WIDTH))
@@ -149,6 +165,16 @@ def earlier_cover_replacement(prefix, case):
                     raise ValueError('An earlier two-layer replacement failed full cut-three inclusion')
                 return name, new_second, new_third, tuple(permutation)
         return None
+
+    def witness(third):
+        blocks = components((second, third))
+        if width == 4:
+            return replace(third, (block for block in blocks if len(block) == 4), permute=True)
+        small = [block for block in blocks if len(block) <= 6]
+        supports = tuple(tuple(sorted(v for block in parts for v in block))
+                         for count in range(1, min(6, len(small)) + 1)
+                         for parts in combinations(small, count) if sum(map(len, parts)) == 6)
+        return replace(third, supports, permute=False) or replace(third, supports, permute=True)
 
     return witness
 
@@ -292,6 +318,77 @@ def six_wire_replacement(fibers, first_options, old_third, old_fourth):
                 continue
             if all(apply_six_layer(words, second) & ~target == 0 for words, target in cut_three):
                 return first, second
+    return None
+
+
+@lru_cache(maxsize=4096)
+def six_wire_profile(words):
+    ranks = tuple(words & rank for rank in SIX_RANKS)
+    counts = tuple(rank.bit_count() for rank in ranks)
+    ones = tuple(tuple((rank & wire).bit_count() for rank in ranks) for wire in SIX_ONES)
+    return counts, ones
+
+
+@lru_cache(maxsize=720)
+def six_wire_permutation_words(order):
+    words = [0]
+    for wire in order:
+        words += [word | (1 << wire) for word in words]
+    return tuple(words)
+
+
+@lru_cache(maxsize=32768)
+def six_wire_output_inclusion(fibers):
+    """Find one output permutation that embeds the new image of every fiber."""
+    possible = [set(range(6)) for _ in range(6)]
+    for old, new in fibers:
+        old_counts, old_ones = six_wire_profile(old)
+        new_counts, new_ones = six_wire_profile(new)
+        spare = tuple(a - b for a, b in zip(old_counts, new_counts, strict=True))
+        if min(spare) < 0:
+            return None
+        # On every rank, there must be room for both ones and zeros.
+        for wire, choices in enumerate(possible):
+            for dest in tuple(choices):
+                if any(a < b or a - b > room
+                       for a, b, room in zip(old_ones[dest], new_ones[wire], spare, strict=True)):
+                    choices.remove(dest)
+            if not choices:
+                return None
+    sequence = sorted(range(6), key=lambda wire: (len(possible[wire]), wire))
+    order = [-1] * 6
+
+    def place(index, used):
+        if index == 6:
+            permutation = tuple(order)
+            mapped = six_wire_permutation_words(permutation)
+            if all(all(old >> mapped[word] & 1 for word in edges_in(new)) for old, new in fibers):
+                return permutation
+            return None
+        wire = sequence[index]
+        for dest in sorted(possible[wire] - used):
+            order[wire] = dest
+            result = place(index + 1, used | {dest})
+            if result is not None:
+                return result
+        return None
+
+    return place(0, set())
+
+
+@lru_cache(maxsize=16384)
+def relabeled_six_wire_replacement(fibers, first, old_first, old_second):
+    old = [apply_six_layer(apply_six_layer(words, old_first), old_second) for words in fibers]
+    middle = [apply_six_layer(words, first) for words in fibers]
+    for second in SIX_LAYERS:
+        if any(edge in first for edge in second):
+            continue
+        child = [apply_six_layer(words, second) for words in middle]
+        pairs = tuple(sorted(set(zip(old, child, strict=True)),
+                             key=lambda pair: (pair[0].bit_count() - pair[1].bit_count(), pair)))
+        order = six_wire_output_inclusion(pairs)
+        if order is not None:
+            return first, second, order
     return None
 
 

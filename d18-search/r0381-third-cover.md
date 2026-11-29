@@ -153,8 +153,37 @@ up to a permutation.
 | `n18-r0346` | 75 | 809 | 214 | 1,098 |
 | **Total** | **125** | **1,599** | **372** | **2,096** |
 
-The ordered cover leaves 11,798 third orbits in the reduced census when
-`n18-r0381` is the first possible start. The four earlier cases
+The same replacement works on six wires that form one component
+or a union of components. A local output permutation must work
+for every cut-one fiber. To find it, compare the number of zeros
+and ones on each wire at each weight in each fiber. An inclusion
+can map a wire only to one with room for both counts. The
+verifier tries the surviving permutations and checks the full
+image inclusion.
+
+For example, use third `0–1 2–4 3–5 6–10 8–9 12–13 14–16`.
+On wires `12–17`, replace second `12–15 13–14` and third
+`12–13 14–16` by second `14–16 15–17` and third `12–17 15–16`.
+Map the six local output positions in order to
+`14, 17, 12, 13, 15, 16`. The 14 resulting cut-three words
+are contained in the original 16. The new second gives the
+cut-two image of `n18-r0171` up to a permutation.
+
+| Earlier start | Further size-seven transfers | Further size-eight transfers | Further size-nine transfers | Total |
+| --- | ---: | ---: | ---: | ---: |
+| `n18-r0161` | 6 | 30 | 3 | 39 |
+| `n18-r0162` | 1 | 29 | 8 | 38 |
+| `n18-r0169` | 61 | 377 | 72 | 510 |
+| `n18-r0170` | 9 | 23 | 0 | 32 |
+| `n18-r0171` | 140 | 241 | 0 | 381 |
+| `n18-r0216` | 8 | 101 | 32 | 141 |
+| `n18-r0377` | 2 | 1 | 0 | 3 |
+| **Total** | **227** | **802** | **115** | **1,144** |
+
+The four- and six-wire rules transfer 3,240 of the 13,894
+third orbits. The ordered cover keeps 522 seven-comparison,
+8,216 eight-comparison, and 1,916 nine-comparison thirds when
+`n18-r0381` is the first possible start. The earlier cases
 are still part of the cover.
 
 ```sh
@@ -425,6 +454,34 @@ optional because scanning fixed views can offset the time saved.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fixed-views
+```
+
+### Third branches using 33 and 34 signed views
+
+For third `0–4 1–5 2–8 6–9 10–12 11–13 14–16`, the
+32 half-blind views and one additional cut-three product
+suffice. The extra product fixes wires `0, 1, 2, 4, 5, 6,
+10, 11` to the negative extreme and wire 16 to the positive
+extreme. The nine real wires have only the relation
+$x_{14}\le x_{17}$.
+
+For third `0–4 1–5 2–10 3–14 6–16 8–12 9–13`, add
+the following two products to the 32 half-blind views.
+
+| Negative extremes | Positive extremes | Sorted pairs |
+| --- | --- | --- |
+| 0, 1, 2, 8, 9, 12 | 7, 14, 16 | 6–17, 13–15 |
+| 8, 9, 12 | 3, 5, 7, 10, 14, 16 | 0–4, 6–17, 13–15 |
+
+The replay checks the products' inclusion in the cut-three
+images and uses the small bases for the signed fourth comparison
+bounds and the projected fifth test. With the existing fourth
+matching rules and symmetry quotient, the 33-view replay excludes
+all 147,255 fourth candidates and the 34-view replay excludes
+all 102,774.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0381-small-basis
 ```
 
 ### Moving a six-wire path into the third layer
