@@ -145,7 +145,7 @@ class FirstMatchingJob(NamedTuple):
     forbidden: tuple
 
 
-def first_matching_jobs(prefix, image, blocks, group, sizes):
+def first_matching_jobs(prefix, image, blocks, group, sizes, *, idle_set=None):
     """Return reduced idle-set matching problems and their exact orbit counts."""
     active = set(fastcore.nonredundant(WIDTH, image))
     orders = {order for order, _ in group}
@@ -155,6 +155,8 @@ def first_matching_jobs(prefix, image, blocks, group, sizes):
     for size in sizes:
         base = after_local = after_isolated = after_six = 0
         for idle, multiplicity, graph, stabilizer in idle_orbit_jobs(image, prefix, size):
+            if idle_set is not None and idle != idle_set:
+                continue
             matched_orders = {order for order in orders
                               if sum(1 << order[v] for v in range(WIDTH) if idle >> v & 1) == idle}
             if set(stabilizer) != matched_orders or multiplicity * len(stabilizer) != len(orders):

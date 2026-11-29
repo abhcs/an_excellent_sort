@@ -106,17 +106,17 @@ def check_batch(batch):
     return survivors, fourths
 
 
-def prepare_native(screen, states, header):
+def prepare_native(screen, states, header, omissions=True):
     global native_state
-    native_state = screen, states, header
+    native_state = screen, states, header, omissions
 
 
 def check_native_batch(batch):
     from signed_fourth_cover import check_fourth_list
 
     _, fourths = batch
-    screen, states, header = native_state
-    flags = check_fourth_list(screen, header, states, fourths)
+    screen, states, header, omissions = native_state
+    flags = check_fourth_list(screen, header, states, fourths, omissions=omissions)
     remaining = [fourth for fourth, flag in zip(fourths, flags, strict=True) if flag]
     return [len(remaining)], remaining
 
@@ -324,6 +324,51 @@ def compile_token(directory):
     return token
 
 
+def compile_fiber_counter(directory):
+    counter = directory / 'nine-real-fibers'
+    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'nine_real_fibers.cpp'),
+                    '-o', str(counter)], check=True)
+    return counter
+
+
+def verify_idle_final_pair_tail(counter, screen, image, fourth, states, locate, atlas, mergers, ten_atlas):
+    from d17_fourth_compatibility import lift
+    from merger_ten_views import blind_ten_views
+    from rank_activity import rank_activity_filter
+    from signed_branch_replay import enumerate_shifted_fifths, shifted_edges, sorted_pair_views
+    from signed_fourth_cover import matching_slices
+
+    cut_four = fastcore.apply_layer(WIDTH, image, fourth)
+    products = matching_slices(counter, cut_four, 4, oriented=True)
+    extra = set(sorted_pair_views(products, {3: len(atlas), 4: len(atlas) + 1}))
+    if None in extra:
+        raise ValueError('The last first matching now has an immediate cut-four exclusion')
+    views = extra | set(signed_views(fourth, states, locate))
+    fifths = enumerate_shifted_fifths(screen, [*atlas, *mergers], views, shifted_edges(cut_four, fourth))
+    ten_domains = []
+    for dest in sorted({dest for dest, _ in blind_ten_views(BLOCKS, fourth)}):
+        scope, rows = lift(*ten_atlas, dest, ambient=WIDTH)
+        ten_domains.append((scope, {row for row, _ in rows}))
+    bits = edge_bits(WIDTH)
+    remaining = []
+    for fifth in fifths:
+        mask = sum(bits[e] for e in fifth)
+        if all(mask & scope in rows for scope, rows in ten_domains):
+            remaining.append(fifth)
+    if (len(fifths), len(ten_domains), len(remaining)) != (140, 3, 8):
+        raise ValueError('The last first matching has a different fifth-layer census')
+    isolated_wires = []
+    for fifth in remaining:
+        cut_five = fastcore.apply_layer(WIDTH, cut_four, fifth)
+        _, _, _, isolated = rank_activity_filter(
+            WIDTH, cut_five, shifted_edges(cut_five, fifth), remaining=3, maximal_first=True)
+        if isolated is None:
+            raise ValueError('A fifth matching with the final pair idle in layer four remains')
+        isolated_wires.append(isolated)
+    print(f'The last first matching admits {len(fifths)} projected fifths and {len(remaining)} '
+          f'after the ten-wire views. Rank activity excludes all eight on wires {isolated_wires}.', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group()
@@ -332,6 +377,7 @@ def main():
     scope.add_argument('--rank-sample', action='store_true', help='replay three merger prefixes using rank bounds')
     scope.add_argument('--singleton-sample', action='store_true', help='check a two-view sixth obstruction')
     scope.add_argument('--mixed-sample', action='store_true', help='check a mixed nine- and ten-wire obstruction')
+    scope.add_argument('--idle-final-pair', action='store_true', help='replay size eight with wires 16 and 17 idle')
     parser.add_argument('--minimum', type=int, choices=range(10), default=0)
     parser.add_argument('--maximal', action='store_true', help='require maximal augmentation on the idle wires')
     parser.add_argument('--first-replacements', action='store_true',
@@ -340,6 +386,7 @@ def main():
     parser.add_argument('--native-projected', action='store_true',
                         help='apply the shifted mate, omission and projected join checks in one pass')
     parser.add_argument('--singleton-sixth', action='store_true', help='include the extra singleton sixth catalogue')
+    parser.add_argument('--mixed-ten', action='store_true', help='apply blind ten-wire views after the fifth screen')
     parser.add_argument('--rank-tail', action='store_true', help='apply cut-four views and rank tests to remaining fifths')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
@@ -382,17 +429,24 @@ def main():
     if sum(sizes) != 6_121_273:
         raise ValueError('The first-matching census of the merger changed')
     pairs = set()
-    if args.maximal or args.first_replacements:
+    if args.maximal or args.first_replacements or args.idle_final_pair:
         pairs, sizes = maximal_census(image, active, gens, group)
     before_counts = sum(sizes[args.minimum:args.cap + 1])
     jobs = None
-    if args.first_replacements:
+    if args.first_replacements or args.idle_final_pair:
         from merger_first_layers import first_matching_jobs
 
         selected = [size for size in range(args.minimum, args.cap + 1) if sizes[size]]
-        jobs, totals = first_matching_jobs([*prefix, THIRD], image, BLOCKS, group, selected)
+        idle = None
+        if args.idle_final_pair:
+            selected = [8]
+            idle = (1 << 16) | (1 << 17)
+            before_counts = 8_248
+        jobs, totals = first_matching_jobs([*prefix, THIRD], image, BLOCKS, group, selected, idle_set=idle)
+        if args.idle_final_pair and totals != {8: (8_248, 8_248, 8_223, 8_223)}:
+            raise ValueError('The census with the final pair idle changed')
         for size, (base, local, isolated, six) in totals.items():
-            if base != sizes[size]:
+            if not args.idle_final_pair and base != sizes[size]:
                 raise ValueError('The maximal merger census changed before the local replacements')
             print(f'{size} comparisons. {base:,} orbits, {local:,} after four-wire replacements '
                   f'and {isolated:,} after isolated-run replacements.', flush=True)
@@ -447,7 +501,7 @@ def main():
         worker = check_batch
         initialize = prepare
         setup = directory, screen, states, templates, atlas
-        if args.native_projected:
+        if args.native_projected or args.idle_final_pair:
             from signed_fourth_cover import projection_input
 
             native = directory / 'signed-mate-screen'
@@ -457,7 +511,7 @@ def main():
             stages = STAGE_SIZES[-1:]
             worker = check_native_batch
             initialize = prepare_native
-            setup = native, states, projection_input(templates, atlas, require_complete=True)
+            setup = native, states, projection_input(templates, atlas, require_complete=True), not args.idle_final_pair
         batches = ((i, fourths[i:i + batch_size]) for i in range(0, len(fourths), batch_size))
         totals = [0] * len(stages)
         shared_fifths = []
@@ -473,6 +527,28 @@ def main():
         kind = 'sampled first matchings' if args.perfect_sample else 'first-matching orbits'
         for size, remaining in zip(stages, totals, strict=True):
             print(f'{remaining:,} {kind} have a common next matching across {size} slices', flush=True)
+        if args.idle_final_pair and (len(fourths), len(shared_fifths)) != (8_223, 16):
+            raise ValueError('The nine-wire replay with the final pair idle changed')
+        if shared_fifths and (args.mixed_ten or args.idle_final_pair):
+            from merger_ten_views import mixed_fifth_excludes
+            from nine_wire_merge_atlas import merge_catalogue
+            from ten_wire_pair_catalogue import five_pair_catalogue
+
+            four_pair_atlas = merge_catalogue(token, 4, args.jobs)[:2]
+            ten_atlas = five_pair_catalogue(token, four_pair_atlas, args.jobs)
+            locate = image_lookup(templates)
+            remaining = [fourth for fourth in shared_fifths
+                         if not mixed_fifth_excludes(BLOCKS, image, fourth, states, locate, atlas, ten_atlas)]
+            print(f'Mixed nine- and ten-wire views exclude {len(shared_fifths) - len(remaining):,} '
+                  f'of the surviving first matchings. {len(remaining):,} remain.', flush=True)
+            shared_fifths = remaining
+            if args.idle_final_pair:
+                if len(shared_fifths) != 1:
+                    raise ValueError('The mixed replay with the final pair idle changed')
+                mergers = [merge_catalogue(token, 3, args.jobs)[:2], four_pair_atlas]
+                verify_idle_final_pair_tail(compile_fiber_counter(directory), screen, image, shared_fifths[0],
+                                            states, locate, atlas, mergers, ten_atlas)
+                return
         if shared_fifths:
             sixth_records = proof['sixth_templates']
             if args.perfect_sample and 'block_merger_sample_sixth_refs' in proof:
@@ -490,10 +566,7 @@ def main():
             if args.rank_tail:
                 from nine_wire_merge_atlas import merge_catalogue
 
-                counter = directory / 'nine-real-fibers'
-                subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'nine_real_fibers.cpp'),
-                                '-o', str(counter)], check=True)
-                rank_setup = counter, [merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)]
+                rank_setup = compile_fiber_counter(directory), [merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)]
             batches = ((i, shared_fifths[i:i + 64]) for i in range(0, len(shared_fifths), 64))
             fifth_count = isolated = disconnected = open_count = 0
             witness = []

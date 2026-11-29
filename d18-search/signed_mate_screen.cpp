@@ -523,7 +523,8 @@ bool read_eleven_slice(ElevenSlice& slice) {
 }
 
 int check_fourth_list(const std::vector<Catalogue>& atlas, const Projections& projections,
-                      const std::vector<Slice>& slices, const std::vector<MatchRows>& join_atlas) {
+                      const std::vector<Slice>& slices, const std::vector<MatchRows>& join_atlas,
+                      bool use_omissions) {
     unsigned count;
     if (!(std::cin >> count)) return 1;
     for (unsigned index = 0; index < count; ++index) {
@@ -538,7 +539,7 @@ int check_fourth_list(const std::vector<Catalogue>& atlas, const Projections& pr
             if (used & endpoints) return 1;
             used |= endpoints;
         }
-        std::cout << index << ' ' << admits_fifth(atlas, projections, slices, fourth, true, join_atlas) << '\n';
+        std::cout << index << ' ' << admits_fifth(atlas, projections, slices, fourth, use_omissions, join_atlas) << '\n';
     }
     return 0;
 }
@@ -549,11 +550,11 @@ int main(int argc, char** argv) {
     const bool fixed_views = argc > 1 && std::string_view(argv[argc - 1]) == "--fixed-views";
     const int arguments = argc - fixed_views;
     const std::string_view option = arguments == 2 ? argv[1] : "";
-    const bool test_list = option == "--check-list";
+    const bool test_list = option == "--check-list" || option == "--check-list-join";
     const bool count_only = option == "--count";
     const bool use_join = option == "--join" || test_list;
-    const bool use_omissions = use_join || option == "--omissions";
-    if (arguments != 1 && !use_omissions && !count_only) return 1;
+    const bool use_omissions = (use_join && option != "--check-list-join") || option == "--omissions";
+    if (arguments != 1 && !use_join && !use_omissions && !count_only) return 1;
     unsigned count;
     if (!(std::cin >> count) || !count) return 1;
     std::vector<Catalogue> atlas(count);
@@ -576,7 +577,7 @@ int main(int argc, char** argv) {
     std::vector<Slice> slices(count);
     for (auto& slice : slices)
         if (!read_slice(slice)) return 1;
-    if (test_list) return check_fourth_list(atlas, projections, slices, join_atlas);
+    if (test_list) return check_fourth_list(atlas, projections, slices, join_atlas, use_omissions);
     Edges available;
     unsigned edge;
     if (!(std::cin >> count) || count > edge_count) return 1;

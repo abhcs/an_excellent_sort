@@ -330,14 +330,15 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
     return int(count), matchings
 
 
-def check_fourth_list(screen, header, views, fourths):
+def check_fourth_list(screen, header, views, fourths, *, omissions=True):
     """Check preset matchings with the same projected join as scoped enumeration."""
     indices = {edge: i for i, edge in enumerate(BITS)}
     request = projection_request(header, views, indices)
     print(len(fourths), file=request)
     for fourth in fourths:
         print(len(fourth), *(indices[edge] for edge in fourth), file=request)
-    result = subprocess.run([str(screen), '--check-list'], input=request.getvalue(),
+    mode = '--check-list' if omissions else '--check-list-join'
+    result = subprocess.run([str(screen), mode], input=request.getvalue(),
                             text=True, capture_output=True, check=True)
     rows = [tuple(map(int, line.split())) for line in result.stdout.splitlines()]
     if len(rows) != len(fourths) or any(i != j or flag not in (0, 1) for i, (j, flag) in enumerate(rows)):

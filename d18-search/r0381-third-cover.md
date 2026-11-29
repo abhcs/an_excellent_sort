@@ -2384,6 +2384,28 @@ directly on the eighteen-wire cut-four image.
 python3 d18-search/r0381_block_merger.py --mixed-sample
 ```
 
+### Eight-comparison first matchings with the final pair idle
+
+The idle set $\{16,17\}$ is fixed by the run symmetry group.
+It gives 8,248 maximal first-matching orbits. An isolated replacement
+here acts on two fully matched quadruples, so it keeps both the
+size and the idle set while strictly shrinking the image. These
+replacements leave 8,223 orbits.
+
+The projected fifth test across all 594 nine-wire views leaves 16
+first matchings. Pairwise row pruning on up to 32 narrowest views,
+including blind ten-wire placements, excludes 15 of these. For the
+last first matching, take
+`0–5 1–4 2–11 3–10 6–15 7–14 8–13 9–12`.
+The cut-four nine-wire fibers and shifted fifth edges give 140
+fifth matchings. Three blind ten-wire views leave eight. The rank
+test removes every sixth activity on one of wires 2, 3, 4, or 5
+for each fifth matching, excluding the entire idle-set class.
+
+```sh
+python3 d18-search/r0381_block_merger.py --idle-final-pair
+```
+
 ## Transfer to four other two-layer starts
 
 The perfect first layer makes every interaction component even.

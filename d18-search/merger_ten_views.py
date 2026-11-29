@@ -31,6 +31,29 @@ def blind_ten_views(blocks, matching):
         yield tuple(tracks.index(wire) for wire in real), signs
 
 
+def mixed_fifth_excludes(blocks, image, fourth, states, locate, nine_atlas, ten_atlas):
+    destinations = {dest for dest, _ in blind_ten_views(blocks, fourth)}
+    if not destinations:
+        return False
+    views = [(ten_atlas, dest) for dest in sorted(destinations)]
+    views.extend((nine_atlas[ref], dest) for ref, dest in dict.fromkeys(signed_views(fourth, states, locate)))
+    bits = edge_bits(WIDTH)
+    output = fastcore.apply_layer(WIDTH, image, fourth)
+    active = sum(bits[e] for e in shifted_edges(output, fourth))
+    domains = []
+    for (scope, rows), dest in views:
+        # Count the admissible rows before lifting any into the ambient graph.
+        allowed = sum(bit for (a, b), bit in edge_bits(len(dest)).items()
+                      if bits[tuple(sorted((dest[a], dest[b])))] & active)
+        domain = [row for row in rows if not row & ~allowed]
+        if not domain:
+            return True
+        domains.append((scope, domain, dest))
+    smallest = sorted(domains, key=lambda view: len(view[1]))[:32]
+    lifted = [lift(scope, rows, dest, ambient=WIDTH) for scope, rows, dest in smallest]
+    return not all(pairwise_rows(lifted)[0])
+
+
 def verify_mixed_sample(token, records, blocks, image, states, *, jobs):
     from r0381_block_merger import replay_catalogues
 

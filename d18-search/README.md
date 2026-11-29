@@ -134,9 +134,11 @@ maximal first matchings of this merger have seven or eight
 comparisons.
 [Local run replacements](r0381-third-cover.md#local-replacements-in-the-remaining-merger-matchings)
 leave 1,039,257 size-seven and 1,348,717 size-eight orbits
-before signed replay. Two [blind ten-wire views](r0381-third-cover.md#ten-real-wires-through-a-blind-first-merger-matching)
-and two nine-wire views exclude a size-eight matching that
-survives the 594 nine-wire views.
+before signed replay. The [size-eight idle-final-pair replay](r0381-third-cover.md#eight-comparison-first-matchings-with-the-final-pair-idle)
+excludes all 8,223 retained orbits with wires 16 and 17 idle.
+The 594 nine-wire views leave 16, mixed nine- and ten-wire
+views leave one, and the rank test excludes its eight remaining
+fifth matchings.
 The six-crossing lower bound also applies to internal third
 matchings in four other two-layer cases.
 The [four-view omission argument](r0381-third-cover.md#four-signed-views-with-different-comparison-minima)
