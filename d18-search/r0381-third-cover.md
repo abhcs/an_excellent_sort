@@ -384,7 +384,7 @@ The full census has 13,393 listed target prefixes and 12,845
 distinct cut-three images up to permutation and duality.
 There are 660 strict links from 523 of those images. The
 resulting cover assigns the 13,894 source thirds to 12,322
-proof targets. Twelve fixed lemmas already exclude fourteen
+proof targets. Fourteen fixed lemmas already exclude sixteen
 source thirds. One of those sources has a smaller open
 target as well as a route to a checked lemma.
 
@@ -538,7 +538,7 @@ symmetry tests. All fail the projected fifth test. The
 exclusion can be used at any equivalent cut-three image
 with seven layers left.
 
-Six more thirds of `n18-r0381` close with the third fixed
+Eight more thirds of `n18-r0381` close with the third fixed
 under the same requirements.
 
 | Third | Additional scopes | Fourth candidates | Projected survivors | Survivors after cut-four views |
@@ -549,19 +549,39 @@ under the same requirements.
 | `0–1 2–6 3–16 4–10 5–11 7–14 8–15 12–17` | 3,061 | 2,506,645 | 3 | 3 |
 | `0–1 2–4 3–6 5–8 7–16 10–14 11–15 12–17` | 1,941 | 2,850,005 | 0 | 0 |
 | `0–1 2–6 3–7 4–10 8–17 11–14 12–13 15–16` | 1,792 | 5,664,438 | 60 | 35 |
+| `0–1 2–4 3–16 5–10 6–14 7–15 8–17 11–12` | 2,980 | 2,067,951 | 1 | 1 |
+| `0–1 2–4 3–10 5–17 6–7 8–12 9–13 14–16` | 1,897 | 5,288,419 | 6 | 6 |
 
 For the row with three survivors, the D(17) cut-four bank excludes one of the
 three fourths. The remaining two admit eleven fifth matchings,
 all excluded in the suffix replay.
-For the last row, the cut-four bank excludes 11 of the 35 fourths.
+For the row with 35 survivors, the cut-four bank excludes 11 fourths.
 The other 24 admit 267 fifth matchings. The cut-five bank excludes
 all 267, including 162 by the checked family projections.
+For the row with six survivors, the cut-four bank excludes three of
+them and the cut-five bank excludes all eleven fifths of the other
+three fourths.
+
+For `n18-r0381-third-23566` the only surviving fourth is
+`0–3 1–17 2–5 4–16 6–7 8–9 10–12 11–13 14–15`.
+Each of its three possible fifths contains
+`0–12 1–3 4–6 5–9 7–10 8–11 13–17`. The following cut-five
+inclusions check the three cases. Real wires are listed in narrow
+template order. Wires outside the real and fixed-one lists are
+fixed to zero.
+
+| Additional fifth comparison | D(17) template | Real wires | Fixed ones | Complement |
+| --- | ---: | --- | --- | --- |
+| none | 2927 | `12 16 6 7 9 14 17 11 13` | `10 15` | yes |
+| `14–16` | 2991 | `4 9 7 11 13 12 17 6 14` | `10 15 16` | no |
+| `15–16` | 2927 | `12 15 6 7 9 14 17 11 13` | `10 16` | yes |
 
 ```sh
 python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-58149 \
   --fixed-lemma n18-r0381-third-63963 --fixed-lemma n18-r0381-third-40077 \
   --fixed-lemma n18-r0381-third-34527 --fixed-lemma n18-r0381-third-40423 \
-  --fixed-lemma n18-r0381-third-7058 --fixed-lemma n18-r0381-third-35340
+  --fixed-lemma n18-r0381-third-7058 --fixed-lemma n18-r0381-third-35340 \
+  --fixed-lemma n18-r0381-third-23566 --fixed-lemma n18-r0381-third-19501
 ```
 
 ### Replay cost and reuse

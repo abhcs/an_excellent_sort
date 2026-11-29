@@ -146,6 +146,11 @@ The five cut-three images above contained no twelve-wire signed
 product with five or fewer sorted pairs, so this form produced no
 additional constraints in that sample.
 
+The same sample also gave no direct cut-three transfer to the
+seventeen-wire two-layer cover. Its smallest image has 2,592 words.
+Twenty-four bounded inclusion searches passed the size threshold,
+counting both complements, and none found a map.
+
 Moving 4, 12 or 32 of the smallest packed D(17) scopes into the
 ordinary branching requirements left the exact count of 6,486,993
 fourths unchanged for `n18-r0381-third-23880`. The packed-only count
