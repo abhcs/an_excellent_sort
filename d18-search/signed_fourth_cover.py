@@ -139,16 +139,36 @@ def smallest_directed_matchings(fiber, maximum, width=9, *, ascending_only=False
     return ()
 
 
-def packed_signed_fibers(counter, image, width, option):
-    data = ' '.join(map(str, (len(image), *image)))
-    command = [str(counter), option] if option else [str(counter)]
-    result = subprocess.run(command, input=data, text=True, capture_output=True, check=True)
-    for line in result.stdout.splitlines():
+def read_signed_fibers(lines, width):
+    for line in lines:
         real, high, count, *words = map(int, line.split())
         fiber = sum(word << (i * 64) for i, word in enumerate(words))
         if len(words) != 1 << (width - 6) or real.bit_count() != width or real & high or count != fiber.bit_count():
             raise ValueError('Invalid packed signed fiber')
         yield real, high, fiber
+
+
+def packed_signed_fibers(counter, image, width, option, *, stream=False):
+    data = ' '.join(map(str, (len(image), *image)))
+    command = [str(counter), option] if option else [str(counter)]
+    if not stream:
+        result = subprocess.run(command, input=data, text=True, capture_output=True, check=True)
+        yield from read_signed_fibers(result.stdout.splitlines(), width)
+        return
+
+    # A signed-image witness may end this scan before the counter reaches
+    # the remaining placements. The input file lets it run without a writer.
+    with TemporaryFile(mode='w+') as source:
+        source.write(data)
+        source.seek(0)
+        with subprocess.Popen(command, stdin=source, stdout=subprocess.PIPE, text=True) as process:
+            try:
+                yield from read_signed_fibers(process.stdout, width)
+                if status := process.wait():
+                    raise subprocess.CalledProcessError(status, command)
+            finally:
+                if process.poll() is None:
+                    process.kill()
 
 
 def matching_slices(counter, image, maximum, *, oriented=False, width=9):

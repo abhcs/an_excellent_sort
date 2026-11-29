@@ -2,6 +2,7 @@
 
 from array import array
 from collections import OrderedDict, defaultdict
+from contextlib import closing
 from functools import lru_cache
 import gzip
 from itertools import product
@@ -50,29 +51,33 @@ class SignedImageBank:
         self.mapped_witnesses = OrderedDict()
         self.reused = 0
 
-    def discover(self, counter, image):
-        for real, fixed, fiber in packed_signed_fibers(counter, image, self.width, self.option):
-            match = self.match_fiber(fiber)
-            if match is not None:
-                ref, dual, permutation = match
-                if tuple(sorted(permutation)) != tuple(range(self.width)):
-                    raise ValueError('A D(17) cut witness has an invalid permutation')
-                wires = tuple(edges_in(real))
-                order = tuple(wires[wire] for wire in permutation)
-                flip = self.full if dual else 0
-                mapped = frozenset(fixed | sum(1 << order[wire] for wire in edges_in(word ^ flip))
-                                   for word in self.images[ref])
-                if not mapped <= image:
-                    raise ValueError('A D(17) image fails its signed inclusion check')
-                yield (ref, fixed, dual, order), mapped
+    def discover(self, counter, image, *, stream=False):
+        with closing(packed_signed_fibers(counter, image, self.width, self.option, stream=stream)) as fibers:
+            for real, fixed, fiber in fibers:
+                match = self.match_fiber(fiber)
+                if match is not None:
+                    ref, dual, permutation = match
+                    if tuple(sorted(permutation)) != tuple(range(self.width)):
+                        raise ValueError('A D(17) cut witness has an invalid permutation')
+                    wires = tuple(edges_in(real))
+                    order = tuple(wires[wire] for wire in permutation)
+                    flip = self.full if dual else 0
+                    mapped = frozenset(fixed | sum(1 << order[wire] for wire in edges_in(word ^ flip))
+                                       for word in self.images[ref])
+                    if not mapped <= image:
+                        raise ValueError('A D(17) image fails its signed inclusion check')
+                    yield (ref, fixed, dual, order), mapped
 
-    def witness(self, counter, image):
+    def witness(self, counter, image, *, stream=False):
         for known, mapped in reversed(self.mapped_witnesses.items()):
             if mapped <= image:
                 self.mapped_witnesses.move_to_end(known)
                 self.reused += 1
                 return known
-        for known, mapped in self.discover(counter, image):
+        with closing(self.discover(counter, image, stream=stream)) as candidates:
+            first = next(candidates, None)
+        if first is not None:
+            known, mapped = first
             self.mapped_witnesses[known] = mapped
             if len(self.mapped_witnesses) > WITNESS_CACHE_SIZE:
                 self.mapped_witnesses.popitem(last=False)
@@ -155,7 +160,7 @@ class D17CutBank(SignedImageBank):
                     self.search, images, width, f'--d17-cut5-{width}', FIVE_LAYER_MINIMA[width],
                 )
             bank = self.five_layer_banks[width]
-            if (witness := bank.witness(counter, image)) is not None:
+            if (witness := bank.witness(counter, image, stream=width == 9)) is not None:
                 return witness
         return None
 

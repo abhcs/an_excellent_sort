@@ -240,48 +240,50 @@ def sorted_pair_views(fibers, refs):
 def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths, *, saved_fibers=None):
     check_mates = mate_constraints(atlas)
     rejected = Counter()
-    opened = []
-    requests = StringIO()
-    write_atlas(requests, atlas)
-    pending = []
-    for fourth in fourths:
-        output = fastcore.apply_layer(WIDTH, image, fourth)
-        fibers = matching_slices(counter, output, 4, oriented=True)
-        save = saved_fibers is not None and len(saved_fibers) < CUT_FOUR_FIBER_LIMIT
-        if save:
-            fibers = tuple(fibers)
-        extra = list(sorted_pair_views(fibers, refs))
-        if None in extra:
-            rejected['first'] += 1
-            continue
-        views = check_mates([*extra, *signed_views(fourth, states, locate)])
-        if views is None:
-            rejected['mate'] += 1
-            continue
-        if save:
-            saved_fibers[fourth] = fibers
-        if not views:
-            opened.append(fourth)
-            continue
-        views = sorted(views, key=partial(view_priority, atlas))[:VIEW_COUNTS[-1]]
-        write_bounded_views(requests, len(pending), views, atlas, shifted_edges(output, fourth))
-        pending.append(fourth)
+    preamble = StringIO()
+    write_atlas(preamble, atlas)
+    header = preamble.getvalue()
+    without_views, with_views = [], []
+    fourths = iter(fourths)
+    while batch := list(islice(fourths, BATCH_SIZE)):
+        direct, pending, joined = [], [], []
+        requests = StringIO()
+        requests.write(header)
+        for fourth in batch:
+            output = fastcore.apply_layer(WIDTH, image, fourth)
+            fibers = matching_slices(counter, output, 4, oriented=True)
+            save = saved_fibers is not None and len(saved_fibers) < CUT_FOUR_FIBER_LIMIT
+            if save:
+                fibers = tuple(fibers)
+            extra = list(sorted_pair_views(fibers, refs))
+            if None in extra:
+                rejected['first'] += 1
+                continue
+            views = check_mates([*extra, *signed_views(fourth, states, locate)])
+            if views is None:
+                rejected['mate'] += 1
+                continue
+            if save:
+                saved_fibers[fourth] = fibers
+            if not views:
+                direct.append((fourth, output))
+                continue
+            views = sorted(views, key=partial(view_priority, atlas))[:VIEW_COUNTS[-1]]
+            write_bounded_views(requests, len(pending), views, atlas, shifted_edges(output, fourth))
+            pending.append((fourth, output))
 
-    if pending:
-        flags = bounded_join_flags(screen, requests, len(pending))
-        for fourth, flag in zip(pending, flags, strict=True):
-            if flag:
-                opened.append(fourth)
-            else:
-                rejected['choice'] += 1
-    remaining = []
-    for fourth in opened:
-        output = fastcore.apply_layer(WIDTH, image, fourth)
-        ten_views = matching_slices(counter, output, 4, oriented=True, width=10)
-        if ten_real_obstruction(ten_views, previous=fourth) is None:
-            remaining.append(fourth)
-        else:
-            rejected['ten-real'] += 1
+        if pending:
+            flags = bounded_join_flags(screen, requests, len(pending))
+            joined = [row for row, flag in zip(pending, flags, strict=True) if flag]
+            rejected['choice'] += len(pending) - len(joined)
+        for candidates, survivors in ((direct, without_views), (joined, with_views)):
+            for fourth, output in candidates:
+                ten_views = matching_slices(counter, output, 4, oriented=True, width=10)
+                if ten_real_obstruction(ten_views, previous=fourth) is None:
+                    survivors.append(fourth)
+                else:
+                    rejected['ten-real'] += 1
+    remaining = without_views + with_views
     if saved_fibers is not None:
         for fourth in saved_fibers.keys() - set(remaining):
             del saved_fibers[fourth]

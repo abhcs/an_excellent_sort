@@ -293,6 +293,80 @@ cover instead uses the verified inclusions from idle additions.
 
 ## Later pilots and their use in the search
 
+### What the smaller cases tell us about the cost of D(18)
+
+The smaller-case proofs shared the cost of proving narrow residuals
+and checked a separate map into each parent. The D(13) independent
+check transferred 4,561 refuted ten-wire images to 315,619 parents.
+The D(17) width-14 check also reused catalogues of residuals that
+could still complete. Their joint fourth-matching constraint closed
+7,044 of 7,092 parents. These are two distinct proof dependencies.
+A refuted image rules out a parent, and an admissible catalogue
+constrains the next layer even when its image has a sorter.
+
+At cut three in D(18), seven layers remain. The six-layer exclusions
+from D(17) require an effective fourth comparison. They become
+direct refutations after a fourth comparison layer, when six layers
+remain. D(17) catalogues obtained by ruling out five-layer
+completions after the next comparison apply at cut four. Transferring
+those catalogue restrictions at cut three would require a proof
+with one more layer available. The known nine-wire catalogues
+that support six-layer completions after the fourth remain
+applicable at that earlier stage.
+
+The cut-three placement of a hard slice also does not determine
+all the hard slices at cut four. In samples of 96 projected fourths
+from each of targets `11858` and `8033`, projecting the fourth only
+within the already located hard eleven-wire slices found no
+exclusions. A fresh cut-four signed scan found 27 and 9,
+respectively. The earlier placements still supply the fourth
+one-hit scopes and the shared-track fifth scopes.
+
+On nine completed native partitions of target `11858`, the
+scope and symmetry census took 2.29 seconds. Including the
+projected mate, omission and catalogue tests took 56.23
+seconds. The two runs counted the same 84,106 fourths and
+the projected test left 193. This sample points to the
+projected tests as the place to measure performance changes.
+Instrumenting three partitions attributed 16.57 of 19.50
+measured seconds inside the projected tests to the catalogue
+join. Mate propagation took 0.61 seconds. A pilot that
+cached and intersected full mapped mate masks preserved the
+result but took 62.34 seconds versus 57.23 on a separate
+nine-partition control. Those masks are outside the main
+cost and the search keeps its existing mate propagation.
+
+On a separate chosen batch of nine partitions of the same
+target, the checked native search counted 72,430 fourths
+and returned 183. The cut-four views left 104, then direct
+D(17) inclusions left 43. The shared-track and cut-five
+proofs closed all 2,151 generated fifths. This verified
+nine of 379 partitions end to end. The partial tail journal
+reuses a result only when the exact native partition record
+matches. The standalone fixed-third command still reuses
+its native journal without importing the separate tail
+journal.
+
+Cut-four view requests now run in bounded batches. The
+checker retains the cut-four images for one batch and
+uses them again for the ten-wire test. A control with the
+183 fourths above and a forced batch size of 16 reproduced
+the ordered survivors, rejection counts and saved fibers.
+It took 23.52 seconds versus 14.87 for a single request.
+The default batch size is 256 to limit the overhead on
+large replays.
+
+The original nine-wire cut-five bank can now stop the
+native fiber scan once it verifies a signed witness.
+It returned identical mapped witnesses on a 68-image
+control in 0.96 seconds versus 2.38 seconds when buffering
+the entire scan. Both modes returned an empty result on
+a negative control. Cut-four discovery uses the buffered
+scan. Streaming that scan was slightly slower on a
+separate 96-image control.
+
+### Additional restrictions and controls
+
 For the fixed paired-idle target `11858`, 31,291 projected
 fourth matchings gave 31,289 cut-four image fingerprints.
 The full image checks found no equivalence among the first
