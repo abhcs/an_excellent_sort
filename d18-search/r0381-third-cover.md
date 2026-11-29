@@ -236,6 +236,52 @@ fall from 642,630 to 322,504 in `n18-r0047` and from
 1,379,815 to 989,810 in `n18-r0116`. The full signed replay
 excludes the remaining fourths in both branches.
 
+### Reordering the third and fourth on four wires
+
+Among depth-ten completions with a maximum-size third matching,
+choose the earliest third in the order used to select the orbit
+representatives. Then maximize the fourth size with that third
+fixed. The fourth augmentation arguments stay valid because they
+keep the third fixed. For `n18-r0381` the order is lexicographic on
+the sorted edge list. A census that first chooses an idle-set
+representative can then minimize the matching mask on the other
+wires. The replacements below preserve the third's idle set.
+
+Suppose two third comparisons and their local fourth comparisons
+form an isolated path or cycle on four wires. A cycle prescribes two
+fourth comparisons. A path prescribes one fourth comparison and
+requires both endpoints of the path to be idle in the fourth.
+Replace the two third comparisons by an earlier perfect matching
+whose comparisons are nonredundant at cut two. If a new local
+fourth gives inclusion in every conditioned fiber after a fixed
+output permutation, the suffix transfer from the [four-wire path
+rule](#moving-a-four-wire-path-into-the-third-layer) gives a
+completion with an earlier third of the same size. Thus the
+original fourth pattern is forbidden.
+
+For example, on wires `0, 1, 4, 5` of `n18-r0381` start with third
+`0–4 1–5`. If the fourth uses `0–1 4–5`, interchange the two local
+matchings. If the fourth uses only `4–5` and leaves 0 and 1 idle,
+use the same replacement. The two selected pairs of cut-two wires
+belong to distinct diamonds. In each diamond, the conditioned pair
+is either fixed to zero or free. In wire order `0, 1, 4, 5`, the
+four fiber masks are `0001`, `000f`, `1111`, and `ffff` in hex,
+with bit $j$ denoting the binary word $j$. For the first three
+fibers all three choices have output masks `0001`, `1101`, and
+`1101` respectively. On the free fiber the original cycle and
+replacement both give `d501`, which is contained in the original
+path's `f701`.
+
+Across eight seven-comparison thirds of `n18-r0381`, the previous
+rules leave 16,248,549 fourth matchings. The cycle condition leaves
+15,799,365, and the path condition leaves 15,594,078. The verifier
+checks each replacement on the full 18-wire image and reproduces
+the counts before the projected fifth test.
+
+```sh
+python3 d18-search/signed_branch_replay.py --fourth-rewrite-census
+```
+
 ### Moving a six-wire path into the third layer
 
 The fiber argument also applies when two third comparisons and

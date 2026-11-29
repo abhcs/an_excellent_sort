@@ -166,6 +166,45 @@ def fourth_path_conflicts(prefix, third, legal):
                 yield edges
 
 
+def fourth_order_replacements(prefix, third, legal, *, order):
+    """Find isolated four-wire paths and cycles that allow an earlier third matching."""
+    if order not in ('lexicographic', 'mask'):
+        raise ValueError(f'Unknown third-matching order {order}')
+    direction = -1 if order == 'mask' else 1
+    image = fastcore.outputs(WIDTH, prefix)
+    active = set(fastcore.nonredundant(WIDTH, image))
+    fibers = local_input_fibers(prefix, image)
+    for pair in combinations(third, 2):
+        wires = tuple(sorted(v for edge in pair for v in edge))
+        position = {wire: i for i, wire in enumerate(wires)}
+        old_third = tuple((position[a], position[b]) for a, b in pair)
+        # The unchanged outside comparisons cancel in either order.
+        earlier = tuple(layer for layer in available_perfect(wires, active)
+                        if layer[::direction] < old_third[::direction])
+        if not earlier:
+            continue
+        for old_fourth in LAYERS:
+            if not old_fourth or set(old_fourth).intersection(old_third):
+                continue
+            fourth = tuple((wires[a], wires[b]) for a, b in old_fourth)
+            if not set(fourth) <= legal:
+                continue
+            proof = replacement(fibers(wires), earlier, old_third, old_fourth)
+            if proof is not None:
+                first, second, permutation = proof
+                new_third = tuple((wires[a], wires[b]) for a, b in first)
+                new_fourth = tuple((wires[a], wires[b]) for a, b in second)
+                output = {wire: wires[i] for wire, i in zip(wires, permutation, strict=True)}
+                yield fourth, pair, new_third, new_fourth, output
+
+
+def fourth_idle_rewrite_rules(rewrites, legal):
+    """Forbid a selected middle edge when both ends of its path are idle."""
+    for fourth, third, *_ in rewrites:
+        if len(fourth) == 1 and fourth[0] in legal:
+            yield tuple(sorted({v for edge in third for v in edge} - set(fourth[0]))), fourth
+
+
 def apply_six_layer(words, layer):
     for edge in layer:
         inversion, shift = SIX_MOVES[edge]

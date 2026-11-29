@@ -77,6 +77,9 @@ and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-view
 help close two six-comparison branches of `n18-r0002`.
 The [six-comparison replay for `n18-r0379`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0379)
 excludes all 360 normalized thirds of that size.
+[Reordering the third and fourth on four wires](r0381-third-cover.md#reordering-the-third-and-fourth-on-four-wires)
+excludes 654,471 more fourth matchings across eight
+seven-comparison thirds of `n18-r0381`.
 All 411 starts still have larger third layers to account for.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes

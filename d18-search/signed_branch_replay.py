@@ -27,7 +27,8 @@ from r0381_third_cover import augmentable_pairs
 from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, projection_input, screen_fourths
 from ten_real_merger import check_cycle, ten_real_obstruction
 from two_layer_path_shift import (
-    fourth_path_conflicts, relabel_word, retained_fourth_additions, six_wire_path_replacements, third_replacement,
+    fourth_idle_rewrite_rules, fourth_order_replacements, fourth_path_conflicts, relabel_word,
+    retained_fourth_additions, six_wire_path_replacements, third_replacement,
 )
 
 
@@ -198,10 +199,14 @@ def restrict_fourth_constraints(legal, scopes, pairs, triples, singles, doubles)
 
 def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False,
                  path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False,
-                 retain_fourth=False, sparse_eleven=False):
+                 retain_fourth=False, sparse_eleven=False, fourth_rewrite_order=None):
     image, ordinary, fibers, states = cut_three(prefix, third, counter, rich_slices=rich_slices)
     legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
-    conflicts = sorted(set(fourth_path_conflicts(prefix, third, legal))) if path_shift else ()
+    conflicts = set(fourth_path_conflicts(prefix, third, legal)) if path_shift else set()
+    rewrites = (list(fourth_order_replacements(prefix, third, legal, order=fourth_rewrite_order))
+                if fourth_rewrite_order is not None else ())
+    conflicts.update(fourth for fourth, *_ in rewrites if len(fourth) == 2)
+    conflicts = sorted(conflicts)
     path_triples = ()
     if six_wire_paths:
         path_triples = sorted({fourth for fourth, *_ in six_wire_path_replacements(prefix, third, legal, conflicts)})
@@ -210,14 +215,15 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
         legal, scopes, conflicts, path_triples = restrict_fourth_constraints(
             legal, scopes, conflicts, path_triples, singles, doubles)
     augmentations = fourth_augmentation_rules(image, legal, set(conflicts)) if augment_fourths else ()
+    idle_rules = sorted(set(augmentations).union(fourth_idle_rewrite_rules(rewrites, legal)))
     eleven_slices = list(matching_slices(counter, image, 4, oriented=True, width=11)) if sparse_eleven else ()
     counted = None
     if count_mates:
         counted, survivors = screen_fourths(mate_screen, header, states, legal, scopes,
-                                           conflicts=conflicts, path_triples=path_triples, augmentations=augmentations)
+                                           conflicts=conflicts, path_triples=path_triples, augmentations=idle_rules)
     count, fourths = screen_fourths(mate_screen, header, states, legal, scopes, omissions=True,
                                    catalogue_join=catalogue_join, conflicts=conflicts, path_triples=path_triples,
-                                   augmentations=augmentations, eleven_slices=eleven_slices)
+                                   augmentations=idle_rules, eleven_slices=eleven_slices)
     if count_mates and (count != counted or not set(fourths).issubset(survivors)):
         raise ValueError('The two fourth-layer screens disagree')
     return image, states, count, len(survivors) if count_mates else None, fourths
@@ -357,12 +363,13 @@ def replay_projected_size_five(case, prefix, counter, mate_screen, header, jobs)
 
 def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
                       mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False,
-                      sparse_eleven=False):
+                      sparse_eleven=False, fourth_rewrite_order=None):
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header,
                                                     catalogue_join=True, path_shift=True, rich_slices=True,
                                                     six_wire_paths=six_wire_paths, augment_fourths=augment_fourths,
-                                                    retain_fourth=retain_fourth, sparse_eleven=sparse_eleven)
+                                                    retain_fourth=retain_fourth, sparse_eleven=sparse_eleven,
+                                                    fourth_rewrite_order=fourth_rewrite_order)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
                                  image_lookup(templates, allow_missing=True), image, states, fourths)
@@ -578,6 +585,55 @@ def verify_fourth_augmentation_census(prefixes, counter, mate_screen):
               flush=True)
 
 
+def fourth_rewrite_counts(sample, *, prefix, counter, mate_screen):
+    third, expected = sample
+    image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
+    legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
+    pairs = set(fourth_path_conflicts(prefix, third, legal))
+    triples = sorted({fourth for fourth, *_ in six_wire_path_replacements(prefix, third, legal, pairs)})
+    singles, doubles = retained_fourth_additions(image, third, legal, pairs)
+    legal, scopes, pairs, triples = restrict_fourth_constraints(legal, scopes, pairs, triples, singles, doubles)
+    rewrites = list(fourth_order_replacements(prefix, third, legal, order='lexicographic'))
+    at_two = fastcore.outputs(WIDTH, prefix)
+    for fourth, old_third, new_third, new_fourth, permutation in rewrites:
+        earlier = tuple(sorted((set(third) - set(old_third)) | set(new_third)))
+        if len(earlier) != len(third) or earlier >= third:
+            raise ValueError('A four-wire rewrite did not lower the third matching')
+        original = set(fastcore.apply_layer(WIDTH, image, fourth))
+        updated = fastcore.apply_layer(WIDTH, fastcore.apply_layer(WIDTH, at_two, earlier), new_fourth)
+        order = tuple(permutation.get(v, v) for v in range(WIDTH))
+        if not original.issuperset(relabel_word(word, order) for word in updated):
+            raise ValueError('A four-wire rewrite failed inclusion on the full image')
+    cycles = set(pairs) | {fourth for fourth, *_ in rewrites if len(fourth) == 2}
+    kept_triples = [triple for triple in triples if not any(pair in cycles for pair in combinations(triple, 2))]
+    idle = sorted(set(fourth_idle_rewrite_rules(rewrites, legal)))
+    counts = tuple(screen_fourths(mate_screen, '1\n0 1 0\n0\n', (), legal, scopes, conflicts=conflicts,
+                                  path_triples=paths, augmentations=rules, count_only=True)[0]
+                   for conflicts, paths, rules in ((pairs, triples, ()), (sorted(cycles), kept_triples, ()),
+                                                    (sorted(cycles), kept_triples, idle)))
+    if counts != expected:
+        raise ValueError(f'The four-wire rewrite census changed for {third}: {counts}')
+    return third, counts
+
+
+def verify_fourth_rewrite_census(prefix, counter, mate_screen, jobs):
+    samples = (
+        (((0, 4), (1, 5), (2, 10), (3, 14), (6, 16), (8, 12), (9, 13)), (672_980, 637_453, 616_782)),
+        (((0, 4), (1, 5), (2, 8), (6, 9), (10, 12), (11, 13), (14, 16)), (849_538, 812_150, 795_610)),
+        (((0, 1), (2, 4), (3, 5), (6, 10), (8, 12), (9, 13), (14, 16)), (1_825_799, 1_741_822, 1_710_594)),
+        (((0, 1), (2, 4), (3, 5), (6, 16), (8, 12), (9, 14), (10, 13)), (2_336_111, 2_303_442, 2_299_620)),
+        (((0, 4), (1, 5), (2, 8), (3, 10), (6, 14), (9, 12), (13, 16)), (1_507_281, 1_482_274, 1_468_003)),
+        (((0, 1), (2, 4), (5, 16), (6, 10), (7, 14), (8, 12), (9, 13)), (3_016_334, 2_934_985, 2_895_692)),
+        (((0, 1), (2, 4), (3, 17), (6, 8), (7, 12), (10, 14), (11, 15)), (3_842_695, 3_762_442, 3_721_533)),
+        (((0, 1), (2, 6), (3, 7), (4, 8), (10, 14), (11, 15), (12, 17)), (2_197_811, 2_124_797, 2_086_244)),
+    )
+    check = partial(fourth_rewrite_counts, prefix=prefix, counter=counter, mate_screen=mate_screen)
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        for third, counts in pool.map(check, samples):
+            print(f'n18-r0381 third {third}. Fourth counts before rewrites, after cycles and after paths {counts}.',
+                  flush=True)
+
+
 def r0379_six_frontier(prefix):
     image = fastcore.outputs(WIDTH, prefix)
     active = fastcore.nonredundant(WIDTH, image)
@@ -669,6 +725,8 @@ def main():
                            help='replay the six-comparison third using the mixed ten-wire join')
     selection.add_argument('--fourth-augmentation-census', action='store_true',
                            help='count fourths removed by conditional augmentation in three branches')
+    selection.add_argument('--fourth-rewrite-census', action='store_true',
+                           help='check four-wire rewrites in eight seven-comparison branches of n18-r0381')
     selection.add_argument('--r0379-retained-additions', action='store_true',
                            help='check eight retained-fourth addition examples')
     selection.add_argument('--r0379-size-six', action='store_true',
@@ -682,7 +740,7 @@ def main():
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
                   args.r0002_six_third, args.r0002_dense_six_third, args.fourth_augmentation_census,
-                  args.r0379_retained_additions, args.r0379_size_six)
+                  args.fourth_rewrite_census, args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
         parser.error('--path-shift applies to --case replays')
     with gzip.open(CERTIFICATE, 'rt') as stream:
@@ -703,6 +761,9 @@ def main():
                             '-o', str(path)], check=True)
         if args.fourth_augmentation_census:
             verify_fourth_augmentation_census(prefixes, *binaries[:2])
+            return
+        if args.fourth_rewrite_census:
+            verify_fourth_rewrite_census(prefixes['n18-r0381'], *binaries[:2], args.jobs)
             return
         if args.r0379_retained_additions:
             verify_r0379_retained_additions(prefixes['n18-r0379'], *binaries[:2])
