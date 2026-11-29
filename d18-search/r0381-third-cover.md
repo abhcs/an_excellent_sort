@@ -273,7 +273,7 @@ Let $S$ contain every endpoint of $B\mathbin{\triangle}B'$
 and its mate in the old third matching $T$, if it has one.
 Then $T$ has no comparison crossing the boundary of $S$.
 All second comparisons with an endpoint outside $S$ belong
-to both $B$ and $B'$. Apply those shared comparisons to the
+to both $B$ and $B'$. Apply every shared comparison to the
 first-layer image before constructing the fibers on $S$.
 They commute with the remaining second comparisons in both
 networks because both second layers are matchings.
@@ -314,12 +314,71 @@ realizations, these edits transfer 3,388 of the 3,873
 retained thirds, including all 144 of size seven. After
 transfers specifically to `n18-r0169`, 288 size-eight
 and 197 size-nine thirds remain. The same replay then tries
-the other earlier cases. If `n18-r0381` is the first possible
-start, its third matching needs at least eight comparisons.
+the other earlier cases. On the original prefix realization
+that step transfers another 236 branches, leaving 118 of
+size eight and 131 of size nine. The realization with choice
+`(2,2,2,2)` transfers 22 more size-eight branches to
+`n18-r0161`. If `n18-r0381` is the first possible start,
+its third matching needs at least eight comparisons.
 
 ```sh
 python3 d18-search/r0381_third_cover.py --wide-earlier-starts --shared-second
 ```
+
+### Transferring after one fourth comparison
+
+Let $X$ be the old cut-three image and $Y$ the revised image
+after its output permutation. If the fourth matching contains
+a comparison $e$, it suffices to show that $Y$ lies in the
+union of $X$ and its image under swapping the endpoints of
+$e$. The two words in each swap orbit have the same image
+under $e$, so $e(Y)\subseteq e(X)$. The remaining fourth
+comparisons act on both sides of the inclusion. This gives the
+earlier-start contradiction even when $Y$ is larger than $X$.
+The verifier applies the test to local conditional fibers and
+checks every claimed inclusion again at full width.
+
+For the third `0–4 1–5 2–8 3–9 6–12 7–13 10–14 11–15`,
+one such fourth comparison is `2–16`. Replace `8–11` in
+layer two by `8–17 11–16`, replace `11–15` in layer three
+by `15–16`, and map outputs
+`11,15,16` to `16,11,15`. This transfers to `n18-r0169`.
+There are 16 fourth comparisons with witnesses in this branch.
+Closing those prohibitions under verified cut-three symmetries
+and applying the fourth rules reduces the canonical fourth count
+from 15,164 to 5,560. The projected fifth test excludes all 5,560.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0381-fourth-transfers
+```
+
+### Two views with disjoint sixth-layer projections
+
+For the third `0–4 1–5 2–10 3–11 6–14 7–15 8–12 9–13`,
+the replay leaves 37,572 canonical fourths. The projected
+fifth test leaves 12 and the cut-four tests leave six.
+They admit 472 fifth matchings. For 468 of them a pair of
+views forces a wire to compare and rules out all its mates.
+
+The other four fifths have the same fourth
+`0–8 1–9 2–3 4–5 6–7 10–14 11–15 12–16 13–17`.
+Their common fifth comparisons are
+`2–6 3–7 4–16 5–17 8–9 10–11 12–13`, with
+`0–1` and `14–15` independently optional. Use these two
+signed products at cut three for all four.
+
+| View | Real wires | Positive wires | Sorted pairs | Sixth catalogue |
+| --- | --- | --- | --- | ---: |
+| A | 2, 3, 4, 5, 8, 9, 12, 16, 17 | 6, 7, 10, 11, 13, 14, 15 | `8–12 16–17` | 60 |
+| B | 2, 3, 4, 5, 8, 9, 12, 13, 17 | 6, 7, 10, 11, 14, 15 | `8–12 9–13` | 57 |
+
+After routing the fourth and fifth and restricting to legal
+sixth comparisons, A has nine rows and B has eleven. On their
+common edge scope, every A row consists of `3–16`, one edge
+from `2–4 2–8 4–8`, and one from `5–9 5–13 9–13`.
+Every B row containing `3–16` also contains one of
+`2–13 4–13 2–9 4–9`, in the common scope. Thus the two rows
+could never be the projections of the same sixth matching.
 
 ### Augmentation across the full D(18) cover
 

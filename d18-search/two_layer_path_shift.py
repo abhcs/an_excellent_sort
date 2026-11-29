@@ -174,15 +174,18 @@ def earlier_cover_targets(first, at_one, case, *, target_case=None):
     return earlier_case, target
 
 
-def verified_third_transfer(at_two, third, earlier, new_second, new_third, wires, order):
+def verified_third_transfer(at_two, third, earlier, new_second, new_third, wires, order, *, fourth=()):
     name, new_image = earlier
     permutation = list(range(WIDTH))
     for wire, i in zip(wires, order, strict=True):
         permutation[wire] = wires[i]
     original = set(fastcore.apply_layer(WIDTH, at_two, third))
-    revised = fastcore.apply_layer(WIDTH, new_image, new_third)
-    if not original.issuperset(relabel_word(word, permutation) for word in revised):
-        raise ValueError('An earlier two-layer replacement failed full cut-three inclusion')
+    revised = {relabel_word(word, permutation) for word in fastcore.apply_layer(WIDTH, new_image, new_third)}
+    if fourth:
+        original = fastcore.apply_layer(WIDTH, original, fourth)
+        revised = fastcore.apply_layer(WIDTH, revised, fourth)
+    if not set(original).issuperset(revised):
+        raise ValueError('An earlier two-layer replacement failed full image inclusion')
     return name, new_second, new_third, tuple(permutation)
 
 
@@ -246,8 +249,7 @@ def earlier_cover_replacement(prefix, case, *, width=4):
     return witness
 
 
-def shared_second_replacement(prefix, case, *, target_case=None, max_width=10):
-    """Try second-layer edits after applying unchanged comparisons outside the support."""
+def shared_second_problems(prefix, case, target_case, max_width):
     first, second = (tuple(map(tuple, layer)) for layer in prefix)
     at_one = fastcore.outputs(WIDTH, (first,))
     at_two = fastcore.apply_layer(WIDTH, at_one, second)
@@ -267,16 +269,13 @@ def shared_second_replacement(prefix, case, *, target_case=None, max_width=10):
 
     @lru_cache(maxsize=32_768)
     def local_problem(wires, new_second):
-        support = set(wires)
-        # Every changed edge lies inside the support. Apply the shared edges
-        # outside it before constructing the conditional fibers.
-        fixed = tuple(edge for edge in second if not support.issuperset(edge))
+        fixed = tuple(edge for edge in second if edge in new_second)
         position = {wire: i for i, wire in enumerate(wires)}
-        old, new = (tuple((position[a], position[b]) for a, b in layer if a in support and b in support)
+        old, new = (tuple((position[a], position[b]) for a, b in layer if (a, b) not in fixed)
                     for layer in (second, new_second))
         return position, fibers_after(fixed)(wires), old, new
 
-    def witness(third):
+    def problems(third):
         mates = {wire: other for a, b in third for wire, other in ((a, b), (b, a))}
         for _, _, new_second, changed in candidates:
             support = changed | {mates[wire] for wire in changed if wire in mates}
@@ -285,17 +284,53 @@ def shared_second_replacement(prefix, case, *, target_case=None, max_width=10):
             wires = tuple(sorted(support))
             position, fibers, old, new = local_problem(wires, new_second)
             local_third = tuple((position[a], position[b]) for a, b in third if a in support)
+            yield new_second, wires, position, fibers, old, new, local_third
+
+    return at_two, target, problems
+
+
+def shared_second_replacement(prefix, case, *, target_case=None, max_width=10):
+    """Try second-layer edits after applying every shared second comparison."""
+    at_two, target, problems = shared_second_problems(prefix, case, target_case, max_width)
+
+    def witness(third):
+        for new_second, wires, position, fibers, old, new, local_third in problems(third):
             proof = relabeled_local_replacement(len(wires), fibers, new, old, local_third)
             if proof is None or (earlier_image := target(new_second)) is None:
                 continue
             _, following, order = proof
-            revised = [(a, b) for a, b in third if a not in support]
+            revised = [(a, b) for a, b in third if a not in position]
             revised.extend((wires[a], wires[b]) for a, b in following)
             revised = tuple(sorted(revised))
             return verified_third_transfer(at_two, third, earlier_image, new_second, revised, wires, order)
         return None
 
     return witness
+
+
+def earlier_fourth_replacements(prefix, case, *, target_case=None):
+    """Find individual fourth comparisons that allow a transfer to an earlier start."""
+    at_two, target, problems = shared_second_problems(prefix, case, target_case, 8)
+
+    def witnesses(third, legal):
+        found = {}
+        for new_second, wires, position, fibers, old, new, local_third in problems(third):
+            edges = tuple((position[a], position[b]) for a, b in sorted(legal)
+                          if a in position and b in position and (a, b) not in found)
+            if not edges:
+                continue
+            proofs = local_fourth_transfers(len(wires), fibers, old, new, local_third, edges)
+            if not proofs or (earlier_image := target(new_second)) is None:
+                continue
+            outside = [(a, b) for a, b in third if a not in position]
+            for (a, b), following, order in proofs:
+                fourth = wires[a], wires[b]
+                revised = tuple(sorted(outside + [(wires[x], wires[y]) for x, y in following]))
+                found[fourth] = verified_third_transfer(at_two, third, earlier_image, new_second,
+                                                         revised, wires, order, fourth=(fourth,))
+        return found
+
+    return witnesses
 
 
 def shared_second_transfers(prefix, case, thirds, *, target_case=None):
@@ -554,6 +589,35 @@ def relabeled_local_replacement(width, fibers, first, old_first, old_second):
             if order := local_output_inclusion(width, tuple(pairs)):
                 return first, second, order
     return None
+
+
+@lru_cache(maxsize=16_384)
+def local_fourth_transfers(width, fibers, old_second, new_second, old_third, edges):
+    """Embed the revised third image in the swap closure for each tested fourth edge."""
+    old = tuple(apply_local_layer(width, apply_local_layer(width, words, old_second), old_third)
+                for words in fibers)
+    middle = tuple(apply_local_layer(width, words, new_second) for words in fibers)
+    _, ones, moves = local_word_masks(width)
+    options = {}
+    for a, b in edges:
+        inverted, shift = moves[a, b]
+        ascending = ones[b] & ~ones[a]
+        targets = tuple(words | ((words & inverted) << shift) | ((words & ascending) >> shift)
+                        for words in old)
+        if targets != old:
+            options[a, b] = targets
+    found = []
+    for third in local_layer_options(width, old_third):
+        if not options:
+            break
+        if set(new_second).intersection(third) or len(set(old_third) - set(third)) > 2:
+            continue
+        revised = tuple(apply_local_layer(width, words, third) for words in middle)
+        for edge, targets in tuple(options.items()):
+            if order := local_output_inclusion(width, tuple(zip(targets, revised, strict=True))):
+                found.append((edge, third, order))
+                del options[edge]
+    return tuple(found)
 
 
 def six_wire_path_replacements(prefix, third, legal, shorter=()):
