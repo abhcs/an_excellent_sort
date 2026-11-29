@@ -384,7 +384,7 @@ The full census has 13,393 listed target prefixes and 12,845
 distinct cut-three images up to permutation and duality.
 There are 660 strict links from 523 of those images. The
 resulting cover assigns the 13,894 source thirds to 12,322
-proof targets. Six fixed lemmas already exclude eight
+proof targets. Nine fixed lemmas already exclude eleven
 source thirds. One of those sources has a smaller open
 target as well as a route to a checked lemma.
 
@@ -480,7 +480,9 @@ eleven-wire image.
 The fixed-prefix replay checks each image inclusion before
 using the exclusion. The D(17) proof supplies the narrower
 facts, whole-image witness checks supply the transfers, and
-the fifth replay handles the remaining fourths.
+the fifth replay handles the remaining fourths. A fresh replay of
+the original archive verified its 217 narrower suffix templates,
+619 recorded suffix refutations, and all 48 closed references.
 
 ```sh
 python3 thin-layers/hand/d17_residual_replay.py --cuts --replay 4
@@ -536,8 +538,19 @@ symmetry tests. All fail the projected fifth test. The
 exclusion can be used at any equivalent cut-three image
 with seven layers left.
 
+Three more thirds of `n18-r0381` close with the third fixed
+under the same requirements.
+
+| Third | Additional scopes | Fourth candidates | Projected survivors | Survivors after cut-four views |
+| --- | ---: | ---: | ---: | ---: |
+| `0–4 1–6 2–8 3–9 7–14 10–15 11–16 12–17` | 3,193 | 1,182,727 | 0 | 0 |
+| `0–1 2–6 3–16 4–8 5–17 7–12 10–14 11–15` | 1,953 | 2,043,497 | 1 | 0 |
+| `0–1 2–6 3–7 4–8 5–17 9–12 10–13 14–16` | 2,046 | 2,943,243 | 0 | 0 |
+
 ```sh
-python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-58149
+python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-58149 \
+  --fixed-lemma n18-r0381-third-63963 --fixed-lemma n18-r0381-third-40077 \
+  --fixed-lemma n18-r0381-third-34527
 ```
 
 ### Replay cost and reuse
@@ -545,7 +558,12 @@ python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-58149
 A fixed-prefix batch can replay each nine-wire catalogue and compile
 each verifier once. Narrow-image lookups and unchanged cut-three
 data are shared, and the fifth replay reuses the nine-wire fibers
-already extracted for its surviving fourths.
+already extracted for its surviving fourths. The native fifth
+enumerator takes up to 64 requests under one catalogue header.
+On 65 fourths from `n18-r0169-third-4045`, separate and batched
+requests produced the same 373 fifths. Enumeration took 49.41
+seconds separately and 4.0 seconds in a batch and its final
+request. The timing excludes preparation of the signed views.
 
 At cut four, a checked signed image can often close several matchings
 in exactly the same position. The bank tries the last 128 successful
@@ -572,8 +590,22 @@ in one run, with the 27.8-second scope setup shared. This
 isolates the cost of testing the extra requirements. Full-run
 timing also includes the projected fifth tests and suffix replay.
 
-A cut-five pilot finds another reusable proof for a fourth and
-fifth that survived the older catalogue test. In the third branch
+### Reusing nine-wire exclusions from D(17) at cut five
+
+The original D(17) cut archive supplies 207 nine-wire images
+with five layers left. The fifth replay tries to embed one
+of these images in a signed slice before it prepares any
+sixth-layer catalogue. It checks the whole-image inclusion
+for every witness, including reused witnesses. Ten- and
+eleven-wire archive images supply additional cuts if a
+fifth survives the usual sixth-layer tests.
+
+For the five fixed-prefix replays in the cut-four table,
+the nine-wire archive excludes all 36,606 fifth matchings.
+Of these, 30,124 reuse an embedding already checked in the
+same fixed-prefix replay. No sixth-layer catalogue is built.
+
+For an example that survived the older catalogue test, in the third branch
 `0–1 2–4 3–5 6–8 7–9 10–12 11–16 13–17 14–15`, use the fourth
 `0–10 1–14 2–6 3–7 4–5 8–9 11–15 12–17 13–16` and fifth
 `0–13 1–16 2–3 4–8 5–9 6–7 10–11 12–14 15–17`.
@@ -582,9 +614,8 @@ nonreal wires fixed to zero contains the 84-state image of
 template 3005 in the original D(17) width-11 cut archive.
 Its nine real wires in template order are
 `11 12 14 7 5 8 9 16 15`. That narrower template has a checked
-five-layer refutation. This is one direct witness at cut five.
-The current batch replay uses the eleven-wire bank at cuts three
-and four.
+five-layer refutation. Thus this particular fifth is excluded
+by a direct signed image inclusion.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --d17-cut-bank \

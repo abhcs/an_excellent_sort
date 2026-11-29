@@ -96,5 +96,8 @@ int main(int argc, char** argv) {
     if (option == "--ten-real-five-pairs") return scan<10>(243);
     if (option == "--eleven-real-four-pairs") return scan<11>(648);
     if (option == "--d17-eleven-wire-bank") return scan<11>(288);
+    if (option == "--d17-cut5-9") return scan<9>(84);
+    if (option == "--d17-cut5-10") return scan<10>(110);
+    if (option == "--d17-cut5-11") return scan<11>(120);
     return 1;
 }

@@ -8,7 +8,7 @@ from functools import cache, lru_cache, partial
 import gzip
 from hashlib import sha256
 from io import StringIO
-from itertools import combinations
+from itertools import combinations, islice
 import json
 from pathlib import Path
 import subprocess
@@ -102,8 +102,22 @@ FIXED_THIRD_LEMMAS = {
         'n18-r0381', ((0, 4), (1, 5), (2, 8), (3, 14), (6, 15), (9, 12), (10, 16), (13, 17)),
         (951_444, 0, 0, (0, 0, 0, 0)),
     ),
+    'n18-r0381-third-63963': (
+        'n18-r0381', ((0, 4), (1, 6), (2, 8), (3, 9), (7, 14), (10, 15), (11, 16), (12, 17)),
+        (1_182_727, 0, 0, (0, 0, 0, 0)),
+    ),
+    'n18-r0381-third-40077': (
+        'n18-r0381', ((0, 1), (2, 6), (3, 16), (4, 8), (5, 17), (7, 12), (10, 14), (11, 15)),
+        (2_043_497, 1, 0, (0, 0, 0, 0)),
+    ),
+    'n18-r0381-third-34527': (
+        'n18-r0381', ((0, 1), (2, 6), (3, 7), (4, 8), (5, 17), (9, 12), (10, 13), (14, 16)),
+        (2_943_243, 0, 0, (0, 0, 0, 0)),
+    ),
 }
-EARLY_FIXED_LEMMAS = {'n18-r0381-third-58149'}
+EARLY_FIXED_LEMMAS = {
+    'n18-r0381-third-34527', 'n18-r0381-third-40077', 'n18-r0381-third-58149', 'n18-r0381-third-63963',
+}
 R0381_DENSE_SIXTH_REFS = (1, 8, 78, 87, 130)
 R0002_LAST_THIRD = ((0, 4), (1, 9), (5, 16), (8, 12), (13, 17))
 R0002_LAST_SIXTH_REFS = (91, 111)
@@ -117,6 +131,7 @@ R0379_SIX_SAMPLES = {
 }
 VIEW_COUNTS = (8, 32, 128, 594)
 BATCH_SIZE = 256
+FIFTH_BATCH_SIZE = 64
 CUT_FOUR_FIBER_LIMIT = 2_048
 WIDE_EDGES = tuple(edge_bits(WIDTH))
 SIZE_FIVE_SIXTH_REFS = (46, 82, 89)
@@ -535,49 +550,45 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
 
 
 def enumerate_shifted_fifths(screen, atlas, views, active):
-    if not views:
-        raise ValueError('No signed view to constrain the fifth matching')
-    deferred = ()
-    if len(views) > VIEW_COUNTS[-1]:
-        prioritized = sorted(set(views), key=partial(view_priority, atlas))
-        views, deferred = prioritized[:VIEW_COUNTS[-1]], prioritized[VIEW_COUNTS[-1]:]
+    return enumerate_shifted_fifths_batch(screen, atlas, [(views, active)])[0]
+
+
+def enumerate_shifted_fifths_batch(screen, atlas, problems):
+    if not problems:
+        return []
     requests = StringIO()
     write_atlas(requests, atlas)
-    write_bounded_views(requests, 0, views, atlas, active)
+    deferred = []
+    for index, (views, active) in enumerate(problems):
+        if not views:
+            raise ValueError('No signed view to constrain the fifth matching')
+        extra = ()
+        if len(views) > VIEW_COUNTS[-1]:
+            prioritized = sorted(set(views), key=partial(view_priority, atlas))
+            views, extra = prioritized[:VIEW_COUNTS[-1]], prioritized[VIEW_COUNTS[-1]:]
+        deferred.append(extra)
+        write_bounded_views(requests, index, views, atlas, active)
     result = subprocess.run([str(screen), '--choice-enumerate'], input=requests.getvalue(),
                             text=True, capture_output=True, check=True)
-    candidates = read_enumerated_matchings(result.stdout, 1, require_match=False)[0]
-    if not deferred:
-        return candidates
-    domains = []
-    for ref, dest in deferred:
-        scope, rows = lift(*atlas[ref], dest, ambient=WIDTH)
-        domains.append((scope, {row for row, _ in rows}))
-    surviving = []
+    candidates = read_enumerated_matchings(result.stdout, len(problems), require_match=False)
     bits = edge_bits(WIDTH)
-    for candidate in candidates:
-        mask = sum(bits[edge] for edge in candidate)
-        if all((mask & scope) in rows for scope, rows in domains):
-            surviving.append(candidate)
-    return surviving
+    for index, extra in enumerate(deferred):
+        if not extra:
+            continue
+        domains = []
+        for ref, dest in extra:
+            scope, rows = lift(*atlas[ref], dest, ambient=WIDTH)
+            domains.append((scope, {row for row, _ in rows}))
+        surviving = []
+        for candidate in candidates[index]:
+            mask = sum(bits[edge] for edge in candidate)
+            if all((mask & scope) in rows for scope, rows in domains):
+                surviving.append(candidate)
+        candidates[index] = surviving
+    return candidates
 
 
-def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, sixth_templates, sixth_atlas,
-                  *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False,
-                  rank_tail=False, report=True, fixed_sixth_products=None, saved_fibers=None):
-    if ten_atlas is not None:
-        from ten_wire_pair_catalogue import mixed_fifths
-
-    locate_fifths = image_lookup(templates, allow_missing=True)
-    locate_sixths = image_lookup(sixth_templates, allow_missing=True)
-    check_sixth_mates = mate_constraints(sixth_atlas, pairwise=pairwise_mates)
-    refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
-    fifth_atlas = [*atlas, *mergers.values()]
-    requests = StringIO()
-    write_atlas(requests, sixth_atlas)
-    total = isolated = rank_excluded = 0
-    pending = []
-    ten_excluded = 0
+def prepare_fifth_problems(prefix, residual, counter, locate, refs, *, rich_slices, fixed_sixth_products, saved_fibers):
     current_third = None
     for third, fourth in residual:
         if third != current_third:
@@ -595,16 +606,60 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
         extra = list(sorted_pair_views(fibers, refs))
         if None in extra:
             continue
-        views = set(extra) | set(signed_views(fourth, states, locate_fifths))
+        views = set(extra) | set(signed_views(fourth, states, locate))
         active = shifted_edges(output, fourth)
-        fifths = None
-        if ten_atlas is not None:
-            fifths = mixed_fifths(counter, output, active, views, fifth_atlas, ten_atlas)
-            ten_excluded += fifths == []
-        if fifths is None:
-            fifths = enumerate_shifted_fifths(screen, fifth_atlas, views, active)
+        yield third, fourth, output, fibers, sixth_products, views, active
+
+
+def fifth_candidates(counter, screen, atlas, prepared, ten_atlas):
+    if ten_atlas is not None:
+        from ten_wire_pair_catalogue import mixed_fifths
+
+    while batch := list(islice(prepared, FIFTH_BATCH_SIZE)):
+        choices = []
+        unresolved = []
+        for _, _, output, _, _, views, active in batch:
+            fifths = None if ten_atlas is None else mixed_fifths(counter, output, active, views, atlas, ten_atlas)
+            if fifths is None:
+                unresolved.append((views, active))
+            choices.append(fifths)
+        enumerated = iter(enumerate_shifted_fifths_batch(screen, atlas, unresolved))
+        for problem, fifths in zip(batch, choices, strict=True):
+            yield problem, next(enumerated) if fifths is None else fifths, fifths == []
+
+
+def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, sixth_templates, sixth_atlas,
+                  *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False,
+                  rank_tail=False, report=True, fixed_sixth_products=None, saved_fibers=None,
+                  cut_five_bank=None, sixth_catalogues=None):
+    locate_fifths = image_lookup(templates, allow_missing=True)
+    refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
+    fifth_atlas = [*atlas, *mergers.values()]
+
+    @cache
+    def sixth_data():
+        prefixes, rows = (sixth_templates, sixth_atlas) if sixth_catalogues is None else sixth_catalogues()
+        requests = StringIO()
+        write_atlas(requests, rows)
+        return image_lookup(prefixes, allow_missing=True), mate_constraints(rows, pairwise=pairwise_mates), rows, requests
+
+    total = isolated = rank_excluded = bank_excluded = 0
+    pending = []
+    ten_excluded = 0
+    prepared = prepare_fifth_problems(prefix, residual, counter, locate_fifths, refs, rich_slices=rich_slices,
+                                      fixed_sixth_products=fixed_sixth_products, saved_fibers=saved_fibers)
+    for problem, fifths, mixed_excluded in fifth_candidates(counter, screen, fifth_atlas, prepared, ten_atlas):
+        third, fourth, output, fibers, sixth_products, _, _ = problem
+        ten_excluded += mixed_excluded
         total += len(fifths)
         for fifth in fifths:
+            cut_five = None
+            if cut_five_bank is not None:
+                cut_five = fastcore.apply_layer(WIDTH, output, fifth)
+                if cut_five_bank.fifth_witness(counter, cut_five, widths=(9,)) is not None:
+                    bank_excluded += 1
+                    continue
+            locate_sixths, check_sixth_mates, sixth_rows, requests = sixth_data()
             old_views = (signed_prefix_view([pairs, fourth, fifth], signs, locate_sixths)
                          for signs, pairs in sixth_products)
             extra_views = []
@@ -617,20 +672,33 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
                 isolated += 1
                 continue
             checked, banned = constraints
+            if cut_five is None:
+                cut_five = fastcore.apply_layer(WIDTH, output, fifth)
             if not checked:
+                if (cut_five_bank is not None
+                        and cut_five_bank.fifth_witness(counter, cut_five, widths=(10, 11)) is not None):
+                    bank_excluded += 1
+                    continue
                 raise ValueError(f'The fifth {fifth} has no sixth-layer view')
-            cut_five = fastcore.apply_layer(WIDTH, output, fifth)
-            if rank_tail and rank_sixth_excludes(cut_five, fifth, sixth_atlas, checked, banned):
+            if rank_tail and rank_sixth_excludes(cut_five, fifth, sixth_rows, checked, banned):
                 rank_excluded += 1
                 continue
             active = shifted_edges(cut_five, fifth)
-            write_bounded_views(requests, len(pending), checked, sixth_atlas, active)
-            pending.append((fourth, fifth))
-    opened = bounded_join_flags(screen, requests, len(pending)) if pending else []
-    if any(opened):
-        raise ValueError(f'Retained fourth and fifth {pending[opened.index(True)]}')
-    counts = ((total, isolated, rank_excluded, len(pending)) if rank_tail
-              else (total, isolated, len(pending)))
+            write_bounded_views(requests, len(pending), checked, sixth_rows, active)
+            pending.append((third, fourth, fifth))
+    opened = bounded_join_flags(screen, sixth_data()[3], len(pending)) if pending else []
+    for (third, fourth, fifth), admits_sixth in zip(pending, opened, strict=True):
+        if not admits_sixth:
+            continue
+        if cut_five_bank is not None:
+            cut_five = fastcore.outputs(WIDTH, [*prefix, third, fourth, fifth])
+            if cut_five_bank.fifth_witness(counter, cut_five, widths=(10, 11)) is not None:
+                bank_excluded += 1
+                continue
+        raise ValueError(f'Retained fourth and fifth {(fourth, fifth)}')
+    joined = len(pending) - sum(opened)
+    final = joined + bank_excluded
+    counts = ((total, isolated, rank_excluded, final) if rank_tail else (total, isolated, final))
     if expected is not None and counts != expected:
         raise ValueError('The sixth-layer replay census changed')
     if report:
@@ -638,7 +706,9 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
             print(f'The mixed ten- and nine-wire join excludes {ten_excluded} fourths.', flush=True)
         rank_result = f', the rank test excludes {rank_excluded},' if rank_tail else ''
         print(f'{total} fifth matchings. The sixth-layer mate test excludes {isolated}{rank_result} '
-              f'and the catalogue join excludes {len(pending)}.', flush=True)
+              f'and the catalogue join excludes {joined}.', flush=True)
+        if bank_excluded:
+            print(f'The D(17) cut-five bank excludes {bank_excluded} further fifth matchings.', flush=True)
     return counts
 
 
@@ -1432,12 +1502,12 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
               f'{len(remaining):,} remain after {monotonic() - start:.1f}s.', flush=True)
     fifth_counts = (0, 0, 0, 0)
     if remaining:
-        sixth_templates, sixth_atlas = sixth_catalogues()
         start = monotonic()
         fifth_counts = replay_sixths(
             prefix, [(third, fourth) for fourth in remaining], counter, choice_screen, templates, atlas,
-            mergers, sixth_templates, sixth_atlas, rich_slices=True, rank_tail=True, expected=None,
+            mergers, None, None, rich_slices=True, rank_tail=True, expected=None,
             saved_fibers={(third, fourth): saved_fibers[fourth] for fourth in remaining if fourth in saved_fibers},
+            cut_five_bank=cut_bank, sixth_catalogues=sixth_catalogues,
         )
         print(f'The fifth and sixth tests took {monotonic() - start:.1f}s.', flush=True)
     return count, projected, len(residual), fifth_counts
