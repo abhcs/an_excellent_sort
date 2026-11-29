@@ -19,7 +19,7 @@ from d17_fifth_intersection import edge_bits
 from d17_fourth_compatibility import edges_in
 from late_layer_rules import matchings
 from two_layer_cover import half_blind_family
-from two_layer_path_shift import third_replacement
+from two_layer_path_shift import six_wire_third_replacement, third_replacement
 from joint_third_augmentation import joint_third_augmentation
 
 
@@ -247,6 +247,7 @@ def replay(args, screen):
     idle_orbits = []
     replacement_orbits = []
     joint_orbits = []
+    six_wire_orbits = []
     orbit_replay = args.size_five_orbits or args.idle_orbits
     for row in map(json.loads, COVER.read_text().splitlines()):
         prefix = row['layers']
@@ -278,9 +279,14 @@ def replay(args, screen):
                             suffix += f' and {len(undominated):,} after one-layer replacements'
                             if args.joint_orbits and undominated:
                                 augment = joint_third_augmentation(image)
-                                kept = sum(augment(layer) is None for layer in undominated)
-                                joint_orbits.append((row['case_id'], len(undominated), kept))
-                                suffix += f' and {kept:,} after paired augmentations'
+                                kept = [layer for layer in undominated if augment(layer) is None]
+                                joint_orbits.append((row['case_id'], len(undominated), len(kept)))
+                                suffix += f' and {len(kept):,} after paired augmentations'
+                                if args.six_wire_orbits and kept:
+                                    replace = six_wire_third_replacement(prefix, image)
+                                    reduced = sum(replace(layer) is None for layer in kept)
+                                    six_wire_orbits.append((row['case_id'], len(kept), reduced))
+                                    suffix += f' and {reduced:,} after six-wire replacements'
                     print(f"{row['case_id']} has {len(maximal):,} maximal candidates in "
                           f"{len(representatives):,} symmetry classes{suffix}.", flush=True)
                 if inspect_slices:
@@ -357,6 +363,9 @@ def replay(args, screen):
             print(f'They reduce {before:,} representatives to {after:,} in cases open after the signed replays.')
         print(f'{len(additional)} further two-layer cases require at least six third comparisons.')
         print('Cases newly closed at size five by paired augmentations', ', '.join(sorted(additional)))
+    if six_wire_orbits:
+        before, after = map(sum, zip(*(row[1:] for row in six_wire_orbits), strict=True))
+        print(f'Six-wire replacements reduce {before:,} size-five representatives to {after:,}.')
 
 
 def main():
@@ -372,7 +381,10 @@ def main():
                         help='also apply one-layer replacements to the size-five representatives')
     parser.add_argument('--joint-orbits', action='store_true',
                         help='also check two idle comparisons for joint augmentation')
+    parser.add_argument('--six-wire-orbits', action='store_true',
+                        help='also check whether two comparisons can grow to three on six wires')
     args = parser.parse_args()
+    args.joint_orbits |= args.six_wire_orbits
     args.replacement_orbits |= args.joint_orbits
     args.idle_orbits |= args.replacement_orbits
     if args.idle_slices < 0:

@@ -8,8 +8,8 @@ from dense_third_census import idle_orbit_jobs
 from late_layer_rules import matchings
 from r0381_third_cover import WIDTH, fastcore, fixed_matchings
 from two_layer_path_shift import (
-    SIX_PERFECT, apply_local_layer, fiber_image, local_input_fibers, local_output_inclusion,
-    local_permuted_words, local_rank_counts, relabel_word,
+    apply_local_layer, fiber_image, local_output_inclusion, local_permuted_words, local_rank_counts,
+    local_six_wire_layer_replacement, relabel_word,
 )
 
 
@@ -162,16 +162,7 @@ def omitted_isolated_count(size, idle, allowed, stabilizer, patterns):
 
 def six_wire_replacements(prefix, image, active):
     """Find two comparisons that can grow to three with the two idle wires."""
-    fibers = local_input_fibers(prefix, image)
-
-    @cache
-    def replacement(words, old, candidates):
-        targets = tuple(apply_local_layer(6, mask, old) for mask in words)
-        for layer in candidates:
-            outputs = tuple(apply_local_layer(6, mask, layer) for mask in words)
-            if order := local_output_inclusion(6, tuple(zip(targets, outputs, strict=True))):
-                return layer, order
-        return None
+    replacement = local_six_wire_layer_replacement(prefix, image, active)
 
     def patterns(idle, allowed):
         idle_wires = [v for v in range(WIDTH) if idle >> v & 1]
@@ -180,18 +171,9 @@ def six_wire_replacements(prefix, image, active):
             used = {v for edge in matching for v in edge}
             if len(used) != 4:
                 continue
-            wires = tuple(sorted((*used, *idle_wires)))
-            old = tuple((wires.index(a), wires.index(b)) for a, b in matching)
-            candidates = tuple(layer for layer in SIX_PERFECT
-                               if all((wires[a], wires[b]) in active for a, b in layer))
-            if not candidates:
-                continue
-            if proof := replacement(fibers(wires), old, candidates):
-                layer, order = proof
-                added = tuple((wires[a], wires[b]) for a, b in layer)
-                permutation = list(range(WIDTH))
-                for wire, index in zip(wires, order, strict=True):
-                    permutation[wire] = wires[index]
+            if proof := replacement(matching, idle_wires):
+                added, mapping = proof
+                permutation = tuple(mapping.get(v, v) for v in range(WIDTH))
                 revised = fastcore.apply_layer(WIDTH, image, added)
                 if not {relabel_word(word, permutation) for word in revised} <= fastcore.apply_layer(
                         WIDTH, image, matching):

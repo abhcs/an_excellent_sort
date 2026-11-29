@@ -1309,6 +1309,39 @@ an aligned componentwise comparison by adding two idle comparisons.
 python3 d18-search/dense_third_census.py --six-frontier --case n18-r0002
 ```
 
+### Replacing two third comparisons with three
+
+Choose two third comparisons and two idle wires. A perfect
+matching on those six wires can replace the two comparisons
+if its output maps into the old output on every cut-two fiber
+with the other twelve wires fixed. The remaining third
+comparisons are outside the six wires and act identically on
+both sides of each inclusion. Each added comparison must be
+nonredundant on the cut-two image.
+
+For `n18-r0156`, take third `0–6 1–7 3–10 11–13 14–16`.
+Replace `3–10 11–13` by `3–11 10–13 12–15` and swap
+output wires 10 and 11. In the local wire order
+$(3,10,11,12,13,15)$, there are four distinct fibers.
+Each mask represents a set of local binary words as bits.
+
+| Input fiber | Old output | Mapped new output |
+| --- | --- | --- |
+| `5501050100000000` | `5501050100000000` | `5501010100000000` |
+| `5501550100000501` | `5501050100000501` | `5501050100000001` |
+| `ff030f0300000000` | `dd050d0500000000` | `dd05050500000000` |
+| `ff03ff0300000f03` | `dd050d0500000d05` | `dd050d0500000005` |
+
+The enlarged third has 2,898 output states, all mapped into the
+old 3,453-state image. This rule eliminates seven of the 26
+size-five representatives of `n18-r0156` that survive the
+earlier structural checks.
+
+```sh
+python3 d18-search/two_layer_path_shift.py
+python3 d18-search/augmentation_cover.py --six-wire-orbits
+```
+
 ### Larger third matchings
 
 The larger-layer census fixes an independent idle set in the
@@ -1510,6 +1543,18 @@ six or more third comparisons.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0329
+```
+
+For `n18-r0007`, the 9,504 labelled size-five candidates give 4,896
+maximal matchings in 18 symmetry classes. All 18 pass the idle
+signed-slice test, and the replacement and paired-augmentation rules
+leave 17. Using the same fourth-layer rules as for `n18-r0329`,
+the projected fifth test rejects all 1,816,409 candidate fourth
+matchings. This raises the count of starts that can begin at six
+or more third comparisons to **374 of 411**.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0007
 ```
 
 The richer views close three seven-comparison thirds of

@@ -31,7 +31,7 @@ from d17_fourth_compatibility import lift
 from two_layer_path_shift import (
     earlier_cover_replacement, earlier_fourth_replacements, fourth_conditioned_third_replacements,
     fourth_idle_rewrite_rules, fourth_order_replacements, fourth_path_conflicts, relabel_word,
-    retained_fourth_additions, six_wire_path_replacements, third_replacement,
+    retained_fourth_additions, six_wire_path_replacements, six_wire_third_replacement, third_replacement,
 )
 
 
@@ -46,6 +46,9 @@ SIZE_FIVE_PROJECTED = {
     'n18-r0173': ((1_932, 832, 26, 4), 7_655_950),
 }
 RICH_SIZE_FIVE_PROJECTED = {
+    'n18-r0007': ((9_504, 4_896, 18, 18),
+                  (147_376, 86_699, 112_380, 232_872, 49_852, 96_187, 147_702, 65_122, 148_945,
+                   152_486, 50_451, 79_901, 166_499, 74_743, 60_364, 118_878, 25_952)),
     'n18-r0329': ((570, 108, 11, 11), (772, 238, 2_381, 4_760, 582, 136, 238, 147, 44, 1_413, 7_507)),
 }
 RICH_SEVEN_EXAMPLES = {
@@ -426,10 +429,13 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
     replace = third_replacement(prefix, image)
     augment = joint_third_augmentation(image)
     thirds = [third for third in pending if replace(third) is None and augment(third) is None]
+    expected = RICH_SIZE_FIVE_PROJECTED.get(case)
+    if expected is None:
+        expand = six_wire_third_replacement(prefix, image)
+        thirds = [third for third in thirds if expand(third) is None]
     print(f'{case}. Size-five census {census}. {len(thirds)} thirds survive replacements '
           'and paired augmentations.', flush=True)
     rules = {}
-    expected = RICH_SIZE_FIVE_PROJECTED.get(case)
     if expected is not None:
         expected_census, expected_counts = expected
         if census != expected_census or len(thirds) != len(expected_counts):

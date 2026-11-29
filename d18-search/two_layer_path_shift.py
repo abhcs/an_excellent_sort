@@ -416,6 +416,62 @@ def third_replacement(prefix, image):
     return witness
 
 
+def local_six_wire_layer_replacement(prefix, image, active):
+    """Replace two comparisons and two idle wires by three comparisons."""
+    fibers = local_input_fibers(prefix, image)
+
+    @lru_cache(maxsize=16_384)
+    def local_problem(wires):
+        options = tuple(layer for layer in SIX_PERFECT
+                        if all((wires[a], wires[b]) in active for a, b in layer))
+        return (fibers(wires), options) if options else ((), ())
+
+    @lru_cache(maxsize=16_384)
+    def outputs(words, options):
+        return tuple((layer, tuple(apply_local_layer(6, mask, layer) for mask in words)) for layer in options)
+
+    @lru_cache(maxsize=32_768)
+    def replacement(words, old, options):
+        targets = tuple(apply_local_layer(6, mask, old) for mask in words)
+        for layer, candidate in outputs(words, options):
+            if order := local_output_inclusion(6, tuple(zip(targets, candidate, strict=True))):
+                return layer, order
+        return None
+
+    def witness(removed, idle):
+        wires = tuple(sorted((*idle, *(v for edge in removed for v in edge))))
+        old = tuple((wires.index(a), wires.index(b)) for a, b in removed)
+        words, options = local_problem(wires)
+        if proof := replacement(words, old, options):
+            layer, order = proof
+            return (tuple((wires[a], wires[b]) for a, b in layer),
+                    {wire: wires[i] for wire, i in zip(wires, order, strict=True)})
+        return None
+
+    return witness
+
+
+def six_wire_third_replacement(prefix, image):
+    """Find a verified six-wire replacement of two third comparisons by three."""
+    local = local_six_wire_layer_replacement(prefix, image, set(fastcore.nonredundant(WIDTH, image)))
+
+    def witness(third):
+        idle = sorted(set(range(WIDTH)) - {v for edge in third for v in edge})
+        for removed, extra in product(combinations(third, 2), combinations(idle, 2)):
+            if proof := local(removed, extra):
+                added, mapping = proof
+                order = tuple(mapping.get(v, v) for v in range(WIDTH))
+                enlarged = tuple(sorted((*added, *(edge for edge in third if edge not in removed))))
+                original = fastcore.apply_layer(WIDTH, image, third)
+                revised = fastcore.apply_layer(WIDTH, image, enlarged)
+                if not {relabel_word(word, order) for word in revised} <= original:
+                    raise ValueError('A six-wire third replacement failed full image inclusion')
+                return removed, added, order
+        return None
+
+    return witness
+
+
 def shifted_path(bridge, fourth_edges, active, fibers):
     """Find a larger third matching on an isolated alternating four-wire path."""
     wires = tuple(sorted(v for edge in fourth_edges for v in edge))
@@ -799,6 +855,19 @@ def main():
         if len(larger) != len(third) + 1 or not {relabel_word(word, order) for word in new} <= old:
             raise ValueError(f'The one-layer path expansion failed in {name}')
         print(f'{name}: a third matching grows from {len(third)} to {len(larger)} comparisons.')
+
+    name = 'n18-r0156'
+    third = ((0, 6), (1, 7), (3, 10), (11, 13), (14, 16))
+    prefix = prefixes[name]
+    image = fastcore.outputs(WIDTH, prefix)
+    proof = six_wire_third_replacement(prefix, image)(third)
+    if proof is None:
+        raise ValueError('The six-wire third replacement example changed')
+    removed, added, order = proof
+    changed = {v: i for v, i in enumerate(order) if v != i}
+    if (removed, added, changed) != (((3, 10), (11, 13)), ((3, 11), (10, 13), (12, 15)), {10: 11, 11: 10}):
+        raise ValueError('The six-wire third replacement witness changed')
+    print(f'{name}. The six-wire replacement grows the third matching from five to six comparisons.')
 
 
 if __name__ == '__main__':
