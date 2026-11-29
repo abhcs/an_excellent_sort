@@ -440,10 +440,16 @@ def verify_idle_final_pair_tail(counter, screen, image, fourth, states, locate, 
 
 
 def prepare_idle_pair_tail(screen, counter, image, states, templates, atlas, mergers, ten_atlas,
-                           sixth_templates, sixth_atlas):
+                           sixth_templates, sixth_atlas, d17_search=None):
     global idle_pair_tail
+    bank = None
+    if d17_search is not None:
+        from d17_cut_four import D17CutBank
+
+        bank = D17CutBank(counter.parent, search_binary=d17_search)
     idle_pair_tail = (screen, counter, image, states, image_lookup(templates), atlas, mergers, ten_atlas,
-                      image_lookup(sixth_templates, allow_missing=True), sixth_atlas, mate_constraints(sixth_atlas))
+                      image_lookup(sixth_templates, allow_missing=True), sixth_atlas, mate_constraints(sixth_atlas),
+                      bank)
 
 
 def check_idle_pair_tail(fourth):
@@ -452,10 +458,16 @@ def check_idle_pair_tail(fourth):
     from signed_branch_replay import enumerate_shifted_fifths, shifted_edges, sorted_pair_views
     from signed_fourth_cover import matching_slices
 
-    screen, counter, image, states, locate, atlas, mergers, ten_atlas, sixth_lookup, sixth_atlas, mates = idle_pair_tail
+    screen, counter, image, states, locate, atlas, mergers, ten_atlas, sixth_lookup, sixth_atlas, mates, bank = idle_pair_tail
+    cut_four = None
+    if bank is not None:
+        cut_four = fastcore.apply_layer(WIDTH, image, fourth)
+        if bank.witness(counter, cut_four) is not None:
+            return Counter(d17_fourth=1), []
     if mixed_fifth_excludes(BLOCKS, image, fourth, states, locate, atlas, ten_atlas):
         return Counter(mixed=1), []
-    cut_four = fastcore.apply_layer(WIDTH, image, fourth)
+    if cut_four is None:
+        cut_four = fastcore.apply_layer(WIDTH, image, fourth)
     products = list(matching_slices(counter, cut_four, 4, oriented=True))
     refs = {3: len(atlas), 4: len(atlas) + 1}
     extra = set(sorted_pair_views(products, refs))
@@ -488,24 +500,34 @@ def check_idle_pair_tail(fourth):
         constraints = mates((view for view in (*old, *new) if view is not None), include_bans=True)
         if constraints is None:
             counts['mates'] += 1
-        elif rank_sixth_excludes(fastcore.apply_layer(WIDTH, cut_four, fifth), fifth, sixth_atlas, *constraints):
+            continue
+        cut_five = fastcore.apply_layer(WIDTH, cut_four, fifth)
+        if rank_sixth_excludes(cut_five, fifth, sixth_atlas, *constraints):
             counts['rank'] += 1
+        elif bank is not None and bank.fifth_witness(counter, cut_five) is not None:
+            counts['d17_fifth'] += 1
         else:
             remaining.append(fifth)
     return counts, remaining
 
 
-def replay_idle_pair_tail(token, screen, directory, image, states, templates, atlas, proof, fourths, jobs, method):
+def replay_idle_pair_tail(token, screen, directory, image, states, templates, atlas, proof, fourths, jobs, method,
+                          *, d17_cuts=False):
     from nine_wire_merge_atlas import merge_catalogue
     from ten_wire_pair_catalogue import five_pair_catalogue
 
+    d17_search = None
+    if d17_cuts:
+        from diamond_slice_discover import compile_search
+
+        d17_search = compile_search(directory)
     mergers = [merge_catalogue(token, k, jobs)[:2] for k in (3, 4)]
     ten_atlas = five_pair_catalogue(token, mergers[1], jobs)
     singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
     sixth_templates, sixth_atlas = replay_catalogues(token, [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])],
                                                      3, jobs)
     setup = (screen, compile_fiber_counter(directory), image, states, templates, atlas, mergers, ten_atlas,
-             sixth_templates, sixth_atlas)
+             sixth_templates, sixth_atlas, d17_search)
     counts = Counter()
     with ProcessPoolExecutor(max_workers=jobs, mp_context=get_context(method), initializer=prepare_idle_pair_tail,
                              initargs=setup) as pool:
@@ -513,10 +535,13 @@ def replay_idle_pair_tail(token, screen, directory, image, states, templates, at
             if remaining:
                 raise ValueError(f'A first matching {fourth} retains the fifth matching {remaining[0]}')
             counts.update(result)
-    if counts['fifths'] != sum(counts[key] for key in ('cycle', 'ten', 'mates', 'rank')):
+    if counts['fifths'] != sum(counts[key] for key in ('cycle', 'ten', 'mates', 'rank', 'd17_fifth')):
         raise ValueError('The size-eight suffix replay failed to account for a fifth matching')
     print(f'{counts["mixed"]:,} first matchings fail the mixed screen and '
           f'{counts["cut_four"]:,} fail the cut-four signed screen.', flush=True)
+    if d17_cuts:
+        print(f'The D(17) archive excludes {counts["d17_fourth"]:,} first matchings and '
+              f'{counts["d17_fifth"]:,} fifth matchings.', flush=True)
     print(f'{counts["fifths"]:,} fifth matchings. Cycle replacements exclude {counts["cycle"]:,}, '
           f'ten-wire views exclude {counts["ten"]:,}, mate tests exclude {counts["mates"]:,}, '
           f'and rank tests exclude {counts["rank"]:,}.', flush=True)
@@ -544,6 +569,8 @@ def main():
     parser.add_argument('--singleton-sixth', action='store_true', help='include the extra singleton sixth catalogue')
     parser.add_argument('--mixed-ten', action='store_true', help='apply blind ten-wire views after the fifth screen')
     parser.add_argument('--rank-tail', action='store_true', help='apply cut-four views and rank tests to remaining fifths')
+    parser.add_argument('--d17-cut-bank', action='store_true',
+                        help='use the archived D(17) signed cuts in the size-eight idle-pair replay')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -554,6 +581,8 @@ def main():
         parser.error('--perfect-sample runs the complete replay on a sample')
     if args.idle_pair is not None and args.idle_pair[0] == args.idle_pair[1]:
         parser.error('--idle-pair requires distinct wires')
+    if args.d17_cut_bank and args.idle_pair is None:
+        parser.error('--d17-cut-bank applies to --idle-pair')
     idle_scope = args.idle_final_pair or args.idle_pair is not None
     four_wire_only = args.size_seven or (args.idle_pair is not None and not args.first_replacements)
     if args.rank_sample:
@@ -712,7 +741,7 @@ def main():
         if args.idle_pair is not None:
             if shared_fifths:
                 replay_idle_pair_tail(token, screen, directory, image, states, templates, atlas, proof,
-                                      shared_fifths, args.jobs, method)
+                                      shared_fifths, args.jobs, method, d17_cuts=args.d17_cut_bank)
             print(f'The idle-pair orbit of {tuple(sorted(args.idle_pair))} is excluded.', flush=True)
             return
         if args.size_seven:

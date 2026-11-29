@@ -114,9 +114,18 @@ FIXED_THIRD_LEMMAS = {
         'n18-r0381', ((0, 1), (2, 6), (3, 7), (4, 8), (5, 17), (9, 12), (10, 13), (14, 16)),
         (2_943_243, 0, 0, (0, 0, 0, 0)),
     ),
+    'n18-r0381-third-40423': (
+        'n18-r0381', ((0, 1), (2, 6), (3, 16), (4, 10), (5, 11), (7, 14), (8, 15), (12, 17)),
+        (2_506_645, 3, 3, (11, 11, 0, 0)),
+    ),
+    'n18-r0381-third-7058': (
+        'n18-r0381', ((0, 1), (2, 4), (3, 6), (5, 8), (7, 16), (10, 14), (11, 15), (12, 17)),
+        (2_850_005, 0, 0, (0, 0, 0, 0)),
+    ),
 }
 EARLY_FIXED_LEMMAS = {
-    'n18-r0381-third-34527', 'n18-r0381-third-40077', 'n18-r0381-third-58149', 'n18-r0381-third-63963',
+    'n18-r0381-third-34527', 'n18-r0381-third-40077', 'n18-r0381-third-40423',
+    'n18-r0381-third-58149', 'n18-r0381-third-63963', 'n18-r0381-third-7058',
 }
 R0381_DENSE_SIXTH_REFS = (1, 8, 78, 87, 130)
 R0002_LAST_THIRD = ((0, 4), (1, 9), (5, 16), (8, 12), (13, 17))
@@ -632,6 +641,9 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
                   *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False,
                   rank_tail=False, report=True, fixed_sixth_products=None, saved_fibers=None,
                   cut_five_bank=None, sixth_catalogues=None):
+    if cut_five_bank is not None:
+        from d17_cut_four import FifthCutFamilies
+
     locate_fifths = image_lookup(templates, allow_missing=True)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     fifth_atlas = [*atlas, *mergers.values()]
@@ -643,7 +655,7 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
         write_atlas(requests, rows)
         return image_lookup(prefixes, allow_missing=True), mate_constraints(rows, pairwise=pairwise_mates), rows, requests
 
-    total = isolated = rank_excluded = bank_excluded = 0
+    total = isolated = rank_excluded = bank_excluded = family_excluded = 0
     pending = []
     ten_excluded = 0
     prepared = prepare_fifth_problems(prefix, residual, counter, locate_fifths, refs, rich_slices=rich_slices,
@@ -652,11 +664,18 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
         third, fourth, output, fibers, sixth_products, _, _ = problem
         ten_excluded += mixed_excluded
         total += len(fifths)
+        families = None if cut_five_bank is None else FifthCutFamilies(output)
         for fifth in fifths:
             cut_five = None
-            if cut_five_bank is not None:
+            if families is not None:
+                if families.covers(fifth):
+                    bank_excluded += 1
+                    family_excluded += 1
+                    continue
                 cut_five = fastcore.apply_layer(WIDTH, output, fifth)
-                if cut_five_bank.fifth_witness(counter, cut_five, widths=(9,)) is not None:
+                witness = cut_five_bank.fifth_witness(counter, cut_five, widths=(9,))
+                if witness is not None:
+                    families.learn(fifth, witness, cut_five_bank)
                     bank_excluded += 1
                     continue
             locate_sixths, check_sixth_mates, sixth_rows, requests = sixth_data()
@@ -708,7 +727,8 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
         print(f'{total} fifth matchings. The sixth-layer mate test excludes {isolated}{rank_result} '
               f'and the catalogue join excludes {joined}.', flush=True)
         if bank_excluded:
-            print(f'The D(17) cut-five bank excludes {bank_excluded} further fifth matchings.', flush=True)
+            print(f'The D(17) cut-five bank excludes {bank_excluded} further fifth matchings, '
+                  f'{family_excluded} through previously checked projections.', flush=True)
     return counts
 
 
