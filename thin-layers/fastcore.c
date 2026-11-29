@@ -294,25 +294,72 @@ typedef struct {
     const u64 *hits;
     const int *minimum;
     const u32 *suffix_vertices;
+    uint16_t *edge_images, *least_image;
+    size_t *maps_start;
+    int *least_image_maps;
 } Enum;
 
+static int index_edge_images(Enum *e) {
+    if (!e->np || !e->ng) return 1;
+    if ((size_t)e->np > SIZE_MAX / (size_t)e->ng / sizeof(int)) return 0;
+    const size_t entries = (size_t)e->np * e->ng;
+    e->edge_images = malloc(entries * sizeof(*e->edge_images));
+    e->least_image = malloc((size_t)e->np * sizeof(*e->least_image));
+    e->maps_start = calloc((size_t)e->np + 1, sizeof(*e->maps_start));
+    if (!e->edge_images || !e->least_image || !e->maps_start) return 0;
+    for (int edge = 0; edge < e->np; ++edge) {
+        uint16_t *images = e->edge_images + (size_t)edge * e->ng;
+        uint16_t least = UINT16_MAX;
+        for (int g = 0; g < e->ng; ++g) {
+            const int *order = e->perms + (size_t)g * e->n;
+            const int a = order[e->pi[edge]], b = order[e->pj[edge]];
+            images[g] = a < b ? a * 32 + b : b * 32 + a;
+            if (images[g] < least) least = images[g];
+        }
+        e->least_image[edge] = least;
+        size_t end = e->maps_start[edge];
+        for (int g = 0; g < e->ng; ++g)
+            if (images[g] == least) ++end;
+        e->maps_start[edge + 1] = end;
+    }
+    e->least_image_maps = malloc(e->maps_start[e->np] * sizeof(*e->least_image_maps));
+    if (!e->least_image_maps) return 0;
+    for (int edge = 0; edge < e->np; ++edge) {
+        const uint16_t *images = e->edge_images + (size_t)edge * e->ng;
+        size_t slot = e->maps_start[edge];
+        for (int g = 0; g < e->ng; ++g)
+            if (images[g] == e->least_image[edge]) e->least_image_maps[slot++] = g;
+    }
+    return 1;
+}
+
 static int canonical(Enum *e) {
+    if (!e->ng) return 1;
     int m = e->ncur;
     int code[16], img[16];
     for (int c = 0; c < m; c++) code[c] = e->pi[e->cur[c]] * 32 + e->pj[e->cur[c]];
-    for (int g = 0; g < e->ng; g++) {
-        const int *s = e->perms + (size_t)g * e->n;
-        for (int c = 0; c < m; c++) {
-            int a = s[e->pi[e->cur[c]]], b = s[e->pj[e->cur[c]]];
-            img[c] = a < b ? a * 32 + b : b * 32 + a;
-        }
-        for (int x = 1; x < m; x++)          /* insertion sort */
-            for (int y = x; y > 0 && img[y] < img[y - 1]; y--) {
-                int tmp = img[y]; img[y] = img[y - 1]; img[y - 1] = tmp;
+    const int first = code[0];
+    for (int c = 0; c < m; ++c)
+        if (e->least_image[e->cur[c]] < first) return 0;
+    if (m == 1) return 1;
+    // A smaller image must start with the same edge after the test above.
+    // Only permutations mapping a selected edge to that edge can matter.
+    for (int c = 0; c < m; ++c) {
+        const int edge = e->cur[c];
+        if (e->least_image[edge] != first) continue;
+        for (size_t slot = e->maps_start[edge]; slot < e->maps_start[edge + 1]; ++slot) {
+            const int g = e->least_image_maps[slot];
+            int count = 0;
+            for (int j = 0; j < m; ++j)
+                if (j != c) img[count++] = e->edge_images[(size_t)e->cur[j] * e->ng + g];
+            for (int x = 1; x < count; ++x)
+                for (int y = x; y > 0 && img[y] < img[y - 1]; y--) {
+                    int tmp = img[y]; img[y] = img[y - 1]; img[y - 1] = tmp;
+                }
+            for (int j = 0; j < count; ++j) {
+                if (img[j] < code[j + 1]) return 0;
+                if (img[j] > code[j + 1]) break;
             }
-        for (int c = 0; c < m; c++) {
-            if (img[c] < code[c]) return 0;
-            if (img[c] > code[c]) break;
         }
     }
     return 1;
@@ -382,9 +429,11 @@ long fc_scoped_canonical_layers(int n, int np, const int *pairs, int cap, int ng
     e.out = out; e.maxout = maxout;
     u64 unmet = 0;
     for (int j = 0; j < rules; j++) if (minimum[j] > 0) unmet |= UINT64_C(1) << j;
-    enum_rec(&e, 0, 0, unmet);
+    const int indexed = index_edge_images(&e);
+    if (indexed) enum_rec(&e, 0, 0, unmet);
     free(pi); free(pj); free(suffix);
-    return e.cnt;
+    free(e.edge_images); free(e.least_image); free(e.maps_start); free(e.least_image_maps);
+    return indexed ? e.cnt : -1;
 }
 
 long fc_canonical_layers(int n, int np, const int *pairs, int cap, int ng, const int *perms, long maxout, int *out) {
