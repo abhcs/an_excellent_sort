@@ -171,7 +171,8 @@ bool omission_match(const std::vector<Catalogue>& atlas, std::vector<ProjectedVi
 }
 
 bool projected_join(const std::vector<Catalogue>& atlas, const std::vector<MatchRows>& rows,
-                    std::vector<ProjectedView>& views, const std::array<Wires, width>& available) {
+                    std::vector<ProjectedView>& views, const std::array<Wires, width>& available,
+                    bool rank_rows) {
     const auto priority = [&](const auto& view) {
         return std::tie(atlas[view.reference].size, view.reference, view.destination);
     };
@@ -181,11 +182,42 @@ bool projected_join(const std::vector<Catalogue>& atlas, const std::vector<Match
     views.erase(std::unique(views.begin(), views.end(), [](const auto& a, const auto& b) {
         return a.reference == b.reference && a.destination == b.destination;
     }), views.end());
+    std::vector<std::pair<unsigned, unsigned>> scores;
+    if (rank_rows && views.size() > 32) {
+        // A view with many stored rows can become tight after the other
+        // projections rule out some of its mates. Rank the views for the
+        // smaller joins by the rows still possible in the wide mate graph.
+        if (views.size() > max_choice_views) views.resize(max_choice_views);
+        scores.reserve(views.size());
+        Words viable;
+        for (unsigned index = 0; index < views.size(); ++index) {
+            const auto& [reference, dest] = views[index];
+            const auto& catalogue = rows[reference];
+            viable.assign(catalogue.all.begin(), catalogue.all.end());
+            for (auto possible = catalogue.possible; possible; possible &= possible - 1) {
+                const unsigned edge = __builtin_ctzll(possible);
+                const auto [a, b] = small_edges[edge];
+                if (available[dest[a]] >> dest[b] & 1) continue;
+                const auto& support = catalogue.support[edge];
+                for (std::size_t i = 0; i < viable.size(); ++i) viable[i] &= ~support[i];
+            }
+            unsigned count = 0;
+            for (const Mask word : viable) count += __builtin_popcountll(word);
+            if (!count) return false;
+            scores.emplace_back(count, index);
+        }
+        std::sort(scores.begin(), scores.end());
+    }
+
     std::vector<ProjectedView> stage;
     for (unsigned limit : {8u, 32u, 128u, static_cast<unsigned>(max_choice_views)}) {
         const auto count = std::min<std::size_t>(limit, views.size());
         if (stage.size() == count) break;
-        stage.insert(stage.end(), views.begin() + stage.size(), views.begin() + count);
+        if (scores.empty()) {
+            stage.insert(stage.end(), views.begin() + stage.size(), views.begin() + count);
+        } else {
+            while (stage.size() < count) stage.push_back(views[scores[stage.size()].second]);
+        }
         if (!catalogue_driven(stage, rows, 0, &available, false)) return false;
     }
     return true;
@@ -267,7 +299,7 @@ bool admits_fifth(const std::vector<Catalogue>& atlas, const Projections& projec
             if (!supports.empty() && !omission_match(atlas, views, available, required, supports)) return false;
         }
     }
-    return join_atlas.empty() || projected_join(atlas, join_atlas, views, available);
+    return join_atlas.empty() || projected_join(atlas, join_atlas, views, available, !use_omissions);
 }
 
 struct Scope {

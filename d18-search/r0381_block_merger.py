@@ -726,6 +726,25 @@ def main():
                 print(f'The idle-pair orbit of {tuple(sorted(args.idle_pair))} is excluded.', flush=True)
                 return
             fourths = retained
+        if args.idle_pair is not None:
+            from joint_third_augmentation import fourth_augmentation_rules
+            from d17_fourth_compatibility import edges_in
+
+            pair = tuple(edges_in(idle))
+            additions = fourth_augmentation_rules(image, jobs[0].allowed, (), targets={pair})
+            if additions:
+                triggers = [sum(bits[edge] for edge in comparisons) for _, comparisons in additions]
+                retained = []
+                for fourth in fourths:
+                    mask = sum(bits[edge] for edge in fourth)
+                    if not any(mask & trigger == trigger for trigger in triggers):
+                        retained.append(fourth)
+                print(f'Conditional augmentation transfers {len(fourths) - len(retained):,} first matchings '
+                      'to the closed perfect merger case.', flush=True)
+                if not retained:
+                    print(f'The idle-pair orbit of {tuple(sorted(args.idle_pair))} is excluded.', flush=True)
+                    return
+                fourths = retained
         token = compile_token(directory)
         screen = directory / 'matching-atlas-screen'
         subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'),

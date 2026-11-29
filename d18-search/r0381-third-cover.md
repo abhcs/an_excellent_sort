@@ -3167,6 +3167,40 @@ This closes eight of the 13 size-eight idle-set orbits.
 python3 d18-search/r0381_block_merger.py --idle-pair 0 2 --d17-cut-bank
 ```
 
+### Transferring size-eight matchings to the closed perfect case
+
+Let a subset of a fourth matching leave two wires idle and make a
+comparison on them preserve its output image in one orientation.
+Every other comparison in the fourth is disjoint from those wires.
+It commutes with the added comparison and with a swap of its outputs.
+Applying the other comparisons therefore preserves the image inclusion.
+If the added comparison is nonredundant in the original chain product,
+the resulting nine-comparison matching belongs to the closed perfect
+case. Its exclusion transfers to the size-eight matching.
+
+For idle wires 2 and 5, the comparisons `1–4 3–6` allow a
+comparison that sends the maximum to wire 2. To see this on a
+binary input, the only case that changes has $x_2=0$ and $x_5=1$.
+Then $x_0=x_1=0$ and $x_6=x_7=1$. Replace input values on
+wires $1,2,3,4,5,6$ by $x_4,1,1,0,0,x_3$, respectively.
+Both runs stay sorted. The outputs of `1–4` are still
+$(0,x_4)$ and the outputs of `3–6` are still $(x_3,1)$.
+The new input thus supplies the swapped idle values in the
+same cut image. An ascending comparison followed by the swap
+of its two outputs has the required orientation.
+
+The verifier checks these inclusions on the complete chain product.
+The counts are taken after the D(17) cut-three scopes.
+
+| Idle pair | Fourth matchings | Comparisons that enable the addition | Transferred to the perfect case |
+| --- | ---: | --- | ---: |
+| `1–4` | 245,724 | `2–5 3–6` | 1,378 |
+| `2–4` | 229,116 | `1–5 3–6` | 1,378 |
+| `2–5` | 113,630 | `1–4 3–6` | 746 |
+
+The one- and two-comparison tests add no transfer for the
+idle pairs `0–4` and `1–5`.
+
 ## Transfer to four other two-layer starts
 
 The perfect first layer makes every interaction component even.

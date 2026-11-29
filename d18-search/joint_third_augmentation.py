@@ -62,11 +62,14 @@ def joint_third_augmentation(image):
     return witness
 
 
-def fourth_augmentation_rules(image, legal, conflicts):
+def fourth_augmentation_rules(image, legal, conflicts, *, targets=None):
     """Require an idle pair to be used when selected fourth comparisons make it augmentable."""
     active = set(fastcore.nonredundant(WIDTH, image))
+    candidates = active if targets is None else active & targets
     packed = pack_image(image)
-    fresh = active - packed_augmentable_pairs(packed, active)
+    fresh = candidates - packed_augmentable_pairs(packed, candidates)
+    if not fresh:
+        return []
     effects = {edge: packed_layer(packed, (edge,)) for edge in sorted(legal)}
     remaining = {}
     rules = []

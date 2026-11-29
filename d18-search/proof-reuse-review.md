@@ -280,6 +280,68 @@ the same four wires yielded no checked strict inclusion in
 41,664 trials across 600 high-reuse targets. The cut-three
 cover instead uses the verified inclusions from idle additions.
 
+## Later pilots and their use in the search
+
+For the fixed paired-idle target `11858`, 31,291 projected
+fourth matchings gave 31,289 cut-four image fingerprints.
+The full image checks found no equivalence among the first
+3,000 matchings. Across a 192-fourth sample from this target,
+the D(17) cut-four bank and same-projection transfers
+excluded 71 matchings. The 59 checked comparison patterns
+from that sample cover 2,299 of 34,802 fourths in the
+checkpoint as it stood when the pilot ran. On a separate
+64-fourth control, moving that bank ahead of the cut-four
+views preserved the 26 survivors and took 13.71 seconds,
+compared with 11.96 seconds in the existing order.
+
+The ten- and eleven-wire D(13) refutations can also be used
+at cut four. A slice containing one of those hard images
+needs an effective fifth comparison, since skipping it
+would leave only five layers. Across twelve residual fourths
+of target `11858`, the D(13) scopes reduced 2,727 projected
+fifths to 1,117, with a total sample time of 356 seconds.
+A shortcut that searched only whole fibers left untouched
+by a fifth found no exclusions in its twelve-fourth sample.
+The existing D(17) route closed all 2,727 fifths across the
+same twelve fourths. The shared-track rule excluded 111,
+and the cut-five bank excluded 2,616, including 1,996 by
+reusing checked projection patterns. All twelve fourths
+closed before the sixth-layer replay.
+
+The shared-track argument extends to the sixth. In a hard
+D(17) slice of the cut-three image, mark both output tracks
+of each effective fifth comparison that touches an effective
+fourth comparison. The sixth must use one of the marked
+tracks in an effective comparison. Otherwise the first three
+projected layers have no dependency chain of length three.
+Scheduling their comparisons by dependency height fits them
+into two layers, leaving a forbidden six-layer completion.
+For safety the pilot included every real-real fifth comparison
+with the required fourth overlap among the possible landings.
+Across the 48 saved five-layer beam prefixes, the single
+landing-scope test found no new exclusion, even with the
+recorded sixth-layer mate restrictions. A separate bounded
+cut-five search using the 4,561 ten-wire and 216 eleven-wire
+D(13) refutations also found no additional signed transfer in
+that beam. [D(13) proof archive](../thin-layers/efficient-prefixes.md#92-an-independent-check-hash-free-fewer-facts) · [Beam proofs](sixth-matching-compatibility.md)
+
+The merger's preset fourth-matching screen now orders the
+staged joins by the number of narrow rows still allowed by
+the wide mate graph. The final join uses the same views.
+On two controls the ordering preserved every result and
+reduced 19.21 seconds to 16.51 for 512 matchings, and
+14.48 seconds to 13.61 for 160 matchings. A 576-matching
+control gave identical results in about 103 seconds either
+way. The ordering is used for preset joins without the
+omission test. It took longer in a fixed-third control with
+that test.
+
+The [conditional idle-pair rule](r0381-third-cover.md#transferring-size-eight-matchings-to-the-closed-perfect-case)
+uses the closed perfect merger case to exclude a further
+3,502 fourth matchings across three open size-eight strata.
+Each transfer is triggered by two comparisons and checked
+on the chain product before any suffix replay.
+
 Keep the search on `n18-r0381` until there is a standalone exclusion
 that can be reproduced and costed. The 364 cases that skip size five
 are a reduction of the two-layer cover. A closed third and an ordered
