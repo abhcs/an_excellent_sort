@@ -63,6 +63,16 @@ def generators(group):
     return result
 
 
+def cut_three_symmetry_orders(image):
+    """Get wire permutations for a verified quotient of the fourth matching."""
+    found, complete = fastcore.automorphisms(image, WIDTH, maxg=512, budget=200_000)
+    if not complete:
+        return ()
+    group = set(found)
+    validate_generators(image, generators(group), group)
+    return tuple(sorted({perm for perm, _ in group} - {IDENTITY}))
+
+
 def image_lookup(templates, *, allow_missing=False):
     images = [fastcore.outputs(9, prefix) for prefix in templates]
     bins = defaultdict(list)
@@ -147,7 +157,7 @@ def signed_views(fourth, states, locate):
             yield ref, tuple(route[k] for k in perm)
 
 
-def mate_constraints(atlas):
+def mate_constraints(atlas, *, pairwise=False):
     bits = edge_bits(WIDTH)
     incident = [sum(bit for edge, bit in bits.items() if v in edge) for v in IDENTITY]
     source_edges = tuple(edge_bits(9))
@@ -174,15 +184,26 @@ def mate_constraints(atlas):
             banned |= incident[v] & ~allowed
         return required, banned
 
+    def isolated(required, banned):
+        return any(not incident[v] & ~banned for v in edges_in(required))
+
     def check(views, *, include_bans=False):
         required = banned = 0
         checked = set()
+        previous = []
         for view in views:
+            if view in checked:
+                continue
             checked.add(view)
             need, block = restrictions(*view)
             required |= need
             banned |= block
-            if any(not incident[v] & ~banned for v in edges_in(required)):
+            if pairwise:
+                if isolated(need, block) or any(isolated(need | other, block | excluded)
+                                                for other, excluded in previous):
+                    return None
+                previous.append((need, block))
+            elif isolated(required, banned):
                 return None
         return (checked, banned) if include_bans else checked
 

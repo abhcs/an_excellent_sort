@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <limits>
@@ -270,6 +271,8 @@ struct Fourths {
     std::array<std::array<std::vector<Edges>, width>, width> augmentations{};
     bool use_augmentations = false;
     std::vector<ElevenSlice> eleven_slices;
+    std::vector<std::array<unsigned, edge_count>> symmetry_edges;
+    std::array<Edges, edge_count> edges_through{};
     std::vector<unsigned> chosen;
     std::uint64_t count = 0;
 
@@ -279,10 +282,13 @@ struct Fourths {
         : atlas(catalogues), projections(labels), slices(views), scopes(bounds), use_omissions(omissions),
           join_atlas(rows), count_only(count_only) {
         std::array<Edges, width> incident{};
+        Edges seen;
         for (unsigned edge = 0; edge < edges.size(); ++edge) {
             const auto [a, b] = edges[edge];
             incident[a].set(edge);
             incident[b].set(edge);
+            seen.set(edge);
+            edges_through[edge] = seen;
         }
         for (unsigned edge = 0; edge < edges.size(); ++edge) {
             const auto [a, b] = edges[edge];
@@ -327,8 +333,30 @@ struct Fourths {
         return remaining;
     }
 
+    // Return whether the current matching can be reported and whether it can be extended.
+    std::pair<bool, bool> canonical(const Edges& remaining, const Edges& selected) const {
+        bool current = true;
+        for (const auto& order : symmetry_edges) {
+            Edges image;
+            unsigned first_new = edge_count;
+            for (unsigned edge : chosen) {
+                const unsigned mapped = order[edge];
+                image.set(mapped);
+                if (!selected[mapped]) first_new = std::min(first_new, mapped);
+            }
+            if (first_new == edge_count || ((selected & ~image) & edges_through[first_new]).any()) continue;
+            current = false;
+            // A remaining edge at or before the first difference is necessary
+            // to prevent this symmetry from lowering every extension.
+            if ((remaining & edges_through[first_new]).none()) return {false, false};
+        }
+        return {current, true};
+    }
+
     void extend(Edges remaining, Edges selected) {
-        if (!chosen.empty()) report(selected);
+        const auto [current, extendable] = canonical(remaining, selected);
+        if (!extendable) return;
+        if (current && !chosen.empty()) report(selected);
         for (unsigned edge = 0; edge < edges.size(); ++edge) {
             if (!remaining[edge]) continue;
             remaining.reset(edge);
@@ -409,7 +437,8 @@ bool read_catalogue(Catalogue& catalogue, std::vector<MatchRows>* join_atlas) {
     return true;
 }
 
-bool read_permutation(std::array<unsigned, narrow>& order, unsigned limit) {
+template <std::size_t size>
+bool read_permutation(std::array<unsigned, size>& order, unsigned limit) {
     unsigned wires = 0;
     for (unsigned& wire : order) {
         if (!(std::cin >> wire) || wire >= limit || (wires >> wire & 1)) return false;
@@ -587,6 +616,24 @@ int main(int argc, char** argv) {
         fourths.eleven_slices.resize(count);
         for (auto& slice : fourths.eleven_slices)
             if (!read_eleven_slice(slice)) return 1;
+    } else if (!std::cin.eof()) {
+        return 1;
+    }
+    if (std::cin >> count) {
+        std::array<std::array<unsigned, width>, width> edge_id{};
+        for (unsigned i = 0; i < edges.size(); ++i) {
+            const auto [a, b] = edges[i];
+            edge_id[a][b] = edge_id[b][a] = i;
+        }
+        for (unsigned i = 0; i < count; ++i) {
+            std::array<unsigned, width> permutation;
+            if (!read_permutation(permutation, width)) return 1;
+            auto& order = fourths.symmetry_edges.emplace_back();
+            for (unsigned j = 0; j < edges.size(); ++j) {
+                const auto [a, b] = edges[j];
+                order[j] = edge_id[permutation[a]][permutation[b]];
+            }
+        }
     } else if (!std::cin.eof()) {
         return 1;
     }

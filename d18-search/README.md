@@ -80,6 +80,11 @@ excludes all 360 normalized thirds of that size.
 [Reordering the third and fourth on four wires](r0381-third-cover.md#reordering-the-third-and-fourth-on-four-wires)
 excludes 654,471 more fourth matchings across eight
 seven-comparison thirds of `n18-r0381`.
+[Cut-three symmetries](r0381-third-cover.md#quotienting-fourth-matchings-by-cut-three-symmetries)
+reduce 3,122,986 fourths to 608,789 across three of those thirds.
+Four eight-comparison thirds of `n18-r0381` are also excluded.
+For the one that reaches layer six, two-view mate obstructions
+eliminate all 101 fifth matchings.
 All 411 starts still have larger third layers to account for.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes

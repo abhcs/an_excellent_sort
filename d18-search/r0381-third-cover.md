@@ -282,6 +282,73 @@ the counts before the projected fifth test.
 python3 d18-search/signed_branch_replay.py --fourth-rewrite-census
 ```
 
+### Quotienting fourth matchings by cut-three symmetries
+
+An automorphism of the actual cut-three image can relabel the
+fourth matching while keeping the third fixed. The automorphism may
+also complement all bits. Transport the suffix by the permutation
+and optional complement, then untangle its comparisons. Each
+cut-three image contains every sorted binary word. For a pair
+of wires, an ascending comparison is nonredundant precisely when
+both unequal orders occur in the image. Relabeling and complement
+preserve this property. The transported fourth therefore has the
+same number of nonredundant comparisons.
+
+For a fixed third, choose the lexicographically first fourth of
+maximum size among completions. It must be the first matching in
+its orbit under the cut-three automorphisms. The preceding fourth
+rules also apply to this choice. An automorphism can move a candidate
+outside the graph allowed by those rules. If the candidate completed,
+its image under the automorphism would also complete and therefore
+satisfy the same necessary rules. The quotient uses generators
+checked on the full cut-three image.
+
+The quotient can also prune a partial fourth matching. Suppose the
+first differing edge of the partial matching and its image belongs
+to the image. If none of the remaining permitted edges is at or
+before that edge, adding comparisons cannot prevent the image from
+being earlier. The branch has no canonical extension.
+
+An extra symmetry already occurs in the six-wire component on wires
+`12–17` with third `12–17 14–16` in `n18-r0381`. Number those six
+wires from zero. Its cut-three words, written as decimal masks, are
+`0, 8, 16, 24, 26, 32, 40, 48, 52, 56, 57, 58, 59, 60, 61, 62, 63`.
+Exchanging local coordinates 1 and 2 and coordinates 3 and 5
+preserves this list. At cut two the same permutation exchanges a
+wire in a diamond with a wire in a sorted pair.
+
+For three seven-comparison thirds of `n18-r0381`, the remaining fourth
+counts after path and cycle rewrites are 616,782, 795,610, and
+1,710,594. The quotient leaves 79,159, 101,575, and 428,055,
+respectively. All three exact projected fifth joins are empty.
+The new symmetry exchanging 14 and 16 also reduces the fourth
+search for third `0–4 1–6 2–8 5–10 9–12 13–16 14–17`.
+All 652,049 canonical fourths fail the projected fifth join.
+
+Three eight-comparison thirds also close at the projected fifth join.
+
+| Third | Canonical fourths |
+| --- | ---: |
+| `0–6 1–10 2–12 3–16 4–11 7–13 8–14 15–17` | 6,222,882 |
+| `0–1 2–6 3–10 4–11 5–17 8–12 9–14 13–16` | 13,589,264 |
+| `0–1 2–4 3–10 5–11 6–8 7–9 12–17 14–16` | 2,334,901 |
+
+For the eight-comparison third
+`0–4 1–5 2–8 3–9 6–10 7–11 12–17 14–16`, the order-32
+cut-three group leaves 21,646 canonical fourths. Nineteen
+admit a projected fifth, yielding 101 fourth-and-fifth pairs.
+At most two signed sixth-layer views exclude each pair.
+The replay uses only catalogue references
+1, 8, 78, 87, and 130 from the archive of three-layer nine-wire
+images, numbered from zero. In one witness, two placements of
+reference 1 require wire 8 to choose a mate from $\{4,7\}$ and
+$\{6,12\}$, respectively.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0381-dense-thirds 7
+python3 d18-search/signed_branch_replay.py --r0381-dense-thirds 8
+```
+
 ### Moving a six-wire path into the third layer
 
 The fiber argument also applies when two third comparisons and
@@ -512,9 +579,9 @@ Actual-image augmentation leaves 360 classes.
 The richer signed cut-three views exclude every one of those
 360 thirds without SAT. Before the retained-fourth rule, the
 count and path rules leave 19,431,573 fourth matchings in total.
-The projected fifth test rejects all of them. The replay below
-also applies the retained-fourth rule, so its fourth counts
-may be smaller.
+The projected fifth test rejects all of them. The standalone
+replay below also applies the retained-fourth rule. It excludes
+all 12,589,256 remaining fourth candidates at the projected fifth test.
 
 `n18-r0379` can start at seven third comparisons, raising the
 number of such starts to **17 of 411**.
