@@ -190,6 +190,49 @@ are still part of the cover.
 python3 d18-search/r0381_third_cover.py --earlier-starts
 ```
 
+### Using different realizations of the same cut-two image
+
+Each four-wire diamond of `n18-r0381` has three useful two-layer
+realizations. In the local wire order `0, 1, 2, 3`, all three
+produce the same seven binary masks
+`0, 4, 8, 12, 13, 14, 15`.
+
+| Choice | First layer | Second layer |
+| --- | --- | --- |
+| 0 | `0–1 2–3` | `0–3 1–2` |
+| 1 | `0–2 1–3` | `0–3 1–2` |
+| 2 | `0–3 1–2` | `0–2 1–3` |
+
+Replacing any of the four diamonds preserves the entire cut-two
+image, since the diamonds and the sorted pair are independent.
+The same third therefore gives the same cut-three image in all
+these realizations. Different first and second matchings can expose
+different local replacements into earlier starts.
+
+The replay tries the following four realizations in order on the
+orbits that survive the preceding earlier-start rules. It verifies
+equality of the full cut-two images and checks every new transfer.
+
+| Choices on the four diamonds | Further size-seven transfers | Further size-eight transfers | Further size-nine transfers | Total |
+| --- | ---: | ---: | ---: | ---: |
+| `2, 2, 2, 2` | 115 | 1,748 | 524 | 2,387 |
+| `1, 2, 1, 2` | 66 | 617 | 147 | 830 |
+| `0, 0, 1, 2` | 18 | 198 | 46 | 262 |
+| `2, 0, 0, 0` | 6 | 58 | 9 | 73 |
+| **Total** | **205** | **2,621** | **726** | **3,552** |
+
+The replay then tries the other 76 realizations from the three
+choices on each diamond. They transfer another 80 seven-comparison,
+939 eight-comparison, and 240 nine-comparison thirds.
+Across all 81 realizations, 8,051 of the 13,894 orbits transfer to
+earlier cases. If `n18-r0381` is the first possible start, the
+remaining census has 237 seven-comparison thirds, 4,656
+eight-comparison thirds, and 950 nine-comparison thirds.
+
+```sh
+python3 d18-search/r0381_third_cover.py --equivalent-prefixes
+```
+
 ### Augmentation across the full D(18) cover
 
 Make a graph of all augmentable nonredundant pairs of a two-layer
@@ -702,6 +745,35 @@ lets **16 starts** skip both size five and size six.
 
 ```sh
 python3 d18-search/dense_third_census.py --count-replacements
+```
+
+### The six-comparison frontier of n18-r0169 in the ordered cover
+
+The cut-two augmentation graph permits at most six idle wires,
+so the search starts at six third comparisons. Local replacements
+leave 71,232 labelled thirds in 33 symmetry classes.
+Actual-image augmentation leaves 32 classes.
+
+The earlier-start rule transfers eight of those thirds to
+`n18-r0040`, one to `n18-r0089`, and one to `n18-r0127`.
+For the remaining 22 classes, the 16 half-blind views suffice
+in 19 classes. Two classes use one additional signed product each.
+The last class uses two. The replay uses the selected views for
+both the fourth comparison bounds and the projected fifth test.
+It excludes all 3,337,234 canonical fourths in that census.
+
+| Third | Negative extremes | Positive extremes | Sorted pairs |
+| --- | --- | --- | --- |
+| `0–15 1–13 2–12 4–10 5–9 6–8` | 0, 1, 2, 5, 13, 15 | 7, 8, 10 | 6–11 |
+| `0–10 1–9 2–15 4–13 5–12 6–8` | 0, 1, 2, 4, 5, 6 | 11, 14, 16 | 9–10, 12–17 |
+| `0–15 1–10 2–13 4–9 5–8 6–12` | 0, 1, 2, 4, 5, 6, 8, 15 | 11 | 9–10 |
+| `0–15 1–10 2–13 4–9 5–8 6–12` | 0, 1, 2, 4, 5, 6, 9, 15 | 11 | 8–10 |
+
+When `n18-r0169` is the first possible start, its search can
+begin at seven third comparisons.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0169-size-six
 ```
 
 ### The six-comparison frontier of n18-r0379

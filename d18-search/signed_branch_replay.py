@@ -29,8 +29,8 @@ from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, pr
 from ten_real_merger import check_cycle, ten_real_obstruction
 from d17_fourth_compatibility import lift
 from two_layer_path_shift import (
-    fourth_idle_rewrite_rules, fourth_order_replacements, fourth_path_conflicts, relabel_word,
-    retained_fourth_additions, six_wire_path_replacements, third_replacement,
+    earlier_cover_replacement, fourth_idle_rewrite_rules, fourth_order_replacements, fourth_path_conflicts,
+    relabel_word, retained_fourth_additions, six_wire_path_replacements, third_replacement,
 )
 
 
@@ -750,6 +750,63 @@ def replay_r0381_dense_thirds(size, prefix, counter, mate_screen, choice_screen,
     return residual
 
 
+def r0169_six_basis(third, *, prefix, counter, mate_screen, header):
+    products = {
+        ((0, 15), (1, 13), (2, 12), (4, 10), (5, 9), (6, 8)): (
+            ((3, 4, 6, 9, 11, 12, 14, 16, 17), (7, 8, 10), ((6, 11),)),
+        ),
+        ((0, 10), (1, 9), (2, 15), (4, 13), (5, 12), (6, 8)): (
+            ((3, 7, 8, 9, 10, 12, 13, 15, 17), (11, 14, 16), ((9, 10), (12, 17))),
+        ),
+        ((0, 15), (1, 10), (2, 13), (4, 9), (5, 8), (6, 12)): (
+            ((3, 7, 9, 10, 12, 13, 14, 16, 17), (11,), ((9, 10),)),
+            ((3, 7, 8, 10, 12, 13, 14, 16, 17), (11,), ((8, 10),)),
+        ),
+    }.get(third, ())
+    _, states, count, _, opened = screen_third(
+        third, prefix=prefix, counter=counter, mate_screen=mate_screen, header=header,
+        catalogue_join=True, path_shift=True, six_wire_paths=True, retain_fourth=True,
+        fourth_rewrite_order='mask', fourth_symmetries=True, signed_products=products,
+    )
+    if len(states) != 16 + len(products) or opened:
+        raise ValueError(f'n18-r0169 third {third} failed its small signed replay')
+    return len(states), count
+
+
+def replay_r0169_size_six(prefix, counter, mate_screen, header, jobs):
+    case = 'n18-r0169'
+    image = fastcore.outputs(WIDTH, prefix)
+    active = fastcore.nonredundant(WIDTH, image)
+    if maximum_idle_size(augmentable_pairs(image, active)) != 6:
+        raise ValueError(f'The {case} static idle bound changed')
+    _, labelled, orbits, maximal, thirds = six_frontier({'case_id': case, 'layers': prefix})
+    if (labelled, orbits, maximal, len(thirds)) != (71_232, 33, 32, 32):
+        raise ValueError(f'The {case} size-six census changed')
+    replace_four = earlier_cover_replacement(prefix, case)
+    replace_six = earlier_cover_replacement(prefix, case, width=6)
+    transferred = Counter()
+    retained = []
+    for third in thirds:
+        if proof := replace_four(third) or replace_six(third):
+            transferred[proof[0]] += 1
+        else:
+            retained.append(third)
+    if transferred != {'n18-r0040': 8, 'n18-r0089': 1, 'n18-r0127': 1}:
+        raise ValueError(f'The {case} earlier-start transfers changed')
+    print(f'{case}. Transfers to earlier starts {dict(sorted(transferred.items()))}.', flush=True)
+    check = partial(r0169_six_basis, prefix=prefix, counter=counter, mate_screen=mate_screen, header=header)
+    total = 0
+    basis_sizes = Counter()
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        for third, (views, count) in zip(retained, pool.map(check, retained), strict=True):
+            total += count
+            basis_sizes[views] += 1
+            print(f'{case} third {third}. {views} signed views exclude all {count:,} canonical fourths.', flush=True)
+    if total != 3_337_234 or basis_sizes != {16: 19, 17: 2, 18: 1}:
+        raise ValueError(f'The {case} fourth census changed')
+    print(f'{case}. All {len(retained)} retained thirds excluded across {total:,} canonical fourths.', flush=True)
+
+
 def r0379_six_frontier(prefix):
     image = fastcore.outputs(WIDTH, prefix)
     active = fastcore.nonredundant(WIDTH, image)
@@ -849,6 +906,8 @@ def main():
                            help='replay two n18-r0381 thirds using views fixed by a partial fourth matching')
     selection.add_argument('--r0381-small-basis', action='store_true',
                            help='replay two seven-comparison n18-r0381 thirds using 33 or 34 signed views')
+    selection.add_argument('--r0169-size-six', action='store_true',
+                           help='replay the n18-r0169 six-comparison thirds in the ordered cover')
     selection.add_argument('--r0379-retained-additions', action='store_true',
                            help='check eight retained-fourth addition examples')
     selection.add_argument('--r0379-size-six', action='store_true',
@@ -863,7 +922,7 @@ def main():
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
                   args.r0002_six_third, args.r0002_dense_six_third, args.fourth_augmentation_census,
                   args.fourth_rewrite_census, args.r0381_dense_thirds, args.r0381_fixed_views, args.r0381_small_basis,
-                  args.r0379_retained_additions, args.r0379_size_six)
+                  args.r0169_size_six, args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
         parser.error('--path-shift applies to --case replays')
     with gzip.open(CERTIFICATE, 'rt') as stream:
@@ -894,6 +953,9 @@ def main():
         templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
         header = projection_input(templates, atlas, require_complete=True)
         print(f'{len(atlas)} two-layer catalogues replayed.', flush=True)
+        if args.r0169_size_six:
+            replay_r0169_size_six(prefixes['n18-r0169'], *binaries[:2], header, args.jobs)
+            return
         if args.r0381_small_basis:
             replay_r0381_small_basis(prefixes['n18-r0381'], *binaries[:2], header)
             return

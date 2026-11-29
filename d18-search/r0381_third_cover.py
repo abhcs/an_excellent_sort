@@ -4,7 +4,7 @@
 import argparse
 from collections import Counter
 from functools import cache
-from itertools import combinations, permutations
+from itertools import combinations, permutations, product
 import json
 from random import Random
 
@@ -228,12 +228,78 @@ def augmentable_after_layer(states, active, layer):
     return packed_augmentable_pairs(packed_layer(states, layer), idle_pairs) if idle_pairs else set()
 
 
+def earlier_start_transfers(prefix, case, frontier):
+    from two_layer_path_shift import earlier_cover_replacement
+
+    replace_four = earlier_cover_replacement(prefix, case)
+    replace_six = earlier_cover_replacement(prefix, case, width=6)
+    four = Counter()
+    six = Counter()
+    retained = []
+    for layer in frontier:
+        if proof := replace_four(layer):
+            four[len(layer), proof[0]] += 1
+        elif proof := replace_six(layer):
+            six[len(layer), proof[0]] += 1
+        else:
+            retained.append(layer)
+    return four, six, retained
+
+
+def diamond_prefix(choices):
+    realizations = (
+        (((0, 1), (2, 3)), ((0, 3), (1, 2))),
+        (((0, 2), (1, 3)), ((0, 3), (1, 2))),
+        (((0, 3), (1, 2)), ((0, 2), (1, 3))),
+    )
+    first = tuple((4 * i + a, 4 * i + b) for i, mode in enumerate(choices) for a, b in realizations[mode][0])
+    second = tuple((4 * i + a, 4 * i + b) for i, mode in enumerate(choices) for a, b in realizations[mode][1])
+    return first + ((16, 17),), second
+
+
+def replay_equivalent_prefixes(image, case, retained):
+    samples = (
+        ((2, 2, 2, 2), (115, 1748, 524)),
+        ((1, 2, 1, 2), (66, 617, 147)),
+        ((0, 0, 1, 2), (18, 198, 46)),
+        ((2, 0, 0, 0), (6, 58, 9)),
+    )
+    def transfer(choices, frontier):
+        prefix = diamond_prefix(choices)
+        if fastcore.outputs(WIDTH, prefix) != image:
+            raise ValueError('A different diamond realization changed the cut-two image')
+        four, six, remaining = earlier_start_transfers(prefix, case, frontier)
+        counts = four + six
+        by_size = tuple(sum(n for (size, _), n in counts.items() if size == k) for k in (7, 8, 9))
+        return remaining, by_size
+
+    for choices, expected in samples:
+        retained, by_size = transfer(choices, retained)
+        if by_size != expected:
+            raise ValueError(f'The earlier transfers changed for diamond realization {choices}')
+        print(f'Diamond realization {choices} transfers {sum(by_size):,} further thirds, '
+              f'with counts by size {by_size}.', flush=True)
+    tried = {(0, 0, 0, 0), *(choices for choices, _ in samples)}
+    others = sorted(set(product(range(3), repeat=4)) - tried, key=lambda choices: (-choices.count(2), choices))
+    before = Counter(map(len, retained))
+    for choices in others:
+        retained, _ = transfer(choices, retained)
+    after = Counter(map(len, retained))
+    if after != {7: 237, 8: 4656, 9: 950}:
+        raise ValueError('The census after all 81 diamond realizations changed')
+    print(f'The other {len(others)} realizations transfer {sum((before - after).values()):,} further thirds, '
+          f'leaving {dict(sorted(after.items()))} by size.', flush=True)
+    return retained
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--count-only', action='store_true')
     mode.add_argument('--earlier-starts', action='store_true',
                       help='count third layers transferred to earlier two-layer cover cases')
+    mode.add_argument('--equivalent-prefixes', action='store_true',
+                      help='also transfer thirds using all 81 verified diamond realizations')
     args = parser.parse_args()
     row = json.loads(COVER.read_text().splitlines()[CASE])
     if row['case_id'] != 'n18-r0381':
@@ -285,7 +351,7 @@ def main():
                 height_two[len(layer)] += 1
             if not augmentable_after_layer(packed, active_set, layer):
                 maximal_after_layer[len(layer)] += 1
-                if args.earlier_starts:
+                if args.earlier_starts or args.equivalent_prefixes:
                     frontier.append(layer)
     print(f'{sum(excluded.values())} third-layer orbits excluded by D(17), '
           f'with counts by size {dict(sorted(excluded.items()))}')
@@ -299,19 +365,8 @@ def main():
           f'with counts by size {dict(sorted(maximal.items()))}')
     print(f'{sum(height_two.values())} of those orbits compare exclusively across the lower and upper roles')
     print(f'{sum(maximal_after_layer.values()):,} orbits remain after testing their own third-layer images')
-    if args.earlier_starts:
-        from two_layer_path_shift import earlier_cover_replacement
-
-        replace = earlier_cover_replacement(prefix, row['case_id'])
-        replace_six = earlier_cover_replacement(prefix, row['case_id'], width=6)
-        transferred = Counter()
-        transferred_six = Counter()
-        for layer in frontier:
-            proof = replace(layer)
-            if proof is not None:
-                transferred[len(layer), proof[0]] += 1
-            elif (proof := replace_six(layer)) is not None:
-                transferred_six[len(layer), proof[0]] += 1
+    if args.earlier_starts or args.equivalent_prefixes:
+        transferred, transferred_six, retained = earlier_start_transfers(prefix, row['case_id'], frontier)
         expected = {
             (7, 'n18-r0169'): 32, (8, 'n18-r0169'): 166,
             (8, 'n18-r0170'): 78,
@@ -334,8 +389,9 @@ def main():
         for width, counts in ((4, transferred), (6, transferred_six)):
             for (size, case), count in sorted(counts.items()):
                 print(f'{count:,} size-{size} thirds transfer to {case} via {width} wires.')
-        total = sum(transferred.values()) + sum(transferred_six.values())
-        print(f'{total:,} of {len(frontier):,} thirds transfer to earlier cases.')
+        if args.equivalent_prefixes:
+            retained = replay_equivalent_prefixes(image, row['case_id'], retained)
+        print(f'{len(frontier) - len(retained):,} of {len(frontier):,} thirds transfer to earlier cases.')
 
 
 if __name__ == '__main__':

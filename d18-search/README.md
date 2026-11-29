@@ -56,9 +56,11 @@ with at least five comparisons. With the
 [signed slices at cut three](r0381-third-cover.md#signed-slices-after-the-third-layer)
 and the [shared fifth-mate test](r0381-third-cover.md#shared-fifth-layer-mates),
 the search can start at six comparisons in 364 of the 411 cases.
-[Rewriting layers two and three](r0381-third-cover.md#transferring-thirds-to-earlier-two-layer-starts)
-transfers 3,240 of the 13,894 third orbits of `n18-r0381` to
+[Rewriting layers two and three with equivalent diamond prefixes](r0381-third-cover.md#using-different-realizations-of-the-same-cut-two-image)
+transfers 8,051 of the 13,894 third orbits of `n18-r0381` to
 earlier cases in the ordered cover.
+The [ordered size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
+transfers 10 thirds and excludes the other 22.
 The [joint omission and signed matching replays](r0381-third-cover.md#screening-fourth-matchings-with-joint-omission-budgets)
 raise that count to 367 by closing the size-five thirds of
 `n18-r0047`, `n18-r0009`, and `n18-r0173`. They also close
