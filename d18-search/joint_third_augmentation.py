@@ -2,9 +2,12 @@
 """Add two idle comparisons whose joint image is contained in the cut image."""
 
 from functools import cache
+from itertools import combinations
 import json
 
-from r0381_third_cover import COVER, WIDTH, fastcore, pack_image, packed_layer, variable_tables
+from r0381_third_cover import (
+    COVER, WIDTH, fastcore, pack_image, packed_augmentable_pairs, packed_layer, variable_tables,
+)
 from two_layer_path_shift import relabel_word
 
 
@@ -57,6 +60,29 @@ def joint_third_augmentation(image):
         return paired_augmentation(packed_layer(state, third), idle, active)
 
     return witness
+
+
+def fourth_augmentation_rules(image, legal, conflicts):
+    """Require an idle pair to be used when selected fourth comparisons make it augmentable."""
+    active = set(fastcore.nonredundant(WIDTH, image))
+    packed = pack_image(image)
+    fresh = active - packed_augmentable_pairs(packed, active)
+    effects = {edge: packed_layer(packed, (edge,)) for edge in sorted(legal)}
+    remaining = {}
+    rules = []
+    for edge, output in effects.items():
+        disjoint = {pair for pair in fresh if not set(edge).intersection(pair)}
+        adds = packed_augmentable_pairs(output, disjoint)
+        rules.extend((pair, (edge,)) for pair in sorted(adds))
+        remaining[edge] = disjoint - adds
+    for a, b in combinations(effects, 2):
+        if set(a).intersection(b) or (a, b) in conflicts:
+            continue
+        targets = remaining[a] & remaining[b]
+        if targets:
+            output = packed_layer(effects[a], (b,))
+            rules.extend((pair, (a, b)) for pair in sorted(packed_augmentable_pairs(output, targets)))
+    return rules
 
 
 def main():

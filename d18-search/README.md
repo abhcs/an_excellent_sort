@@ -72,6 +72,9 @@ close three seven-comparison third branches of `n18-r0116`.
 [The six-wire path rule and richer signed views](r0381-third-cover.md#three--and-four-pair-signed-slices-at-cut-three)
 close the last size-five third branch of `n18-r0002`,
 bringing the count to 372 starts at six comparisons or larger.
+[Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
+and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
+help close two six-comparison branches of `n18-r0002`.
 All 411 starts still have larger third layers to account for.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes

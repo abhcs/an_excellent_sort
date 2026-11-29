@@ -142,6 +142,8 @@ def matching_slices(counter, image, maximum, *, oriented=False, width=9):
     command = [str(counter)]
     if (width, maximum, oriented) == (10, 4, True):
         command.append('--ten-real-four-pairs')
+    elif (width, maximum, oriented) == (10, 5, True):
+        command.append('--ten-real-five-pairs')
     elif width != 9:
         raise ValueError('Unsupported signed fiber width or pair count')
     elif maximum == 3:
@@ -266,7 +268,7 @@ def projection_request(header, views, indices):
 
 
 def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False,
-                   conflicts=(), path_triples=(), count_only=False):
+                   conflicts=(), path_triples=(), augmentations=(), count_only=False):
     edges = tuple(BITS)
     indices = {edge: i for i, edge in enumerate(edges)}
     request = projection_request(header, views, indices)
@@ -274,14 +276,18 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
     print(len(scopes), file=request)
     for scope, minimum in scopes:
         print(scope.bit_count(), minimum, *edges_in(scope), file=request)
-    if conflicts or path_triples:
+    if conflicts or path_triples or augmentations:
         print(len(conflicts), file=request)
         for first, second in conflicts:
             print(indices[first], indices[second], file=request)
-    if path_triples:
+    if path_triples or augmentations:
         print(len(path_triples), file=request)
         for triple in path_triples:
             print(*(indices[edge] for edge in triple), file=request)
+    if augmentations:
+        print(len(augmentations), file=request)
+        for target, trigger in augmentations:
+            print(indices[target], len(trigger), *(indices[edge] for edge in trigger), file=request)
     command = [str(screen)]
     if count_only:
         command.append('--count')

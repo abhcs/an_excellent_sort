@@ -14,7 +14,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from augmentation_cover import idle_signed_slice, maximal_thirds, size_five_counts, third_representatives
-from joint_third_augmentation import joint_third_augmentation
+from joint_third_augmentation import fourth_augmentation_rules, joint_third_augmentation
 from nine_wire_merge_atlas import merge_catalogue
 from r0381_block_merger import replay_catalogues
 from r0381_sparse_thirds import (
@@ -47,6 +47,9 @@ RICH_SEVEN_EXAMPLES = {
 RICH_SEVEN_SIXTH_REFS = (15, 129)
 R0002_LAST_THIRD = ((0, 4), (1, 9), (5, 16), (8, 12), (13, 17))
 R0002_LAST_SIXTH_REFS = (91, 111)
+R0002_SIX_THIRD = ((0, 8), (1, 13), (3, 15), (4, 12), (5, 11), (7, 9))
+R0002_DENSE_SIX_THIRD = ((0, 13), (1, 17), (3, 15), (4, 8), (5, 11), (7, 9))
+R0002_DENSE_SIXTH_REFS = (10, 13, 78, 89, 90, 130)
 VIEW_COUNTS = (8, 32, 128, 594)
 BATCH_SIZE = 256
 WIDE_EDGES = tuple(edge_bits(WIDTH))
@@ -174,19 +177,21 @@ def cut_three(prefix, third, counter, *, rich_slices=False):
 
 
 def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False,
-                 path_shift=False, rich_slices=False, six_wire_paths=False):
+                 path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False):
     image, ordinary, fibers, states = cut_three(prefix, third, counter, rich_slices=rich_slices)
     legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
     conflicts = sorted(set(fourth_path_conflicts(prefix, third, legal))) if path_shift else ()
     path_triples = ()
     if six_wire_paths:
         path_triples = sorted({fourth for fourth, *_ in six_wire_path_replacements(prefix, third, legal, conflicts)})
+    augmentations = fourth_augmentation_rules(image, legal, set(conflicts)) if augment_fourths else ()
     counted = None
     if count_mates:
         counted, survivors = screen_fourths(mate_screen, header, states, legal, scopes,
-                                           conflicts=conflicts, path_triples=path_triples)
+                                           conflicts=conflicts, path_triples=path_triples, augmentations=augmentations)
     count, fourths = screen_fourths(mate_screen, header, states, legal, scopes, omissions=True,
-                                   catalogue_join=catalogue_join, conflicts=conflicts, path_triples=path_triples)
+                                   catalogue_join=catalogue_join, conflicts=conflicts, path_triples=path_triples,
+                                   augmentations=augmentations)
     if count_mates and (count != counted or not set(fourths).issubset(survivors)):
         raise ValueError('The two fourth-layer screens disagree')
     return image, states, count, len(survivors) if count_mates else None, fourths
@@ -325,11 +330,11 @@ def replay_projected_size_five(case, prefix, counter, mate_screen, header, jobs)
 
 
 def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
-                      mergers, six_wire_paths=False):
+                      mergers, six_wire_paths=False, augment_fourths=False):
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header,
                                                     catalogue_join=True, path_shift=True, rich_slices=True,
-                                                    six_wire_paths=six_wire_paths)
+                                                    six_wire_paths=six_wire_paths, augment_fourths=augment_fourths)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
                                  image_lookup(templates, allow_missing=True), image, states, fourths)
@@ -369,7 +374,10 @@ def enumerate_shifted_fifths(screen, atlas, views, active):
 
 
 def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, sixth_templates, sixth_atlas,
-                  *, rich_slices=False, expected=(40, 15, 25)):
+                  *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None):
+    if ten_atlas is not None:
+        from ten_wire_pair_catalogue import mixed_fifths
+
     locate_fifths = image_lookup(templates, allow_missing=True)
     locate_sixths = image_lookup(sixth_templates, allow_missing=True)
     check_sixth_mates = mate_constraints(sixth_atlas)
@@ -379,15 +387,25 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
     write_atlas(requests, sixth_atlas)
     total = isolated = 0
     pending = []
+    ten_excluded = 0
+    current_third = None
     for third, fourth in residual:
-        image, _, _, states = cut_three(prefix, third, counter, rich_slices=rich_slices)
+        if third != current_third:
+            image, _, _, states = cut_three(prefix, third, counter, rich_slices=rich_slices)
+            current_third = third
         output = fastcore.apply_layer(WIDTH, image, fourth)
         fibers = list(matching_slices(counter, output, 4, oriented=True))
         extra = list(sorted_pair_views(fibers, refs))
         if None in extra:
             continue
         views = set(extra) | set(signed_views(fourth, states, locate_fifths))
-        fifths = enumerate_shifted_fifths(screen, fifth_atlas, views, shifted_edges(output, fourth))
+        active = shifted_edges(output, fourth)
+        fifths = None
+        if ten_atlas is not None:
+            fifths = mixed_fifths(counter, output, active, views, fifth_atlas, ten_atlas)
+            ten_excluded += fifths == []
+        if fifths is None:
+            fifths = enumerate_shifted_fifths(screen, fifth_atlas, views, active)
         total += len(fifths)
         for fifth in fifths:
             old_views = (signed_prefix_view([pairs, fourth, fifth], signs, locate_sixths)
@@ -411,6 +429,8 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
         raise ValueError(f'Retained fourth and fifth {pending[opened.index(True)]}')
     if expected is not None and (total, isolated, len(pending)) != expected:
         raise ValueError('The sixth-layer replay census changed')
+    if ten_atlas is not None:
+        print(f'The mixed ten- and nine-wire join excludes {ten_excluded} fourths.', flush=True)
     print(f'{total} fifth matchings. The sixth-layer mate test excludes {isolated} '
           f'and the catalogue join excludes {len(pending)}.', flush=True)
 
@@ -475,6 +495,61 @@ def replay_r0002_last_third(prefix, counter, mate_screen, choice_screen, header,
                   rich_slices=True, expected=(2, 2, 0))
 
 
+def replay_r0002_six_third(prefix, counter, mate_screen, choice_screen, header, templates, atlas, mergers):
+    count, kept, opened = screen_rich_third(R0002_SIX_THIRD, prefix=prefix, counter=counter,
+                                           mate_screen=mate_screen, choice_screen=choice_screen,
+                                           header=header, templates=templates, atlas=atlas, mergers=mergers,
+                                           six_wire_paths=True, augment_fourths=True)
+    if (count, kept, len(opened)) != (1_710_808, 12, 0):
+        raise ValueError('The n18-r0002 six-comparison replay changed')
+    print(f'n18-r0002. {count:,} fourths pass the structural rules, {kept} pass the projected '
+          'fifth test, and extra cut-four products exclude all twelve.', flush=True)
+
+
+def replay_r0002_dense_six_third(prefix, counter, mate_screen, choice_screen, header, templates, atlas,
+                                 mergers, token, proof, jobs):
+    from ten_wire_pair_catalogue import five_pair_catalogue
+
+    third = R0002_DENSE_SIX_THIRD
+    count, kept, opened = screen_rich_third(third, prefix=prefix, counter=counter,
+                                           mate_screen=mate_screen, choice_screen=choice_screen,
+                                           header=header, templates=templates, atlas=atlas, mergers=mergers,
+                                           six_wire_paths=True)
+    if (count, kept, len(opened)) != (2_365_686, 582, 165):
+        raise ValueError('The dense n18-r0002 six-comparison replay changed')
+    print(f'n18-r0002. {count:,} fourth candidates, {kept} projected survivors, and '
+          f'{len(opened)} after additional cut-four views.', flush=True)
+    ten_atlas = five_pair_catalogue(token, mergers[4], jobs)
+    records = [proof['sixth_templates'][ref] for ref in R0002_DENSE_SIXTH_REFS]
+    sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
+    replay_sixths(prefix, [(third, fourth) for fourth in opened], counter, choice_screen, templates, atlas, mergers,
+                  sixth_templates, sixth_atlas, rich_slices=True, ten_atlas=ten_atlas, expected=(6_544, 6_544, 0))
+
+
+def verify_fourth_augmentation_census(prefixes, counter, mate_screen):
+    cases = (
+        ('n18-r0002', R0002_LAST_THIRD, (23, 66, 5_567_432, 5_171_428, 5_138_268)),
+        ('n18-r0002', R0002_SIX_THIRD, (48, 100, 1_837_268, 1_719_994, 1_710_808)),
+        ('n18-r0116', RICH_SEVEN_EXAMPLES['n18-r0116'][-1][0], (47, 145, 6_903_221, 6_690_979, 6_658_597)),
+    )
+    empty_atlas = '1\n0 1 0\n0\n'
+    for case, third, expected in cases:
+        prefix = prefixes[case]
+        image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
+        legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
+        pairs = sorted(set(fourth_path_conflicts(prefix, third, legal)))
+        triples = sorted({fourth for fourth, *_ in six_wire_path_replacements(prefix, third, legal, pairs)})
+        rules = fourth_augmentation_rules(image, legal, set(pairs))
+        singles = [rule for rule in rules if len(rule[1]) == 1]
+        counts = [screen_fourths(mate_screen, empty_atlas, (), legal, scopes, conflicts=pairs,
+                                path_triples=triples, augmentations=rule_set, count_only=True)[0]
+                  for rule_set in ((), singles, rules)]
+        if (len(singles), len(rules), *counts) != expected:
+            raise ValueError(f'{case}: the conditional fourth augmentation census changed')
+        print(f'{case} third {third}. Fourth counts after zero, one, or two trigger comparisons {counts}.',
+              flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group()
@@ -493,6 +568,12 @@ def main():
                            help='replay the five-comparison third with the six-matching mate proof')
     selection.add_argument('--r0002-last-third', action='store_true',
                            help='replay the last five-comparison third of n18-r0002')
+    selection.add_argument('--r0002-six-third', action='store_true',
+                           help='replay a six-comparison third of n18-r0002')
+    selection.add_argument('--r0002-dense-six-third', action='store_true',
+                           help='replay the six-comparison third using the mixed ten-wire join')
+    selection.add_argument('--fourth-augmentation-census', action='store_true',
+                           help='count fourths removed by conditional augmentation in three branches')
     parser.add_argument('--path-shift', action='store_true',
                         help='apply four-wire path conflicts in the individual branch replay')
     parser.add_argument('--jobs', type=int, default=4)
@@ -500,7 +581,8 @@ def main():
     if args.jobs < 1:
         parser.error('--jobs must be positive')
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.r0047_size_five,
-                  args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third)
+                  args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
+                  args.r0002_six_third, args.r0002_dense_six_third, args.fourth_augmentation_census)
     if args.path_shift and any(restricted):
         parser.error('--path-shift applies to --case replays')
     with gzip.open(CERTIFICATE, 'rt') as stream:
@@ -519,6 +601,9 @@ def main():
         for path in binaries:
             subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{path.name}.cpp'),
                             '-o', str(path)], check=True)
+        if args.fourth_augmentation_census:
+            verify_fourth_augmentation_census(prefixes, *binaries[:2])
+            return
         templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
         header = projection_input(templates, atlas, require_complete=True)
         print(f'{len(atlas)} two-layer catalogues replayed.', flush=True)
@@ -546,6 +631,13 @@ def main():
         if args.r0002_last_third:
             replay_r0002_last_third(prefixes['n18-r0002'], *binaries, header, templates, atlas,
                                     mergers, token, proof, args.jobs)
+            return
+        if args.r0002_six_third:
+            replay_r0002_six_third(prefixes['n18-r0002'], *binaries, header, templates, atlas, mergers)
+            return
+        if args.r0002_dense_six_third:
+            replay_r0002_dense_six_third(prefixes['n18-r0002'], *binaries, header, templates, atlas,
+                                         mergers, token, proof, args.jobs)
             return
         if args.rich_size_five:
             case = args.rich_size_five

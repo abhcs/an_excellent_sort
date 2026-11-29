@@ -269,6 +269,45 @@ leaving 5,567,432 of 5,637,020.
 python3 d18-search/signed_branch_replay.py --r0002-last-third
 ```
 
+### Fourth comparisons that make an idle pair augmentable
+
+Fix the cut-three image $X$ and a small part $P$ of the fourth
+matching. Suppose a comparison $e$ disjoint from $P$ is
+nonredundant on $X$ and preserves $P(X)$ in one orientation.
+Any other fourth comparisons that avoid the endpoints of $e$
+commute with $e$, so they preserve this image inclusion.
+If those endpoints stay idle, adding $e$ gives a larger fourth
+with the same third and a subset of the old cut-four image,
+up to the output swap for a reversed comparison. A maximal
+fourth containing $P$ therefore uses at least one endpoint of $e$.
+
+For the last size-five third of `n18-r0002`, the fourth
+comparison `4–11` makes `0–1` augmentable. If a cut-two word
+gives an inversion at `0–1` after the third, its bits at wires
+0, 1 and 4 were one, and its bit at wire 9 was zero.
+When wire 11 is one, lower wire 0 and raise wire 9 in the
+cut-two word. When wire 11 is zero, lower wires 0 and 4 and
+raise wires 9 and 11. Both edits keep the diamond inequalities.
+The original third and the fourth comparison `4–11` on
+the edited word reproduce the result of the added `0–1` on
+the starting word. Words already ordered at `0–1` need no edit.
+
+| Branch | After the path rules | After one trigger comparison | After up to two trigger comparisons |
+| --- | ---: | ---: | ---: |
+| `n18-r0002`, third `0–4 1–9 5–16 8–12 13–17` | 5,567,432 | 5,171,428 | 5,138,268 |
+| `n18-r0002`, third `0–8 1–13 3–15 4–12 5–11 7–9` | 1,837,268 | 1,719,994 | 1,710,808 |
+| `n18-r0116`, third `0–9 2–17 3–14 4–16 6–7 8–11 12–13` | 6,903,221 | 6,690,979 | 6,658,597 |
+
+The same rule excludes 800,248 fourth matchings across these
+branches. The six-comparison `n18-r0002` branch then leaves
+12 fourths after the projected fifth test. Additional signed
+products at cut four exclude all 12.
+
+```sh
+python3 d18-search/signed_branch_replay.py --fourth-augmentation-census
+python3 d18-search/signed_branch_replay.py --r0002-six-third
+```
+
 ### Replacing one third comparison with two
 
 The same fiber argument applies with layer four omitted.
@@ -633,6 +672,55 @@ the two views after routing through each fourth and fifth.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-seven n18-r0116
+```
+
+### Joining nine-wire views with five sorted pairs on ten wires
+
+A ten-real product of five sorted pairs at cut four needs a
+six-layer merger. Fixing either the low endpoint of a pair
+to zero or its high endpoint to one leaves four sorted pairs
+and one singleton. The first matching of the merger must
+project into the nine-wire four-pair catalogue for each of
+the ten choices. A comparison against the fixed endpoint can
+route a real wire and contributes no real-real comparison.
+
+The ten projection requirements leave 225 matchings with
+four nonredundant comparisons and 544 with five. Permuting
+the input pairs and applying common duality reduce them to
+12 cases. Exact five-layer tail replay leaves four cases,
+giving 75 matchings with four nonredundant comparisons and
+80 with five. In every row, two input pairs are compared
+componentwise in the first merger layer.
+
+Lift these rows to the physical fifth wires and require them
+to agree on overlap with the nine-wire fifth catalogue rows.
+Both sets of rows must use disjoint comparisons. The same
+two ten-wire and two nine-wire products exclude three fourths
+of the `n18-r0002` third `0–8 1–13 3–15 4–12 5–11 7–9`.
+One ten-wire and five nine-wire products exclude each of three
+fourths of the third `0–13 1–17 3–15 4–8 5–11 7–9`.
+
+| Third | Joined partial fifth matchings after each product |
+| --- | --- |
+| `0–8 1–13 3–15 4–12 5–11 7–9` | 155, 27, 2, 0 |
+| `0–13 1–17 3–15 4–8 5–11 7–9` | 155, 41, 19, 14, 3, 0 |
+
+Each contradiction also follows from a single sweep that
+deletes rows without a compatible row in another view. The
+verifier checks the signed product inclusions and replays
+the narrow catalogues without SAT.
+
+For the second third above, the count and path rules leave
+2,365,686 fourth matchings. The projected fifth test leaves
+582, and additional cut-four views leave 165. The mixed join
+excludes three of the 165 and reduces the fifth census from
+6,640 to 6,544. Six nine-wire sixth catalogues, numbered 10,
+13, 78, 89, 90 and 130, suffice for the mate test to exclude
+every remaining fifth, closing this six-comparison third.
+
+```sh
+python3 d18-search/ten_wire_pair_catalogue.py
+python3 d18-search/signed_branch_replay.py --r0002-dense-six-third
 ```
 
 ### Fifth-layer obstructions shared by fourth-matching families

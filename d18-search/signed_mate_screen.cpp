@@ -226,6 +226,8 @@ struct Fourths {
     const bool count_only;
     std::array<Edges, edge_count> conflicts{};
     std::array<std::vector<Edge>, edge_count> triple_conflicts{};
+    std::array<std::array<std::vector<Edges>, width>, width> augmentations{};
+    bool use_augmentations = false;
     std::vector<unsigned> chosen;
     std::uint64_t count = 0;
 
@@ -246,7 +248,26 @@ struct Fourths {
         }
     }
 
-    void report() {
+    bool can_augment(const Edges& selected) const {
+        if (!use_augmentations || chosen.size() == width / 2) return false;
+        Wires idle = full;
+        for (unsigned edge : chosen) {
+            const auto [a, b] = edges[edge];
+            idle &= ~((1u << a) | (1u << b));
+        }
+        for (Wires first = idle; first; first &= first - 1) {
+            const unsigned a = __builtin_ctz(first);
+            for (Wires second = first & (first - 1); second; second &= second - 1) {
+                const unsigned b = __builtin_ctz(second);
+                for (const auto& trigger : augmentations[a][b])
+                    if ((trigger & selected) == trigger) return true;
+            }
+        }
+        return false;
+    }
+
+    void report(const Edges& selected) {
+        if (can_augment(selected)) return;
         ++count;
         if (count_only) return;
         if (!admits_fifth(atlas, projections, slices, chosen, use_omissions, join_atlas)) return;
@@ -265,7 +286,7 @@ struct Fourths {
     }
 
     void extend(Edges remaining, Edges selected) {
-        if (!chosen.empty()) report();
+        if (!chosen.empty()) report(selected);
         for (unsigned edge = 0; edge < edges.size(); ++edge) {
             if (!remaining[edge]) continue;
             remaining.reset(edge);
@@ -475,6 +496,27 @@ int main(int argc, char** argv) {
             fourths.triple_conflicts[a].emplace_back(b, c);
             fourths.triple_conflicts[b].emplace_back(a, c);
             fourths.triple_conflicts[c].emplace_back(a, b);
+        }
+    } else if (!std::cin.eof()) {
+        return 1;
+    }
+    if (std::cin >> count) {
+        fourths.use_augmentations = count != 0;
+        for (unsigned i = 0; i < count; ++i) {
+            unsigned target, size;
+            if (!(std::cin >> target >> size) || target >= edge_count || size < 1 || size > 2) return 1;
+            const auto [a, b] = edges[target];
+            Wires used = (1u << a) | (1u << b);
+            Edges trigger;
+            for (unsigned j = 0; j < size; ++j) {
+                if (!(std::cin >> edge) || edge >= edge_count || !available[edge]) return 1;
+                const auto [c, d] = edges[edge];
+                const Wires endpoints = (1u << c) | (1u << d);
+                if (used & endpoints) return 1;
+                used |= endpoints;
+                trigger.set(edge);
+            }
+            fourths.augmentations[a][b].push_back(trigger);
         }
     } else if (!std::cin.eof()) {
         return 1;
