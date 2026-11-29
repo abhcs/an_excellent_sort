@@ -3,7 +3,7 @@
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
-from functools import cache
+from functools import cache, partial
 from itertools import combinations
 import json
 from multiprocessing import get_all_start_methods, get_context
@@ -16,6 +16,7 @@ from two_layer_path_shift import local_third_replacement, third_replacement
 
 EXPECTED = (172_335_832, 6_853_847_263, 31_964_182_782, 4_838_237_579)
 NO_SIX = {'n18-r0170', 'n18-r0381', 'n18-r0382'}
+SIZES = (6, 7, 8, 9)
 
 
 def census(case):
@@ -38,7 +39,7 @@ def census(case):
         return sum(count(rest ^ (1 << b), needed & ~hits[a, b]) for b in edges_in(neighbours[a] & rest))
 
     results = []
-    for size in range(6, 10):
+    for size in SIZES:
         before = after = 0
         for idle in independent_sets(FULL, safe, WIDTH - 2 * size):
             free = FULL ^ idle
@@ -48,7 +49,7 @@ def census(case):
     return case['case_id'], tuple(results)
 
 
-def replacement_counts(case):
+def replacement_counts(case, *, sizes=SIZES):
     prefix = case['layers']
     image = fastcore.outputs(WIDTH, prefix)
     active = set(fastcore.nonredundant(WIDTH, image))
@@ -65,7 +66,7 @@ def replacement_counts(case):
         return sum(count(rest ^ (1 << b), neighbours) for b in edges_in(neighbours[a] & rest))
 
     results = []
-    for size in range(6, 10):
+    for size in sizes:
         before = after = 0
         for idle in independent_sets(FULL, safe, WIDTH - 2 * size):
             free = FULL ^ idle
@@ -124,10 +125,15 @@ def main():
                       help='replay the six-comparison representatives of the selected cases')
     mode.add_argument('--count-replacements', action='store_true',
                       help='count labelled thirds after one-layer replacements')
+    parser.add_argument('--size', action='append', type=int, choices=SIZES,
+                        help='limit the replacement count to the given third-layer sizes')
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
+    if args.size and not args.count_replacements:
+        parser.error('--size applies to --count-replacements')
+    sizes = tuple(sorted(set(args.size))) if args.size else SIZES
     rows = list(map(json.loads, COVER.read_text().splitlines()))
     if args.case:
         wanted = set(args.case)
@@ -144,20 +150,25 @@ def main():
             return
         if args.count_replacements:
             by_case = {}
-            for case, counts in pool.map(replacement_counts, rows):
+            count = partial(replacement_counts, sizes=sizes)
+            for case, counts in pool.map(count, rows):
                 by_case[case] = counts
                 print(f'{case}. Labelled counts before and after replacements {counts}.', flush=True)
         else:
             by_case = dict(pool.map(census, rows))
-    totals = tuple(tuple(map(sum, zip(*(row[i] for row in by_case.values())))) for i in range(4))
-    no_six = {case for case, counts in by_case.items() if counts[0][1] == 0}
-    if not args.case and tuple(before for before, _ in totals) != EXPECTED:
+    totals = tuple(tuple(map(sum, zip(*(row[i] for row in by_case.values())))) for i in range(len(sizes)))
+    expected = tuple(EXPECTED[size - 6] for size in sizes)
+    no_six = set()
+    if 6 in sizes:
+        index = sizes.index(6)
+        no_six = {case for case, counts in by_case.items() if counts[index][1] == 0}
+    if not args.case and tuple(before for before, _ in totals) != expected:
         raise ValueError('The static larger third-layer census changed')
     if not args.case and not args.count_replacements:
         if tuple(after for _, after in totals) != EXPECTED or no_six != NO_SIX:
             raise ValueError('The single-sentinel larger third-layer census changed')
     test = 'one-layer replacements' if args.count_replacements else 'the single-sentinel test'
-    for size, (augmented, screened) in enumerate(totals, start=6):
+    for size, (augmented, screened) in zip(sizes, totals, strict=True):
         print(f'{size} comparisons. {augmented:,} labelled candidates after static augmentation. '
               f'{screened:,} survive {test}.')
     if no_six:
