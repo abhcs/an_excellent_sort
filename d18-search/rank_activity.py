@@ -106,6 +106,75 @@ def rank_activity_filter(width, image, active, *, remaining, required=(), maxima
     return edges, mandatory, rounds, isolated
 
 
+def shared_final_activity(width, image, active, *, remaining, required=(), maximal_first=False):
+    """Keep the final matchings that support a sixth activity at every wire."""
+    columns, interval, pair_support = rank_columns(width, image)
+    values = [{} for _ in range(width)]
+    support = [{} for _ in range(width)]
+    for wire, ones in enumerate(columns):
+        if wire not in required and (last := final_support(width, remaining + 1, *interval(ones))):
+            values[wire][None] = ones
+            support[wire][None] = last
+    for a, b in active:
+        left, right = columns[a], columns[b]
+        if last := pair_support(left, right, remaining + 1):
+            values[a][b], values[b][a] = left & right, left | right
+            support[a][b] = support[b][a] = last
+
+    idle = [{mate: final_support(width, remaining, *interval(ones)) for mate, ones in options.items()}
+            for options in values]
+    partners = [{mate: [] for mate in options} for options in values]
+    for a, b in combinations(range(width), 2):
+        for mate, left in values[a].items():
+            for other, right in values[b].items():
+                if (mate == b) != (other == a) or (mate is not None and mate == other):
+                    continue
+                if maximal_first and mate is None and other is None:
+                    continue
+                if left & ~right and (last := pair_support(left, right, remaining)):
+                    partners[a][mate].append((b, other, last))
+                    partners[b][other].append((a, mate, last))
+
+    last = (1 << len(final_matchings(width))) - 1
+    while last:
+        revised = [{} for _ in range(width)]
+        for wire, options in enumerate(support):
+            for mate, current in options.items():
+                choices = idle[wire][mate]
+                for other, partner, final in partners[wire][mate]:
+                    choices |= final & support[other].get(partner, 0)
+                if available := current & choices & last:
+                    revised[wire][mate] = available
+        for a, options in enumerate(revised):
+            # A sixth comparison needs support at both of its endpoints.
+            for b in [mate for mate in options if mate is not None]:
+                if common := options[b] & revised[b].get(a, 0):
+                    options[b] = revised[b][a] = common
+                else:
+                    options.pop(b)
+                    revised[b].pop(a, None)
+        common_last = last
+        for options in revised:
+            union = 0
+            for available in options.values():
+                union |= available
+            common_last &= union
+        if common_last == last and revised == support:
+            break
+        last, support = common_last, revised
+    return last, support
+
+
+def matching_final_support(matching, support, last):
+    """Intersect the allowed final matchings of all activities in one layer."""
+    mates = {wire: mate for a, b in matching for wire, mate in ((a, b), (b, a))}
+    for wire, activities in enumerate(support):
+        last &= activities.get(mates.get(wire), 0)
+        if not last:
+            break
+    return last
+
+
 def required_matchings(width, edges, required):
     """Enumerate matchings in the given graph that cover every required wire."""
     neighbors = [set() for _ in range(width)]
@@ -128,7 +197,8 @@ def required_matchings(width, edges, required):
     yield from extend(set(range(width)))
 
 
-def rank_next_layer(columns, interval, pair_support, *, remaining, previous=(), maximal_previous=False):
+def rank_next_layer(columns, interval, pair_support, *, remaining, previous=(), maximal_previous=False,
+                    final_candidates=None):
     """Find one matching satisfying rank reachability and a common final layer."""
     width = len(columns)
     values = list(columns)
@@ -164,4 +234,6 @@ def rank_next_layer(columns, interval, pair_support, *, remaining, previous=(), 
                 return (tuple(sorted((v, w))), *tail)
         return None
 
-    return search(frozenset(range(width)), (1 << len(final_matchings(width))) - 1)
+    if final_candidates is None:
+        final_candidates = (1 << len(final_matchings(width))) - 1
+    return search(frozenset(range(width)), final_candidates)

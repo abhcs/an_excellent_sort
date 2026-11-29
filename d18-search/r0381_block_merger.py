@@ -168,7 +168,10 @@ def rank_tail_excludes(fourth, fifth):
 
 def rank_sixth_excludes(cut_five, fifth, sixth_atlas, views, banned):
     from d17_fourth_compatibility import lift
-    from rank_activity import rank_activity_filter, rank_columns, rank_next_layer, required_matchings
+    from rank_activity import (
+        matching_final_support, rank_activity_filter, rank_columns, rank_next_layer, required_matchings,
+        shared_final_activity,
+    )
     from signed_branch_replay import shifted_edges
 
     bits = edge_bits(WIDTH)
@@ -185,14 +188,23 @@ def rank_sixth_excludes(cut_five, fifth, sixth_atlas, views, banned):
     if isolated is not None:
         return True
 
+    last, activity = shared_final_activity(WIDTH, cut_five, edges, remaining=3, required=need, maximal_first=True)
+    if not last:
+        return True
+    edges = [(a, b) for a, b in edges if activity[a].get(b, 0) & last]
+    need = {v for v, choices in enumerate(activity) if not choices.get(None, 0) & last}
     columns = rank_columns(WIDTH, cut_five)
     for index, sixth in enumerate(required_matchings(WIDTH, edges, need)):
         if index == 2_000:
             return False
+        final = matching_final_support(sixth, activity, last)
+        if not final:
+            continue
         mask = sum(bits[e] for e in sixth)
         if any(mask & scope not in rows for scope, rows in projections):
             continue
-        if rank_next_layer(*columns, remaining=3, previous=sixth, maximal_previous=True) is not None:
+        if rank_next_layer(*columns, remaining=3, previous=sixth, maximal_previous=True,
+                           final_candidates=final) is not None:
             return False
     return True
 
@@ -247,7 +259,10 @@ def sample_perfect_fourths(active, requirements):
 
 
 def verify_rank_samples():
-    from rank_activity import final_support, rank_activity_filter, rank_columns, rank_next_layer, required_matchings
+    from rank_activity import (
+        final_matchings, final_support, matching_final_support, rank_activity_filter, rank_columns,
+        rank_next_layer, required_matchings, shared_final_activity,
+    )
 
     left, middle, right = (final_support(WIDTH, 3, lo, hi) for lo, hi in ((0, 7), (3, 9), (9, 16)))
     if not (left & middle and left & right and middle & right) or left & middle & right:
@@ -274,14 +289,23 @@ def verify_rank_samples():
         if (len(edges), len(required)) != (64, 10):
             raise ValueError('A rank activity sample changed its sixth matching constraints')
         columns = rank_columns(WIDTH, image)
-        checked = 0
+        last, support = shared_final_activity(WIDTH, image, edges, remaining=3,
+                                             required=required, maximal_first=True)
+        perfect = sum(1 << a for a in range(0, WIDTH, 2))
+        if last != 1 << final_matchings(WIDTH).index(perfect):
+            raise ValueError('A shared rank sample admits a different final matching')
+        checked = compatible = 0
         for sixth in required_matchings(WIDTH, edges, required):
-            if rank_next_layer(*columns, remaining=3, previous=sixth, maximal_previous=True) is not None:
-                raise ValueError('A rank activity sample retains a seventh matching')
             checked += 1
-        if checked != expected:
-            raise ValueError(f'A rank activity sample now has {checked} candidate sixth matchings')
-        print(f'All {checked:,} candidate sixth matchings lack a compatible seventh.', flush=True)
+            if final := matching_final_support(sixth, support, last):
+                compatible += 1
+                if rank_next_layer(*columns, remaining=3, previous=sixth, maximal_previous=True,
+                                   final_candidates=final) is not None:
+                    raise ValueError('A rank activity sample retains a seventh matching')
+        if (checked, compatible) != (expected, 216):
+            raise ValueError(f'A rank activity sample now leaves {compatible} of {checked} candidates')
+        print(f'The common final matching leaves {compatible} of {checked:,} candidate sixth matchings. '
+              'None has a compatible seventh.', flush=True)
 
     control = json.loads((HERE / 'results/prefix-parity-crosschecks.json').read_text())[1]['network']
     prefix = tuple(tuple(map(tuple, layer)) for layer in control)
@@ -295,6 +319,10 @@ def verify_rank_samples():
             or not required <= {v for edge in first for v in edge}
             or rank_next_layer(*rank_columns(WIDTH, image), remaining=3, previous=first) is None):
         raise ValueError('The rank activity checks rejected the sorting control')
+    last, support = shared_final_activity(WIDTH, image, edges, remaining=3, required=required)
+    known_final = sum(1 << a for a, _ in prefix[-1])
+    if not matching_final_support(first, support, last) & (1 << final_matchings(WIDTH).index(known_final)):
+        raise ValueError('The shared rank activity checks rejected the sorting control')
     print('The verified eleven-layer sorting network passes the rank checks.', flush=True)
 
 

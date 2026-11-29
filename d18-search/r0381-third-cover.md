@@ -2293,12 +2293,28 @@ interval then contains only `4–5 6–7`, and it needs three
 edges. This gives a shared final-layer contradiction with
 one interval shorter than a full cone.
 
+The activity test can carry sets of final matchings instead of
+just keeping or rejecting an activity. Start with the final
+matchings allowed by the rank columns after the sixth layer.
+For a sixth activity at a wire, keep a final matching only if
+the wire can stay idle in the seventh or has a compatible
+seventh partner. In the latter case the same final matching
+must support the partner's sixth activity and both output
+rank columns of the seventh comparison. The two ends of a
+sixth comparison must also agree on the final matching.
+Intersect, across all wires, the union of their remaining
+activity sets. Repeat the deletions until stable. Any sorting
+completion keeps its actual final matching in every one of
+its chosen activities throughout the test.
+
 In one merger prefix the activity test eliminates every sixth
 choice at wire 12. In two others it leaves a graph of 64
 sixth edges with ten mandatory wires. Each graph admits 844
-sixth matchings. For each of those matchings, the rank intervals
-rule out a seventh with a common final matching. These three
-replays use the chain product and rank tests alone.
+sixth matchings. Requiring a common final matching forces the
+final layer to be `0–1 2–3 … 16–17` in both prefixes and leaves
+216 sixth matchings in each. The exact seventh check rejects
+all 216. These three replays use the chain product and rank
+tests alone.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --rank-sample
