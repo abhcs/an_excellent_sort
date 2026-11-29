@@ -1599,6 +1599,17 @@ begin at six or more third comparisons to **376 of 411**.
 python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0012
 ```
 
+For `n18-r0013`, the 23,256 labelled size-five candidates include
+3,392 maximal matchings in 63 symmetry classes. The idle slices
+leave 56, and the local replacements leave 18. The projected
+fifth test excludes all 2,182,814 fourth matchings in their
+census, bringing the count of starts that can begin at six or
+more third comparisons to **377 of 411**.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0013
+```
+
 The richer views close three seven-comparison thirds of
 `n18-r0116`. The fourth counts below include the path-shift
 rule.
