@@ -8,7 +8,7 @@ import gzip
 from itertools import product
 import json
 
-from r0381_sparse_thirds import WIDTH, edges_in, fastcore
+from r0381_sparse_thirds import HAND, WIDTH, edges_in, fastcore
 from d17_fifth_intersection import checked_prefix
 from d17_residual_replay import (
     ALTERNATE_CUTS, ARCHIVE, CUTS, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY,
@@ -132,6 +132,7 @@ class D17CutBank(SignedImageBank):
         # The D(17) residual replay excludes all remaining references in six layers.
         images = {ref: fastcore.outputs(NARROW, prefix) for ref, prefix in refs.items()
                   if ref not in POSITIVE_REFERENCES}
+        self.search_source = HAND / 'diamond_slice_search.c' if search_binary is None else search_binary
         self.search = opened_search(compile_search(directory) if search_binary is None else search_binary)
         super().__init__(self.search, images, NARROW, '--d17-eleven-wire-bank', 288)
         self.five_layer_banks = {}

@@ -98,14 +98,30 @@ suffix also needs the relevant cap on the wider restriction.
   saved receipts for the narrower queries.
 
 Use the same directory when restarting a fixed-prefix replay.
-The checkpoint filename identifies the exact executable and serialized
-request, including the comparison constraints and signed catalogues.
-The request and narrower checks are regenerated at startup. The
-directory can be shared across fixed prefixes so their common narrow
-queries use the same receipts. A replay without this directory runs
-the native checks independently. A changed native executable creates
-a new partition checkpoint. A finished fixed-prefix lemma remains
-available to the proof cover.
+The native checkpoint filename identifies the exact executable and
+serialized request, including the comparison constraints and signed
+catalogues. The request and narrower checks are regenerated at startup.
+After the native search, the fixed-prefix verifier checks the suffix
+of each partition independently. A completed suffix receipt identifies
+the ordered fourth matchings, the fixed three layers, the verified
+catalogues, the proof archive, and the suffix checkers. Failed or
+interrupted suffix checks produce no completed receipt.
+
+With `--fourth-snapshot`, a second invocation can check the tails of
+the native partitions already on disk. It reads only complete records
+and leaves the native journal alone. A subsequent ordinary replay
+requires the entire planned native cover and reuses the corresponding
+suffix receipts. The directory can be shared across fixed prefixes so
+their common narrow queries use the same receipts. A replay without
+this directory runs the checks independently.
+
+On `n18-r0381-third-59270`, the snapshot and full replay agreed on
+381,577 fourths in 375 native partitions, with six projected fourths
+in one partition. A full restart reused that partition's completed
+suffix proof and recovered the named exclusion with no suffix check
+repeated. A missing or truncated receipt reran its check, changed
+prefix or matching inputs created a separate receipt, and the snapshot
+left a partial native record untouched.
 
 The partitioned and original traversals agreed on 36 count and
 projected-join controls. One live interruption preserved 80 completed
@@ -355,6 +371,10 @@ Adding a four-view stage before the eight-view join took
 three partitions. Following a singleton catalogue row in
 one step took 23.96 seconds, within the two control times
 of 23.52 and 24.02. Both variants gave identical results.
+Testing a join on up to eight views already fixed by a partial fourth
+left the same candidate count and the same 37 projected fourths on
+the three-partition control. Its 11.18 seconds were within the control
+times of 11.24 and 11.37.
 
 The catalogue join now keeps the list of edges incident to
 each chosen edge. Propagation visits those 32 other edges in
@@ -376,11 +396,12 @@ nine of 379 partitions end to end. A second batch brought
 the total to 18 partitions. They count 188,819 fourths,
 with 810 after the native screen, 521 after cut-four views,
 304 after direct D(17) inclusions and 7,336 fifths, all
-excluded before the sixth-layer join. The partial tail journal
-reuses a result only when the exact native partition record
-matches. The standalone fixed-third command still reuses
-its native journal without importing the separate tail
-journal.
+excluded before the sixth-layer join. The new snapshot replay reused
+those results after matching their native record digests. It closed
+another seven partitions while the native search continued. The
+25 closed partitions count 261,447 fourths, 1,006 after the native
+screen, 645 after the cut-four views, and 8,181 fifths. Every fifth
+is excluded before the sixth-layer join.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -462,6 +483,14 @@ recorded sixth-layer mate restrictions. A separate bounded
 cut-five search using the 4,561 ten-wire and 216 eleven-wire
 D(13) refutations also found no additional signed transfer in
 that beam. [D(13) proof archive](../thin-layers/efficient-prefixes.md#92-an-independent-check-hash-free-fewer-facts) · [Beam proofs](sixth-matching-compatibility.md)
+
+The single-sentinel descent to the full seventeen-wire statement
+also gives fifth-layer scopes. If a fifth never extends a height-four
+track in a restriction, the restricted first five layers fit in
+four and the entire restriction fits in nine. On the twelve-fourth
+sample of target `11858`, the fifth-layer scopes took 3.80 seconds
+to construct and test. The sample had 2,616 fifths after the shared
+track rule. All 2,616 already met these additional scopes.
 
 The merger's preset fourth-matching screen now orders the
 staged joins by the number of narrow rows still allowed by

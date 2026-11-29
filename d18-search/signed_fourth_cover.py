@@ -298,7 +298,7 @@ def projection_request(header, views, indices):
     return request
 
 
-def read_fourth_partitions(journal):
+def read_fourth_partitions(journal, *, repair=True):
     saved = {}
     while True:
         offset = journal.tell()
@@ -306,7 +306,8 @@ def read_fourth_partitions(journal):
         if not line:
             return saved
         if not line.endswith(b'\n'):
-            journal.truncate(offset)
+            if repair:
+                journal.truncate(offset)
             return saved
         index, count, rows = json.loads(line)
         if (type(index) is not int or index < 0 or index in saved or type(count) is not int
@@ -376,15 +377,28 @@ def read_fourth_worker(process, skipped, plan, save):
     return order, produced
 
 
-def checkpointed_fourths(command, request, directory, *, workers=1):
+def fourth_checkpoint_path(command, request, directory):
+    digest = sha256(Path(command[0]).read_bytes())
+    digest.update(('\0'.join(command[1:]) + '\0' + request).encode())
+    return directory / (digest.hexdigest() + '.jsonl')
+
+
+def checkpointed_fourth_partitions(command, request, directory, *, workers=1, snapshot=False):
     from fcntl import LOCK_EX, LOCK_NB, flock
 
     if workers < 1:
         raise ValueError('At least one fourth worker is required')
-    digest = sha256(Path(command[0]).read_bytes())
-    digest.update(('\0'.join(command[1:]) + '\0' + request).encode())
+    path = fourth_checkpoint_path(command, request, directory)
+    if snapshot:
+        with path.open('rb') as journal:
+            saved = read_fourth_partitions(journal, repair=False)
+        order = fourth_partition_plan(command, request)
+        if saved.keys() - set(order):
+            raise ValueError('The journal includes a partition outside the fourth-search plan')
+        print(f'Checking tails from {len(saved):,} of {len(order):,} planned fourth-search partitions.', flush=True)
+        return [index for index in order if index in saved], saved
+
     directory.mkdir(parents=True, exist_ok=True)
-    path = directory / (digest.hexdigest() + '.jsonl')
     with path.open('a+b') as journal:
         try:
             flock(journal, LOCK_EX | LOCK_NB)
@@ -442,20 +456,33 @@ def checkpointed_fourths(command, request, directory, *, workers=1):
                     raise
         if set(order) != saved.keys():
             raise ValueError('The fourth replay is missing completed partitions')
-        rows = []
-        count = 0
-        for index in order:
-            total, matchings = saved[index]
-            count += total
-            rows.extend(matchings)
-        rows.append(f'c {count}')
-        return rows
+        return order, saved
+
+
+def checkpointed_fourths(command, request, directory, *, workers=1):
+    order, saved = checkpointed_fourth_partitions(command, request, directory, workers=workers)
+    rows = [row for index in order for row in saved[index][1]]
+    rows.append(f'c {sum(saved[index][0] for index in order)}')
+    return rows
+
+
+def decode_fourth_matchings(rows):
+    edges = tuple(BITS)
+    for line in rows:
+        kind, *words = line.split()
+        selected = tuple(map(int, words))
+        if kind != 'm' or not selected or any(not 0 <= n < len(edges) for n in selected):
+            raise ValueError('Invalid compiled mate-screen output')
+        matching = tuple(sorted(edges[n] for n in selected))
+        if len({wire for edge in matching for wire in edge}) != 2 * len(matching):
+            raise ValueError('A compiled fourth-layer matching repeats a wire')
+        yield matching
 
 
 def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False,
                    conflicts=(), path_triples=(), augmentations=(), eleven_slices=(), symmetries=(),
                    count_only=False, fixed_views=False, one_hit_scopes=(), checkpoint_dir=None,
-                   checkpoint_workers=1):
+                   checkpoint_workers=1, partitioned=False, snapshot=False):
     if eleven_slices and (count_only or not (omissions or catalogue_join)):
         raise ValueError('Eleven-wire slices require the omission screen')
     edges = tuple(BITS)
@@ -500,6 +527,25 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
     if fixed_views:
         command.append('--fixed-views')
     data = request.getvalue()
+    if partitioned:
+        if checkpoint_dir is None:
+            raise ValueError('Partitioned output requires a fourth checkpoint directory')
+        order, saved = checkpointed_fourth_partitions(
+            command, data, checkpoint_dir, workers=checkpoint_workers, snapshot=snapshot,
+        )
+        parts = []
+        seen = set()
+        count = 0
+        for index in order:
+            total, rows = saved[index]
+            matchings = tuple(decode_fourth_matchings(rows))
+            for matching in matchings:
+                if matching in seen:
+                    raise ValueError('Repeated compiled fourth-layer matching')
+                seen.add(matching)
+            count += total
+            parts.append((index, matchings))
+        return count, parts
     if checkpoint_dir is None:
         result = subprocess.run(command, input=data, text=True, capture_output=True, check=True).stdout.splitlines()
     else:
@@ -509,13 +555,7 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
     marker, count = result[-1].split()
     if marker != 'c' or int(count) < len(result) - 1:
         raise ValueError('Invalid compiled fourth-layer count')
-    matchings = []
-    for line in result[:-1]:
-        kind, *words = line.split()
-        selected = tuple(map(int, words))
-        if kind != 'm' or not selected or any(not 0 <= n < len(edges) for n in selected):
-            raise ValueError('Invalid compiled mate-screen output')
-        matchings.append(tuple(sorted(edges[n] for n in selected)))
+    matchings = list(decode_fourth_matchings(result[:-1]))
     if len(set(matchings)) != len(matchings):
         raise ValueError('Repeated compiled fourth-layer matching')
     return int(count), matchings

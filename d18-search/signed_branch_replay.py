@@ -343,10 +343,13 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
                  path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False,
                  retain_fourth=False, sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
                  fixed_views=False, signed_products=None, fourth_bans=(), fourth_pair_bans=(), fixed_third=False,
-                 early_cut_bank=None, checkpoint_dir=None, checkpoint_workers=1):
+                 early_cut_bank=None, checkpoint_dir=None, checkpoint_workers=1, partitioned=False,
+                 snapshot=False):
     if fixed_third and (path_shift or six_wire_paths or retain_fourth or fourth_rewrite_order
                         or fourth_bans or fourth_pair_bans):
         raise ValueError('A fixed-third replay requires fourth rules that preserve the third')
+    if count_mates and partitioned:
+        raise ValueError('The mate census requires a single fourth-matching list')
     image, ordinary, fibers, states = cut_three(prefix, third, counter, rich_slices=rich_slices,
                                                 signed_products=signed_products)
     legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers, fixed_third=fixed_third)
@@ -388,7 +391,8 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
                                    catalogue_join=catalogue_join, conflicts=conflicts, path_triples=path_triples,
                                    augmentations=idle_rules, eleven_slices=eleven_slices, symmetries=symmetry_orders,
                                    fixed_views=fixed_views, one_hit_scopes=one_hit_scopes,
-                                   checkpoint_dir=checkpoint_dir, checkpoint_workers=checkpoint_workers)
+                                   checkpoint_dir=checkpoint_dir, checkpoint_workers=checkpoint_workers,
+                                   partitioned=partitioned, snapshot=snapshot)
     if count_mates and (count != counted or not set(fourths).issubset(survivors)):
         raise ValueError('The two fourth-layer screens disagree')
     return image, states, count, len(survivors) if count_mates else None, fourths
@@ -1561,20 +1565,56 @@ def r0381_fixed_transfer(prefixes):
     return prefix, third
 
 
-def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, header, templates, atlas, mergers,
-                       sixth_catalogues, cut_bank=None, early_cuts=False, checkpoint_dir=None,
-                       checkpoint_workers=1):
+def fixed_tail_context(prefix, third, counter, choice_screen, templates, atlas, mergers, cut_bank,
+                       early_cuts, proof_sha256):
+    inputs = [Path(counter), Path(choice_screen)]
+    if cut_bank is not None:
+        from d17_cut_four import ALTERNATE_CUTS, ARCHIVE, CUTS, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY
+
+        inputs += [Path(cut_bank.search_source), ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS,
+                   EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY]
+    data = ('d18-fixed-fourth-tail-v1', proof_sha256, prefix, third, templates, atlas, list(mergers.items()),
+            early_cuts, [sha256(path.read_bytes()).hexdigest() for path in inputs])
+    return sha256(json.dumps(data).encode())
+
+
+def replay_tail_receipt(directory, context, fourths, check):
+    from fcntl import LOCK_EX, flock
+
+    key = context.copy()
+    key.update(json.dumps(fourths).encode())
+    path = directory / (key.hexdigest() + '.jsonl')
+    with path.open('a+b') as receipt:
+        flock(receipt, LOCK_EX)
+        receipt.seek(0)
+        saved = receipt.read()
+        reused = saved.endswith(b'\n')
+        if reused:
+            after_views, counts = json.loads(saved)
+        else:
+            after_views, counts = check(fourths)
+        if (type(after_views) is not int or not 0 <= after_views <= len(fourths)
+                or not isinstance(counts, (list, tuple)) or len(counts) != 4
+                or any(type(count) is not int or count < 0 for count in counts)
+                or counts[0] != sum(counts[1:]) or (not after_views and counts[0])):
+            raise ValueError('Invalid fixed-fourth tail proof counts')
+        if not reused:
+            receipt.truncate(0)
+            receipt.write((json.dumps((after_views, counts)) + '\n').encode())
+        return after_views, counts, reused
+
+
+def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas, mergers,
+                         sixth_catalogues, cut_bank, early_cuts, image, states, fourths, *, report):
     saved_fibers = {}
     start = monotonic()
-    count, projected, residual = screen_rich_third(
-        third, prefix=prefix, counter=counter, mate_screen=mate_screen, choice_screen=choice_screen,
-        header=header, templates=templates, atlas=atlas, mergers=mergers, sparse_eleven=True,
-        fourth_symmetries=True, fixed_views=True, fixed_third=True,
-        early_cut_bank=cut_bank if early_cuts else None, saved_fibers=saved_fibers,
-        checkpoint_dir=checkpoint_dir, checkpoint_workers=checkpoint_workers,
-    )
-    print(f'{count:,} fourth candidates, {projected:,} projected survivors, '
-          f'{len(residual):,} after cut-four views in {monotonic() - start:.1f}s.', flush=True)
+    refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
+    _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
+                                 image_lookup(templates, allow_missing=True), image, states, fourths,
+                                 saved_fibers=saved_fibers)
+    if report:
+        print(f'{len(residual):,} fourth matchings after cut-four views in {monotonic() - start:.1f}s.',
+              flush=True)
     remaining = residual
     shared_track_slices = ()
     if cut_bank is not None and residual:
@@ -1582,9 +1622,10 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         before = cut_bank.reused
         start = monotonic()
         remaining = cut_bank.screen(counter, image, residual)
-        print(f'The D(17) bank excludes {len(residual) - len(remaining):,} fourths. '
-              f'{cut_bank.reused - before:,} use previously checked maps. '
-              f'{len(remaining):,} remain after {monotonic() - start:.1f}s.', flush=True)
+        if report:
+            print(f'The D(17) bank excludes {len(residual) - len(remaining):,} fourths. '
+                  f'{cut_bank.reused - before:,} use previously checked maps. '
+                  f'{len(remaining):,} remain after {monotonic() - start:.1f}s.', flush=True)
         if remaining and early_cuts:
             shared_track_slices = cut_bank.hard_slices(counter, image)
     fifth_counts = (0, 0, 0, 0)
@@ -1595,9 +1636,60 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
             mergers, None, None, rich_slices=True, rank_tail=True, expected=None,
             saved_fibers={(third, fourth): saved_fibers[fourth] for fourth in remaining if fourth in saved_fibers},
             cut_five_bank=cut_bank, sixth_catalogues=sixth_catalogues, shared_track_slices=shared_track_slices,
+            report=report,
         )
-        print(f'The fifth and sixth tests took {monotonic() - start:.1f}s.', flush=True)
-    return count, projected, len(residual), fifth_counts
+        if report:
+            print(f'The fifth and sixth tests took {monotonic() - start:.1f}s.', flush=True)
+    return len(residual), fifth_counts
+
+
+def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, header, templates, atlas, mergers,
+                       sixth_catalogues, cut_bank=None, early_cuts=False, checkpoint_dir=None,
+                       checkpoint_workers=1, *, proof_sha256=None, snapshot=False):
+    partitioned = checkpoint_dir is not None and proof_sha256 is not None
+    if snapshot and not partitioned:
+        raise ValueError('A fourth snapshot requires a checkpoint directory and proof identity')
+    start = monotonic()
+    image, states, count, _, fourths = screen_third(
+        third, prefix=prefix, counter=counter, mate_screen=mate_screen, header=header,
+        catalogue_join=True, rich_slices=True, sparse_eleven=True,
+        fourth_symmetries=True, fixed_views=True, fixed_third=True,
+        early_cut_bank=cut_bank if early_cuts else None, checkpoint_dir=checkpoint_dir,
+        checkpoint_workers=checkpoint_workers, partitioned=partitioned, snapshot=snapshot,
+    )
+    check = partial(replay_fixed_fourths, prefix, third, counter, choice_screen, templates, atlas, mergers,
+                    sixth_catalogues, cut_bank, early_cuts, image, states, report=not partitioned)
+    if not partitioned:
+        print(f'{count:,} fourth candidates and {len(fourths):,} projected survivors '
+              f'in {monotonic() - start:.1f}s.', flush=True)
+        after_views, counts = check(fourths)
+        return count, len(fourths), after_views, counts
+
+    context = fixed_tail_context(prefix, third, counter, choice_screen, templates, atlas, mergers, cut_bank,
+                                 early_cuts, proof_sha256)
+    directory = checkpoint_dir / 'fourth-tails'
+    directory.mkdir(parents=True, exist_ok=True)
+    if snapshot:
+        fourths.sort(key=lambda part: len(part[1]))
+    projected = after_views = reused = checked = 0
+    totals = [0, 0, 0, 0]
+    for index, batch in fourths:
+        if not batch:
+            continue
+        size, counts, saved = replay_tail_receipt(directory, context, batch, check)
+        projected += len(batch)
+        after_views += size
+        totals = [old + new for old, new in zip(totals, counts, strict=True)]
+        if saved:
+            reused += 1
+        else:
+            checked += 1
+            print(f'Closed fourth partition {index} with {len(batch):,} projected fourths, '
+                  f'{size:,} after cut-four views and {counts[0]:,} fifths.', flush=True)
+    print(f'{count:,} fourth candidates in {len(fourths):,} completed partitions. '
+          f'{projected:,} projected survivors, {after_views:,} after cut-four views. '
+          f'Tails checked for {checked:,} partitions and reused for {reused:,}.', flush=True)
+    return count, projected, after_views, tuple(totals)
 
 
 def main():
@@ -1665,7 +1757,9 @@ def main():
     parser.add_argument('--d17-early-cuts', action='store_true',
                         help='also use the cut-three D(17) requirements when replaying named lemmas')
     parser.add_argument('--fourth-checkpoints', type=Path, metavar='DIR',
-                        help='save and reuse narrow replays and fourth-search partitions for fixed prefixes')
+                        help='save and reuse narrow replays, fourth-search partitions and their suffix proofs')
+    parser.add_argument('--fourth-snapshot', action='store_true',
+                        help='prove the tails of already saved fourth partitions while the native search runs')
     parser.add_argument('--jobs', type=int, default=4,
                         help='number of narrow replay workers and checkpointed fourth-search workers')
     args = parser.parse_args()
@@ -1681,6 +1775,8 @@ def main():
         args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer
     ):
         parser.error('--fourth-checkpoints requires a fixed-prefix replay')
+    if args.fourth_snapshot and args.fourth_checkpoints is None:
+        parser.error('--fourth-snapshot requires --fourth-checkpoints')
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.fixed_third, args.fixed_lemma,
                   args.r0381_fixed_transfer, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
@@ -1700,8 +1796,9 @@ def main():
         except (OSError, ValueError) as error:
             parser.error(str(error))
         raw_requests.setdefault((*prefix, third), []).append(path)
-    with gzip.open(CERTIFICATE, 'rt') as stream:
-        proof = json.load(stream)
+    certificate = CERTIFICATE.read_bytes()
+    proof = json.loads(gzip.decompress(certificate))
+    proof_sha256 = sha256(certificate).hexdigest()
     cover = COVER.read_bytes()
     if sha256(cover).hexdigest() != proof['cover_sha256']:
         raise ValueError('The two-layer cover changed')
@@ -1821,7 +1918,10 @@ def main():
                 counts = replay_fixed_third(prefix, third, *binaries, header, templates, atlas, mergers,
                                             sixth_catalogues, cut_bank=bank,
                                             early_cuts=use_early_cuts or required_early,
-                                            checkpoint_dir=args.fourth_checkpoints, checkpoint_workers=args.jobs)
+                                            checkpoint_dir=args.fourth_checkpoints, checkpoint_workers=args.jobs,
+                                            proof_sha256=proof_sha256, snapshot=args.fourth_snapshot)
+                if args.fourth_snapshot:
+                    continue
                 if expected is not None:
                     if args.d17_early_cuts and not required_early:
                         if any(actual > limit for actual, limit in zip(counts[:3], expected[:3], strict=True)):
