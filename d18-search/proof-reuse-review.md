@@ -335,13 +335,29 @@ cached and intersected full mapped mate masks preserved the
 result but took 62.34 seconds versus 57.23 on a separate
 nine-partition control. Those masks are outside the main
 cost and the search keeps its existing mate propagation.
+In the three-partition profile, the first join used at most
+eight views and excluded 5,989 of 7,579 inputs. Its complete
+input, including the wide mate graph, repeated only 132 times
+by fingerprint. The later joins had no repeated fingerprints.
+Whole-join memoization therefore has a small opportunity on
+this sample. The existing reusable objects are the smaller
+catalogues and the signed restrictions that place them.
+Adding a four-view stage before the eight-view join took
+22.79 seconds compared with 21.05 and 21.21 on the same
+three partitions. Following a singleton catalogue row in
+one step took 23.96 seconds, within the two control times
+of 23.52 and 24.02. Both variants gave identical results.
 
 On a separate chosen batch of nine partitions of the same
 target, the checked native search counted 72,430 fourths
 and returned 183. The cut-four views left 104, then direct
 D(17) inclusions left 43. The shared-track and cut-five
 proofs closed all 2,151 generated fifths. This verified
-nine of 379 partitions end to end. The partial tail journal
+nine of 379 partitions end to end. A second batch brought
+the total to 18 partitions. They count 188,819 fourths,
+with 810 after the native screen, 521 after cut-four views,
+304 after direct D(17) inclusions and 7,336 fifths, all
+excluded before the sixth-layer join. The partial tail journal
 reuses a result only when the exact native partition record
 matches. The standalone fixed-third command still reuses
 its native journal without importing the separate tail
