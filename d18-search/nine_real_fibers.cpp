@@ -7,13 +7,12 @@
 namespace {
 constexpr unsigned width = 18;
 constexpr unsigned full = (1u << width) - 1;
-constexpr unsigned narrow = 9;
 
 using Word = std::uint64_t;
 using Packed = std::vector<Word>;
 using Signatures = std::array<std::array<Packed, 2>, width>;
-using Work = std::array<Packed, narrow + 1>;
 
+template<unsigned narrow>
 void emit(const std::vector<unsigned>& image, const Packed& fiber, unsigned real, unsigned high, unsigned count) {
     std::array<unsigned, narrow> wire_bits{};
     unsigned wires = real;
@@ -36,11 +35,13 @@ void emit(const std::vector<unsigned>& image, const Packed& fiber, unsigned real
     std::cout << '\n';
 }
 
-void find_fibers(const std::vector<unsigned>& image, const Signatures& signatures, Work& work,
+template<unsigned narrow>
+void find_fibers(const std::vector<unsigned>& image, const Signatures& signatures,
+                 std::array<Packed, narrow + 1>& work,
                  unsigned minimum, unsigned depth, unsigned first, unsigned outside, unsigned high,
                  unsigned count) {
     if (depth == width - narrow) {
-        emit(image, work[depth], full ^ outside, high, count);
+        emit<narrow>(image, work[depth], full ^ outside, high, count);
         return;
     }
     const Packed& current = work[depth];
@@ -55,21 +56,13 @@ void find_fibers(const std::vector<unsigned>& image, const Signatures& signature
             }
             // Fixing more signs only shrinks the fiber.
             if (size >= minimum)
-                find_fibers(image, signatures, work, minimum, depth + 1, wire + 1, outside | (1u << wire),
-                            high | (sign << wire), size);
+                find_fibers<narrow>(image, signatures, work, minimum, depth + 1, wire + 1,
+                                    outside | (1u << wire), high | (sign << wire), size);
         }
     }
 }
-}
-
-int main(int argc, char** argv) {
-    std::ios::sync_with_stdio(false);
-    const std::string_view option = argc == 2 ? argv[1] : "";
-    unsigned minimum = 288;
-    if (option == "--three-pairs") minimum = 216;
-    else if (option == "--four-pairs") minimum = 162;
-    else if (argc != 1) return 1;
-    // A product of k independent pairs has 3^k * 2^(9-k) states.
+template<unsigned narrow>
+int scan(unsigned minimum) {
     unsigned count;
     if (!(std::cin >> count) || !count || count > full + 1) return 1;
     std::vector<unsigned> image(count);
@@ -77,7 +70,7 @@ int main(int argc, char** argv) {
     Signatures signatures;
     for (auto& pair : signatures)
         for (auto& signature : pair) signature.resize(length);
-    Work work;
+    std::array<Packed, narrow + 1> work;
     for (auto& layer : work) layer.resize(length);
     for (unsigned i = 0; i < count; ++i) {
         unsigned& word = image[i];
@@ -87,5 +80,18 @@ int main(int argc, char** argv) {
         for (unsigned wire = 0; wire < width; ++wire)
             signatures[wire][word >> wire & 1][i / 64] |= bit;
     }
-    find_fibers(image, signatures, work, minimum, 0, 0, 0, 0, count);
+    find_fibers<narrow>(image, signatures, work, minimum, 0, 0, 0, 0, count);
+    return 0;
+}
+}
+
+int main(int argc, char** argv) {
+    std::ios::sync_with_stdio(false);
+    const std::string_view option = argc == 2 ? argv[1] : "";
+    // The image of k independent pairs on n wires has 3^k * 2^(n-k) states.
+    if (argc == 1) return scan<9>(288);
+    if (option == "--three-pairs") return scan<9>(216);
+    if (option == "--four-pairs") return scan<9>(162);
+    if (option == "--ten-real-four-pairs") return scan<10>(324);
+    return 1;
 }

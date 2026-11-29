@@ -22,6 +22,7 @@ from r0381_sparse_thirds import (
 )
 from r0381_third_cover import augmentable_pairs
 from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, projection_input, screen_fourths
+from ten_real_merger import check_cycle, ten_real_obstruction
 
 
 BRANCHES = {
@@ -135,7 +136,15 @@ def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths)
                 opened.append(fourth)
             else:
                 rejected['choice'] += 1
-    return rejected, opened
+    remaining = []
+    for fourth in opened:
+        output = fastcore.apply_layer(WIDTH, image, fourth)
+        ten_views = matching_slices(counter, output, 4, oriented=True, width=10)
+        if ten_real_obstruction(ten_views, previous=fourth) is None:
+            remaining.append(fourth)
+        else:
+            rejected['ten-real'] += 1
+    return rejected, remaining
 
 
 def cut_three(prefix, third, counter):
@@ -172,7 +181,7 @@ def replay(case, prefix, counter, mate_screen, choice_screen, templates, atlas, 
                                       image_lookup(templates, allow_missing=True), image, states, fourths)
     print(f'{case}. Signed cut-four fibers exclude {rejected["first"]:,} by size, '
           f'{rejected["mate"]:,} by mates, and {rejected["choice"]:,} by matching compatibility. '
-          f'{len(opened):,} remain.', flush=True)
+          f'Ten-real views exclude {rejected["ten-real"]:,}. {len(opened):,} remain.', flush=True)
     if opened:
         raise ValueError(f'A normalized fourth was retained: {opened[0]}')
 
@@ -310,6 +319,7 @@ def main():
                           sixth_templates, sixth_atlas)
             return
         mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
+        check_cycle(token)
         print(f'{len(atlas)} two-layer and {len(mergers)} sorted-pair catalogues replayed.', flush=True)
         for case in args.case or BRANCHES:
             replay(case, prefixes[case], *binaries, templates, atlas, mergers, header)

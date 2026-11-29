@@ -69,22 +69,35 @@ def matching_images(maximum=2):
 
 
 @cache
-def directed_inversions():
-    masks = variable_tables(9)
+def directed_inversions(width):
+    masks = variable_tables(width)
     return {(a, b): ones & ~others for a, ones in enumerate(masks)
             for b, others in enumerate(masks) if a != b}
 
 
 @lru_cache(maxsize=16_384)
-def smallest_directed_matchings(fiber, maximum):
+def smallest_directed_matchings(fiber, maximum, width=9):
     """Cover absent words by the inversions of disjoint oriented comparisons."""
-    all_wires = (1 << 9) - 1
-    missing = ((1 << 512) - 1) ^ fiber
+    all_wires = (1 << width) - 1
+    missing = ((1 << (1 << width)) - 1) ^ fiber
     if not missing:
         return ((),)
     if missing & (1 | (1 << all_wires)):
         return ()
-    inversions = directed_inversions()
+    inversions = directed_inversions(width)
+    # A product of sorted pairs only orders the two endpoints of each pair.
+    # Any order already universal in the fiber must occur in the product.
+    forced = []
+    available = all_wires
+    for (a, b), inversion in inversions.items():
+        if inversion & fiber:
+            continue
+        endpoints = (1 << a) | (1 << b)
+        if endpoints & ~available:
+            return ()
+        available ^= endpoints
+        forced.append((a, b))
+        missing &= ~inversion
 
     @cache
     def cover(absent, free, budget):
@@ -112,30 +125,34 @@ def smallest_directed_matchings(fiber, maximum):
                     result.add(tuple(sorted(((a, b), *tail))))
         return tuple(sorted(result))
 
-    for budget in range(1, maximum + 1):
-        result = cover(missing, all_wires, budget)
+    for budget in range(maximum - len(forced) + 1):
+        result = cover(missing, available, budget)
         if result:
-            return result
+            return tuple(sorted(tuple(sorted((*forced, *pairs))) for pairs in result))
     return ()
 
 
-def matching_slices(counter, image, maximum, *, oriented=False):
-    """Find signed nine-real fibers containing an image of a small matching."""
+def matching_slices(counter, image, maximum, *, oriented=False, width=9):
+    """Find signed fibers containing an image of a small matching."""
     data = ' '.join(map(str, (len(image), *image)))
     command = [str(counter)]
-    if maximum == 3:
+    if (width, maximum, oriented) == (10, 4, True):
+        command.append('--ten-real-four-pairs')
+    elif width != 9:
+        raise ValueError('Unsupported signed fiber width or pair count')
+    elif maximum == 3:
         command.append('--three-pairs')
-    if maximum == 4:
+    elif maximum == 4:
         command.append('--four-pairs')
     result = subprocess.run(command, input=data, text=True, capture_output=True, check=True)
     for line in result.stdout.splitlines():
         real, high, count, *words = map(int, line.split())
         fiber = sum(word << (i * 64) for i, word in enumerate(words))
-        if len(words) != 8 or real.bit_count() != 9 or real & high or count != fiber.bit_count():
+        if len(words) != 1 << (width - 6) or real.bit_count() != width or real & high or count != fiber.bit_count():
             raise ValueError('Invalid packed signed fiber')
         wires = tuple(edges_in(real))
         if oriented:
-            for pairs in smallest_directed_matchings(fiber, maximum):
+            for pairs in smallest_directed_matchings(fiber, maximum, width):
                 yield real, high, tuple((wires[a], wires[b]) for a, b in pairs)
             continue
         size = maximum

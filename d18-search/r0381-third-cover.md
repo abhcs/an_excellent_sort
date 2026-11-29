@@ -549,6 +549,71 @@ admitting matchings have three comparisons and 589 have four.
 python3 d18-search/nine_wire_merge_atlas.py
 ```
 
+### Ten-real fibers with four sorted pairs
+
+Suppose a cut-four signed fiber contains four independent sorted
+pairs and two singletons. Fix the low endpoint of any pair to a
+negative sentinel, or its high endpoint to a positive sentinel.
+The other nine wires are three sorted pairs and three singletons.
+Every such view needs four effective fifth comparisons. If the
+original ten-wire view had only four effective comparisons, any
+deletion of a compared wire would leave at most three. Some such
+wire belongs to a pair, so the ten-wire view needs five effective
+comparisons and is matched internally.
+
+The three-pair catalogue also requires a comparison between two
+singletons. The third singleton varies over all eight paired
+wires as the deleted endpoint varies. The two original singletons
+must therefore compare with each other. Otherwise they could
+supply a singleton comparison for at most two of the eight deletions.
+
+Call a comparison between a low and a high of different sorted
+pairs a cross comparison. The three-pair catalogue has at most one
+cross comparison between intact pairs. When there is one, the
+mate in the sorted pair of the idle paired wire participates in a
+same-role comparison. Both properties can be read off the three
+representatives of the catalogue.
+
+Of the four low endpoints, those that do not cross must pair
+among themselves. Thus the ten-wire matching has an even
+number of cross comparisons. Deleting one endpoint affects at most two crosses,
+so four crosses are impossible. With two crosses they must touch
+four distinct sorted pairs, or deletion in an untouched pair
+would leave both crosses. Name the crosses $a_L$–$b_H$ and
+$c_L$–$d_H$. The unmatched lows necessarily pair via
+$b_L$–$d_L$, and the unmatched highs pair via $a_H$–$c_H$.
+Delete $a_H$. The surviving cross $c_L$–$d_H$ uses the sorted
+mate of the now idle $c_H$, contrary to the catalogue property.
+
+Thus the fifth layer pairs lows with lows and highs with highs.
+If the two pairings of the original four pairs differ, their
+union with the original pair edges gives an alternating
+eight-cycle. Up to relabeling and untangling, the ten-wire prefix
+is `01 23 45 67 / 02 15 37 46 89`. Fixing input 0 to either
+sign gives two relabelings of one nine-wire image. Its narrow
+sixth catalogue has two rows. In the negative restriction
+wire 1 must compare with 6. In the positive restriction
+wire 1 must compare with 8 or 9. This excludes the eight-cycle.
+Each remaining fifth matching pairs the four sorted pairs
+into two groups, using the same pairing on the low and high
+endpoints.
+
+In any collection of such fibers, the low group, high group
+and singleton group of each fiber is closed under fifth-layer
+mates. Every cell of their joint partition that meets a real
+set must have even size. For example, in `n18-r0010` take
+third `1–5 3–11 7–13 9–15 14–17` and fourth
+`0–1 2–3 4–11 5–6 7–12 8–13 9–16 10–15`.
+Two fibers have low groups $\{4,8,9,12\}$ and
+$\{4,7,8,9\}$. Their three-wire intersection cannot be
+matched internally. The verifier checks both inclusions
+in the exact binary image, the three-pair catalogue, and
+the two-row exclusion of the eight-cycle.
+
+```sh
+python3 d18-search/ten_real_merger.py
+```
+
 Among the 13,894 remaining orbits, 38 compare exclusively across the lower and upper
 roles. Their cut-three images retain the height-two form, with nine
 wires in each role after tracking the comparator outputs. The two
