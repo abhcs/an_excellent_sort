@@ -331,6 +331,33 @@ matching needs at least eight comparisons.
 python3 d18-search/r0381_third_cover.py --wide-earlier-starts --shared-second
 ```
 
+### Tracking the obligations for a standalone exclusion
+
+A standalone exclusion of `n18-r0381` has to account for all
+13,894 normalized thirds. Each transfer replaces one obligation
+with the exclusion of a specific prefix at its destination. The
+output records that prefix and the wire permutation that embeds
+its cut-three image into the original image. A replay can use any
+exclusion of that image to close the original branch, including
+an exclusion reused from another transfer.
+
+To identify repeated targets, carry each target third to the
+representative of its destination cut-two image and take its
+orbit under that image's symmetries. Any changed comparison
+orientation acts as a fixed swap on the third-layer output.
+Thus targets in the same orbit need one suffix proof. In the
+3,388 shared-second transfers to `n18-r0169`, this gives
+2,996 distinct target thirds.
+
+The generator checks that the transferred thirds and the 202
+direct thirds partition the normalized census. A transfer
+conditioned on a fourth layer in a later replay also needs
+an exclusion of its specified destination prefix.
+
+```sh
+python3 d18-search/r0381_third_cover.py --standalone-obligations /tmp/r0381-obligations.json
+```
+
 ### Transferring after one fourth comparison
 
 Let $X$ be the old cut-three image and $Y$ the revised image
@@ -495,6 +522,26 @@ give transferred branches. The projected screen tests 7,779,361
 fourths, leaves 1,376, and the cut-four fibers leave 1,256.
 They admit 25,332 fifth matchings. Mate contradictions exclude
 25,027, and the rank checks exclude the other 305.
+
+The same replay excludes three size-eight thirds directly.
+
+| Third | Fourth candidates | After projected fifth test | After cut-four fibers | Fifths excluded by mates | Fifths excluded by rank |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `0–1 2–4 3–16 5–17 6–10 7–14 8–12 9–13` | 2,415,006 | 1 | 1 | 2 | 0 |
+| `0–1 2–4 3–16 6–8 7–9 10–14 11–15 12–17` | 1,689,598 | 26 | 16 | 324 | 0 |
+| `0–1 2–6 3–7 4–10 5–17 8–12 9–13 14–16` | 2,263,098 | 40 | 22 | 296 | 1 |
+
+For the single fifth reaching the rank test in the last row,
+the signed views and shifted-edge rule leave 30 sixth comparisons.
+Combining those restrictions with the rank bounds eliminates
+every sixth activity at wire 0.
+
+The third `0–1 2–4 3–16 5–10 6–14 7–15 8–17 11–12`
+has three fourth comparisons that transfer to an earlier start.
+All 3,232,054 remaining fourths fail the projected fifth test.
+The third `0–1 2–4 3–5 6–10 7–16 8–14 11–15 12–17`
+also has three fourth comparisons that transfer, and all
+5,150,428 remaining fourths fail the same test.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fourth-rank
@@ -954,7 +1001,7 @@ the following four masks.
 Beyond the individual earlier-start prohibitions, the rule
 gives 74 fourth edges across 58 of the 66 size-eight thirds
 and 60 edges across 27 of the 126 size-nine thirds in the
-census before the three rank replays. These edge counts
+earlier census. These edge counts
 precede the cut-three symmetry quotient and the other
 fourth rules.
 
@@ -2628,6 +2675,29 @@ for each fifth matching, excluding the entire idle-set class.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --idle-final-pair
+```
+
+### Eight-comparison first matchings with two idle wires in a quadruple
+
+Two more idle-set orbits have representatives $\{1,2\}$ and
+$\{0,3\}$. Each has 40,688 first-matching orbits after four-wire
+replacements. The 594 signed nine-wire views leave 79 and 705
+first matchings, respectively. Mixed nine- and ten-wire views
+exclude 38, and the cut-four signed screen excludes another 133.
+The remaining first matchings have the following fifth-layer census.
+
+| Idle wires | Fifth matchings | Cycle rewrite | Ten-wire views | Mate tests | Rank tests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1, 2 | 928 | 136 | 226 | 566 | 0 |
+| 0, 3 | 4,849 | 1,208 | 0 | 3,600 | 41 |
+
+The four tests account for all 5,777 fifth matchings. Together
+with the final-pair exclusion, this closes three of the 13
+size-eight idle-set orbits.
+
+```sh
+python3 d18-search/r0381_block_merger.py --idle-pair 1 2
+python3 d18-search/r0381_block_merger.py --idle-pair 0 3
 ```
 
 ## Transfer to four other two-layer starts

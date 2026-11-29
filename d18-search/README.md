@@ -75,11 +75,13 @@ and sixth-layer replays exclude two of the remaining
 size-nine thirds. Three more size-eight branches and two size-nine branches are excluded
 by [individual fourth transfers and signed replays](r0381-third-cover.md#transferring-after-one-fourth-comparison).
 [Fourth transfers and the sixth rank test](r0381-third-cover.md#combining-fourth-transfers-with-the-sixth-rank-test)
-exclude three more size-nine branches. The ordered frontier has
-66 size-eight and 123 size-nine branches.
+exclude five more size-eight branches and three more size-nine
+branches. The ordered frontier has 61 size-eight and 123 size-nine branches.
+[The standalone proof inventory](r0381-third-cover.md#tracking-the-obligations-for-a-standalone-exclusion)
+records the destination prefix for each transferred third.
 [Replacing third comparisons while retaining the fourth](r0381-third-cover.md#replacing-third-comparisons-while-retaining-the-fourth)
-removes fourth matchings in 58 of the size-eight branches and
-27 of the 126 size-nine branches counted before the three rank replays.
+removed fourth matchings in 58 of 66 size-eight branches and
+27 of 126 size-nine branches in the earlier census.
 The [ordered size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
 transfers 10 thirds and excludes the other 22.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
@@ -151,6 +153,10 @@ excludes all 8,223 retained orbits with wires 16 and 17 idle.
 The 594 nine-wire views leave 16, mixed nine- and ten-wire
 views leave one, and the rank test excludes its eight remaining
 fifth matchings.
+[Two more idle-set orbits](r0381-third-cover.md#eight-comparison-first-matchings-with-two-idle-wires-in-a-quadruple)
+are excluded by the signed views, cycle rewrite, and rank tests.
+The replays cover 81,376 first-matching orbits after four-wire
+replacements and exclude all 5,777 fifth matchings in the suffix census.
 The six-crossing lower bound also applies to internal third
 matchings in four other two-layer cases.
 The [four-view omission argument](r0381-third-cover.md#four-signed-views-with-different-comparison-minima)

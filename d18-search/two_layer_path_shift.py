@@ -347,19 +347,21 @@ def earlier_fourth_replacements(prefix, case, *, target_case=None, pairs=False, 
     return witnesses
 
 
-def shared_second_transfers(prefix, case, thirds, *, target_case=None):
+def shared_second_transfers(prefix, case, thirds, *, target_case=None, record=None):
     witness = shared_second_replacement(prefix, case, target_case=target_case)
     counts = Counter()
     retained = []
     for third in thirds:
         if proof := witness(third):
             counts[len(third), proof[0]] += 1
+            if record is not None:
+                record(prefix, third, proof)
         else:
             retained.append(third)
     return counts, retained
 
 
-def transfer_thirds(prefix, case, thirds, *, widths):
+def transfer_thirds(prefix, case, thirds, *, widths, record=None):
     """Count transfers by width, third size, and earlier two-layer case."""
     witnesses = [earlier_cover_replacement(prefix, case, width=width) for width in widths]
     counts = tuple(Counter() for _ in witnesses)
@@ -368,6 +370,8 @@ def transfer_thirds(prefix, case, thirds, *, widths):
         for witness, count in zip(witnesses, counts, strict=True):
             if proof := witness(third):
                 count[len(third), proof[0]] += 1
+                if record is not None:
+                    record(prefix, third, proof)
                 break
         else:
             retained.append(third)

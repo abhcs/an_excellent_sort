@@ -6,6 +6,7 @@ from collections import Counter
 from functools import cache
 from itertools import combinations, permutations, product
 import json
+from pathlib import Path
 from random import Random
 
 from nine_wire_two_layer import COVER
@@ -228,10 +229,10 @@ def augmentable_after_layer(states, active, layer):
     return packed_augmentable_pairs(packed_layer(states, layer), idle_pairs) if idle_pairs else set()
 
 
-def earlier_start_transfers(prefix, case, frontier):
+def earlier_start_transfers(prefix, case, frontier, *, record=None):
     from two_layer_path_shift import transfer_thirds
 
-    (four, six), retained = transfer_thirds(prefix, case, frontier, widths=(4, 6))
+    (four, six), retained = transfer_thirds(prefix, case, frontier, widths=(4, 6), record=record)
     return four, six, retained
 
 
@@ -254,12 +255,12 @@ DIAMOND_SAMPLES = (
 )
 
 
-def replay_equivalent_prefixes(image, case, retained):
+def replay_equivalent_prefixes(image, case, retained, *, record=None):
     def transfer(choices, frontier):
         prefix = diamond_prefix(choices)
         if fastcore.outputs(WIDTH, prefix) != image:
             raise ValueError('A different diamond realization changed the cut-two image')
-        four, six, remaining = earlier_start_transfers(prefix, case, frontier)
+        four, six, remaining = earlier_start_transfers(prefix, case, frontier, record=record)
         counts = four + six
         by_size = tuple(sum(n for (size, _), n in counts.items() if size == k) for k in (7, 8, 9))
         return remaining, by_size
@@ -283,7 +284,7 @@ def replay_equivalent_prefixes(image, case, retained):
     return retained
 
 
-def replay_wide_prefixes(image, case, retained):
+def replay_wide_prefixes(image, case, retained, *, record=None):
     from two_layer_path_shift import transfer_thirds
 
     choices = ((0, 0, 0, 0), *(choice for choice, _ in DIAMOND_SAMPLES))
@@ -293,7 +294,7 @@ def replay_wide_prefixes(image, case, retained):
     expected = {8: {7: 178, 8: 3725, 9: 718}, 10: {7: 144, 8: 3213, 9: 516}}
     for width, expected_counts in expected.items():
         for choice, prefix in variants:
-            (counts,), retained = transfer_thirds(prefix, case, retained, widths=(width,))
+            (counts,), retained = transfer_thirds(prefix, case, retained, widths=(width,), record=record)
             by_size = Counter()
             for (size, _), count in counts.items():
                 by_size[size] += count
@@ -306,7 +307,7 @@ def replay_wide_prefixes(image, case, retained):
     return retained
 
 
-def replay_shared_second_prefixes(image, case, retained):
+def replay_shared_second_prefixes(image, case, retained, *, record=None):
     from two_layer_path_shift import shared_second_transfers
 
     choices = ((0, 0, 0, 0), *(choice for choice, _ in DIAMOND_SAMPLES))
@@ -326,7 +327,8 @@ def replay_shared_second_prefixes(image, case, retained):
         for choice in realizations:
             if not retained:
                 break
-            counts, retained = shared_second_transfers(variants[choice], case, retained, target_case=target)
+            counts, retained = shared_second_transfers(variants[choice], case, retained, target_case=target,
+                                                       record=record)
             if counts:
                 destinations = Counter()
                 for (_, destination), count in counts.items():
@@ -351,10 +353,15 @@ def main():
                       help='also transfer thirds using all 81 verified diamond realizations')
     mode.add_argument('--wide-earlier-starts', action='store_true',
                       help='also replay eight- and ten-wire transfers on five diamond realizations')
+    mode.add_argument('--standalone-obligations', type=Path, metavar='OUTPUT',
+                      help='write all third branches and their transfer targets for a standalone proof')
     parser.add_argument('--shared-second', action='store_true',
                         help='also apply the shared second comparisons before the rewrite')
     args = parser.parse_args()
-    if args.shared_second and not args.wide_earlier_starts:
+    wide = args.wide_earlier_starts or args.standalone_obligations is not None
+    shared = args.shared_second or args.standalone_obligations is not None
+    earlier = args.earlier_starts or args.equivalent_prefixes or wide
+    if args.shared_second and not wide:
         parser.error('--shared-second applies to --wide-earlier-starts')
     row = json.loads(COVER.read_text().splitlines()[CASE])
     if row['case_id'] != 'n18-r0381':
@@ -406,7 +413,7 @@ def main():
                 height_two[len(layer)] += 1
             if not augmentable_after_layer(packed, active_set, layer):
                 maximal_after_layer[len(layer)] += 1
-                if args.earlier_starts or args.equivalent_prefixes or args.wide_earlier_starts:
+                if earlier:
                     frontier.append(layer)
     print(f'{sum(excluded.values())} third-layer orbits excluded by D(17), '
           f'with counts by size {dict(sorted(excluded.items()))}')
@@ -420,8 +427,18 @@ def main():
           f'with counts by size {dict(sorted(maximal.items()))}')
     print(f'{sum(height_two.values())} of those orbits compare exclusively across the lower and upper roles')
     print(f'{sum(maximal_after_layer.values()):,} orbits remain after testing their own third-layer images')
-    if args.earlier_starts or args.equivalent_prefixes or args.wide_earlier_starts:
-        transferred, transferred_six, retained = earlier_start_transfers(prefix, row['case_id'], frontier)
+    if earlier:
+        obligations = {}
+
+        def record_transfer(source, third, proof):
+            destination, second, replacement, permutation = proof
+            if third in obligations:
+                raise ValueError('A third matching was transferred twice')
+            obligations[third] = dict(third=third, destination=destination, target_layers=(source[0], second, replacement),
+                                      output_permutation=permutation)
+
+        record = record_transfer if args.standalone_obligations is not None else None
+        transferred, transferred_six, retained = earlier_start_transfers(prefix, row['case_id'], frontier, record=record)
         expected = {
             (7, 'n18-r0169'): 32, (8, 'n18-r0169'): 166,
             (8, 'n18-r0170'): 78,
@@ -444,13 +461,18 @@ def main():
         for width, counts in ((4, transferred), (6, transferred_six)):
             for (size, case), count in sorted(counts.items()):
                 print(f'{count:,} size-{size} thirds transfer to {case} via {width} wires.')
-        if args.equivalent_prefixes or args.wide_earlier_starts:
-            retained = replay_equivalent_prefixes(image, row['case_id'], retained)
-        if args.wide_earlier_starts:
-            retained = replay_wide_prefixes(image, row['case_id'], retained)
-        if args.shared_second:
-            retained = replay_shared_second_prefixes(image, row['case_id'], retained)
+        if args.equivalent_prefixes or wide:
+            retained = replay_equivalent_prefixes(image, row['case_id'], retained, record=record)
+        if wide:
+            retained = replay_wide_prefixes(image, row['case_id'], retained, record=record)
+        if shared:
+            retained = replay_shared_second_prefixes(image, row['case_id'], retained, record=record)
         print(f'{len(frontier) - len(retained):,} of {len(frontier):,} thirds transfer to earlier cases.')
+        if args.standalone_obligations is not None:
+            if set(obligations).intersection(retained) or set(obligations).union(retained) != set(frontier):
+                raise ValueError('The standalone obligations do not cover the retained third-layer census')
+            result = dict(start=row['case_id'], transfer_targets=list(obligations.values()), direct_thirds=retained)
+            args.standalone_obligations.write_text(json.dumps(result) + '\n')
 
 
 if __name__ == '__main__':

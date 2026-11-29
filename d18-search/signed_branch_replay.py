@@ -1103,9 +1103,11 @@ def replay_r0381_rank_suffix(prefix, residual, counter, screen, templates, atlas
                     atlas=atlas, mergers=mergers, sixth_templates=sixth_templates, sixth_atlas=sixth_atlas,
                     rich_slices=True, rank_tail=True, expected=None, report=False)
     batches = [residual[i:i + 64] for i in range(0, len(residual), 64)]
-    with ProcessPoolExecutor(max_workers=jobs) as pool:
-        results = list(pool.map(check, batches))
-    counts = tuple(sum(column) for column in zip(*results, strict=True))
+    counts = (0, 0, 0, 0)
+    if batches:
+        with ProcessPoolExecutor(max_workers=jobs) as pool:
+            results = list(pool.map(check, batches))
+        counts = tuple(sum(column) for column in zip(*results, strict=True))
     if counts != expected:
         raise ValueError(f'The rank suffix census changed to {counts}')
     total, mates, rank, join_count = counts
@@ -1122,21 +1124,33 @@ def replay_r0381_fourth_rank(prefix, counter, mate_screen, choice_screen, header
          (0, 12, 0, 14), (3_816_122, 2_412, 1_227), (28_253, 27_731, 522, 0)),
         (((0, 1), (2, 4), (3, 5), (6, 8), (7, 9), (10, 12), (11, 16), (13, 17), (14, 15)),
          (3, 0, 3, 0), (7_779_361, 1_376, 1_256), (25_332, 25_027, 305, 0)),
+        (((0, 1), (2, 4), (3, 16), (5, 17), (6, 10), (7, 14), (8, 12), (9, 13)),
+         None, (2_415_006, 1, 1), (2, 2, 0, 0)),
+        (((0, 1), (2, 4), (3, 16), (6, 8), (7, 9), (10, 14), (11, 15), (12, 17)),
+         None, (1_689_598, 26, 16), (324, 324, 0, 0)),
+        (((0, 1), (2, 6), (3, 7), (4, 10), (5, 17), (8, 12), (9, 13), (14, 16)),
+         None, (2_263_098, 40, 22), (297, 296, 1, 0)),
+        (((0, 1), (2, 4), (3, 16), (5, 10), (6, 14), (7, 15), (8, 17), (11, 12)),
+         (3, 0, 3, 0), (3_232_054, 0, 0), (0, 0, 0, 0)),
+        (((0, 1), (2, 4), (3, 5), (6, 10), (7, 16), (8, 14), (11, 15), (12, 17)),
+         (3, 0, 3, 0), (5_150_428, 0, 0), (0, 0, 0, 0)),
     )
     choices = ((0, 0, 0, 0), (2, 2, 2, 2))
     singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
     records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
     sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
     for third, transfers, fourth_counts, fifth_counts in cases:
-        _, pair_count, _, _ = transfers
-        image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
-        legal, _ = fourth_scopes(prefix, third, image, ordinary, fibers)
-        singles = r0381_transfer_prohibitions(prefix, third, legal, choices)
-        pairs = r0381_transfer_prohibitions(prefix, third, legal, choices, pairs=True) if pair_count else ()
-        banned, banned_pairs = transport_fourth_bans(singles, pairs, cut_three_symmetry_orders(image))
-        useful = tuple(sorted(pair for pair in banned_pairs if all(edge not in banned for edge in pair)))
-        if (len(singles), len(pairs), len(banned), len(useful)) != transfers:
-            raise ValueError(f'The fourth transfer census changed for third {third}')
+        banned, useful = (), ()
+        if transfers is not None:
+            _, pair_count, _, _ = transfers
+            image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
+            legal, _ = fourth_scopes(prefix, third, image, ordinary, fibers)
+            singles = r0381_transfer_prohibitions(prefix, third, legal, choices)
+            pairs = r0381_transfer_prohibitions(prefix, third, legal, choices, pairs=True) if pair_count else ()
+            banned, banned_pairs = transport_fourth_bans(singles, pairs, cut_three_symmetry_orders(image))
+            useful = tuple(sorted(pair for pair in banned_pairs if all(edge not in banned for edge in pair)))
+            if (len(singles), len(pairs), len(banned), len(useful)) != transfers:
+                raise ValueError(f'The fourth transfer census changed for third {third}')
         count, projected, residual = screen_rich_third(
             third, prefix=prefix, counter=counter, mate_screen=mate_screen, choice_screen=choice_screen,
             header=header, templates=templates, atlas=atlas, mergers=mergers, six_wire_paths=True,
@@ -1313,7 +1327,7 @@ def main():
     selection.add_argument('--r0381-expanded-fourth-pairs', action='store_true',
                            help='exclude a size-nine third using expanded paired fourth transfers')
     selection.add_argument('--r0381-fourth-rank', action='store_true',
-                           help='exclude three size-nine thirds using fourth transfers and the sixth rank test')
+                           help='exclude size-eight and size-nine thirds using signed views and the sixth rank test')
     selection.add_argument('--r0381-retained-third-rewrites', action='store_true',
                            help='count fourths removed by larger or earlier thirds that retain the fourth')
     selection.add_argument('--r0381-small-basis', action='store_true',
