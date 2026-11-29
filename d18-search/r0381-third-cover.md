@@ -3223,6 +3223,23 @@ merger idle-set orbits.
 python3 d18-search/r0381_block_merger.py --idle-pair 2 5 --d17-cut-bank
 ```
 
+### The idle pair 1 and 5
+
+The four-wire replacements leave 131,826 first-matching orbits.
+The 1,144 D(17) cut-three scopes reduce this set to 119,660.
+The projected fifth test leaves 166 fourths. The D(17) cut-four
+bank excludes 54 by signed image inclusion, and the mixed
+nine- and ten-wire join excludes 84.
+
+The other 28 fourths admit 589 fifths. Cycle replacements
+exclude 187, ten-wire row constraints exclude 77, and sixth-layer
+mate contradictions exclude 325. This closes ten of the 13
+size-eight merger idle-set orbits.
+
+```sh
+python3 d18-search/r0381_block_merger.py --idle-pair 1 5 --d17-cut-bank
+```
+
 ## Transfer to four other two-layer starts
 
 The perfect first layer makes every interaction component even.
