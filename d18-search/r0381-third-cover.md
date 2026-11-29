@@ -295,6 +295,18 @@ python3 d18-search/dense_third_census.py --replace-six --case n18-r0116 --case n
 python3 d18-search/dense_third_census.py --count-replacements --case n18-r0116 --case n18-r0342 --case n18-r0379
 ```
 
+The targeted size-six count also reduces 451,448 labelled
+candidates to zero across `n18-r0041`, `n18-r0114`,
+`n18-r0117`, `n18-r0132`, and `n18-r0134`. Each of
+these five already requires at least six comparisons by static
+augmentation. Together with `n18-r0116`, `n18-r0342` and
+the three static size-six exclusions below, this gives at
+least ten starts whose searches can begin at seven comparisons.
+
+```sh
+python3 d18-search/dense_third_census.py --count-replacements --size 6 --case n18-r0041 --case n18-r0114 --case n18-r0117 --case n18-r0132 --case n18-r0134
+```
+
 ### Larger third matchings
 
 The larger-layer census fixes an independent idle set in the
