@@ -259,7 +259,8 @@ def projection_request(header, views, indices):
     return request
 
 
-def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False):
+def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False,
+                   conflicts=()):
     edges = tuple(BITS)
     indices = {edge: i for i, edge in enumerate(edges)}
     request = projection_request(header, views, indices)
@@ -267,6 +268,10 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
     print(len(scopes), file=request)
     for scope, minimum in scopes:
         print(scope.bit_count(), minimum, *edges_in(scope), file=request)
+    if conflicts:
+        print(len(conflicts), file=request)
+        for first, second in conflicts:
+            print(indices[first], indices[second], file=request)
     command = [str(screen)]
     if catalogue_join:
         command.append('--join')

@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""Move fourth-layer comparisons along a four-wire path into layer three."""
+
+from functools import lru_cache
+from itertools import permutations, product
+import json
+
+from block_merger_transfer import components
+from r0381_third_cover import COVER, WIDTH, edges_in, fastcore
+from late_layer_rules import matchings
+
+
+LOCAL = tuple(range(4))
+LAYERS = tuple(tuple(layer) for layer in matchings(LOCAL))
+PERFECT = tuple(layer for layer in LAYERS if len(layer) == 2)
+PERMUTATIONS = tuple(permutations(LOCAL))
+
+
+def relabel_word(word, order):
+    return sum(1 << order[i] for i in edges_in(word))
+
+
+def fiber_image(rows, mask):
+    result = 0
+    for word in edges_in(mask):
+        result |= 1 << rows[word]
+    return result
+
+
+@lru_cache(maxsize=None)
+def path_map(third, fourth, order):
+    rows = []
+    for word in range(16):
+        for a, b in (*third, *fourth):
+            if word >> a & 1 and not word >> b & 1:
+                word ^= (1 << a) | (1 << b)
+        rows.append(relabel_word(word, order))
+    return tuple(rows)
+
+
+def local_input_fibers(prefix, image):
+    """Build local fibers conditioned on every assignment of the outside wires."""
+    blocks = []
+    for wires in components(prefix):
+        mask = sum(1 << wire for wire in wires)
+        blocks.append((set(wires), {word & mask for word in image}))
+
+    @lru_cache(maxsize=None)
+    def fibers(wires):
+        patterns = {1}
+        for block, block_image in blocks:
+            real = [(i, wire) for i, wire in enumerate(wires) if wire in block]
+            if not real:
+                continue
+            local_mask = sum(1 << wire for _, wire in real)
+            groups = {}
+            for word in block_image:
+                outside = word & ~local_mask
+                local = sum(1 << i for i, wire in real if word >> wire & 1)
+                groups[outside] = groups.get(outside, 0) | (1 << local)
+            # The block factors have disjoint local coordinates.
+            patterns = {
+                sum(1 << (x | y) for x, y in product(edges_in(left), edges_in(right)))
+                for left, right in product(patterns, set(groups.values()))
+            }
+        return tuple(sorted(patterns))
+
+    return fibers
+
+
+@lru_cache(maxsize=8192)
+def replacement(fibers, first_options, old_third, old_fourth):
+    old = path_map(old_third, old_fourth, LOCAL)
+    targets = tuple(fiber_image(old, mask) for mask in fibers)
+    for order, first, second in product(PERMUTATIONS, first_options, LAYERS):
+        new = path_map(first, second, order)
+        if all(fiber_image(new, mask) & ~target == 0
+               for mask, target in zip(fibers, targets, strict=True)):
+            return first, second, order
+    return None
+
+
+def shifted_path(bridge, fourth_edges, active, fibers):
+    """Find a larger third matching on an isolated alternating four-wire path."""
+    wires = tuple(sorted(v for edge in fourth_edges for v in edge))
+    position = {wire: i for i, wire in enumerate(wires)}
+    first_options = tuple(layer for layer in PERFECT
+                          if all((wires[a], wires[b]) in active for a, b in layer))
+    if not first_options:
+        return None
+    third = (tuple(position[v] for v in bridge),)
+    fourth = tuple(tuple(position[v] for v in edge) for edge in fourth_edges)
+    proof = replacement(fibers(wires), first_options, third, fourth)
+    if proof is None:
+        return None
+    first, second, order = proof
+    return (tuple((wires[a], wires[b]) for a, b in first),
+            tuple((wires[a], wires[b]) for a, b in second),
+            {wire: wires[i] for wire, i in zip(wires, order, strict=True)})
+
+
+def fourth_path_conflicts(prefix, third, legal):
+    """List pairs of fourth edges incompatible with a maximum-size third."""
+    image = fastcore.outputs(WIDTH, prefix)
+    active = set(fastcore.nonredundant(WIDTH, image))
+    fibers = local_input_fibers(prefix, image)
+    idle = set(range(WIDTH)) - {v for edge in third for v in edge}
+    neighbors = [set() for _ in range(WIDTH)]
+    for a, b in legal:
+        neighbors[a].add(b)
+        neighbors[b].add(a)
+    for a, b in third:
+        for x, y in product(sorted(neighbors[a] & idle), sorted(neighbors[b] & idle)):
+            if x == y:
+                continue
+            edges = tuple(sorted((tuple(sorted((a, x))), tuple(sorted((b, y))))))
+            if shifted_path((a, b), edges, active, fibers) is not None:
+                yield edges
+
+
+def main():
+    controls = [
+        ('n18-r0002', (9, 15), ((9, 10), (11, 15)), False),
+        ('n18-r0116', (8, 10), ((8, 9), (10, 11)), True),
+    ]
+    prefixes = {row['case_id']: row['layers'] for row in map(json.loads, COVER.read_text().splitlines())}
+    for name, bridge, fourth, requires_permutation in controls:
+        prefix = prefixes[name]
+        image = fastcore.outputs(WIDTH, prefix)
+        active = set(fastcore.nonredundant(WIDTH, image))
+        new_third, new_fourth, mapping = shifted_path(bridge, fourth, active, local_input_fibers(prefix, image))
+        order = tuple(mapping.get(i, i) for i in range(WIDTH))
+        old = fastcore.apply_layer(WIDTH, fastcore.apply_layer(WIDTH, image, (bridge,)), fourth)
+        new = fastcore.apply_layer(WIDTH, fastcore.apply_layer(WIDTH, image, new_third), new_fourth)
+        if (any(a != b for a, b in mapping.items()) != requires_permutation
+                or not {relabel_word(word, order) for word in new} <= old
+                or fourth not in set(fourth_path_conflicts(prefix, (bridge,), fourth))):
+            raise ValueError(f'The four-wire path certificate changed in {name}')
+        print(f'{name}: {len(new):,} mapped outputs lie in the original {len(old):,} outputs.')
+
+
+if __name__ == '__main__':
+    main()

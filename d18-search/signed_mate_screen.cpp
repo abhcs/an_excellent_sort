@@ -434,6 +434,18 @@ int main(int argc, char** argv) {
         }
     }
     Fourths fourths(atlas, projections, slices, scopes, use_omissions, join_atlas);
+    if (std::cin >> count) {
+        for (unsigned i = 0; i < count; ++i) {
+            unsigned first, second;
+            if (!(std::cin >> first >> second) || first >= edge_count || second >= edge_count
+                || !available[first] || !available[second] || fourths.conflicts[first][second])
+                return 1;
+            fourths.conflicts[first].set(second);
+            fourths.conflicts[second].set(first);
+        }
+    } else if (!std::cin.eof()) {
+        return 1;
+    }
     fourths.visit(available, {});
     std::cout << "c " << fourths.count << '\n';
 }

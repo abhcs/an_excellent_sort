@@ -23,12 +23,14 @@ from r0381_sparse_thirds import (
 from r0381_third_cover import augmentable_pairs
 from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, projection_input, screen_fourths
 from ten_real_merger import check_cycle, ten_real_obstruction
+from two_layer_path_shift import fourth_path_conflicts
 
 
 BRANCHES = {
     'n18-r0047': (((0, 1), (2, 4), (5, 9), (11, 14), (15, 16)), (642_630, 212)),
     'n18-r0116': (((0, 8), (1, 14), (2, 13), (4, 7), (6, 16), (10, 12)), (1_379_815, 61)),
 }
+PATH_SHIFT_COUNTS = {'n18-r0047': (322_504, 140), 'n18-r0116': (989_810, 45)}
 SIZE_FIVE_CASE = 'n18-r0047'
 SIZE_FIVE_PROJECTED = {
     'n18-r0009': ((17_152, 1_536, 5, 5), 7_449_588),
@@ -160,23 +162,30 @@ def cut_three(prefix, third, counter):
     return image, ordinary, fibers, states
 
 
-def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False):
+def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False,
+                 path_shift=False):
     image, ordinary, fibers, states = cut_three(prefix, third, counter)
     legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
+    conflicts = sorted(set(fourth_path_conflicts(prefix, third, legal))) if path_shift else ()
     counted = None
     if count_mates:
-        counted, survivors = screen_fourths(mate_screen, header, states, legal, scopes)
+        counted, survivors = screen_fourths(mate_screen, header, states, legal, scopes,
+                                           conflicts=conflicts)
     count, fourths = screen_fourths(mate_screen, header, states, legal, scopes, omissions=True,
-                                   catalogue_join=catalogue_join)
+                                   catalogue_join=catalogue_join, conflicts=conflicts)
     if count_mates and (count != counted or not set(fourths).issubset(survivors)):
         raise ValueError('The two fourth-layer screens disagree')
     return image, states, count, len(survivors) if count_mates else None, fourths
 
 
-def replay(case, prefix, counter, mate_screen, choice_screen, templates, atlas, merge_atlas, header):
+def replay(case, prefix, counter, mate_screen, choice_screen, templates, atlas, merge_atlas, header,
+           *, path_shift=False):
     third, expected = BRANCHES[case]
+    if path_shift:
+        expected = PATH_SHIFT_COUNTS[case]
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
-                                                    mate_screen=mate_screen, header=header)
+                                                   mate_screen=mate_screen, header=header,
+                                                   path_shift=path_shift)
     if (count, len(fourths)) != expected:
         raise ValueError(f'The fourth-layer census changed for {case}')
     print(f'{case}. {count:,} fourths pass the count rules. '
@@ -346,10 +355,14 @@ def main():
                            help='replay a reduced case with the compiled projected join')
     selection.add_argument('--r0116-family-third', action='store_true',
                            help='replay the six-comparison third with the two-view family obstruction')
+    parser.add_argument('--path-shift', action='store_true',
+                        help='apply four-wire path conflicts in the individual branch replay')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
+    if args.path_shift and (args.size_five or args.r0047_size_five or args.r0116_family_third):
+        parser.error('--path-shift applies to --case replays')
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
     cover = COVER.read_bytes()
@@ -391,7 +404,8 @@ def main():
             verify(prefix, proof, token, args.jobs)
             return
         for case in args.case or BRANCHES:
-            replay(case, prefixes[case], *binaries, templates, atlas, mergers, header)
+            replay(case, prefixes[case], *binaries, templates, atlas, mergers, header,
+                   path_shift=args.path_shift)
 
 
 if __name__ == '__main__':

@@ -183,6 +183,59 @@ six comparisons or more.
 python3 d18-search/augmentation_cover.py --size-five
 ```
 
+### Moving a four-wire path into the third layer
+
+Suppose a third comparison joins the middle two vertices of an
+alternating four-wire path. Its two fourth comparisons join each
+middle vertex to a different third-idle wire. The path is isolated
+in layers three and four. Fix the cut-two word on all other wires
+and take its fiber on the four path wires.
+
+Replace the local third comparison by two comparisons that are
+nonredundant on the cut-two image, and choose a new local fourth
+matching. If the new two-layer image of every fiber lies in the
+old image after one fixed permutation of the four outputs, a
+depth-ten completion of the old prefix gives one of the new
+prefix. The comparisons off the path are unchanged and act only
+on the fixed outside word. To reuse the suffix, carry the output
+permutation through its comparators. Each comparator puts its low
+value on the lower physical wire and updates the correspondence
+to the original suffix. The final image is a permutation of the
+sorted binary chain. Since the resulting ascending network fixes
+that chain, its final output is already in the required order.
+The new third has one more comparison, so maximality prohibits
+the two original fourth comparisons from occurring together.
+
+For `n18-r0002`, replace third `9–15` and fourth
+`9–10 11–15` by third `9–10 11–15` and fourth `9–11`.
+The four distinct fibers have identical images under the two
+choices. For `n18-r0116`, replace third `8–10` and fourth
+`8–9 10–11` by third `8–9 10–11` and fourth `8–10 9–11`,
+then exchange outputs 9 and 10 before comparing the images.
+Both checks can be made using four-wire words. The verifier also
+checks the inclusion on the full 18-wire images.
+
+```sh
+python3 d18-search/two_layer_path_shift.py
+```
+
+The fourth-matching search can apply this rule before the omission
+test and catalogue join. The conflicts depend on the cut-two
+image and third matching, so they are computed once per third.
+
+```sh
+python3 d18-search/signed_branch_replay.py --case n18-r0116 --path-shift
+```
+
+Three sampled size-five thirds of `n18-r0002` and three sampled
+size-six thirds of `n18-r0116` have 38,808,688 fourth candidates
+after the count rules. Adding the path conflicts leaves
+30,384,889 before the omission test and catalogue join.
+On the two individual branch replays, the count-stage totals
+fall from 642,630 to 322,504 in `n18-r0047` and from
+1,379,815 to 989,810 in `n18-r0116`. The full signed replay
+excludes the remaining fourths in both branches.
+
 ### Larger third matchings
 
 The larger-layer census fixes an independent idle set in the
