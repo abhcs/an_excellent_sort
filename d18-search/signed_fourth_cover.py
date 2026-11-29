@@ -125,6 +125,8 @@ def matching_slices(counter, image, maximum, *, oriented=False):
     command = [str(counter)]
     if maximum == 3:
         command.append('--three-pairs')
+    if maximum == 4:
+        command.append('--four-pairs')
     result = subprocess.run(command, input=data, text=True, capture_output=True, check=True)
     for line in result.stdout.splitlines():
         real, high, count, *words = map(int, line.split())
@@ -227,7 +229,7 @@ def projection_input(templates, atlas):
     return result.getvalue()
 
 
-def screen_fourths(screen, header, views, legal, scopes):
+def screen_fourths(screen, header, views, legal, scopes, *, omissions=False):
     edges = tuple(BITS)
     indices = {edge: i for i, edge in enumerate(edges)}
     request = StringIO()
@@ -241,7 +243,10 @@ def screen_fourths(screen, header, views, legal, scopes):
     print(len(scopes), file=request)
     for scope, minimum in scopes:
         print(scope.bit_count(), minimum, *edges_in(scope), file=request)
-    result = subprocess.run([str(screen)], input=request.getvalue(), text=True, capture_output=True,
+    command = [str(screen)]
+    if omissions:
+        command.append('--omissions')
+    result = subprocess.run(command, input=request.getvalue(), text=True, capture_output=True,
                             check=True).stdout.splitlines()
     if not result:
         raise ValueError('No output from the compiled fourth-layer search')

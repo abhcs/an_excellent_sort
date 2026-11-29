@@ -64,9 +64,12 @@ void find_fibers(const std::vector<unsigned>& image, const Signatures& signature
 
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
-    if (argc > 2 || (argc == 2 && std::string_view(argv[1]) != "--three-pairs")) return 1;
-    // The two- and three-pair images have 288 and 216 states respectively.
-    const unsigned minimum = argc == 1 ? 288 : 216;
+    const std::string_view option = argc == 2 ? argv[1] : "";
+    unsigned minimum = 288;
+    if (option == "--three-pairs") minimum = 216;
+    else if (option == "--four-pairs") minimum = 162;
+    else if (argc != 1) return 1;
+    // A product of k independent pairs has 3^k * 2^(9-k) states.
     unsigned count;
     if (!(std::cin >> count) || !count || count > full + 1) return 1;
     std::vector<unsigned> image(count);

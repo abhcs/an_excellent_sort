@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""Exclude individual normalized D(18) third matchings by shared signed views."""
+
+import argparse
+from collections import Counter
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+import gzip
+from hashlib import sha256
+from io import StringIO
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from augmentation_cover import idle_signed_slice, maximal_thirds, size_five_counts, third_representatives
+from nine_wire_merge_atlas import merge_catalogue
+from r0381_block_merger import replay_catalogues
+from r0381_sparse_thirds import (
+    CERTIFICATE, COVER, HAND, HERE, WIDTH, edge_bits, fastcore, image_lookup, mate_constraints,
+    read_enumerated_matchings, signed_prefix_view, signed_views, trace_third, write_atlas, write_views,
+)
+from r0381_third_cover import augmentable_pairs
+from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, projection_input, screen_fourths
+
+
+BRANCHES = {
+    'n18-r0047': (((0, 1), (2, 4), (5, 9), (11, 14), (15, 16)), (642_630, 212)),
+    'n18-r0116': (((0, 8), (1, 14), (2, 13), (4, 7), (6, 16), (10, 12)), (1_379_815, 61)),
+}
+SIZE_FIVE_CASE = 'n18-r0047'
+VIEW_COUNTS = (8, 32, 128, 594)
+BATCH_SIZE = 256
+WIDE_EDGES = tuple(edge_bits(WIDTH))
+SIZE_FIVE_SIXTH_REFS = (46, 82, 89)
+
+
+def shifted_edges(image, earlier):
+    used = {v for edge in earlier for v in edge}
+    return [edge for edge in fastcore.nonredundant(WIDTH, image) if used.intersection(edge)]
+
+
+def bounded_join_flags(screen, requests, size):
+    result = subprocess.run([str(screen), '--bounded-choice'], input=requests.getvalue(),
+                            text=True, capture_output=True, check=True)
+    rows = [tuple(map(int, row.split())) for row in result.stdout.splitlines()]
+    if len(rows) != size or any(i != j or flag not in (0, 1) for i, (j, flag) in enumerate(rows)):
+        raise ValueError('Invalid fifth-layer replay results')
+    return [bool(flag) for _, flag in rows]
+
+
+def write_bounded_views(requests, index, views, atlas, active):
+    write_views(requests, index, views, atlas)
+    print(len(active), *(v for edge in active for v in edge), file=requests)
+
+
+def view_priority(atlas, view):
+    return len(atlas[view[0]][1]), view
+
+
+def projected_survivors(screen, atlas, locate, states, fourths):
+    """Test signed cut-three fibers after transporting them through each fourth."""
+    preamble = StringIO()
+    write_atlas(preamble, atlas)
+    header = preamble.getvalue()
+    totals = [0] * len(VIEW_COUNTS)
+    opened = []
+    for offset in range(0, len(fourths), BATCH_SIZE):
+        problems = []
+        no_views = []
+        for fourth in fourths[offset:offset + BATCH_SIZE]:
+            views = sorted(set(signed_views(fourth, states, locate)), key=partial(view_priority, atlas))
+            if not views:
+                no_views.append(fourth)
+                continue
+            used = {v for edge in fourth for v in edge}
+            active = [edge for edge in WIDE_EDGES if used.intersection(edge)]
+            problems.append((fourth, views, active))
+        for step, size in enumerate(VIEW_COUNTS):
+            if problems:
+                requests = StringIO()
+                requests.write(header)
+                for index, (_, views, active) in enumerate(problems):
+                    write_bounded_views(requests, index, views[:size], atlas, active)
+                flags = bounded_join_flags(screen, requests, len(problems))
+                problems = [problem for problem, flag in zip(problems, flags, strict=True) if flag]
+            totals[step] += len(problems) + len(no_views)
+        opened.extend(no_views)
+        opened.extend(fourth for fourth, _, _ in problems)
+    return tuple(totals), opened
+
+
+def fifth_views(counter, output, refs):
+    yield from sorted_pair_views(matching_slices(counter, output, 4, oriented=True), refs)
+
+
+def sorted_pair_views(fibers, refs):
+    for real, _, pairs in fibers:
+        if len(pairs) < 3:
+            yield None
+            return
+        paired = tuple(v for pair in pairs for v in pair)
+        remaining = tuple(v for v in range(WIDTH) if real >> v & 1 and v not in paired)
+        yield refs[len(pairs)], paired + remaining
+
+
+def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths):
+    check_mates = mate_constraints(atlas)
+    rejected = Counter()
+    opened = []
+    requests = StringIO()
+    write_atlas(requests, atlas)
+    pending = []
+    for fourth in fourths:
+        output = fastcore.apply_layer(WIDTH, image, fourth)
+        extra = list(fifth_views(counter, output, refs))
+        if None in extra:
+            rejected['first'] += 1
+            continue
+        views = check_mates([*extra, *signed_views(fourth, states, locate)])
+        if views is None:
+            rejected['mate'] += 1
+            continue
+        if not views:
+            opened.append(fourth)
+            continue
+        views = sorted(views, key=partial(view_priority, atlas))[:VIEW_COUNTS[-1]]
+        write_bounded_views(requests, len(pending), views, atlas, shifted_edges(output, fourth))
+        pending.append(fourth)
+
+    if pending:
+        flags = bounded_join_flags(screen, requests, len(pending))
+        for fourth, flag in zip(pending, flags, strict=True):
+            if flag:
+                opened.append(fourth)
+            else:
+                rejected['choice'] += 1
+    return rejected, opened
+
+
+def cut_three(prefix, third, counter):
+    image = fastcore.outputs(WIDTH, [*prefix, third])
+    ordinary = trace_third(prefix, third)
+    fibers = list(image_slices(counter, image))
+    states = {(view[0], tuple(sorted(view[1]))): view for view in ordinary + [row[2] for row in fibers]}
+    states = [states[key] for key in sorted(states, key=lambda key: (len(key[1]), key))]
+    return image, ordinary, fibers, states
+
+
+def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False):
+    image, ordinary, fibers, states = cut_three(prefix, third, counter)
+    legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
+    counted = None
+    if count_mates:
+        counted, survivors = screen_fourths(mate_screen, header, states, legal, scopes)
+    count, fourths = screen_fourths(mate_screen, header, states, legal, scopes, omissions=True)
+    if count_mates and (count != counted or not set(fourths).issubset(survivors)):
+        raise ValueError('The two fourth-layer screens disagree')
+    return image, states, count, len(survivors) if count_mates else None, fourths
+
+
+def replay(case, prefix, counter, mate_screen, choice_screen, templates, atlas, merge_atlas, header):
+    third, expected = BRANCHES[case]
+    image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
+                                                    mate_screen=mate_screen, header=header)
+    if (count, len(fourths)) != expected:
+        raise ValueError(f'The fourth-layer census changed for {case}')
+    print(f'{case}. {count:,} fourths pass the count rules. '
+          f'{len(fourths):,} pass the mate and omission tests.', flush=True)
+    refs = {k: len(atlas) + i for i, k in enumerate(merge_atlas)}
+    rejected, opened = finish_fourths(counter, choice_screen, [*atlas, *merge_atlas.values()], refs,
+                                      image_lookup(templates, allow_missing=True), image, states, fourths)
+    print(f'{case}. Signed cut-four fibers exclude {rejected["first"]:,} by size, '
+          f'{rejected["mate"]:,} by mates, and {rejected["choice"]:,} by matching compatibility. '
+          f'{len(opened):,} remain.', flush=True)
+    if opened:
+        raise ValueError(f'A normalized fourth was retained: {opened[0]}')
+
+
+def replay_size_five_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas):
+    _, states, count, mates, fourths = screen_third(third, prefix=prefix, counter=counter,
+                                                    mate_screen=mate_screen, header=header, count_mates=True)
+    counts, opened = projected_survivors(choice_screen, atlas, image_lookup(templates, allow_missing=True),
+                                        states, fourths)
+    return (count, mates, len(fourths), *counts), opened
+
+
+def size_five_replay(prefix, counter, mate_screen, choice_screen, header, templates, atlas, jobs):
+    image = fastcore.outputs(WIDTH, prefix)
+    active = set(fastcore.nonredundant(WIDTH, image))
+    _, masks = size_five_counts(prefix, active, augmentable_pairs(image, active), None)
+    pending = []
+    for third in third_representatives(image, list(maximal_thirds(image, active, masks))):
+        used = sum(1 << v for edge in third for v in edge)
+        if idle_signed_slice(fastcore.apply_layer(WIDTH, image, third), used) is None:
+            pending.append(third)
+    if len(pending) != 13:
+        raise ValueError('The size-five third census changed')
+    check = partial(replay_size_five_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
+                    choice_screen=choice_screen, header=header, templates=templates, atlas=atlas)
+    rows, residual = [], []
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        for third, (counts, opened) in zip(pending, pool.map(check, pending), strict=True):
+            print(f'{SIZE_FIVE_CASE} third {third}. Counts {counts}.', flush=True)
+            rows.append(counts)
+            residual.extend((third, fourth) for fourth in opened)
+    totals = tuple(map(sum, zip(*rows, strict=True)))
+    if totals != (21_176_211, 2_083_532, 234_724, 73_307, 287, 6, 6):
+        raise ValueError(f'The fourth-layer census changed: {totals}')
+    count, mates, omissions, *joined = totals
+    print(f'{SIZE_FIVE_CASE}. {len(pending)} third representatives. '
+          f'{count:,} fourths pass count rules, {mates:,} pass the mate check, '
+          f'and {omissions:,} pass the omission check.', flush=True)
+    for size, remaining in zip(VIEW_COUNTS, joined, strict=True):
+        print(f'{remaining:,} fourths admit a common fifth across up to {size} views.', flush=True)
+    return residual
+
+
+def enumerate_shifted_fifths(screen, atlas, views, active):
+    if not views:
+        raise ValueError('No signed view to constrain the fifth matching')
+    requests = StringIO()
+    write_atlas(requests, atlas)
+    write_bounded_views(requests, 0, views, atlas, active)
+    result = subprocess.run([str(screen), '--choice-enumerate'], input=requests.getvalue(),
+                            text=True, capture_output=True, check=True)
+    return read_enumerated_matchings(result.stdout, 1, require_match=False)[0]
+
+
+def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, sixth_templates, sixth_atlas):
+    locate_fifths = image_lookup(templates, allow_missing=True)
+    locate_sixths = image_lookup(sixth_templates, allow_missing=True)
+    check_sixth_mates = mate_constraints(sixth_atlas)
+    refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
+    fifth_atlas = [*atlas, *mergers.values()]
+    requests = StringIO()
+    write_atlas(requests, sixth_atlas)
+    total = isolated = 0
+    pending = []
+    for third, fourth in residual:
+        image, _, _, states = cut_three(prefix, third, counter)
+        output = fastcore.apply_layer(WIDTH, image, fourth)
+        fibers = list(matching_slices(counter, output, 4, oriented=True))
+        extra = list(sorted_pair_views(fibers, refs))
+        if None in extra:
+            continue
+        views = set(extra) | set(signed_views(fourth, states, locate_fifths))
+        fifths = enumerate_shifted_fifths(screen, fifth_atlas, views, shifted_edges(output, fourth))
+        total += len(fifths)
+        for fifth in fifths:
+            old_views = (signed_prefix_view([pairs, fourth, fifth], signs, locate_sixths)
+                         for signs, pairs, _, _ in states)
+            extra_views = []
+            for real, high, pairs in fibers:
+                signs = tuple(0 if real >> v & 1 else 1 if high >> v & 1 else -1 for v in range(WIDTH))
+                extra_views.append(signed_prefix_view([pairs, fifth, ()], signs, locate_sixths))
+            checked = check_sixth_mates(v for v in (*old_views, *extra_views) if v is not None)
+            if checked is None:
+                isolated += 1
+                continue
+            if not checked:
+                raise ValueError(f'The fifth {fifth} has no sixth-layer view')
+            cut_five = fastcore.apply_layer(WIDTH, output, fifth)
+            active = shifted_edges(cut_five, fifth)
+            write_bounded_views(requests, len(pending), checked, sixth_atlas, active)
+            pending.append((fourth, fifth))
+    opened = bounded_join_flags(screen, requests, len(pending)) if pending else []
+    if any(opened):
+        raise ValueError(f'Retained fourth and fifth {pending[opened.index(True)]}')
+    if (total, isolated, len(pending)) != (40, 15, 25):
+        raise ValueError('The sixth-layer replay census changed')
+    print(f'{total} fifth matchings. The sixth-layer mate test excludes {isolated} '
+          f'and the catalogue join excludes {len(pending)}.', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--case', choices=tuple(BRANCHES), action='append')
+    selection.add_argument('--r0047-size-five', action='store_true',
+                           help='replay all size-five third representatives of n18-r0047')
+    parser.add_argument('--jobs', type=int, default=4)
+    args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error('--jobs must be positive')
+    with gzip.open(CERTIFICATE, 'rt') as stream:
+        proof = json.load(stream)
+    cover = COVER.read_bytes()
+    if sha256(cover).hexdigest() != proof['cover_sha256']:
+        raise ValueError('The two-layer cover changed')
+    prefixes = {row['case_id']: row['layers'] for row in map(json.loads, cover.splitlines())}
+    with TemporaryDirectory(prefix='d18-signed-branch-') as temporary:
+        directory = Path(temporary)
+        token = directory / 'tokcore2'
+        subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
+        binaries = [directory / name for name in ('nine_real_fibers', 'signed_mate_screen', 'matching_atlas_screen')]
+        for path in binaries:
+            subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{path.name}.cpp'),
+                            '-o', str(path)], check=True)
+        templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
+        header = projection_input(templates, atlas)
+        print(f'{len(atlas)} two-layer catalogues replayed.', flush=True)
+        if args.r0047_size_five:
+            prefix = prefixes[SIZE_FIVE_CASE]
+            residual = size_five_replay(prefix, *binaries, header, templates, atlas, args.jobs)
+            mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
+            records = [proof['sixth_templates'][ref] for ref in SIZE_FIVE_SIXTH_REFS]
+            sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, args.jobs)
+            replay_sixths(prefix, residual, binaries[0], binaries[2], templates, atlas, mergers,
+                          sixth_templates, sixth_atlas)
+            return
+        mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
+        print(f'{len(atlas)} two-layer and {len(mergers)} sorted-pair catalogues replayed.', flush=True)
+        for case in args.case or BRANCHES:
+            replay(case, prefixes[case], *binaries, templates, atlas, mergers, header)
+
+
+if __name__ == '__main__':
+    main()

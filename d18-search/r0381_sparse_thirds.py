@@ -250,24 +250,28 @@ def enumerate_fifths(directory, screen, prefix, fourths, states, atlas, locate, 
     with path.open() as stream:
         result = subprocess.run([str(screen), mode], stdin=stream, text=True,
                                 capture_output=True, check=True)
+    return read_enumerated_matchings(result.stdout, len(fourths))
 
-    matches = [[] for _ in fourths]
+
+def read_enumerated_matchings(output, size, *, require_match=True):
+    matches = [[] for _ in range(size)]
     done = set()
-    for row in result.stdout.splitlines():
+    for row in output.splitlines():
         kind, *fields = row.split()
-        index, size, *wires = map(int, fields)
-        if not 0 <= index < len(fourths) or index in done:
+        index, count, *wires = map(int, fields)
+        if not 0 <= index < size or index in done:
             raise ValueError('Unexpected fourth matching in fifth enumeration')
         if kind == 'm':
             fifth = tuple(sorted(zip(wires[::2], wires[1::2], strict=True)))
-            if len(fifth) != size:
+            if len(fifth) != count:
                 raise ValueError('Invalid enumerated fifth matching')
             matches[index].append(fifth)
-        elif kind == 's' and not wires and len(set(matches[index])) == len(matches[index]) == size and size:
+        elif (kind == 's' and not wires and len(set(matches[index])) == len(matches[index]) == count
+              and (count or not require_match)):
             done.add(index)
         else:
             raise ValueError('Invalid fifth enumeration count')
-    if len(done) != len(fourths):
+    if len(done) != size:
         raise ValueError('The fifth enumeration missed a fourth matching')
     return matches
 

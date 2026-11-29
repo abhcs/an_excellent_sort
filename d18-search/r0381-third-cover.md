@@ -477,6 +477,54 @@ argument uses the mate restrictions of the four views directly.
 python3 d18-search/four_view_omissions.py
 ```
 
+### Screening fourth matchings with joint omission budgets
+
+In a partial fifth matching, let $F$ be the unprocessed wires.
+The remaining budget for a view with real set $R$ has parity
+$|F\cap R|\bmod 2$. Processing an odd number of real ends
+spends one omission, and processing two either spends two
+or gives an effective comparison. For the views with minima
+three or four the remaining budget is at most three. Its
+parity and one bit recording an extra pair of omissions
+therefore determine it exactly.
+
+Write $p$ for the bit set of views with odd remaining budgets
+and $b$ for the views that can spend an extra pair. A move
+spends one omission in the views $S_1$ and two in $S_2$.
+It is feasible when $S_2\cup(S_1\setminus p)\subseteq b$.
+Remove those bits from $b$ and toggle $S_1$ in $p$.
+Memoize rejected states by $(F,b)$, since $F$ determines $p$.
+The compiled screen uses the shifted mate graph and up to
+46 views, preferring the four-comparison views.
+
+| Third matchings screened | Fourths passing count rules | Pass the shifted mate check | Pass the joint omission check |
+| --- | ---: | ---: | ---: |
+| `n18-r0047`, all 13 size-five representatives after the idle-slice check | 21,176,211 | 2,083,532 | 234,724 |
+| `n18-r0116`, third `0–8 1–14 2–13 4–7 6–16 10–12` | 1,379,815 | 107,947 | 61 |
+
+Joining the projected fifth catalogues reduces the 234,724
+fourths for `n18-r0047` to 73,307, 287, and 6 using up to
+8, 32, and 128 views, respectively. The full collection
+retains the same six. Signed slices directly in their cut-four
+images give a total of 40 possible fifth matchings. Three
+nine-wire sixth-layer catalogues suffice to exclude all 40.
+The mate test excludes 15 and the common-matching test
+excludes the other 25. This closes the size-five third layer
+for `n18-r0047` and raises the number of starts reduced to
+third matchings of size at least six from 364 to 365.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0047-size-five
+```
+
+For the specified size-six third of `n18-r0116`, joining the
+projected fifth catalogues with those of the cut-four sorted-pair
+views excludes all 61 remaining fourths.
+
+```sh
+python3 d18-search/signed_branch_replay.py --case n18-r0116
+```
+
 ### Six-layer mergers of sorted pairs on nine wires
 
 The exact nine-wire replay strengthens the peak test. Prepend

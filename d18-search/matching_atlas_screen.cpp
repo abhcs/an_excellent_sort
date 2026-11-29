@@ -315,7 +315,7 @@ struct CatalogueJoin {
 
 std::uint64_t catalogue_driven(const std::vector<View>& views, const std::vector<Catalogue>& atlas,
                                 const std::vector<MatchRows>& rows, int id,
-                                const std::array<Wires, width>* active) {
+                                const std::array<Wires, width>* active, bool enumerate) {
     static const auto numbering = [] {
         std::array<std::array<int, width>, width> index{};
         int k = 0;
@@ -337,7 +337,7 @@ std::uint64_t catalogue_driven(const std::vector<View>& views, const std::vector
                 sets[numbering[a][b]] = incident[a] | incident[b];
         return sets;
     }();
-    CatalogueJoin join(conflicts, id, active != nullptr);
+    CatalogueJoin join(conflicts, id, enumerate);
     EdgeSet possible, forbidden;
     for (const auto& [catalogue, dest] : views) {
         const auto& match_rows = rows[catalogue - atlas.data()];
@@ -374,16 +374,18 @@ std::uint64_t catalogue_driven(const std::vector<View>& views, const std::vector
             return join.updates[a.first].size() > join.updates[b.first].size();
         });
     const bool found = join.search(available & ~forbidden, {});
-    return active ? join.solutions : found;
+    return enumerate ? join.solutions : found;
 }
 
 }
 
 int main(int argc, char** argv) {
     std::cin.sync_with_stdio(false);
-    const bool choice_enum = argc == 2 && std::string_view(argv[1]) == "--choice-enumerate";
-    const bool enumerate = choice_enum || (argc == 2 && std::string_view(argv[1]) == "--enumerate");
-    const bool catalogue_choice = choice_enum || (argc == 2 && std::string_view(argv[1]) == "--choice");
+    const std::string_view option = argc == 2 ? argv[1] : "";
+    const bool choice_enum = option == "--choice-enumerate";
+    const bool enumerate = choice_enum || option == "--enumerate";
+    const bool bounded = option == "--bounded-choice";
+    const bool catalogue_choice = choice_enum || bounded || option == "--choice";
     if (argc != 1 && !enumerate && !catalogue_choice) return 1;
     for (int a = 0; a < narrow; ++a) {
         for (int b = a + 1; b < narrow; ++b) edges.emplace_back(a, b);
@@ -428,7 +430,7 @@ int main(int argc, char** argv) {
             }
         }
         std::array<Wires, width> active{};
-        if (enumerate) {
+        if (enumerate || bounded) {
             int available;
             if (!(std::cin >> available) || available < 0) return 1;
             for (int k = 0, a, b; k < available; ++k) {
@@ -436,7 +438,8 @@ int main(int argc, char** argv) {
                 active[a] |= 1u << b;
             }
         }
-        const auto matches = catalogue_choice ? catalogue_driven(views, atlas, rows, id, enumerate ? &active : nullptr) :
+        const auto matches = catalogue_choice ?
+            catalogue_driven(views, atlas, rows, id, (enumerate || bounded) ? &active : nullptr, enumerate) :
             common_matching(views, id, enumerate ? &active : nullptr);
         if (enumerate) std::cout << "s ";
         std::cout << id << ' ' << matches << '\n';
