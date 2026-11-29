@@ -3,7 +3,8 @@
 
 import argparse
 from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
+from contextlib import ExitStack
 from functools import cache, lru_cache, reduce
 import gzip
 from hashlib import sha256
@@ -15,6 +16,7 @@ from operator import or_
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory, TemporaryFile
+from threading import Lock
 
 from augmentation_cover import idle_signed_slice, maximal_thirds, size_five_counts, third_representatives
 from r0381_block_merger import replay_catalogues
@@ -294,14 +296,76 @@ def read_fourth_partitions(journal):
         saved[index] = count, rows
 
 
-def checkpointed_fourths(command, request, directory):
+def fourth_partition_plan(command, request):
+    output = subprocess.run([*command, '--checkpoint-plan'], input=request, text=True,
+                            capture_output=True, check=True).stdout.splitlines()
+    if not output or output.pop() != 'c 0':
+        raise ValueError('Invalid fourth-search partition plan')
+    order = []
+    seen = set()
+    for line in output:
+        kind, index = line.split()
+        index = int(index)
+        if kind != 'p' or index < 0 or index in seen:
+            raise ValueError('Repeated or invalid planned fourth-search partition')
+        seen.add(index)
+        order.append(index)
+    return order
+
+
+def read_fourth_worker(process, skipped, plan, save):
+    order, pending = [], []
+    seen, produced = set(), {}
+    computed = 0
+    terminal = None
+    for line in process.stdout:
+        words = line.split()
+        if not words or terminal is not None:
+            raise ValueError('Invalid output from the checkpointed fourth search')
+        kind, *fields = words
+        if kind == 'm':
+            pending.append(line.rstrip('\n'))
+        elif kind == 'p' and len(fields) in (1, 2):
+            index = int(fields[0])
+            if index < 0 or index in seen:
+                raise ValueError('Repeated or invalid fourth-search partition')
+            if plan is not None and (len(order) >= len(plan) or plan[len(order)] != index):
+                raise ValueError('The fourth worker diverged from its partition plan')
+            seen.add(index)
+            order.append(index)
+            if len(fields) == 1:
+                if pending or index not in skipped:
+                    raise ValueError('The fourth search skipped an unassigned partition')
+                skipped.remove(index)
+            else:
+                total = int(fields[1])
+                if index in skipped or total < len(pending):
+                    raise ValueError('Invalid fourth-search partition count')
+                save(index, total, pending)
+                produced[index] = total, pending
+                computed += total
+                pending = []
+        elif kind == 'c' and len(fields) == 1:
+            terminal = int(fields[0])
+        else:
+            raise ValueError('Unknown output from the checkpointed fourth search')
+    if status := process.wait():
+        raise subprocess.CalledProcessError(status, process.args)
+    if terminal != computed or pending or skipped or (plan is not None and order != plan):
+        raise ValueError('The checkpointed fourth search did not complete its partition cover')
+    return order, produced
+
+
+def checkpointed_fourths(command, request, directory, *, workers=1):
     from fcntl import LOCK_EX, LOCK_NB, flock
 
+    if workers < 1:
+        raise ValueError('At least one fourth worker is required')
     digest = sha256(Path(command[0]).read_bytes())
     digest.update(('\0'.join(command[1:]) + '\0' + request).encode())
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / (digest.hexdigest() + '.jsonl')
-    with path.open('a+b') as journal, TemporaryFile(mode='w+') as source:
+    with path.open('a+b') as journal:
         try:
             flock(journal, LOCK_EX | LOCK_NB)
         except BlockingIOError as error:
@@ -310,61 +374,68 @@ def checkpointed_fourths(command, request, directory):
         saved = read_fourth_partitions(journal)
         if saved:
             print(f'Reusing {len(saved):,} completed fourth-search partitions.', flush=True)
-        print(len(saved), *sorted(saved), file=source)
-        source.write(request)
-        source.seek(0)
-        rows, pending = [], []
-        seen = set()
-        count = computed = 0
-        terminal = None
-        with subprocess.Popen([*command, '--checkpoint'], stdin=source, stdout=subprocess.PIPE,
-                              text=True) as process:
-            try:
-                for line in process.stdout:
-                    words = line.split()
-                    if not words or terminal is not None:
-                        raise ValueError('Invalid output from the checkpointed fourth search')
-                    kind, *fields = words
-                    if kind == 'm':
-                        pending.append(line.rstrip('\n'))
-                    elif kind == 'p' and len(fields) in (1, 2):
-                        index = int(fields[0])
-                        if index < 0 or index in seen:
-                            raise ValueError('Repeated or invalid fourth-search partition')
-                        seen.add(index)
-                        if len(fields) == 1:
-                            if pending or index not in saved:
-                                raise ValueError('The fourth search skipped an unrecorded partition')
-                            total, pending = saved.pop(index)
-                        else:
-                            total = int(fields[1])
-                            if index in saved or total < len(pending):
-                                raise ValueError('Invalid fourth-search partition count')
-                            journal.write((json.dumps((index, total, pending)) + '\n').encode())
-                            journal.flush()
-                            computed += total
-                        count += total
-                        rows.extend(pending)
-                        pending = []
-                    elif kind == 'c' and len(fields) == 1:
-                        terminal = int(fields[0])
-                    else:
-                        raise ValueError('Unknown output from the checkpointed fourth search')
-                status = process.wait()
-            except BaseException:
-                process.kill()
-                raise
-        if status:
-            raise subprocess.CalledProcessError(status, process.args)
-        if terminal != computed or pending or saved:
-            raise ValueError('The checkpointed fourth search did not complete its partition cover')
+        plan = fourth_partition_plan(command, request) if workers > 1 else None
+        if plan is None:
+            skips = [set(saved)]
+        else:
+            all_ids = set(plan)
+            if saved.keys() - all_ids:
+                raise ValueError('The journal includes a partition outside the fourth-search plan')
+            pending = [index for index in plan if index not in saved]
+            skips = [all_ids - set(pending[i::workers]) for i in range(min(workers, len(pending)))]
+            if skips:
+                print(f'Checking {len(pending):,} of {len(plan):,} fourth-search partitions '
+                      f'with {len(skips)} workers.', flush=True)
+
+        lock = Lock()
+
+        def save(index, count, rows):
+            line = (json.dumps((index, count, rows)) + '\n').encode()
+            with lock:
+                journal.write(line)
+                journal.flush()
+
+        order = plan
+        if skips:
+            with ExitStack() as resources, ThreadPoolExecutor(max_workers=len(skips)) as pool:
+                processes, futures = [], []
+                try:
+                    for skipped in skips:
+                        source = resources.enter_context(TemporaryFile(mode='w+'))
+                        print(len(skipped), *sorted(skipped), file=source)
+                        source.write(request)
+                        source.seek(0)
+                        process = resources.enter_context(subprocess.Popen(
+                            [*command, '--checkpoint'], stdin=source, stdout=subprocess.PIPE, text=True,
+                        ))
+                        processes.append(process)
+                        futures.append(pool.submit(read_fourth_worker, process, skipped, plan, save))
+                    for future in as_completed(futures):
+                        order, produced = future.result()
+                        if saved.keys() & produced.keys():
+                            raise ValueError('Multiple fourth workers checked the same partition')
+                        saved.update(produced)
+                except BaseException:
+                    for process in processes:
+                        if process.poll() is None:
+                            process.kill()
+                    raise
+        if set(order) != saved.keys():
+            raise ValueError('The fourth replay is missing completed partitions')
+        rows = []
+        count = 0
+        for index in order:
+            total, matchings = saved[index]
+            count += total
+            rows.extend(matchings)
         rows.append(f'c {count}')
         return rows
 
 
 def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False,
                    conflicts=(), path_triples=(), augmentations=(), eleven_slices=(), symmetries=(),
-                   count_only=False, fixed_views=False, one_hit_scopes=(), checkpoint_dir=None):
+                   count_only=False, fixed_views=False, one_hit_scopes=(), checkpoint_dir=None,
+                   checkpoint_workers=1):
     if eleven_slices and (count_only or not (omissions or catalogue_join)):
         raise ValueError('Eleven-wire slices require the omission screen')
     edges = tuple(BITS)
@@ -412,7 +483,7 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
     if checkpoint_dir is None:
         result = subprocess.run(command, input=data, text=True, capture_output=True, check=True).stdout.splitlines()
     else:
-        result = checkpointed_fourths(command, data, checkpoint_dir)
+        result = checkpointed_fourths(command, data, checkpoint_dir, workers=checkpoint_workers)
     if not result:
         raise ValueError('No output from the compiled fourth-layer search')
     marker, count = result[-1].split()

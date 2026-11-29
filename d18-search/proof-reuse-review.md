@@ -113,9 +113,20 @@ parts. Restarting with a separately compiled copy of the executable
 reused those parts and completed the exact count of 10,349,535
 nonempty matchings on fifteen wires.
 
+With a checkpoint directory, `--jobs` also shares the fourth search
+among native workers. A short planning pass lists the partitions in
+the original traversal order. Each worker checks its assigned open
+partitions and reports the same plan. The journal saves each completed
+partition as it arrives, and the final replay restores the original
+survivor order. Changing the worker count preserves completed entries.
+On `n18-r0381-third-59270`, one worker took 66.16 seconds and four
+took 28.93. Both counted 381,577 fourths and returned the same six
+projected survivors in order. A restart with three workers kept 188
+saved partitions and reproduced the result in 18.16 seconds.
+
 ```sh
 python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-35340 \
-  --fourth-checkpoints /tmp/d18-fourth-checkpoints
+  --fourth-checkpoints /tmp/d18-fourth-checkpoints --jobs 4
 ```
 
 ## A hard slice must reuse a real track across the fourth and fifth
@@ -307,6 +318,24 @@ same twelve fourths. The shared-track rule excluded 111,
 and the cut-five bank excluded 2,616, including 1,996 by
 reusing checked projection patterns. All twelve fourths
 closed before the sixth-layer replay.
+
+There is also a direct descent to `D(13) >= 9` that uses no
+archived image searches. On a signed restriction to 13 through 16
+real wires, delete ordered gates and route fixed swaps. If a prefix
+ending at layer three has dependency height two, the fourth must
+compare an unordered pair touching a height-two track. Otherwise
+the projected first four layers fit into two, giving at most eight
+layers on at least 13 wires. The same argument forces the fifth to
+extend a height-three path when the first four projected layers
+have height three. Every scope used in the pilot was checked with
+the Boolean restriction verifier.
+
+The fourth-layer test gave no scopes for `8033` or `11858`.
+On three named controls its scopes followed from existing
+requirements. On `n18-r0381-third-40077`, three additional scopes
+reduced 2,043,497 fourth candidates to 2,043,495. The fifth-layer
+version supplied 139 scopes across the twelve sampled fourths of
+`11858`. All 2,727 projected fifths already met those scopes.
 
 The shared-track argument extends to the sixth. In a hard
 D(17) slice of the cut-three image, mark both output tracks

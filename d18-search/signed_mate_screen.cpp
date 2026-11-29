@@ -646,8 +646,10 @@ int check_fourth_list(const std::vector<Catalogue>& atlas, const Projections& pr
 
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
-    const bool checkpoint = argc > 1 && std::string_view(argv[argc - 1]) == "--checkpoint";
-    const int end = argc - checkpoint;
+    const std::string_view last = argc > 1 ? argv[argc - 1] : "";
+    const bool plan = last == "--checkpoint-plan";
+    const bool checkpoint = last == "--checkpoint";
+    const int end = argc - (plan || checkpoint);
     const bool fixed_views = end > 1 && std::string_view(argv[end - 1]) == "--fixed-views";
     const int arguments = end - fixed_views;
     const std::string_view option = arguments == 2 ? argv[1] : "";
@@ -658,7 +660,10 @@ int main(int argc, char** argv) {
     if (arguments != 1 && !use_join && !use_omissions && !count_only) return 1;
     unsigned count;
     Partitions saved;
-    if (checkpoint) {
+    if (plan) {
+        if (test_list) return 1;
+        saved.set();
+    } else if (checkpoint) {
         if (test_list || !(std::cin >> count) || count > saved.size()) return 1;
         for (unsigned i = 0; i < count; ++i) {
             unsigned id;
@@ -801,9 +806,9 @@ int main(int argc, char** argv) {
     } else if (!std::cin.eof()) {
         return 1;
     }
-    if (checkpoint) {
+    if (plan || checkpoint) {
         fourths.checkpoint(available, {}, true, saved);
-        if (saved.any() || !std::cout) return 1;
+        if ((!plan && saved.any()) || !std::cout) return 1;
     } else {
         fourths.visit(available, {});
     }
