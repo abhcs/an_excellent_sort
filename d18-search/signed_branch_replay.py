@@ -217,6 +217,28 @@ def replay_family_third(prefix, counter, mate_screen, choice_screen, templates, 
           'Four pass the projected join and two remain after checking additional fibers.', flush=True)
 
 
+def replay_mate_third(prefix, record, counter, mate_screen, choice_screen, templates, atlas,
+                      mergers, header, sixth_templates, sixth_atlas):
+    from n0002_signed_mates import merge_template, verify
+
+    third = tuple(map(tuple, record['third']))
+    image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
+                                                   mate_screen=mate_screen, header=header,
+                                                   catalogue_join=True, path_shift=True)
+    if (count, len(fourths)) != (3_266_111, 68):
+        raise ValueError('The fourth-matching census changed for the n18-r0002 family')
+    refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
+    _, opened = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
+                               image_lookup(templates, allow_missing=True), image, states, fourths)
+    fifth = dict(enumerate(zip(templates, atlas, strict=True)))
+    fifth.update({refs[k]: (merge_template(k), catalogue) for k, catalogue in mergers.items()})
+    covered = verify(prefix, record, fifth, sixth_templates, sixth_atlas)
+    if set(opened) != covered:
+        raise ValueError('The final six n18-r0002 fourth matchings changed')
+    print(f'n18-r0002. {count:,} fourths pass the count rules, {len(fourths)} pass the projected '
+          'join, and the shared mate proof excludes the final six.', flush=True)
+
+
 def replay_size_five_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas):
     _, states, count, mates, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header, count_mates=True)
@@ -355,13 +377,16 @@ def main():
                            help='replay a reduced case with the compiled projected join')
     selection.add_argument('--r0116-family-third', action='store_true',
                            help='replay the six-comparison third with the two-view family obstruction')
+    selection.add_argument('--r0002-mate-third', action='store_true',
+                           help='replay the five-comparison third with the six-matching mate proof')
     parser.add_argument('--path-shift', action='store_true',
                         help='apply four-wire path conflicts in the individual branch replay')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
-    if args.path_shift and (args.size_five or args.r0047_size_five or args.r0116_family_third):
+    if args.path_shift and (args.size_five or args.r0047_size_five or args.r0116_family_third
+                            or args.r0002_mate_third):
         parser.error('--path-shift applies to --case replays')
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
@@ -396,6 +421,13 @@ def main():
         mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
         check_cycle(token)
         print(f'{len(atlas)} two-layer and {len(mergers)} sorted-pair catalogues replayed.', flush=True)
+        if args.r0002_mate_third:
+            from n0002_signed_mates import read_record, read_sixths
+
+            record = read_record()
+            replay_mate_third(prefixes[record['case']], record, *binaries, templates, atlas,
+                              mergers, header, *read_sixths(token, proof, args.jobs))
+            return
         if args.r0116_family_third:
             from n0116_signed_family import CASE, verify
 

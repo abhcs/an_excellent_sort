@@ -2,8 +2,11 @@
 """Verify the signed catalogue row cover for a fourth-matching family."""
 
 import argparse
+from collections import defaultdict
+from functools import cache
 import gzip
 from hashlib import sha256
+from itertools import permutations
 import json
 from pathlib import Path
 import subprocess
@@ -24,6 +27,40 @@ def matching_mask(layer):
     if len(set(wires)) != len(wires):
         raise ValueError('A recorded layer repeats a wire')
     return sum(WIDE_BITS[tuple(edge)] for edge in layer)
+
+
+def pairwise_rows(views):
+    """Delete each projected row that has no compatible row in another view."""
+    views = tuple(views)
+    scopes = [scope for scope, _ in views]
+    rows = [domain for _, domain in views]
+    pairs = tuple(permutations(range(len(scopes)), 2))
+    sweeps = 0
+
+    @cache
+    def occupied(mask):
+        return sum(WIDE_GEOMETRY[i][1] for i in edges_in(mask))
+
+    while True:
+        previous = tuple(map(len, rows))
+        for a, b in pairs:
+            overlap = scopes[a] & scopes[b]
+            choices = defaultdict(set)
+            for mask, wires in rows[b]:
+                choices[mask & overlap].add(wires)
+            remaining = []
+            for mask, wires in rows[a]:
+                shared = mask & overlap
+                unmatched = wires ^ occupied(shared)
+                if any(unmatched & other == 0 for other in choices.get(shared, ())):
+                    remaining.append((mask, wires))
+            rows[a] = remaining
+        sizes = tuple(map(len, rows))
+        if sizes == previous:
+            return rows, sweeps
+        sweeps += 1
+        if 0 in sizes:
+            return rows, sweeps
 
 
 def replay_selected(token, proof, names, depth, views, jobs):

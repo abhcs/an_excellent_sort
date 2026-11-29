@@ -659,6 +659,43 @@ normalized size-six third branch.
 python3 d18-search/signed_branch_replay.py --r0116-family-third
 ```
 
+### Pairwise row pruning and optional fifth comparisons
+
+Two projected rows can coexist only when they agree on every
+comparison in both scopes and their union is a matching.
+Delete a row if every row of any other view fails this test.
+The actual projections of a common matching survive each
+deletion. When each view has a single row left, their union is
+a forced partial matching. Applied to the ten `n18-r0116`
+fifth views above, two sweeps reduce 7,005 rows to ten and
+force the same six comparisons.
+
+In `n18-r0002`, take third `0–4 1–5 8–16 9–13 12–17`.
+Of 3,266,111 fourth matchings passing the count and four-wire
+path rules, 68 pass the projected catalogue join. Checking
+additional cut-four fibers leaves six. For each of these six,
+ten or eleven fifth-layer views reach singleton rows in two
+to four sweeps of pairwise checks. Their union forces seven
+comparisons, leaving four free wires and ten possible
+extensions for each fourth.
+
+Two sixth-layer views exclude all ten extensions. After the
+seven forced comparisons, at most one value is real on the
+four free wires of either view. Any optional comparisons
+among those four can only route that value. The resulting real
+image is a relabeling that fixes all occupied wires. In three
+of the fourths, one view forces `2–14` at layer six and the
+other forbids it. In the other three, the same catalogues force
+and forbid `2–10`. These distinguished wires are all occupied
+by the forced fifth comparisons, so the contradiction survives
+every optional comparison. Only three signed cut-three products
+are needed for these sixth-layer views across the six fourths.
+
+```sh
+python3 d18-search/n0002_signed_mates.py
+python3 d18-search/signed_branch_replay.py --r0002-mate-third
+```
+
 ### Signed views that exclude every row of another view
 
 A signed view rules out each ambient comparison that its catalogue
@@ -683,7 +720,8 @@ rows. The two supporting views leave 13 and 16 rows when applied
 individually. Each of the 43 rows uses a comparison excluded by
 at least one supporting view. The other sets use the same rule
 with two, three or four supporting views. This excludes both
-fourth matchings.
+fourth matchings. Pairwise row pruning also empties a sixth
+view for each of the eight sets in a single sweep.
 
 ```sh
 python3 d18-search/signed_row_cover.py
