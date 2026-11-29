@@ -135,11 +135,15 @@ FIXED_THIRD_LEMMAS = {
         'n18-r0381', ((0, 1), (2, 4), (3, 10), (5, 17), (6, 7), (8, 12), (9, 13), (14, 16)),
         (5_288_419, 6, 6, (11, 0, 0, 11)),
     ),
+    'n18-r0381-third-59270': (
+        'n18-r0381', ((0, 4), (1, 5), (2, 8), (6, 14), (7, 15), (9, 12), (10, 16), (13, 17)),
+        (381_577, 6, 0, (0, 0, 0, 0)),
+    ),
 }
 EARLY_FIXED_LEMMAS = {
     'n18-r0381-third-19501', 'n18-r0381-third-23566', 'n18-r0381-third-34527', 'n18-r0381-third-35340',
-    'n18-r0381-third-40077', 'n18-r0381-third-40423', 'n18-r0381-third-58149', 'n18-r0381-third-63963',
-    'n18-r0381-third-7058',
+    'n18-r0381-third-40077', 'n18-r0381-third-40423', 'n18-r0381-third-58149', 'n18-r0381-third-59270',
+    'n18-r0381-third-63963', 'n18-r0381-third-7058',
 }
 R0381_DENSE_SIXTH_REFS = (1, 8, 78, 87, 130)
 R0002_LAST_THIRD = ((0, 4), (1, 9), (5, 16), (8, 12), (13, 17))
@@ -1633,7 +1637,7 @@ def main():
     parser.add_argument('--d17-early-cuts', action='store_true',
                         help='also use the cut-three D(17) requirements when replaying named lemmas')
     parser.add_argument('--fourth-checkpoints', type=Path, metavar='DIR',
-                        help='save and resume completed native fourth-search partitions for fixed prefixes')
+                        help='save and reuse narrow replays and fourth-search partitions for fixed prefixes')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:

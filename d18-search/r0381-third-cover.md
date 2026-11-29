@@ -384,7 +384,7 @@ The full census has 13,393 listed target prefixes and 12,845
 distinct cut-three images up to permutation and duality.
 There are 660 strict links from 523 of those images. The
 resulting cover assigns the 13,894 source thirds to 12,322
-proof targets. Fourteen fixed lemmas already exclude sixteen
+proof targets. Fifteen fixed lemmas already exclude seventeen
 source thirds. One of those sources has a smaller open
 target as well as a route to a checked lemma.
 
@@ -538,7 +538,7 @@ symmetry tests. All fail the projected fifth test. The
 exclusion can be used at any equivalent cut-three image
 with seven layers left.
 
-Eight more thirds of `n18-r0381` close with the third fixed
+Nine more thirds of `n18-r0381` close with the third fixed
 under the same requirements.
 
 | Third | Additional scopes | Fourth candidates | Projected survivors | Survivors after cut-four views |
@@ -551,6 +551,7 @@ under the same requirements.
 | `0–1 2–6 3–7 4–10 8–17 11–14 12–13 15–16` | 1,792 | 5,664,438 | 60 | 35 |
 | `0–1 2–4 3–16 5–10 6–14 7–15 8–17 11–12` | 2,980 | 2,067,951 | 1 | 1 |
 | `0–1 2–4 3–10 5–17 6–7 8–12 9–13 14–16` | 1,897 | 5,288,419 | 6 | 6 |
+| `0–4 1–5 2–8 6–14 7–15 9–12 10–16 13–17` | 2,295 | 381,577 | 6 | 0 |
 
 For the row with three survivors, the D(17) cut-four bank excludes one of the
 three fourths. The remaining two admit eleven fifth matchings,
@@ -561,6 +562,32 @@ all 267, including 162 by the checked family projections.
 For the row with six survivors, the cut-four bank excludes three of
 them and the cut-five bank excludes all eleven fifths of the other
 three fourths.
+
+For `n18-r0381-third-59270`, the common fifth-matching test
+excludes all six projected survivors. Five of the six also
+have direct eleven-wire cut-four refutations. Reference 10
+from D(17) refutes four, and reference 89 refutes one.
+
+The remaining fourth is
+`0–1 2–9 3–8 4–5 6–7 10–12 11–17 13–16 14–15`.
+Eight signed views suffice for its common-fifth contradiction.
+The reference numbers index the two-layer `templates` in the
+[sparse-third archive](results/r0381-sparse-thirds.json.gz).
+The other template is the product of four sorted pairs.
+Each row checks image inclusion with the indicated real wire
+order and fixed ones. The last column counts compatible unions
+of the projected fifth matchings through that row.
+
+| Reference | Real wires | Fixed ones | Complement | Compatible unions |
+| --- | --- | --- | --- | ---: |
+| 4 | `4 5 10 9 3 11 6 12 7` | `8 14 15 16 17` | no | 601 |
+| 4 | `5 4 8 12 11 9 7 3 6` | `14 15 16 17` | yes | 616 |
+| Four pairs | `3 8 4 5 6 7 12 16 11` | `14 15 17` | no | 552 |
+| Four pairs | `3 8 4 5 11 17 12 6 16` | `7 14 15` | no | 441 |
+| Four pairs | `4 5 6 7 11 17 12 3 16` | `8 14 15` | no | 203 |
+| Four pairs | `5 3 6 7 9 11 10 12 13` | `8 14 15 16 17` | no | 65 |
+| 60 | `9 12 6 14 7 4 15 11 5` | `3 8 16 17` | no | 38 |
+| 1 | `4 1 11 0 12 7 9 10 6` | `3 5 8 14 15 16 17` | yes | 0 |
 
 For `n18-r0381-third-23566` the only surviving fourth is
 `0–3 1–17 2–5 4–16 6–7 8–9 10–12 11–13 14–15`.
@@ -581,7 +608,8 @@ python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-58149 \
   --fixed-lemma n18-r0381-third-63963 --fixed-lemma n18-r0381-third-40077 \
   --fixed-lemma n18-r0381-third-34527 --fixed-lemma n18-r0381-third-40423 \
   --fixed-lemma n18-r0381-third-7058 --fixed-lemma n18-r0381-third-35340 \
-  --fixed-lemma n18-r0381-third-23566 --fixed-lemma n18-r0381-third-19501
+  --fixed-lemma n18-r0381-third-23566 --fixed-lemma n18-r0381-third-19501 \
+  --fixed-lemma n18-r0381-third-59270
 ```
 
 ### Replay cost and reuse
