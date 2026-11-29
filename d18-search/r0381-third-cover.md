@@ -606,6 +606,36 @@ normalized size-six third branch.
 python3 d18-search/signed_branch_replay.py --r0116-family-third
 ```
 
+### Signed views that exclude every row of another view
+
+A signed view rules out each ambient comparison that its catalogue
+scope covers but none of its rows uses. Every sixth matching must
+avoid the union of these exclusions over all the views. If each
+row of a target view contains an excluded comparison, there is
+no sixth matching. This can happen while every required wire
+still has a possible mate.
+
+For the third `0–1 2–4 6–12 7–13 8–10 14–16` of
+`n18-r0116`, take fourth `1–2 3–13 4–5 7–12 8–9 10–11
+14–15 16–17`, optionally adding `0–6`. Eighteen signed
+cut-three products give the same fifth catalogues for both
+fourths. Their joint scope covers 85 comparisons. Three partial
+matchings survive the join and have 76 unrestricted extensions.
+For the nine-comparison fourth, 28 extensions contain only
+nonredundant fifth comparisons.
+
+Eight sets of signed views cover the 76 fifths by their effects
+on the real values. In the first set, the target has 43 sixth
+rows. The two supporting views leave 13 and 16 rows when applied
+individually. Each of the 43 rows uses a comparison excluded by
+at least one supporting view. The other sets use the same rule
+with two, three or four supporting views. This excludes both
+fourth matchings.
+
+```sh
+python3 d18-search/signed_row_cover.py
+```
+
 ### Six-layer mergers of sorted pairs on nine wires
 
 The exact nine-wire replay strengthens the peak test. Prepend

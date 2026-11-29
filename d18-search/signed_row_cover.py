@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Verify the signed catalogue row cover for a fourth-matching family."""
+
+import argparse
+import gzip
+from hashlib import sha256
+import json
+from pathlib import Path
+import subprocess
+from tempfile import TemporaryDirectory
+
+from r0381_block_merger import replay_catalogues
+from r0381_sparse_thirds import CERTIFICATE, COVER, HAND, WIDTH, fastcore, mate_constraints
+from n0116_signed_family import WIDE_BITS, WIDE_GEOMETRY, check_embedding, signed_product
+from d17_fourth_compatibility import edges_in, extensions, join, lift
+from two_layer_cover import type_step
+
+
+RECORD = Path(__file__).resolve().parent / 'results' / 'r0116-row-cover.json'
+
+
+def matching_mask(layer):
+    wires = [v for edge in layer for v in edge]
+    if len(set(wires)) != len(wires):
+        raise ValueError('A recorded layer repeats a wire')
+    return sum(WIDE_BITS[tuple(edge)] for edge in layer)
+
+
+def replay_selected(token, proof, names, depth, views, jobs):
+    refs = sorted({view[3] for view in views})
+    templates, atlas = replay_catalogues(token, [proof[names][ref] for ref in refs], depth, jobs)
+    return dict(zip(refs, zip(templates, atlas, strict=True), strict=True))
+
+
+def verify(prefix, record, fifth, sixth):
+    third, fourth = (tuple(map(tuple, record[key])) for key in ('third', 'fourth'))
+    matching_mask(third)
+    fourth_mask = matching_mask(fourth)
+    image = fastcore.outputs(WIDTH, [*prefix, third])
+    wide = fastcore.apply_layer(WIDTH, image, fourth)
+    fourth_scope = 0
+
+    def cut_four(real, positive, pairs):
+        nonlocal fourth_scope
+        fiber, signs = signed_product(image, real, positive, pairs)
+        # This check preserves the complete signed output of the fourth layer.
+        fourth_scope |= sum(WIDE_BITS[e] for e in fastcore.nonredundant(WIDTH, fiber))
+        return fastcore.apply_layer(WIDTH, fiber, fourth), type_step(signs, fourth)
+
+    lifted = []
+    for real, positive, pairs, ref, dest in record['fifth_views']:
+        output, signs = cut_four(real, positive, pairs)
+        template, (scope, rows) = fifth[ref]
+        check_embedding(output, signs, template, dest)
+        lifted.append(lift(scope, rows, dest, ambient=WIDTH))
+
+    effects = []
+    first_counts = None
+    for effect in record['sixth_effects']:
+        layer = tuple(map(tuple, effect['fifth']))
+        selected = matching_mask(layer)
+        sensitive = 0
+        views = []
+        atlas = []
+        for real, positive, pairs, ref, dest in effect['views']:
+            output, signs = cut_four(real, positive, pairs)
+            free = sum(1 << v for v, sign in enumerate(signs) if not sign)
+            swaps = set(fastcore.nonredundant(WIDTH, output))
+            sensitive |= sum(WIDE_BITS[e] for e, ends in WIDE_GEOMETRY if ends & free and e in swaps)
+            template, catalogue = sixth[ref]
+            check_embedding(fastcore.apply_layer(WIDTH, output, layer), type_step(signs, layer), template, dest)
+            views.append((len(atlas), tuple(dest)))
+            atlas.append(catalogue)
+        if selected & ~sensitive:
+            raise ValueError('A fifth-layer effect contains an irrelevant comparison')
+        effects.append((sensitive, selected))
+
+        check = mate_constraints(atlas)
+        exclusions = check(views[1:], include_bans=True)
+        if exclusions is None:
+            raise ValueError('The supporting views must provide mate bans for this proof')
+        _, banned = exclusions
+        _, rows = lift(*atlas[0], views[0][1], ambient=WIDTH)
+        if any(mask & banned == 0 for mask, _ in rows):
+            raise ValueError('A row of the target sixth catalogue remains')
+        if first_counts is None:
+            individual = [check([view], include_bans=True)[1] for view in views[1:]]
+            first_counts = len(rows), tuple(sum(mask & blocked == 0 for mask, _ in rows)
+                                             for blocked in individual)
+    if first_counts != (43, (13, 16)):
+        raise ValueError('The first three-view row cover changed')
+
+    all_edges = (1 << len(WIDE_BITS)) - 1
+    scope, partial = join(lifted, all_edges)
+    common = list(extensions(scope, partial, all_edges, ambient=WIDTH))
+    active = sum(WIDE_BITS[e] for e in fastcore.nonredundant(WIDTH, wide))
+    if (scope.bit_count(), len(partial), len(common), sum(m & ~active == 0 for m in common)) != (85, 3, 76, 28):
+        raise ValueError('The fifth matching census changed')
+    if any(not any(m & s == required for s, required in effects) for m in common):
+        raise ValueError('A fifth matching falls outside the signed row cover')
+
+    core = fourth_mask & fourth_scope
+    used = sum(WIDE_GEOMETRY[i][1] for i in edges_in(core))
+    fourths = set(extensions(fourth_scope, {(core, used)}, all_edges, ambient=WIDTH))
+    if fourths != {fourth_mask, fourth_mask ^ WIDE_BITS[0, 6]}:
+        raise ValueError('The fourth-matching family changed')
+    print(f'{len(fourths)} fourth matchings. All {len(common)} fifths are covered by '
+          f'{len(effects)} signed row obstructions.', flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--jobs', type=int, default=3)
+    args = parser.parse_args()
+    if args.jobs < 1:
+        parser.error('--jobs must be positive')
+    record = json.loads(RECORD.read_text())
+    with gzip.open(CERTIFICATE, 'rt') as stream:
+        proof = json.load(stream)
+    source = COVER.read_bytes()
+    if sha256(source).hexdigest() != proof['cover_sha256']:
+        raise ValueError('The two-layer cover changed')
+    prefix = next(row['layers'] for row in map(json.loads, source.splitlines())
+                  if row['case_id'] == record['case'])
+    with TemporaryDirectory(prefix='d18-row-cover-') as temporary:
+        token = Path(temporary) / 'tokcore2'
+        subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
+        fifth = replay_selected(token, proof, 'templates', 2, record['fifth_views'], args.jobs)
+        sixth = replay_selected(token, proof, 'sixth_templates', 3,
+                                [view for effect in record['sixth_effects'] for view in effect['views']], args.jobs)
+        verify(prefix, record, fifth, sixth)
+
+
+if __name__ == '__main__':
+    main()
