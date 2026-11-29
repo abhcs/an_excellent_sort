@@ -88,11 +88,12 @@ int scan(unsigned minimum) {
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     const std::string_view option = argc == 2 ? argv[1] : "";
-    // The image of k independent pairs on n wires has 3^k * 2^(n-k) states.
+    // The image of k independent pairs on n wires has 3^k * 2^(n-2k) states.
     if (argc == 1) return scan<9>(288);
     if (option == "--three-pairs") return scan<9>(216);
     if (option == "--four-pairs") return scan<9>(162);
     if (option == "--ten-real-four-pairs") return scan<10>(324);
     if (option == "--ten-real-five-pairs") return scan<10>(243);
+    if (option == "--eleven-real-four-pairs") return scan<11>(648);
     return 1;
 }

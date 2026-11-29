@@ -123,6 +123,29 @@ def six_replacements(case):
     return case['case_id'], labelled, len(candidates), len(representatives), len(remaining)
 
 
+def perfect_masks(free, neighbours, bits, scopes=(), selected=0):
+    if not free:
+        if all(selected & scope for scope in scopes):
+            yield selected
+        return
+    a = (free & -free).bit_length() - 1
+    rest = free ^ (1 << a)
+    for b in edges_in(neighbours[a] & rest):
+        yield from perfect_masks(rest ^ (1 << b), neighbours, bits, scopes, selected | bits[a, b])
+
+
+def matching_orbits(labels, bits, group):
+    """Yield the least matching in each orbit, consuming the labelled set."""
+    edges = tuple(bits)
+    maps = [tuple(bits[tuple(sorted((order[a], order[b])))] for a, b in edges) for order in group]
+    for mask in sorted(labels):
+        if mask not in labels:
+            continue
+        indices = tuple(edges_in(mask))
+        labels.difference_update(sum(order[i] for i in indices) for order in maps)
+        yield tuple(edges[i] for i in indices)
+
+
 def six_frontier(case):
     """Reduce the six-comparison candidates before replaying fourth matchings."""
     prefix = case['layers']
@@ -133,40 +156,81 @@ def six_frontier(case):
     witness = local_third_replacement(prefix, image)
     joint = joint_third_augmentation(image)
     bits = edge_bits(WIDTH)
-    edges = tuple(bits)
     scopes = single_sentinel_scopes(prefix)
-
-    def perfect(free, neighbours, selected):
-        if not free:
-            if all(selected & scope for scope in scopes):
-                yield selected
-            return
-        a = (free & -free).bit_length() - 1
-        rest = free ^ (1 << a)
-        for b in edges_in(neighbours[a] & rest):
-            yield from perfect(rest ^ (1 << b), neighbours, selected | bits[a, b])
-
     labels = set()
     for idle in independent_sets(FULL, safe, WIDTH - 12):
-        labels.update(perfect(FULL ^ idle, replacement_graph(active, idle, witness), 0))
+        labels.update(perfect_masks(FULL ^ idle, replacement_graph(active, idle, witness), bits, scopes))
     labelled = len(labels)
-    orders = [tuple(bits[tuple(sorted((order[a], order[b])))] for a, b in edges)
-              for order, _ in third_symmetries(image)]
+    orders = [order for order, _ in third_symmetries(image)]
     orbits = maximal = 0
     surviving = []
-    for mask in sorted(labels):
-        if mask not in labels:
-            continue
-        indices = tuple(edges_in(mask))
-        labels.difference_update(sum(order[i] for i in indices) for order in orders)
+    for third in matching_orbits(labels, bits, orders):
         orbits += 1
-        third = tuple(edges[i] for i in indices)
         if augmentable_after_layer(packed, active, third):
             continue
         maximal += 1
         if joint(third) is None:
             surviving.append(third)
     return case['case_id'], labelled, orbits, maximal, surviving
+
+
+def idle_orbit_jobs(image, prefix, size):
+    """Build one perfect-matching problem per orbit of admissible idle sets."""
+    active = set(fastcore.nonredundant(WIDTH, image))
+    safe = adjacency(augmentable_pairs(image, active))
+    witness = local_third_replacement(prefix, image)
+    orders = [order for order, _ in third_symmetries(image)]
+    idle_sets = set(independent_sets(FULL, safe, WIDTH - 2 * size))
+    while idle_sets:
+        idle = min(idle_sets)
+        vertices = tuple(edges_in(idle))
+        graph = replacement_graph(active, idle, witness)
+        graphs = {idle: graph}
+        stabilizer = []
+        for order in orders:
+            target = sum(1 << order[v] for v in vertices)
+            if target not in idle_sets:
+                raise ValueError('A symmetry left the independent idle-set orbit')
+            if target not in graphs:
+                graphs[target] = replacement_graph(active, target, witness)
+            if target == idle:
+                stabilizer.append(order)
+            if any(sum(1 << order[u] for u in edges_in(graph[v])) != graphs[target][order[v]]
+                   for v in range(WIDTH)):
+                raise ValueError('A symmetry changed the replacement graph')
+        if len(graphs) * len(stabilizer) != len(orders):
+            raise ValueError('The idle-set orbit has an inconsistent stabilizer')
+        idle_sets.difference_update(graphs)
+        yield idle, len(graphs), graph, stabilizer
+
+
+def count_idle_orbit(job, *, image, packed, active):
+    idle, multiplicity, graph, stabilizer = job
+    bits = edge_bits(WIDTH)
+    labels = set(perfect_masks(FULL ^ idle, graph, bits))
+    labelled = multiplicity * len(labels)
+    orbits = maximal = 0
+    joint = joint_third_augmentation(image)
+    surviving = 0
+    for third in matching_orbits(labels, bits, stabilizer):
+        orbits += 1
+        if augmentable_after_layer(packed, active, third):
+            continue
+        maximal += 1
+        surviving += joint(third) is None
+    return labelled, orbits, maximal, surviving
+
+
+def idle_orbit_frontier(row, size, pool):
+    prefix = row['layers']
+    image = fastcore.outputs(WIDTH, prefix)
+    count = partial(count_idle_orbit, image=image, packed=pack_image(image),
+                    active=set(fastcore.nonredundant(WIDTH, image)))
+    jobs = list(idle_orbit_jobs(image, prefix, size))
+    totals = [0, 0, 0, 0]
+    for result in pool.map(count, jobs):
+        totals = [a + b for a, b in zip(totals, result, strict=True)]
+    return totals
 
 
 def main():
@@ -177,6 +241,8 @@ def main():
                       help='replay the six-comparison representatives of the selected cases')
     mode.add_argument('--six-frontier', action='store_true',
                       help='count the six-comparison frontier after replacements and paired augmentations')
+    mode.add_argument('--idle-orbit-frontier', action='store_true',
+                      help='count dense third representatives one idle-set orbit at a time')
     mode.add_argument('--count-replacements', action='store_true',
                       help='count labelled thirds after one-layer replacements')
     parser.add_argument('--size', action='append', type=int, choices=SIZES,
@@ -185,9 +251,11 @@ def main():
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
-    if args.size and not args.count_replacements:
-        parser.error('--size applies to --count-replacements')
-    sizes = tuple(sorted(set(args.size))) if args.size else SIZES
+    if args.size and not (args.count_replacements or args.idle_orbit_frontier):
+        parser.error('--size applies to --count-replacements or --idle-orbit-frontier')
+    sizes = (7,) if args.idle_orbit_frontier else SIZES
+    if args.size:
+        sizes = tuple(sorted(set(args.size)))
     rows = list(map(json.loads, COVER.read_text().splitlines()))
     if args.case:
         wanted = set(args.case)
@@ -207,6 +275,14 @@ def main():
                 print(f'{case}. {labelled:,} labelled thirds after local replacements give {orbits:,} orbits. '
                       f'{maximal:,} survive actual-image augmentation and {len(surviving):,} remain after '
                       'paired augmentation.', flush=True)
+            return
+        if args.idle_orbit_frontier:
+            for row in rows:
+                for size in sizes:
+                    labelled, orbits, maximal, surviving = idle_orbit_frontier(row, size, pool)
+                    print(f'{row["case_id"]}. Size {size}. {labelled:,} labelled thirds give {orbits:,} orbits. '
+                          f'{maximal:,} survive actual-image augmentation and {surviving:,} remain after '
+                          'paired augmentation.', flush=True)
             return
         if args.count_replacements:
             by_case = {}

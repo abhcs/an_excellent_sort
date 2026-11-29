@@ -49,6 +49,28 @@ struct Slice {
     std::array<Effect, edge_count> effects{};
 };
 
+struct ElevenSlice {
+    Wires real;
+    Wires positive;
+    Edges sorted_pairs;
+
+    Wires fifth_support(const std::vector<unsigned>& fourth) const {
+        // S11 forces five real fifth comparisons if the projected fourth uses at most four.
+        Wires routed = real;
+        unsigned comparisons = 0;
+        for (unsigned edge : fourth) {
+            const auto [a, b] = edges[edge];
+            const Wires left = 1u << a, right = 1u << b;
+            if ((real & left) && (real & right)) {
+                if (!sorted_pairs[edge] && ++comparisons == 5) return 0;
+            } else if (((real & left) && !(positive & right)) || ((positive & left) && (real & right))) {
+                routed ^= left | right;
+            }
+        }
+        return routed;
+    }
+};
+
 using Projections = std::array<std::unordered_map<Mask, Projection>, narrow / 2 + 1>;
 
 // Keep a subset of views if the remaining budget would exceed the memo key.
@@ -102,8 +124,9 @@ struct OmissionSearch {
 };
 
 bool omission_match(const std::vector<Catalogue>& atlas, std::vector<ProjectedView>& views,
-                    const std::array<Wires, width>& available, unsigned required) {
-    if (views.empty()) return true;
+                    const std::array<Wires, width>& available, unsigned required,
+                    const std::vector<Wires>& eleven = {}) {
+    if (views.empty() && eleven.empty()) return true;
     std::sort(views.begin(), views.end(), [&](const auto& a, const auto& b) {
         const auto& left = atlas[a.reference];
         const auto& right = atlas[b.reference];
@@ -116,6 +139,13 @@ bool omission_match(const std::vector<Catalogue>& atlas, std::vector<ProjectedVi
     Mask odd = 0, extra = 0;
     const ProjectedView* previous = nullptr;
     unsigned n = 0;
+    for (Wires support : eleven) {
+        if (n == budget_views) break;
+        const Mask bit = Mask{1} << n++;
+        odd |= bit;
+        for (Wires rest = support; rest; rest &= rest - 1)
+            search.real[__builtin_ctz(rest)] |= bit;
+    }
     for (const auto& view : views) {
         const auto& catalogue = atlas[view.reference];
         if (n == budget_views || catalogue.minimum < 3) break;
@@ -158,7 +188,8 @@ bool projected_join(const std::vector<Catalogue>& atlas, const std::vector<Match
 
 bool admits_fifth(const std::vector<Catalogue>& atlas, const Projections& projections,
                   const std::vector<Slice>& slices, const std::vector<unsigned>& fourth,
-                  bool use_omissions, const std::vector<MatchRows>& join_atlas) {
+                  bool use_omissions, const std::vector<MatchRows>& join_atlas,
+                  const std::vector<ElevenSlice>& eleven_slices = {}) {
     unsigned used = 0;
     for (unsigned edge : fourth) {
         auto [a, b] = edges[edge];
@@ -207,7 +238,17 @@ bool admits_fifth(const std::vector<Catalogue>& atlas, const Projections& projec
         for (unsigned rest = required; rest; rest &= rest - 1)
             if (!available[__builtin_ctz(rest)]) return false;
     }
-    if (use_omissions && !omission_match(atlas, views, available, required)) return false;
+    if (use_omissions) {
+        if (!omission_match(atlas, views, available, required)) return false;
+        if (!eleven_slices.empty()) {
+            std::vector<Wires> supports;
+            for (const auto& slice : eleven_slices)
+                if (const Wires real = slice.fifth_support(fourth)) supports.push_back(real);
+            std::sort(supports.begin(), supports.end());
+            supports.erase(std::unique(supports.begin(), supports.end()), supports.end());
+            if (!supports.empty() && !omission_match(atlas, views, available, required, supports)) return false;
+        }
+    }
     return join_atlas.empty() || projected_join(atlas, join_atlas, views, available);
 }
 
@@ -228,6 +269,7 @@ struct Fourths {
     std::array<std::vector<Edge>, edge_count> triple_conflicts{};
     std::array<std::array<std::vector<Edges>, width>, width> augmentations{};
     bool use_augmentations = false;
+    std::vector<ElevenSlice> eleven_slices;
     std::vector<unsigned> chosen;
     std::uint64_t count = 0;
 
@@ -270,7 +312,7 @@ struct Fourths {
         if (can_augment(selected)) return;
         ++count;
         if (count_only) return;
-        if (!admits_fifth(atlas, projections, slices, chosen, use_omissions, join_atlas)) return;
+        if (!admits_fifth(atlas, projections, slices, chosen, use_omissions, join_atlas, eleven_slices)) return;
         std::cout << 'm';
         for (unsigned edge : chosen) std::cout << ' ' << edge;
         std::cout << '\n';
@@ -399,6 +441,25 @@ bool read_slice(Slice& slice) {
     return true;
 }
 
+bool read_eleven_slice(ElevenSlice& slice) {
+    unsigned count;
+    if (!(std::cin >> slice.real >> slice.positive >> count)
+        || (slice.real | slice.positive) > full || (slice.real & slice.positive)
+        || __builtin_popcount(slice.real) != 11 || count > 4)
+        return false;
+    Wires used = 0;
+    for (unsigned i = 0; i < count; ++i) {
+        unsigned edge;
+        if (!(std::cin >> edge) || edge >= edge_count) return false;
+        const auto [a, b] = edges[edge];
+        const Wires endpoints = (1u << a) | (1u << b);
+        if ((endpoints & ~slice.real) || (used & endpoints)) return false;
+        used |= endpoints;
+        slice.sorted_pairs.set(edge);
+    }
+    return true;
+}
+
 int check_fourth_list(const std::vector<Catalogue>& atlas, const Projections& projections,
                       const std::vector<Slice>& slices, const std::vector<MatchRows>& join_atlas) {
     unsigned count;
@@ -518,6 +579,14 @@ int main(int argc, char** argv) {
             }
             fourths.augmentations[a][b].push_back(trigger);
         }
+    } else if (!std::cin.eof()) {
+        return 1;
+    }
+    if (std::cin >> count) {
+        if (!use_omissions && count) return 1;
+        fourths.eleven_slices.resize(count);
+        for (auto& slice : fourths.eleven_slices)
+            if (!read_eleven_slice(slice)) return 1;
     } else if (!std::cin.eof()) {
         return 1;
     }

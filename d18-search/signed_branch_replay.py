@@ -198,7 +198,7 @@ def restrict_fourth_constraints(legal, scopes, pairs, triples, singles, doubles)
 
 def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False,
                  path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False,
-                 retain_fourth=False):
+                 retain_fourth=False, sparse_eleven=False):
     image, ordinary, fibers, states = cut_three(prefix, third, counter, rich_slices=rich_slices)
     legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
     conflicts = sorted(set(fourth_path_conflicts(prefix, third, legal))) if path_shift else ()
@@ -210,13 +210,14 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
         legal, scopes, conflicts, path_triples = restrict_fourth_constraints(
             legal, scopes, conflicts, path_triples, singles, doubles)
     augmentations = fourth_augmentation_rules(image, legal, set(conflicts)) if augment_fourths else ()
+    eleven_slices = list(matching_slices(counter, image, 4, oriented=True, width=11)) if sparse_eleven else ()
     counted = None
     if count_mates:
         counted, survivors = screen_fourths(mate_screen, header, states, legal, scopes,
                                            conflicts=conflicts, path_triples=path_triples, augmentations=augmentations)
     count, fourths = screen_fourths(mate_screen, header, states, legal, scopes, omissions=True,
                                    catalogue_join=catalogue_join, conflicts=conflicts, path_triples=path_triples,
-                                   augmentations=augmentations)
+                                   augmentations=augmentations, eleven_slices=eleven_slices)
     if count_mates and (count != counted or not set(fourths).issubset(survivors)):
         raise ValueError('The two fourth-layer screens disagree')
     return image, states, count, len(survivors) if count_mates else None, fourths
@@ -355,12 +356,13 @@ def replay_projected_size_five(case, prefix, counter, mate_screen, header, jobs)
 
 
 def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
-                      mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False):
+                      mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False,
+                      sparse_eleven=False):
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header,
                                                     catalogue_join=True, path_shift=True, rich_slices=True,
                                                     six_wire_paths=six_wire_paths, augment_fourths=augment_fourths,
-                                                    retain_fourth=retain_fourth)
+                                                    retain_fourth=retain_fourth, sparse_eleven=sparse_eleven)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
                                  image_lookup(templates, allow_missing=True), image, states, fourths)
@@ -626,7 +628,7 @@ def replay_r0379_size_six(prefix, counter, mate_screen, choice_screen, header, t
     thirds = r0379_six_frontier(prefix)
     check = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
                     choice_screen=choice_screen, header=header, templates=templates, atlas=atlas, mergers=mergers,
-                    six_wire_paths=True, retain_fourth=True)
+                    six_wire_paths=True, retain_fourth=True, sparse_eleven=True)
     remaining = []
     total = 0
     with ProcessPoolExecutor(max_workers=jobs) as pool:

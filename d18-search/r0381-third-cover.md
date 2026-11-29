@@ -473,8 +473,19 @@ may be smaller.
 `n18-r0379` can start at seven third comparisons, raising the
 number of such starts to **17 of 411**.
 
+At size seven, the 158 admissible idle sets form 38 orbits.
+For each idle-set representative, enumerate perfect matchings
+of the remaining wires and use only symmetries that fix the
+idle set. The verifier checks that the replacement graphs
+transport under every symmetry and weights the labelled count
+by the idle-set orbit size. The 8,472,399 labelled thirds give
+322,500 symmetry classes. Actual-image augmentation leaves
+315,140. The projected fifth tests for eight pilot thirds
+reject all 15,921,931 fourth candidates.
+
 ```sh
 python3 d18-search/signed_branch_replay.py --r0379-size-six
+python3 d18-search/dense_third_census.py --idle-orbit-frontier --size 7 --case n18-r0379
 ```
 
 ### Adding two idle comparisons together
@@ -844,6 +855,24 @@ three-pair catalogue each permit only one omission as well.
 Their budgets are compatible by themselves and incompatible
 with the eleven-wire budget. The replay checks this using
 the catalogue's possible mates and the comparison minima.
+
+The compiled fourth screen applies the eleven-wire budgets
+to survivors of the nine-wire omission test, before joining
+the full fifth catalogues. Each candidate fourth routes the
+signed eleven-real product and supplies its own comparison
+count. A fourth with five real comparisons outside the
+product's sorted pairs imposes no budget through this rule.
+
+| Third of `n18-r0379` | Survive nine-wire omissions | Survive with S11 |
+| --- | ---: | ---: |
+| `0–13 2–17 3–16 4–12 6–10 7–9` | 6 | 0 |
+| `0–9 2–10 3–4 6–7 12–16 13–17` | 15 | 0 |
+| `1–9 2–17 3–12 5–13 6–16 7–11 10–15` | 1,448 | 1,401 |
+| `0–16 1–5 3–12 4–15 7–9 8–17 10–13` | 1,425 | 836 |
+| `1–7 2–8 3–6 5–16 9–11 10–15 13–17` | 5,665 | 3,378 |
+
+Across the eight size-seven pilots, S11 excludes 2,923 of
+the 39,451 fourths that pass the nine-wire omission test.
 
 ```sh
 python3 d18-search/signed_row_cover.py --r0379-fifths

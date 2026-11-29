@@ -144,6 +144,8 @@ def matching_slices(counter, image, maximum, *, oriented=False, width=9):
         command.append('--ten-real-four-pairs')
     elif (width, maximum, oriented) == (10, 5, True):
         command.append('--ten-real-five-pairs')
+    elif (width, maximum, oriented) == (11, 4, True):
+        command.append('--eleven-real-four-pairs')
     elif width != 9:
         raise ValueError('Unsupported signed fiber width or pair count')
     elif maximum == 3:
@@ -268,7 +270,9 @@ def projection_request(header, views, indices):
 
 
 def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False,
-                   conflicts=(), path_triples=(), augmentations=(), count_only=False):
+                   conflicts=(), path_triples=(), augmentations=(), eleven_slices=(), count_only=False):
+    if eleven_slices and (count_only or not (omissions or catalogue_join)):
+        raise ValueError('Eleven-wire slices require the omission screen')
     edges = tuple(BITS)
     indices = {edge: i for i, edge in enumerate(edges)}
     request = projection_request(header, views, indices)
@@ -276,18 +280,23 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
     print(len(scopes), file=request)
     for scope, minimum in scopes:
         print(scope.bit_count(), minimum, *edges_in(scope), file=request)
-    if conflicts or path_triples or augmentations:
+    if conflicts or path_triples or augmentations or eleven_slices:
         print(len(conflicts), file=request)
         for first, second in conflicts:
             print(indices[first], indices[second], file=request)
-    if path_triples or augmentations:
+    if path_triples or augmentations or eleven_slices:
         print(len(path_triples), file=request)
         for triple in path_triples:
             print(*(indices[edge] for edge in triple), file=request)
-    if augmentations:
+    if augmentations or eleven_slices:
         print(len(augmentations), file=request)
         for target, trigger in augmentations:
             print(indices[target], len(trigger), *(indices[edge] for edge in trigger), file=request)
+    if eleven_slices:
+        print(len(eleven_slices), file=request)
+        for real, positive, pairs in eleven_slices:
+            ordered = (indices[tuple(sorted(pair))] for pair in pairs)
+            print(real, positive, len(pairs), *ordered, file=request)
     command = [str(screen)]
     if count_only:
         command.append('--count')

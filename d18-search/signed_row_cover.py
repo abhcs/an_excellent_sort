@@ -13,10 +13,10 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from r0381_block_merger import replay_catalogues
-from r0381_sparse_thirds import CERTIFICATE, COVER, HAND, WIDTH, edge_bits, fastcore, mate_constraints
+from r0381_sparse_thirds import CERTIFICATE, COVER, HAND, WIDTH, edge_bits, fastcore, mate_constraints, trace_cut
 from n0116_signed_family import WIDE_BITS, WIDE_GEOMETRY, check_embedding, signed_product
 from d17_fourth_compatibility import edges_in, extensions, join, lift
-from signed_fourth_cover import peak_matchable
+from signed_fourth_cover import peak_matchable, projection_input, screen_fourths
 from two_layer_cover import type_step
 
 
@@ -152,7 +152,7 @@ def verify(prefix, record, fifth, sixth):
           f'{len(effects)} signed row obstructions.', flush=True)
 
 
-def verify_r0379_fifths(prefix, record, fifth):
+def verify_r0379_fifths(prefix, record, fifth, native_screen=None):
     third = tuple(map(tuple, record['third']))
     matching_mask(third)
     image = fastcore.outputs(WIDTH, [*prefix, third])
@@ -166,9 +166,13 @@ def verify_r0379_fifths(prefix, record, fifth):
     _, eleven_signs = signed_product(image, real, positive, pairs)
     paired = {tuple(sorted(edge)) for edge in pairs}
     narrow_edges = tuple(edge_bits(9))
+    if native_screen is not None:
+        templates, catalogues = zip(*fifth.values(), strict=True)
+        header = projection_input(templates, catalogues)
+        eleven_input = [(sum(1 << v for v in real), sum(1 << v for v in positive), pairs)]
     for example in record['fourths']:
         fourth = tuple(map(tuple, example['fourth']))
-        matching_mask(fourth)
+        fourth_mask = matching_mask(fourth)
 
         def checked_view(view):
             wires, positive, pairs, ref, dest = view
@@ -207,6 +211,17 @@ def verify_r0379_fifths(prefix, record, fifth):
         active = {edge for edge, mask in WIDE_BITS.items() if not banned & mask}
         if not peak_matchable(active, peaks) or peak_matchable(active, [(eleven, ()), *peaks]):
             raise ValueError('The joint nine- and eleven-wire omission proof changed')
+        if native_screen is not None:
+            projected = []
+            for wires, high, ordered, _, _ in example['peak_views']:
+                signs = tuple(0 if v in wires else 1 if v in high else -1 for v in range(WIDTH))
+                projected.append(trace_cut(signs, {tuple(edge) for edge in ordered}))
+            scopes = [(fourth_mask, len(fourth))]
+            base = screen_fourths(native_screen, header, projected, fourth, scopes, omissions=True)
+            combined = screen_fourths(native_screen, header, projected, fourth, scopes, omissions=True,
+                                     eleven_slices=eleven_input)
+            if base != (1, [fourth]) or combined != (1, []):
+                raise ValueError('The native S11 omission proof disagrees with the certificate')
         print(f'Fourth {fourth}. Joined fifth rows {counts}. S11 excludes the joint omission budgets.',
               flush=True)
 
@@ -233,7 +248,10 @@ def main():
         if args.r0379_fifths:
             views = [view for example in record['fourths'] for key in ('views', 'peak_views') for view in example[key]]
             fifth = replay_selected(token, proof, 'templates', 2, views, args.jobs)
-            verify_r0379_fifths(prefix, record, fifth)
+            native_screen = Path(temporary) / 'signed-mate-screen'
+            subprocess.run(['c++', '-O3', '-std=c++17', str(Path(__file__).with_name('signed_mate_screen.cpp')),
+                            '-o', str(native_screen)], check=True)
+            verify_r0379_fifths(prefix, record, fifth, native_screen)
             return
         fifth = replay_selected(token, proof, 'templates', 2, record['fifth_views'], args.jobs)
         sixth = replay_selected(token, proof, 'sixth_templates', 3,
