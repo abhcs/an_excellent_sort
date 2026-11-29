@@ -475,16 +475,30 @@ still assign different comparisons at one shared wire. Six
 agreements clash at wire 13 and six at wire 15. The remaining
 six clash at wires 4, 5 and 12, with two at each wire.
 
+#### Repeated narrow domains inside the join
+
+After applying the wide edge bans, a view's row domain depends
+only on its reference catalogue and which of its narrow edges
+are banned. The `11858` control had 10,521 constrained requests
+and 2,953 distinct domains. The `8033` control had 27,307
+constrained requests and 4,818 distinct domains. A bounded
+cache reproduced the same projected survivors and the same
+2,727 enumerated fifths. The cached replay took longer on
+`8033` and the merger sample. Skipping the cache setup for
+views whose edges are all available brought the `8033` control
+to 26.70 seconds versus 26.82 seconds for the existing join.
+These controls do not establish an overall gain.
+
 On a separate chosen batch of nine partitions of the same
 target, the checked native search counted 72,430 fourths
 and returned 183. The cut-four views left 104, then direct
-D(17) inclusions left 43. The shared-track and cut-five
-proofs closed all 2,151 generated fifths. This verified
+D(17) inclusions left 43. The suffix proofs closed all 2,151
+generated fifths. This verified
 nine of 379 partitions end to end. A second batch brought
 the total to 18 partitions. They count 188,819 fourths,
 with 810 after the native screen, 521 after cut-four views,
-304 after direct D(17) inclusions and 7,336 fifths, all
-excluded before the sixth-layer join. The new snapshot replay reused
+304 after direct D(17) inclusions and 7,336 excluded fifths.
+The new snapshot replay reused
 those results after matching their native record digests. It closed
 another seven partitions while the native search continued. The
 25 closed partitions count 261,447 fourths, 1,006 after the native
@@ -493,10 +507,10 @@ A further snapshot reused their receipts and closed six more.
 The 31 fully checked partitions count 337,446 fourths, with 1,775
 after the native screen, 1,193 after cut-four views, and 24,235
 fifths, all excluded by the suffix checks.
-Later snapshots brought the total to 51 closed partitions. These
-count 572,483 fourths, with 3,061 after the native screen and
-1,942 after cut-four views. The suffix checks exclude all
-34,920 generated fifths.
+Later snapshots brought the total to 57 closed partitions. These
+count 645,422 fourths, with 3,581 after the native screen and
+2,264 after cut-four views. The suffix checks exclude all
+36,208 generated fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -603,6 +617,16 @@ uses the closed perfect merger case to exclude a further
 3,502 fourth matchings across three size-eight strata.
 Each transfer is triggered by two comparisons and checked
 on the chain product before any suffix replay.
+
+For the merger's idle pair `(0,4)`, the 1,168 D(17) cut-three
+scopes leave 123,628 fourths. A saved snapshot covers 46,592
+of them and returns 261 projected fourths. The suffix replay
+reused the preceding 133 results and checked the other 128.
+Across the snapshot, signed inclusion in the D(17) archive
+excludes 30 fourths, mixed nine- and ten-wire views exclude 22,
+and cut-four views exclude 18. The remaining fourths give
+1,598 fifths. The cycle, ten-wire and mate tests close all
+1,598. The orbit remains open while the remaining fourths are checked.
 
 Keep the search on `n18-r0381` until there is a standalone exclusion
 that can be reproduced and costed. The 364 cases that skip size five
