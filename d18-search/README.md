@@ -63,6 +63,9 @@ size-six thirds of `n18-r0116`, including one with
 [a shared sixth-layer obstruction across four fourth matchings](r0381-third-cover.md#a-two-view-obstruction-shared-by-fourth-and-fifth-matchings).
 [Pairwise row pruning and a shared mate obstruction](r0381-third-cover.md#pairwise-row-pruning-and-optional-fifth-comparisons)
 also close a size-five third of `n18-r0002`.
+[Replacing one third comparison with two](r0381-third-cover.md#replacing-one-third-comparison-with-two)
+raises the count to 371 starts with third layers of size six or larger.
+It also excludes all size-six thirds of `n18-r0116` and `n18-r0342`.
 All 411 starts still have larger third layers to account for.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes

@@ -4,12 +4,14 @@
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from functools import cache
+from itertools import combinations
 import json
 from multiprocessing import get_all_start_methods, get_context
 
-from augmentation_cover import adjacency, independent_sets
+from augmentation_cover import adjacency, independent_sets, third_representatives
 from r0381_sparse_thirds import COVER, WIDTH, edge_bits, edges_in, fastcore, single_sentinel_scopes
-from r0381_third_cover import FULL, augmentable_pairs
+from r0381_third_cover import FULL, augmentable_after_layer, augmentable_pairs, pack_image
+from two_layer_path_shift import local_third_replacement, third_replacement
 
 
 EXPECTED = (172_335_832, 6_853_847_263, 31_964_182_782, 4_838_237_579)
@@ -46,9 +48,82 @@ def census(case):
     return case['case_id'], tuple(results)
 
 
+def replacement_counts(case):
+    prefix = case['layers']
+    image = fastcore.outputs(WIDTH, prefix)
+    active = set(fastcore.nonredundant(WIDTH, image))
+    static = tuple(adjacency(active))
+    safe = adjacency(augmentable_pairs(image, active))
+    witness = local_third_replacement(prefix, image)
+
+    @cache
+    def count(free, neighbours):
+        if not free:
+            return 1
+        a = (free & -free).bit_length() - 1
+        rest = free ^ (1 << a)
+        return sum(count(rest ^ (1 << b), neighbours) for b in edges_in(neighbours[a] & rest))
+
+    results = []
+    for size in range(6, 10):
+        before = after = 0
+        for idle in independent_sets(FULL, safe, WIDTH - 2 * size):
+            free = FULL ^ idle
+            before += count(free, static)
+            if not idle:
+                after = before
+                continue
+            pairs = tuple(combinations(edges_in(idle), 2))
+            neighbours = tuple(adjacency(edge for edge in active
+                                         if all(free >> v & 1 for v in edge)
+                                         and all(witness(edge, pair) is None for pair in pairs)))
+            after += count(free, neighbours)
+        results.append((before, after))
+        count.cache_clear()
+    return case['case_id'], tuple(results)
+
+
+def six_replacements(case):
+    prefix = case['layers']
+    image = fastcore.outputs(WIDTH, prefix)
+    active = set(fastcore.nonredundant(WIDTH, image))
+    neighbours = adjacency(active)
+    safe = adjacency(augmentable_pairs(image, active))
+    scopes = single_sentinel_scopes(prefix)
+    bits = edge_bits(WIDTH)
+    packed = pack_image(image)
+
+    def sixes(free, layer, mask):
+        if not free:
+            if all(mask & scope for scope in scopes):
+                yield layer
+            return
+        a = (free & -free).bit_length() - 1
+        rest = free ^ (1 << a)
+        for b in edges_in(neighbours[a] & rest):
+            yield from sixes(rest ^ (1 << b), (*layer, (a, b)), mask | bits[a, b])
+
+    labelled = 0
+    candidates = []
+    for idle in independent_sets(FULL, safe, WIDTH - 12):
+        for layer in sixes(FULL ^ idle, (), 0):
+            labelled += 1
+            if not augmentable_after_layer(packed, active, layer):
+                candidates.append(layer)
+    witness = third_replacement(prefix, image)
+    representatives = list(third_representatives(image, candidates))
+    remaining = [layer for layer in representatives if witness(layer) is None]
+    return case['case_id'], labelled, len(candidates), len(representatives), len(remaining)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case', action='append')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--replace-six', action='store_true',
+                      help='replay the six-comparison representatives of the selected cases')
+    mode.add_argument('--count-replacements', action='store_true',
+                      help='count labelled thirds after one-layer replacements')
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -61,14 +136,30 @@ def main():
             parser.error('unknown case ID')
     method = 'fork' if 'fork' in get_all_start_methods() else 'spawn'
     with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method)) as pool:
-        by_case = dict(pool.map(census, rows))
+        if args.replace_six:
+            for case, labelled, maximal, representatives, remaining in pool.map(six_replacements, rows):
+                print(f'{case}. {labelled:,} labelled six-comparison thirds pass the static tests, '
+                      f'{maximal:,} pass actual-image augmentation, and {representatives:,} are '
+                      f'symmetry representatives. {remaining:,} survive one-layer replacements.')
+            return
+        if args.count_replacements:
+            by_case = {}
+            for case, counts in pool.map(replacement_counts, rows):
+                by_case[case] = counts
+                print(f'{case}. Labelled counts before and after replacements {counts}.', flush=True)
+        else:
+            by_case = dict(pool.map(census, rows))
     totals = tuple(tuple(map(sum, zip(*(row[i] for row in by_case.values())))) for i in range(4))
     no_six = {case for case, counts in by_case.items() if counts[0][1] == 0}
-    if not args.case and (totals != tuple((value, value) for value in EXPECTED) or no_six != NO_SIX):
-        raise ValueError('The larger third-layer census changed')
+    if not args.case and tuple(before for before, _ in totals) != EXPECTED:
+        raise ValueError('The static larger third-layer census changed')
+    if not args.case and not args.count_replacements:
+        if tuple(after for _, after in totals) != EXPECTED or no_six != NO_SIX:
+            raise ValueError('The single-sentinel larger third-layer census changed')
+    test = 'one-layer replacements' if args.count_replacements else 'the single-sentinel test'
     for size, (augmented, screened) in enumerate(totals, start=6):
         print(f'{size} comparisons. {augmented:,} labelled candidates after static augmentation. '
-              f'{screened:,} survive the single-sentinel test.')
+              f'{screened:,} survive {test}.')
     if no_six:
         print('Cases with zero size-six candidates', ', '.join(sorted(no_six)))
 

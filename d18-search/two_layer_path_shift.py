@@ -2,7 +2,7 @@
 """Move fourth-layer comparisons along a four-wire path into layer three."""
 
 from functools import lru_cache
-from itertools import permutations, product
+from itertools import combinations, permutations, product
 import json
 
 from block_merger_transfer import components
@@ -69,10 +69,10 @@ def local_input_fibers(prefix, image):
 
 
 @lru_cache(maxsize=8192)
-def replacement(fibers, first_options, old_third, old_fourth):
+def replacement(fibers, first_options, old_third, old_fourth, second_options=LAYERS):
     old = path_map(old_third, old_fourth, LOCAL)
     targets = tuple(fiber_image(old, mask) for mask in fibers)
-    for order, first, second in product(PERMUTATIONS, first_options, LAYERS):
+    for order, first, second in product(PERMUTATIONS, first_options, second_options):
         new = path_map(first, second, order)
         if all(fiber_image(new, mask) & ~target == 0
                for mask, target in zip(fibers, targets, strict=True)):
@@ -80,12 +80,53 @@ def replacement(fibers, first_options, old_third, old_fourth):
     return None
 
 
+def available_perfect(wires, active):
+    return tuple(layer for layer in PERFECT
+                 if all((wires[a], wires[b]) in active for a, b in layer))
+
+
+def local_third_replacement(prefix, image):
+    """Check a third comparison together with two idle wires."""
+    active = set(fastcore.nonredundant(WIDTH, image))
+    fibers = local_input_fibers(prefix, image)
+
+    @lru_cache(maxsize=None)
+    def witness(bridge, extra):
+        wires = tuple(sorted((*bridge, *extra)))
+        first_options = available_perfect(wires, active)
+        if not first_options:
+            return None
+        old = (tuple(wires.index(v) for v in bridge),)
+        proof = replacement(fibers(wires), first_options, old, (), ((),))
+        if proof is None:
+            return None
+        first, _, order = proof
+        return (tuple((wires[a], wires[b]) for a, b in first),
+                {wire: wires[i] for wire, i in zip(wires, order, strict=True)})
+
+    return witness
+
+
+def third_replacement(prefix, image):
+    """Find a one-layer replacement of one third comparison by two."""
+    local = local_third_replacement(prefix, image)
+
+    def witness(third):
+        idle = sorted(set(range(WIDTH)) - {v for edge in third for v in edge})
+        for bridge, extra in product(third, combinations(idle, 2)):
+            proof = local(bridge, extra)
+            if proof is not None:
+                return bridge, *proof
+        return None
+
+    return witness
+
+
 def shifted_path(bridge, fourth_edges, active, fibers):
     """Find a larger third matching on an isolated alternating four-wire path."""
     wires = tuple(sorted(v for edge in fourth_edges for v in edge))
     position = {wire: i for i, wire in enumerate(wires)}
-    first_options = tuple(layer for layer in PERFECT
-                          if all((wires[a], wires[b]) in active for a, b in layer))
+    first_options = available_perfect(wires, active)
     if not first_options:
         return None
     third = (tuple(position[v] for v in bridge),)
@@ -137,6 +178,19 @@ def main():
                 or fourth not in set(fourth_path_conflicts(prefix, (bridge,), fourth))):
             raise ValueError(f'The four-wire path certificate changed in {name}')
         print(f'{name}: {len(new):,} mapped outputs lie in the original {len(old):,} outputs.')
+
+    for name, third in [('n18-r0001', ((0, 1), (2, 6), (4, 7), (10, 14), (11, 15))),
+                        ('n18-r0116', ((0, 1), (2, 4), (6, 7), (8, 10), (12, 13), (14, 16)))]:
+        prefix = prefixes[name]
+        image = fastcore.outputs(WIDTH, prefix)
+        bridge, added, mapping = third_replacement(prefix, image)(third)
+        larger = tuple(edge for edge in third if edge != bridge) + added
+        order = tuple(mapping.get(i, i) for i in range(WIDTH))
+        old = fastcore.apply_layer(WIDTH, image, third)
+        new = fastcore.apply_layer(WIDTH, image, larger)
+        if len(larger) != len(third) + 1 or not {relabel_word(word, order) for word in new} <= old:
+            raise ValueError(f'The one-layer path expansion failed in {name}')
+        print(f'{name}: a third matching grows from {len(third)} to {len(larger)} comparisons.')
 
 
 if __name__ == '__main__':

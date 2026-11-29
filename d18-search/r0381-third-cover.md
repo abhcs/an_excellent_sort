@@ -236,6 +236,65 @@ fall from 642,630 to 322,504 in `n18-r0047` and from
 1,379,815 to 989,810 in `n18-r0116`. The full signed replay
 excludes the remaining fourths in both branches.
 
+### Replacing one third comparison with two
+
+The same fiber argument applies with layer four omitted.
+Take the endpoints of one third comparison and two third-idle
+wires. If a nonredundant two-comparison matching on those four
+wires gives a subset of each old cut-three fiber after a fixed
+output permutation, the suffix transfers through that
+permutation. The original third matching is therefore excluded
+from a search with a maximum-size third. The two replacement
+comparisons and the new permutation leave every other third
+comparison unchanged.
+
+For example, in `n18-r0116`, when `2–4` is present and 3
+and 5 are idle, replace `2–4` by `2–3 4–5`. Map its
+four outputs `2,3,4,5` to `3,5,2,4` respectively. The
+resulting local image lies in the original image on each
+cut-two fiber. The proof checker also compares the corresponding
+18-wire images for an explicit third matching.
+
+Across the 6,089 size-five representatives that survive the
+idle signed slices, the rule leaves 5,224. It rules out all
+size-five representatives of four additional starts.
+
+| Two-layer start | Size-five representatives excluded |
+| --- | ---: |
+| `n18-r0001` | 11 |
+| `n18-r0026` | 60 |
+| `n18-r0115` | 26 |
+| `n18-r0214` | 86 |
+
+It also excludes every size-five representative in three
+previously reduced starts. Combining the size-five exclusions
+raises the count of starts that can begin at six comparisons
+or more to **371 of 411**.
+
+```sh
+python3 d18-search/augmentation_cover.py --replacement-orbits
+```
+
+The rule also excludes all six-comparison thirds in
+`n18-r0116` and `n18-r0342`, so those searches can start
+at seven comparisons.
+
+| Two-layer start | Size-six representatives | Survive replacement | Labelled size-seven matchings before replacement | Survive replacement |
+| --- | ---: | ---: | ---: | ---: |
+| `n18-r0116` | 421 | 0 | 7,880,634 | 1,684,752 |
+| `n18-r0342` | 544 | 0 | 8,012,496 | 3,797,666 |
+| `n18-r0379` | 557 | 360 | 9,125,182 | 8,472,399 |
+
+The labelled counts start from static augmentation. For
+each idle set, the replay removes a comparison from the
+available graph if some pair of idle wires supports its
+replacement. The matching count then uses the resulting graph.
+
+```sh
+python3 d18-search/dense_third_census.py --replace-six --case n18-r0116 --case n18-r0342 --case n18-r0379
+python3 d18-search/dense_third_census.py --count-replacements --case n18-r0116 --case n18-r0342 --case n18-r0379
+```
+
 ### Larger third matchings
 
 The larger-layer census fixes an independent idle set in the

@@ -19,6 +19,14 @@ from d17_fifth_intersection import edge_bits
 from d17_fourth_compatibility import edges_in
 from late_layer_rules import matchings
 from two_layer_cover import half_blind_family
+from two_layer_path_shift import third_replacement
+
+
+SIGNED_SIZE_FIVE_EXCLUSIONS = {
+    'n18-r0009', 'n18-r0011', 'n18-r0045', 'n18-r0046', 'n18-r0047', 'n18-r0048',
+    'n18-r0059', 'n18-r0068', 'n18-r0109', 'n18-r0173', 'n18-r0195', 'n18-r0254',
+    'n18-r0391',
+}
 
 
 def adjacency(pairs):
@@ -221,7 +229,7 @@ def screen_idle_slices(screen, image, candidates):
     sample = tuple(bool(check_idle_slices(image, [layer])) for layer in candidates[:2])
     if flags[:2] != sample:
         raise ValueError('The native and direct idle-slice checks disagree')
-    return sum(flags)
+    return [layer for layer, keep in zip(candidates, flags, strict=True) if keep]
 
 
 def replay(args, screen):
@@ -231,6 +239,7 @@ def replay(args, screen):
     idle_slices = {}
     size_five_orbits = []
     idle_orbits = []
+    replacement_orbits = []
     orbit_replay = args.size_five_orbits or args.idle_orbits
     for row in map(json.loads, COVER.read_text().splitlines()):
         prefix = row['layers']
@@ -253,8 +262,13 @@ def replay(args, screen):
                     suffix = ''
                     if args.idle_orbits:
                         remaining = screen_idle_slices(screen, image, representatives)
-                        idle_orbits.append(remaining)
-                        suffix = f', with {remaining:,} after idle signed slices'
+                        idle_orbits.append(len(remaining))
+                        suffix = f', with {len(remaining):,} after idle signed slices'
+                        if args.replacement_orbits and remaining:
+                            witness = third_replacement(prefix, image)
+                            undominated = sum(witness(layer) is None for layer in remaining)
+                            replacement_orbits.append((row['case_id'], len(remaining), undominated))
+                            suffix += f' and {undominated:,} after one-layer replacements'
                     print(f"{row['case_id']} has {len(maximal):,} maximal candidates in "
                           f"{len(representatives):,} symmetry classes{suffix}.", flush=True)
                 if inspect_slices:
@@ -313,6 +327,13 @@ def replay(args, screen):
             raise ValueError('The size-five idle-orbit census changed')
         print(f'{remaining:,} size-five representatives pass the idle signed slices. '
               f'Among the 107 starting cases, {closed} have no size-five candidate left.')
+    if replacement_orbits:
+        before, after = map(sum, zip(*(row[1:] for row in replacement_orbits), strict=True))
+        closed = {case for case, _, remaining in replacement_orbits if not remaining}
+        additional = closed - SIGNED_SIZE_FIVE_EXCLUSIONS
+        print(f'One-layer replacements reduce {before:,} size-five representatives to {after:,}.')
+        print(f'{len(additional)} further two-layer cases require at least six third comparisons.')
+        print('Cases newly closed at size five', ', '.join(sorted(additional)))
 
 
 def main():
@@ -324,7 +345,10 @@ def main():
                         help='replay actual-image augmentation and symmetry reduction on all size-five candidates')
     parser.add_argument('--idle-orbits', action='store_true',
                         help='apply idle signed slices after the full size-five symmetry reduction')
+    parser.add_argument('--replacement-orbits', action='store_true',
+                        help='also apply one-layer replacements to the size-five representatives')
     args = parser.parse_args()
+    args.idle_orbits |= args.replacement_orbits
     if args.idle_slices < 0:
         parser.error('--idle-slices must be nonnegative')
     if not (args.size_five_orbits or args.idle_orbits):
