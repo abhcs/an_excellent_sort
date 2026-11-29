@@ -1565,6 +1565,40 @@ or more third comparisons to **374 of 411**.
 python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0007
 ```
 
+For `n18-r0039`, the 3,976 labelled size-five candidates include 180
+maximal matchings in 25 symmetry classes. The replacement and paired
+augmentation rules leave 17. The fourth replay tests 5,164,670
+candidates and leaves five fourth matchings, all from the third
+`0–4 1–10 5–14 8–12 13–16`. They admit 22 fifth matchings in total.
+
+The same two signed products at cut three exclude all 22.
+
+| View | Real wires | Positive wires | Sorted pairs |
+| --- | --- | --- | --- |
+| A | 2, 3, 5, 6, 9, 11, 12, 15, 16 | 7, 14, 17 | `2–3 9–11` |
+| B | 2, 5, 6, 9, 10, 11, 12, 15, 16 | 3, 7, 14, 17 | `9–11` |
+
+After routing the products through layers four and five, view B
+forces `2–10` and view A excludes it in 18 cases. In the other
+four, view A forces `3–10` and view B excludes it. The replay
+uses sixth-layer catalogues 10 and 82 and the singleton
+catalogue from the merger proof. The count of starts
+that can begin at six or more third comparisons is now **375 of 411**.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0039
+```
+
+For `n18-r0012`, the 2,760 labelled size-five candidates include 720
+maximal matchings in 45 symmetry classes. The local replacements
+leave six. All 909,375 fourth matchings in their census fail the
+projected fifth test. This raises the count of starts that can
+begin at six or more third comparisons to **376 of 411**.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0012
+```
+
 The richer views close three seven-comparison thirds of
 `n18-r0116`. The fourth counts below include the path-shift
 rule.
