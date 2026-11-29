@@ -311,14 +311,16 @@ def replay_shared_second_prefixes(image, case, retained):
 
     choices = ((0, 0, 0, 0), *(choice for choice, _ in DIAMOND_SAMPLES))
     extra = (0, 2, 2, 1)
-    variants = {choice: diamond_prefix(choice) for choice in (*choices, extra)}
+    last = (1, 1, 2, 0)
+    variants = {choice: diamond_prefix(choice) for choice in (*choices, extra, last)}
     if any(fastcore.outputs(WIDTH, prefix) != image for prefix in variants.values()):
         raise ValueError('A shared-second replay changed the cut-two image')
     stages = (
         ('n18-r0169', choices, {8: 288, 9: 197}),
         (None, choices[:3], {8: 89, 9: 131}),
         ('n18-r0161', (extra,), {8: 80, 9: 131}),
-        (None, choices[3:], None),
+        (None, choices[3:], {8: 72, 9: 131}),
+        ('n18-r0161', (last,), {8: 71, 9: 131}),
     )
     for target, realizations, expected in stages:
         for choice in realizations:
@@ -332,7 +334,7 @@ def replay_shared_second_prefixes(image, case, retained):
                 print(f'Shared second comparisons on {choice} transfer {counts.total():,} '
                       f'thirds to {dict(sorted(destinations.items()))}.', flush=True)
         by_size = Counter(map(len, retained))
-        if expected is not None and by_size != expected:
+        if by_size != expected:
             raise ValueError(f'The retained census after transfers to {target or "all earlier cases"} changed')
         print(f'Thirds remaining by size after transfers to {target or "all earlier cases"} '
               f'{dict(sorted(by_size.items()))}.', flush=True)

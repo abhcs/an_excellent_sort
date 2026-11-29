@@ -615,7 +615,7 @@ def local_swap_closure(width, words, edge):
 
 
 @lru_cache(maxsize=16_384)
-def local_fourth_transfers(width, fibers, old_second, new_second, old_third, fourths):
+def local_fourth_transfers(width, fibers, old_second, new_second, old_third, fourths, *, third_options=None):
     """Embed the revised third image in the swap closure of each partial fourth."""
     old = tuple(apply_local_layer(width, apply_local_layer(width, words, old_second), old_third)
                 for words in fibers)
@@ -629,7 +629,9 @@ def local_fourth_transfers(width, fibers, old_second, new_second, old_third, fou
             options[fourth] = targets
     new_edges, old_edges = set(new_second), set(old_third)
     found = []
-    for third in local_layer_options(width, old_third):
+    if third_options is None:
+        third_options = local_layer_options(width, old_third)
+    for third in third_options:
         if not options:
             break
         if not new_edges.isdisjoint(third) or len(old_edges.difference(third)) > 2:
@@ -640,6 +642,51 @@ def local_fourth_transfers(width, fibers, old_second, new_second, old_third, fou
                 found.append((fourth, third, order))
                 del options[fourth]
     return tuple(found)
+
+
+def fourth_conditioned_third_replacements(prefix, image, *, earlier=False):
+    """Find a larger or lexicographically earlier third while keeping the fourth."""
+    active = set(fastcore.nonredundant(WIDTH, image))
+    fibers = local_input_fibers(prefix, image)
+
+    def witnesses(third, legal):
+        idle = sorted(set(range(WIDTH)) - {v for edge in third for v in edge})
+        original = fastcore.apply_layer(WIDTH, image, third)
+        found = {}
+        if earlier:
+            supports = ((pair, ()) for pair in combinations(third, 2))
+        else:
+            supports = (((bridge,), extra) for bridge, extra in product(third, combinations(idle, 2)))
+        for removed, extra in supports:
+            wires = tuple(sorted((*extra, *(v for edge in removed for v in edge))))
+            position = {wire: i for i, wire in enumerate(wires)}
+            old = tuple((position[a], position[b]) for a, b in removed)
+            options = available_perfect(wires, active)
+            if earlier:
+                # The unchanged third comparisons cancel in the lexicographic comparison.
+                options = tuple(layer for layer in options if layer < old)
+            if not options:
+                continue
+            fourths = tuple(((i, j),) for i, j in combinations(LOCAL, 2)
+                            if (wires[i], wires[j]) in legal and (wires[i], wires[j]) not in found)
+            if not fourths:
+                continue
+            for ((i, j),), replacement, order in local_fourth_transfers(
+                    4, fibers(wires), (), (), old, fourths, third_options=options):
+                fourth = (wires[i], wires[j])
+                added = tuple((wires[a], wires[b]) for a, b in replacement)
+                revised = tuple(sorted((*added, *(edge for edge in third if edge not in removed))))
+                mapping = list(range(WIDTH))
+                for wire, dest in zip(wires, order, strict=True):
+                    mapping[wire] = wires[dest]
+                mapped = {relabel_word(word, mapping) for word in fastcore.apply_layer(WIDTH, image, revised)}
+                if not (fastcore.apply_layer(WIDTH, mapped, (fourth,))
+                        <= fastcore.apply_layer(WIDTH, original, (fourth,))):
+                    raise ValueError('A fourth-conditioned third replacement failed full image inclusion')
+                found[fourth] = revised, tuple(mapping)
+        return found
+
+    return witnesses
 
 
 def six_wire_path_replacements(prefix, third, legal, shorter=()):

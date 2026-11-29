@@ -29,9 +29,9 @@ from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, pr
 from ten_real_merger import check_cycle, ten_real_obstruction
 from d17_fourth_compatibility import lift
 from two_layer_path_shift import (
-    earlier_cover_replacement, earlier_fourth_replacements, fourth_idle_rewrite_rules,
-    fourth_order_replacements, fourth_path_conflicts, relabel_word, retained_fourth_additions,
-    six_wire_path_replacements, third_replacement,
+    earlier_cover_replacement, earlier_fourth_replacements, fourth_conditioned_third_replacements,
+    fourth_idle_rewrite_rules, fourth_order_replacements, fourth_path_conflicts, relabel_word,
+    retained_fourth_additions, six_wire_path_replacements, third_replacement,
 )
 
 
@@ -855,7 +855,8 @@ def r0381_transfer_prohibitions(prefix, third, legal, choices, *, pairs=False, e
     return banned
 
 
-def replay_r0381_fourth_transfers(prefix, counter, mate_screen, choice_screen, header, templates, atlas, mergers):
+def replay_r0381_fourth_transfers(prefix, counter, mate_screen, choice_screen, header, templates, atlas, mergers,
+                                 token, proof, jobs):
     third = ((0, 4), (1, 5), (2, 8), (3, 9), (6, 12), (7, 13), (10, 14), (11, 15))
     image = fastcore.outputs(WIDTH, [*prefix, third])
     transfer = earlier_fourth_replacements(prefix, 'n18-r0381', target_case='n18-r0169')
@@ -880,6 +881,8 @@ def replay_r0381_fourth_transfers(prefix, counter, mate_screen, choice_screen, h
          {(1, 3), (8, 17), (12, 17)}, 2_008_617),
         (((0, 4), (1, 10), (2, 12), (3, 13), (5, 17), (6, 8), (7, 9), (11, 14), (15, 16)),
          {(2, 15), (3, 15), (8, 17), (9, 17)}, 872_359),
+        (((0, 4), (1, 5), (2, 8), (6, 14), (7, 15), (9, 12), (10, 16), (13, 17)),
+         {(2, 10), (8, 10)}, 445_849),
     )
     for third, expected_bans, count in samples:
         image = fastcore.outputs(WIDTH, [*prefix, third])
@@ -890,6 +893,70 @@ def replay_r0381_fourth_transfers(prefix, counter, mate_screen, choice_screen, h
             raise ValueError(f'The retained fourth-transfer replay changed for {third}')
         print(f'Third {third}. {len(bans)} earlier-start prohibitions leave {count:,} fourth candidates. '
               'The projected fifth test rejects all of them.', flush=True)
+
+    sixth_samples = (
+        (((0, 1), (2, 4), (3, 16), (6, 10), (7, 11), (8, 14), (9, 15), (12, 17)),
+         {(1, 3), (14, 17), (15, 17)}, (1_323_942, 8, 7), (8, 87, 130), (297, 297, 0)),
+        (((0, 1), (2, 4), (3, 5), (6, 8), (7, 16), (10, 14), (11, 15), (12, 17)),
+         {(2, 7), (3, 7)}, (1_798_340, 7, 3), (8, 78), (13, 13, 0)),
+        (((0, 4), (1, 5), (2, 8), (3, 12), (6, 9), (7, 16), (10, 14), (11, 15), (13, 17)),
+         set(), (1_204_808, 16, 14), (1, 8, 10, 13, 51, 60, 78, 92, 105, 118, 119), (49, 43, 6)),
+    )
+    refs = sorted({ref for _, _, _, indices, _ in sixth_samples for ref in indices})
+    sixth_templates, sixth_atlas = replay_catalogues(token, [proof['sixth_templates'][i] for i in refs], 3, jobs)
+    for third, expected_bans, counts, indices, fifths in sixth_samples:
+        image = fastcore.outputs(WIDTH, [*prefix, third])
+        bans = r0381_transfer_prohibitions(prefix, third, shifted_edges(image, third), ((0, 0, 0, 0), (2, 2, 2, 2)))
+        count, projected, residual = check(third, fourth_bans=tuple(sorted(bans)))
+        if bans != expected_bans or (count, projected, len(residual)) != counts:
+            raise ValueError(f'The retained fourth-transfer replay changed for {third}')
+        positions = [refs.index(i) for i in indices]
+        print(f'Third {third}. {count:,} fourth candidates, {projected} projected survivors, '
+              f'and {len(residual)} after cut-four views.', flush=True)
+        replay_sixths(prefix, [(third, fourth) for fourth in residual], counter, choice_screen, templates, atlas,
+                      mergers, [sixth_templates[i] for i in positions], [sixth_atlas[i] for i in positions],
+                      rich_slices=True, expected=fifths, pairwise_mates=True)
+
+
+def verify_r0381_retained_third_rewrites(prefix, counter, mate_screen):
+    at_two = fastcore.outputs(WIDTH, prefix)
+    samples = (
+        (((0, 1), (2, 4), (3, 16), (6, 10), (7, 11), (8, 14), (9, 15), (12, 17)),
+         {(1, 3), (14, 17), (15, 17)}, {(4, 5), (13, 17)}, (1_634_861, 1_533_387)),
+        (((0, 1), (2, 4), (3, 5), (6, 8), (7, 9), (10, 12), (11, 16), (13, 17), (14, 15)),
+         {(6, 11), (7, 11), (14, 17)}, {(2, 5), (3, 4), (6, 9), (7, 8)}, (8_048_959, 6_762_005)),
+    )
+    choices = ((0, 0, 0, 0), (2, 2, 2, 2))
+    for third, previous, expected_bans, expected_counts in samples:
+        image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
+        legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
+        earlier_bans = r0381_transfer_prohibitions(prefix, third, legal, choices)
+        rewrite = fourth_conditioned_third_replacements(prefix, at_two, earlier=len(third) == 9)
+        bans = set(rewrite(third, legal - earlier_bans))
+        if earlier_bans != previous or bans != expected_bans:
+            raise ValueError(f'The retained-fourth rewrite census changed for {third}')
+
+        conflicts = set(fourth_path_conflicts(prefix, third, legal))
+        rewrites = list(fourth_order_replacements(prefix, third, legal, order='lexicographic'))
+        conflicts.update(fourth for fourth, *_ in rewrites if len(fourth) == 2)
+        triples = sorted({fourth for fourth, *_ in six_wire_path_replacements(prefix, third, legal, conflicts)})
+        singles, doubles = retained_fourth_additions(image, third, legal, conflicts)
+        legal, scopes, conflicts, triples = restrict_fourth_constraints(
+            legal, scopes, sorted(conflicts), triples, singles, doubles)
+        orders = cut_three_symmetry_orders(image)
+        counts = []
+        for forbidden in (earlier_bans, earlier_bans | bans):
+            banned, banned_pairs = transport_fourth_bans(forbidden, (), orders)
+            active, tests, pairs, paths = restrict_fourth_constraints(
+                legal, scopes, conflicts, triples, banned, banned_pairs)
+            idle = sorted(set(fourth_idle_rewrite_rules(rewrites, active)))
+            total, _ = screen_fourths(mate_screen, '1\n0 1 0\n0\n', (), active, tests, conflicts=pairs,
+                                      path_triples=paths, augmentations=idle, symmetries=orders, count_only=True)
+            counts.append(total)
+        if tuple(counts) != expected_counts:
+            raise ValueError(f'The retained-fourth structural counts changed for {third}: {counts}')
+        print(f'{len(third)} third comparisons. {len(bans)} new fourth prohibitions reduce '
+              f'{counts[0]:,} candidates to {counts[1]:,}.', flush=True)
 
 
 def replay_r0381_fourth_pairs(prefix, counter, mate_screen, choice_screen, header, templates, atlas,
@@ -1136,6 +1203,8 @@ def main():
                            help='exclude a size-nine third using paired fourth transfers')
     selection.add_argument('--r0381-expanded-fourth-pairs', action='store_true',
                            help='exclude a size-nine third using expanded paired fourth transfers')
+    selection.add_argument('--r0381-retained-third-rewrites', action='store_true',
+                           help='count fourths removed by larger or earlier thirds that retain the fourth')
     selection.add_argument('--r0381-small-basis', action='store_true',
                            help='replay two seven-comparison n18-r0381 thirds using 33 or 34 signed views')
     selection.add_argument('--r0169-size-six', action='store_true',
@@ -1160,7 +1229,7 @@ def main():
                   args.fourth_augmentation_census,
                   args.fourth_rewrite_census, args.r0381_dense_thirds, args.r0381_fixed_views,
                   args.r0381_fourth_transfers, args.r0381_fourth_pairs, args.r0381_expanded_fourth_pairs,
-                  args.r0381_small_basis,
+                  args.r0381_small_basis, args.r0381_retained_third_rewrites,
                   args.r0169_size_six, args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
         parser.error('--path-shift applies to --case replays')
@@ -1188,6 +1257,9 @@ def main():
             return
         if args.r0379_retained_additions:
             verify_r0379_retained_additions(prefixes['n18-r0379'], *binaries[:2])
+            return
+        if args.r0381_retained_third_rewrites:
+            verify_r0381_retained_third_rewrites(prefixes['n18-r0381'], *binaries[:2])
             return
         if args.r0381_expanded_fourth_pairs:
             expanded = verify_r0381_expanded_fourth_pairs(prefixes['n18-r0381'], *binaries[:2])
@@ -1224,7 +1296,8 @@ def main():
         check_cycle(token)
         print(f'{len(atlas)} two-layer and {len(mergers)} sorted-pair catalogues replayed.', flush=True)
         if args.r0381_fourth_transfers:
-            replay_r0381_fourth_transfers(prefixes['n18-r0381'], *binaries, header, templates, atlas, mergers)
+            replay_r0381_fourth_transfers(prefixes['n18-r0381'], *binaries, header, templates, atlas, mergers,
+                                         token, proof, args.jobs)
             return
         if args.r0381_fourth_pairs:
             replay_r0381_fourth_pairs(prefixes['n18-r0381'], *binaries, header, templates, atlas, mergers,

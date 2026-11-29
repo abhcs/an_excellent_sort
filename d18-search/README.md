@@ -64,15 +64,20 @@ transfer another 1,970, leaving 3,873 in that case.
 [Applying shared second comparisons before a rewrite](r0381-third-cover.md#applying-the-shared-second-comparisons-before-a-rewrite)
 transfers 3,388 of those to `n18-r0169`, leaving 485 before
 testing other earlier destinations. The first three
-realizations for those destinations leave 220. A further
-realization sends nine to `n18-r0161`. Every
+realizations for those destinations leave 220. Three further
+realizations send 18 to `n18-r0161`. Every
 size-seven branch of `n18-r0381` is covered in the ordered
 search. A [transfer conditioned on a fourth comparison](r0381-third-cover.md#transferring-after-one-fourth-comparison)
 reduces one size-eight replay from 15,164 to 5,560 fourths and
 excludes two retained size-eight thirds and one size-nine third.
 [Transfers conditioned on two fourth comparisons](r0381-third-cover.md#transferring-after-two-fourth-comparisons)
 and sixth-layer replays exclude two of the remaining
-size-nine thirds. The ordered frontier has 206 branches.
+size-nine thirds. Three more size-eight branches and one size-nine branch are excluded
+by [individual fourth transfers and signed replays](r0381-third-cover.md#transferring-after-one-fourth-comparison).
+The ordered frontier has 66 size-eight and 127 size-nine branches.
+[Replacing third comparisons while retaining the fourth](r0381-third-cover.md#replacing-third-comparisons-while-retaining-the-fourth)
+removes fourth matchings in 58 of the size-eight branches and
+28 of the size-nine branches.
 The [ordered size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
 transfers 10 thirds and excludes the other 22.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
@@ -87,7 +92,7 @@ size-six thirds of `n18-r0116`, including one with
 also close a size-five third of `n18-r0002`.
 [Replacing one third comparison with two](r0381-third-cover.md#replacing-one-third-comparison-with-two)
 raises the count to 371 starts with third layers of size six or larger.
-Seventeen of these starts can begin at seven comparisons,
+Eighteen of these starts can begin at seven comparisons in the ordered search,
 including `n18-r0116` and `n18-r0342`.
 [Three- and four-pair signed views at cut three](r0381-third-cover.md#three--and-four-pair-signed-slices-at-cut-three)
 close three seven-comparison third branches of `n18-r0116`.

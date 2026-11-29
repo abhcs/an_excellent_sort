@@ -321,8 +321,11 @@ size eight and 131 of size nine. The realization with choice
 `n18-r0161`. The choice `(1,2,1,2)` transfers another seven,
 leaving 89 size-eight and 131 size-nine thirds. Applying
 `(0,2,2,1)` next transfers nine more size-eight branches to
-`n18-r0161`. If `n18-r0381` is the first possible start,
-its third matching needs at least eight comparisons.
+`n18-r0161`. The realizations `(2,0,0,0)` and `(1,1,2,0)`
+transfer another eight and one to that case. This leaves 71
+size-eight and 131 size-nine thirds before the fourth-layer
+replays. If `n18-r0381` is the first possible start, its third
+matching needs at least eight comparisons.
 
 ```sh
 python3 d18-search/r0381_third_cover.py --wide-earlier-starts --shared-second
@@ -352,13 +355,32 @@ and applying the fourth rules reduces the canonical fourth count
 from 15,164 to 5,560. The projected fifth test excludes all 5,560.
 
 The projected fifth test excludes every remaining fourth
-for three thirds in the ordered frontier.
+for four thirds in the ordered frontier.
 
 | Third | Prohibited fourth comparisons | Canonical fourth candidates |
 | --- | --- | ---: |
 | `0–4 1–10 2–16 5–17 6–12 7–13 8–14 9–15` | `1–2 2–10 12–17 13–17` | 657,827 |
 | `0–1 2–4 3–16 5–17 6–8 7–12 10–14 11–15` | `1–3 8–17 12–17` | 2,008,617 |
 | `0–4 1–10 2–12 3–13 5–17 6–8 7–9 11–14 15–16` | `2–15 3–15 8–17 9–17` | 872,359 |
+| `0–4 1–5 2–8 6–14 7–15 9–12 10–16 13–17` | `2–10 8–10` | 445,849 |
+
+Two further size-eight thirds reach the sixth-layer test. Each
+surviving fifth has a sixth-layer contradiction from at most
+two signed views.
+
+| Third | Fourth candidates | After projected fifth test | After cut-four fibers | Fifths excluded | Sixth catalogues |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `0–1 2–4 3–16 6–10 7–11 8–14 9–15 12–17` | 1,323,942 | 8 | 7 | 297 | 8, 87, 130 |
+| `0–1 2–4 3–5 6–8 7–16 10–14 11–15 12–17` | 1,798,340 | 7 | 3 | 13 | 8, 78 |
+
+The size-nine third `0–4 1–5 2–8 3–12 6–9 7–16 10–14 11–15 13–17`
+needs no individual fourth prohibitions. The screen tests
+1,204,808 fourths, with 16 surviving the projected fifth test
+and 14 surviving the cut-four fibers. Of the 49 fifths,
+43 have two-view sixth-mate contradictions. Four more have
+the same incompatible pair of projections into catalogue 118.
+The last two share a contradiction using two placements of
+catalogue 119 and one of catalogue 92.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fourth-transfers
@@ -829,6 +851,73 @@ directly on the full image, including reversed additions.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0379-retained-additions
+```
+
+### Replacing third comparisons while retaining the fourth
+
+Let $X$ be the cut-two image, $T$ the old third matching, and
+$T'$ a third matching that changes comparisons only on a set
+$S$ closed under both matchings. Let $P$ be a specified part
+of the fourth on $S$. If a permutation $\pi$ of $S$ satisfies
+$$P(\pi T'(X))\subseteq P(T(X)),$$
+then every fourth containing $P$ can finish the replacement
+by applying its remaining comparisons to both sides. The
+permutation is the identity off $S$. Each remaining fourth
+comparison may use any wire outside the endpoints of $P$.
+The inclusion excludes $P$ when $T'$ has more nonredundant
+comparisons, or when $T'$ has as many and is lexicographically
+earlier. The verifier checks the local cut-two fibers first and
+then verifies the inclusion on the full image.
+
+For a size-eight third in `n18-r0381`, let wires 5 and 13 be
+third-idle and let the third compare `12–17`. If the fourth
+uses `13–17`, replace that third comparison by
+`5–17 12–13` and keep the fourth. The following masks give
+all local fibers on $(5,12,13,17)$ and the two images after
+the specified fourth. Bit $j$ denotes binary word $j$ with
+the first wire least significant.
+
+| Cut-two fiber | Old image | Revised image |
+| --- | --- | --- |
+| 0100 | 0100 | 0100 |
+| 0101 | 0101 | 0101 |
+| 0300 | 0300 | 0300 |
+| 0303 | 0303 | 0301 |
+| 5500 | 5500 | 5100 |
+| 5555 | 5501 | 5501 |
+| ff00 | ff00 | f300 |
+| ffff | ff03 | f701 |
+
+For a size-nine third containing `2–4 3–5`, the fourth
+comparison `2–5` permits `2–3 4–5` in the third.
+Swap outputs 3 and 4 before the fourth comparison. On
+$(2,3,4,5)$ the conditioned pairs of each diamond give
+the following four masks.
+
+| Cut-two fiber | Old image | Revised image |
+| --- | --- | --- |
+| 0008 | 1000 | 1000 |
+| 000f | 1111 | 1011 |
+| 8888 | f000 | b000 |
+| ffff | f511 | f511 |
+
+Beyond the individual earlier-start prohibitions, the rule
+gives 74 fourth edges across 58 of the 66 remaining size-eight
+thirds and 62 edges across 28 of the 127 remaining size-nine
+thirds. These edge counts precede the cut-three symmetry
+quotient and the other fourth rules.
+
+| Third used for the count | Canonical fourths before | After these rewrites |
+| --- | ---: | ---: |
+| `0–1 2–4 3–16 6–10 7–11 8–14 9–15 12–17` | 1,634,861 | 1,533,387 |
+| `0–1 2–4 3–5 6–8 7–9 10–12 11–16 13–17 14–15` | 8,048,959 | 6,762,005 |
+
+The first count is on a branch independently excluded by the
+signed replays above. In the second branch the two instances of
+the size-nine rewrite forbid four fourth comparisons.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0381-retained-third-rewrites
 ```
 
 ### Fourth comparisons that make an idle pair augmentable
