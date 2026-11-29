@@ -384,7 +384,7 @@ The full census has 13,393 listed target prefixes and 12,845
 distinct cut-three images up to permutation and duality.
 There are 660 strict links from 523 of those images. The
 resulting cover assigns the 13,894 source thirds to 12,322
-proof targets. Five fixed lemmas already exclude seven
+proof targets. Six fixed lemmas already exclude eight
 source thirds. One of those sources has a smaller open
 target as well as a route to a checked lemma.
 
@@ -485,6 +485,110 @@ the fifth replay handles the remaining fourths.
 ```sh
 python3 thin-layers/hand/d17_residual_replay.py --cuts --replay 4
 python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0169-third-4045 --d17-cut-bank
+```
+
+### Requiring an effective fourth comparison on a hard eleven-wire slice
+
+The same narrow exclusions can apply one layer earlier. Suppose a
+signed slice at cut three contains an embedded eleven-wire image
+from the D(17) bank. Call two of its real wires unordered if
+both relative orders occur in the embedded image. If the fourth
+matching contains no comparison between unordered real wires,
+every fourth comparison has a fixed effect on the embedded
+image. A comparison of two ordered reals is an identity or a
+fixed swap. A comparison with a signed extreme routes a real
+wire independently of its value. The resulting cut-four image
+therefore still contains the hard narrow image, in a new wire
+order and with the fixed values routed accordingly. The six
+remaining layers cannot sort it.
+
+Each checked embedding thus supplies a set of fourth comparisons
+from which at least one must occur. The verifier packs 64 such
+requirements into each word. Selecting an edge covers every
+requirement containing it. The fourth enumerator checks this
+condition before constructing the projected fifth problem.
+
+The following counts apply the fixed-third comparison rules
+before fourth symmetries, path rewrites, and projected fifth
+tests. The last row is tested with its third fixed, and its
+separate ordered replay closes it. These are counts of
+candidate matchings.
+
+| Third | Candidates | Candidates with the D(17) requirements |
+| --- | ---: | ---: |
+| `n18-r0381-third-23880` | 12,947,915 | 6,486,993 |
+| `n18-r0381-third-24063` | 10,672,812 | 4,603,299 |
+| `n18-r0381-third-35105` | 12,012,936 | 6,139,618 |
+| `n18-r0169-shared-transfer` | 17,791,516 | 9,045,987 |
+| `n18-r0169-third-4045` | 21,710,011 | 11,105,583 |
+| `0–1 2–4 3–10 6–14 7–15 8–9 11–16 12–17` | 29,670,985 | 13,420,691 |
+| **Total** | **104,806,175** | **50,802,171** |
+
+```sh
+python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-23880 --d17-early-cuts
+```
+
+For the fixed third `0–4 1–5 2–8 3–14 6–15 9–12 10–16 13–17`
+of `n18-r0381`, the bank supplies 2,231 extra fourth comparison
+requirements. The replay keeps the third fixed and retains
+951,444 fourth candidates after those requirements and
+symmetry tests. All fail the projected fifth test. The
+exclusion can be used at any equivalent cut-three image
+with seven layers left.
+
+```sh
+python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-58149
+```
+
+### Replay cost and reuse
+
+A fixed-prefix batch can replay each nine-wire catalogue and compile
+each verifier once. Narrow-image lookups and unchanged cut-three
+data are shared, and the fifth replay reuses the nine-wire fibers
+already extracted for its surviving fourths.
+
+At cut four, a checked signed image can often close several matchings
+in exactly the same position. The bank tries the last 128 successful
+maps before searching for a new one. On the five fixed-prefix cases
+above, this closes the same 782 fourths and avoids a fresh signed
+search for 352 of them. Each reused proof is checked against the
+current whole image. The five reduced suffix replays close all
+36,606 remaining fifth matchings, compared with 43,044 fifths
+before the eleven-wire exclusions.
+
+Exact wide-image grouping replaces 13,894 source thirds by 12,322
+targets. In the full grouping, 11,115 targets each cover one
+source. The narrow proof banks offer reuse even when the wide
+images are unrelated. A trial using exact fourth projections of
+only the two-layer ancestors of the 48 D(17) references excluded
+zero of the 1,564 sampled fourth survivors. The direct cut-four
+image inclusions and the cut-three comparison requirements above
+both give stronger coverage in these cases.
+
+For `n18-r0381-third-23880` the packed test and the ordinary
+scope enumerator give exactly the same count of 6,486,993.
+The count-only passes took 21.0 and 97.3 seconds respectively
+in one run, with the 27.8-second scope setup shared. This
+isolates the cost of testing the extra requirements. Full-run
+timing also includes the projected fifth tests and suffix replay.
+
+A cut-five pilot finds another reusable proof for a fourth and
+fifth that survived the older catalogue test. In the third branch
+`0–1 2–4 3–5 6–8 7–9 10–12 11–16 13–17 14–15`, use the fourth
+`0–10 1–14 2–6 3–7 4–5 8–9 11–15 12–17 13–16` and fifth
+`0–13 1–16 2–3 4–8 5–9 6–7 10–11 12–14 15–17`.
+The cut-five slice with wire 17 fixed to one and the other
+nonreal wires fixed to zero contains the 84-state image of
+template 3005 in the original D(17) width-11 cut archive.
+Its nine real wires in template order are
+`11 12 14 7 5 8 9 16 15`. That narrower template has a checked
+five-layer refutation. This is one direct witness at cut five.
+The current batch replay uses the eleven-wire bank at cuts three
+and four.
+
+```sh
+python3 d18-search/signed_branch_replay.py --d17-cut-bank \
+  --fixed-lemma n18-r0381-third-23880 --fixed-lemma n18-r0381-third-24063
 ```
 
 ### Transferring after one fourth comparison
@@ -680,7 +784,7 @@ The third `0–1 2–4 3–5 6–10 7–16 8–14 11–15 12–17`
 also has three fourth comparisons that transfer, and all
 5,150,428 remaining fourths fail the same test.
 
-Five further size-eight thirds use the same rules.
+Six further size-eight thirds use the same rules.
 
 | Third | Transferred fourth comparisons | Fourth candidates | After projected fifth test | After cut-four fibers | Fifths excluded by mates |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -689,6 +793,7 @@ Five further size-eight thirds use the same rules.
 | `0–1 2–4 3–5 6–8 9–12 10–16 13–17 14–15` | 3 | 9,568,520 | 2 | 2 | 9 |
 | `0–1 2–6 3–7 4–10 8–17 11–14 12–13 15–16` | 2 | 9,269,893 | 5 | 3 | 22 |
 | `0–1 2–4 3–10 5–17 6–7 8–12 9–13 14–16` | 1 | 9,296,961 | 7 | 7 | 25 |
+| `0–1 2–4 3–10 6–14 7–15 8–9 11–16 12–17` | 1 | 9,660,940 | 7 | 0 | 0 |
 
 The projected fifth test alone excludes the remaining fourths
 of six more size-eight thirds.

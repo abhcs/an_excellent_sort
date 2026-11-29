@@ -4,7 +4,7 @@
 import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
-from functools import partial
+from functools import cache, lru_cache, partial
 import gzip
 from hashlib import sha256
 from io import StringIO
@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 from augmentation_cover import idle_signed_slice, maximal_thirds, maximum_idle_size, size_five_counts, third_representatives
 from dense_third_census import six_frontier
@@ -97,7 +98,12 @@ FIXED_THIRD_LEMMAS = {
         'n18-r0381', ((0, 1), (2, 6), (3, 7), (4, 10), (5, 17), (8, 12), (9, 13), (14, 16)),
         (2_731_771, 136, 71, (5_815, 5_793, 22, 0)),
     ),
+    'n18-r0381-third-58149': (
+        'n18-r0381', ((0, 4), (1, 5), (2, 8), (3, 14), (6, 15), (9, 12), (10, 16), (13, 17)),
+        (951_444, 0, 0, (0, 0, 0, 0)),
+    ),
 }
+EARLY_FIXED_LEMMAS = {'n18-r0381-third-58149'}
 R0381_DENSE_SIXTH_REFS = (1, 8, 78, 87, 130)
 R0002_LAST_THIRD = ((0, 4), (1, 9), (5, 16), (8, 12), (13, 17))
 R0002_LAST_SIXTH_REFS = (91, 111)
@@ -111,6 +117,7 @@ R0379_SIX_SAMPLES = {
 }
 VIEW_COUNTS = (8, 32, 128, 594)
 BATCH_SIZE = 256
+CUT_FOUR_FIBER_LIMIT = 2_048
 WIDE_EDGES = tuple(edge_bits(WIDTH))
 SIZE_FIVE_SIXTH_REFS = (46, 82, 89)
 
@@ -170,10 +177,6 @@ def projected_survivors(screen, atlas, locate, states, fourths):
     return tuple(totals), opened
 
 
-def fifth_views(counter, output, refs):
-    yield from sorted_pair_views(matching_slices(counter, output, 4, oriented=True), refs)
-
-
 def sorted_pair_views(fibers, refs):
     for real, _, pairs in fibers:
         if len(pairs) < 3:
@@ -184,7 +187,7 @@ def sorted_pair_views(fibers, refs):
         yield refs[len(pairs)], paired + remaining
 
 
-def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths):
+def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths, *, saved_fibers=None):
     check_mates = mate_constraints(atlas)
     rejected = Counter()
     opened = []
@@ -193,7 +196,11 @@ def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths)
     pending = []
     for fourth in fourths:
         output = fastcore.apply_layer(WIDTH, image, fourth)
-        extra = list(fifth_views(counter, output, refs))
+        fibers = matching_slices(counter, output, 4, oriented=True)
+        save = saved_fibers is not None and len(saved_fibers) < CUT_FOUR_FIBER_LIMIT
+        if save:
+            fibers = tuple(fibers)
+        extra = list(sorted_pair_views(fibers, refs))
         if None in extra:
             rejected['first'] += 1
             continue
@@ -201,6 +208,8 @@ def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths)
         if views is None:
             rejected['mate'] += 1
             continue
+        if save:
+            saved_fibers[fourth] = fibers
         if not views:
             opened.append(fourth)
             continue
@@ -223,10 +232,23 @@ def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths)
             remaining.append(fourth)
         else:
             rejected['ten-real'] += 1
+    if saved_fibers is not None:
+        for fourth in saved_fibers.keys() - set(remaining):
+            del saved_fibers[fourth]
     return rejected, remaining
 
 
 def cut_three(prefix, third, counter, *, rich_slices=False, signed_products=None):
+    prefix = tuple(tuple(map(tuple, layer)) for layer in prefix)
+    third = tuple(map(tuple, third))
+    if signed_products is not None:
+        signed_products = tuple((tuple(real), tuple(positive), tuple(map(tuple, pairs)))
+                                for real, positive, pairs in signed_products)
+    return cached_cut_three(prefix, third, counter, rich_slices, signed_products)
+
+
+@lru_cache(maxsize=4)
+def cached_cut_three(prefix, third, counter, rich_slices, signed_products):
     image = fastcore.outputs(WIDTH, [*prefix, third])
     ordinary = trace_third(prefix, third)
     if signed_products is None:
@@ -268,7 +290,8 @@ def transport_fourth_bans(singles, pairs, orders):
 def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False,
                  path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False,
                  retain_fourth=False, sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
-                 fixed_views=False, signed_products=None, fourth_bans=(), fourth_pair_bans=(), fixed_third=False):
+                 fixed_views=False, signed_products=None, fourth_bans=(), fourth_pair_bans=(), fixed_third=False,
+                 early_cut_bank=None):
     if fixed_third and (path_shift or six_wire_paths or retain_fourth or fourth_rewrite_order
                         or fourth_bans or fourth_pair_bans):
         raise ValueError('A fixed-third replay requires fourth rules that preserve the third')
@@ -295,15 +318,23 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
     augmentations = fourth_augmentation_rules(image, legal, set(conflicts)) if augment_fourths else ()
     idle_rules = sorted(set(augmentations).union(fourth_idle_rewrite_rules(rewrites, legal)))
     eleven_slices = list(matching_slices(counter, image, 4, oriented=True, width=11)) if sparse_eleven else ()
+    one_hit_scopes = ()
+    if early_cut_bank is not None:
+        one_hit_scopes = [scope for scope in early_cut_bank.fourth_scopes(counter, image, legal)
+                          if not any(old & scope == old for old, _ in scopes)]
+        print(f'{len(one_hit_scopes):,} additional fourth-layer scopes from the D(17) bank.', flush=True)
+        if one_hit_scopes and not one_hit_scopes[0]:
+            return image, states, 0, 0 if count_mates else None, []
     counted = None
     if count_mates:
         counted, survivors = screen_fourths(mate_screen, header, states, legal, scopes,
                                            conflicts=conflicts, path_triples=path_triples, augmentations=idle_rules,
-                                           symmetries=symmetry_orders, fixed_views=fixed_views)
+                                           symmetries=symmetry_orders, fixed_views=fixed_views,
+                                           one_hit_scopes=one_hit_scopes)
     count, fourths = screen_fourths(mate_screen, header, states, legal, scopes, omissions=True,
                                    catalogue_join=catalogue_join, conflicts=conflicts, path_triples=path_triples,
                                    augmentations=idle_rules, eleven_slices=eleven_slices, symmetries=symmetry_orders,
-                                   fixed_views=fixed_views)
+                                   fixed_views=fixed_views, one_hit_scopes=one_hit_scopes)
     if count_mates and (count != counted or not set(fourths).issubset(survivors)):
         raise ValueError('The two fourth-layer screens disagree')
     return image, states, count, len(survivors) if count_mates else None, fourths
@@ -444,7 +475,8 @@ def replay_projected_size_five(case, prefix, counter, mate_screen, header, jobs)
 def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
                       mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False,
                       sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
-                      fixed_views=False, fourth_bans=(), fourth_pair_bans=(), fixed_third=False):
+                      fixed_views=False, fourth_bans=(), fourth_pair_bans=(), fixed_third=False,
+                      early_cut_bank=None, saved_fibers=None):
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header,
                                                     catalogue_join=True, path_shift=not fixed_third, rich_slices=True,
@@ -453,10 +485,11 @@ def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, hea
                                                     fourth_rewrite_order=fourth_rewrite_order,
                                                     fourth_symmetries=fourth_symmetries, fixed_views=fixed_views,
                                                     fourth_bans=fourth_bans, fourth_pair_bans=fourth_pair_bans,
-                                                    fixed_third=fixed_third)
+                                                    fixed_third=fixed_third, early_cut_bank=early_cut_bank)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
-                                 image_lookup(templates, allow_missing=True), image, states, fourths)
+                                 image_lookup(templates, allow_missing=True), image, states, fourths,
+                                 saved_fibers=saved_fibers)
     return count, len(fourths), residual
 
 
@@ -531,7 +564,7 @@ def enumerate_shifted_fifths(screen, atlas, views, active):
 
 def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, sixth_templates, sixth_atlas,
                   *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False,
-                  rank_tail=False, report=True, fixed_sixth_products=None):
+                  rank_tail=False, report=True, fixed_sixth_products=None, saved_fibers=None):
     if ten_atlas is not None:
         from ten_wire_pair_catalogue import mixed_fifths
 
@@ -556,7 +589,9 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
                 sixth_products = fixed_sixth_products
             current_third = third
         output = fastcore.apply_layer(WIDTH, image, fourth)
-        fibers = list(matching_slices(counter, output, 4, oriented=True))
+        fibers = None if saved_fibers is None else saved_fibers.get((third, fourth))
+        if fibers is None:
+            fibers = list(matching_slices(counter, output, 4, oriented=True))
         extra = list(sorted_pair_views(fibers, refs))
         if None in extra:
             continue
@@ -1182,6 +1217,8 @@ def replay_r0381_fourth_rank(prefix, counter, mate_screen, choice_screen, header
          (2, 0, 2, 0), (9_269_893, 5, 3), (22, 22, 0, 0)),
         (((0, 1), (2, 4), (3, 10), (5, 17), (6, 7), (8, 12), (9, 13), (14, 16)),
          (1, 0, 1, 0), (9_296_961, 7, 7), (25, 25, 0, 0)),
+        (((0, 1), (2, 4), (3, 10), (6, 14), (7, 15), (8, 9), (11, 16), (12, 17)),
+         (1, 0, 1, 0), (9_660_940, 7, 0), (0, 0, 0, 0)),
     )
     choices = ((0, 0, 0, 0), (2, 2, 2, 2))
     singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
@@ -1373,29 +1410,36 @@ def r0381_fixed_transfer(prefixes):
 
 
 def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, header, templates, atlas, mergers,
-                       token, proof, jobs, cut_bank=None):
+                       sixth_catalogues, cut_bank=None, early_cuts=False):
+    saved_fibers = {}
+    start = monotonic()
     count, projected, residual = screen_rich_third(
         third, prefix=prefix, counter=counter, mate_screen=mate_screen, choice_screen=choice_screen,
         header=header, templates=templates, atlas=atlas, mergers=mergers, sparse_eleven=True,
         fourth_symmetries=True, fixed_views=True, fixed_third=True,
+        early_cut_bank=cut_bank if early_cuts else None, saved_fibers=saved_fibers,
     )
     print(f'{count:,} fourth candidates, {projected:,} projected survivors, '
-          f'{len(residual):,} after cut-four views.', flush=True)
+          f'{len(residual):,} after cut-four views in {monotonic() - start:.1f}s.', flush=True)
     remaining = residual
     if cut_bank is not None and residual:
         image = fastcore.outputs(WIDTH, [*prefix, third])
+        before = cut_bank.reused
+        start = monotonic()
         remaining = cut_bank.screen(counter, image, residual)
         print(f'The D(17) bank excludes {len(residual) - len(remaining):,} fourths. '
-              f'{len(remaining):,} remain for the fifth replay.', flush=True)
+              f'{cut_bank.reused - before:,} use previously checked maps. '
+              f'{len(remaining):,} remain after {monotonic() - start:.1f}s.', flush=True)
     fifth_counts = (0, 0, 0, 0)
     if remaining:
-        singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
-        records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
-        sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
+        sixth_templates, sixth_atlas = sixth_catalogues()
+        start = monotonic()
         fifth_counts = replay_sixths(
             prefix, [(third, fourth) for fourth in remaining], counter, choice_screen, templates, atlas,
             mergers, sixth_templates, sixth_atlas, rich_slices=True, rank_tail=True, expected=None,
+            saved_fibers={(third, fourth): saved_fibers[fourth] for fourth in remaining if fourth in saved_fibers},
         )
+        print(f'The fifth and sixth tests took {monotonic() - start:.1f}s.', flush=True)
     return count, projected, len(residual), fifth_counts
 
 
@@ -1411,10 +1455,10 @@ def main():
                            help='replay a case with three- and four-pair signed views at cut three')
     selection.add_argument('--rich-seven', choices=tuple(RICH_SEVEN_EXAMPLES),
                            help='replay seven-comparison examples with the richer signed slices')
-    selection.add_argument('--fixed-third', type=Path, metavar='PREFIX',
-                           help='exclude completions of three fixed layers read from a JSON file')
-    selection.add_argument('--fixed-lemma', choices=tuple(FIXED_THIRD_LEMMAS),
-                           help='replay one reusable exclusion of a fixed three-layer image')
+    selection.add_argument('--fixed-third', type=Path, metavar='PREFIX', action='append',
+                           help='exclude completions of three fixed layers from JSON, may be repeated')
+    selection.add_argument('--fixed-lemma', choices=tuple(FIXED_THIRD_LEMMAS), action='append',
+                           help='replay a fixed three-layer exclusion, may be repeated')
     selection.add_argument('--r0381-fixed-transfer', action='store_true',
                            help='exclude two n18-r0381 thirds through one fixed n18-r0169 target')
     selection.add_argument('--r0116-family-third', action='store_true',
@@ -1461,14 +1505,17 @@ def main():
                         help='stop after verifying the expanded fourth-pair census')
     parser.add_argument('--d17-cut-bank', action='store_true',
                         help='screen fixed-prefix fourths using the closed eleven-wire D(17) references')
+    parser.add_argument('--d17-early-cuts', action='store_true',
+                        help='also require fourth comparisons that change the hard D(17) slices at cut three')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
     if args.count_only and not args.r0381_expanded_fourth_pairs:
         parser.error('--count-only applies to --r0381-expanded-fourth-pairs')
-    if args.d17_cut_bank and not (args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer):
-        parser.error('--d17-cut-bank requires a fixed-prefix replay')
+    use_d17_bank = args.d17_cut_bank or args.d17_early_cuts
+    if use_d17_bank and not (args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer):
+        parser.error('--d17-cut-bank and --d17-early-cuts require a fixed-prefix replay')
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.fixed_third, args.fixed_lemma,
                   args.r0381_fixed_transfer, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
@@ -1481,21 +1528,23 @@ def main():
                   args.r0169_size_six, args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
         parser.error('--path-shift applies to --case replays')
-    if args.fixed_third:
+    fixed_requests = []
+    for path in dict.fromkeys(args.fixed_third or ()):
         try:
-            fixed_prefix, fixed_layer = read_fixed_third(args.fixed_third)
+            prefix, third = read_fixed_third(path)
         except (OSError, ValueError) as error:
             parser.error(str(error))
+        fixed_requests.append((path, prefix, third, None))
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
     cover = COVER.read_bytes()
     if sha256(cover).hexdigest() != proof['cover_sha256']:
         raise ValueError('The two-layer cover changed')
     prefixes = {row['case_id']: row['layers'] for row in map(json.loads, cover.splitlines())}
-    fixed_name = 'n18-r0169-shared-transfer' if args.r0381_fixed_transfer else args.fixed_lemma
-    if fixed_name:
-        fixed_case, fixed_layer, expected_fixed = FIXED_THIRD_LEMMAS[fixed_name]
-        fixed_prefix = prefixes[fixed_case]
+    fixed_names = ('n18-r0169-shared-transfer',) if args.r0381_fixed_transfer else args.fixed_lemma or ()
+    for name in dict.fromkeys(fixed_names):
+        case, third, expected = FIXED_THIRD_LEMMAS[name]
+        fixed_requests.append((name, prefixes[case], third, expected))
     if args.r0381_fixed_transfer:
         r0381_fixed_transfer(prefixes)
     if args.rich_size_five and args.rich_size_five not in prefixes:
@@ -1554,19 +1603,34 @@ def main():
         mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
         check_cycle(token)
         print(f'{len(atlas)} two-layer and {len(mergers)} sorted-pair catalogues replayed.', flush=True)
-        if args.fixed_third or fixed_name:
+        if fixed_requests:
             cut_bank = None
-            if args.d17_cut_bank:
+            if use_d17_bank or EARLY_FIXED_LEMMAS.intersection(fixed_names):
                 from d17_cut_four import D17CutBank
 
                 cut_bank = D17CutBank(directory)
-            counts = replay_fixed_third(fixed_prefix, fixed_layer, *binaries, header, templates, atlas, mergers,
-                                        token, proof, args.jobs, cut_bank=cut_bank)
-            if fixed_name and (counts[:3] != expected_fixed[:3] or
-                               (cut_bank is None and counts[3] != expected_fixed[3])):
-                raise ValueError(f'The fixed lemma census changed for {fixed_name}')
-            label = 'both n18-r0381 thirds' if args.r0381_fixed_transfer else (fixed_name or args.fixed_third)
-            print(f'All completions of {label} are excluded.', flush=True)
+
+            @cache
+            def sixth_catalogues():
+                singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
+                records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
+                return replay_catalogues(token, records, 3, args.jobs)
+
+            for name, prefix, third, expected in fixed_requests:
+                print(f'Checking {name}.', flush=True)
+                required_early = name in EARLY_FIXED_LEMMAS
+                bank = cut_bank if use_d17_bank or required_early else None
+                counts = replay_fixed_third(prefix, third, *binaries, header, templates, atlas, mergers,
+                                            sixth_catalogues, cut_bank=bank,
+                                            early_cuts=args.d17_early_cuts or required_early)
+                if expected is not None:
+                    if args.d17_early_cuts and not required_early:
+                        if any(actual > limit for actual, limit in zip(counts[:3], expected[:3], strict=True)):
+                            raise ValueError(f'The D(17) scopes increased the census for {name}')
+                    elif counts[:3] != expected[:3] or (bank is None and counts[3] != expected[3]):
+                        raise ValueError(f'The fixed lemma census changed for {name}')
+                label = 'both n18-r0381 thirds' if args.r0381_fixed_transfer else name
+                print(f'All completions of {label} are excluded.', flush=True)
             return
         if args.r0381_fourth_transfers:
             replay_r0381_fourth_transfers(prefixes['n18-r0381'], *binaries, header, templates, atlas, mergers,

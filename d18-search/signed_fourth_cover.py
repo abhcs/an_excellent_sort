@@ -277,7 +277,7 @@ def projection_request(header, views, indices):
 
 def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False,
                    conflicts=(), path_triples=(), augmentations=(), eleven_slices=(), symmetries=(),
-                   count_only=False, fixed_views=False):
+                   count_only=False, fixed_views=False, one_hit_scopes=()):
     if eleven_slices and (count_only or not (omissions or catalogue_join)):
         raise ValueError('Eleven-wire slices require the omission screen')
     edges = tuple(BITS)
@@ -287,27 +287,31 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
     print(len(scopes), file=request)
     for scope, minimum in scopes:
         print(scope.bit_count(), minimum, *edges_in(scope), file=request)
-    if conflicts or path_triples or augmentations or eleven_slices or symmetries:
+    if conflicts or path_triples or augmentations or eleven_slices or symmetries or one_hit_scopes:
         print(len(conflicts), file=request)
         for first, second in conflicts:
             print(indices[first], indices[second], file=request)
-    if path_triples or augmentations or eleven_slices or symmetries:
+    if path_triples or augmentations or eleven_slices or symmetries or one_hit_scopes:
         print(len(path_triples), file=request)
         for triple in path_triples:
             print(*(indices[edge] for edge in triple), file=request)
-    if augmentations or eleven_slices or symmetries:
+    if augmentations or eleven_slices or symmetries or one_hit_scopes:
         print(len(augmentations), file=request)
         for target, trigger in augmentations:
             print(indices[target], len(trigger), *(indices[edge] for edge in trigger), file=request)
-    if eleven_slices or symmetries:
+    if eleven_slices or symmetries or one_hit_scopes:
         print(len(eleven_slices), file=request)
         for real, positive, pairs in eleven_slices:
             ordered = (indices[tuple(sorted(pair))] for pair in pairs)
             print(real, positive, len(pairs), *ordered, file=request)
-    if symmetries:
+    if symmetries or one_hit_scopes:
         print(len(symmetries), file=request)
         for order in symmetries:
             print(*order, file=request)
+    if one_hit_scopes:
+        print(len(one_hit_scopes), file=request)
+        for scope in one_hit_scopes:
+            print(scope.bit_count(), *edges_in(scope), file=request)
     command = [str(screen)]
     if count_only:
         command.append('--count')

@@ -272,6 +272,11 @@ struct Scope {
     unsigned minimum;
 };
 
+struct ScopeWord {
+    std::array<Mask, edge_count> hit{};
+    Mask required = 0;
+};
+
 struct Fourths {
     const std::vector<Catalogue>& atlas;
     const Projections& projections;
@@ -287,6 +292,7 @@ struct Fourths {
     bool use_augmentations = false;
     std::vector<ElevenSlice> eleven_slices;
     std::vector<std::array<unsigned, edge_count>> symmetry_edges;
+    std::vector<ScopeWord> one_hit_scopes;
     std::array<Edges, edge_count> edges_through{};
     std::vector<unsigned> chosen;
     std::uint64_t count = 0;
@@ -329,8 +335,17 @@ struct Fourths {
         return false;
     }
 
+    bool hits_all_scopes() const {
+        for (const auto& scope : one_hit_scopes) {
+            Mask covered = 0;
+            for (unsigned edge : chosen) covered |= scope.hit[edge];
+            if (covered != scope.required) return false;
+        }
+        return true;
+    }
+
     void report(const Edges& selected) {
-        if (can_augment(selected)) return;
+        if (can_augment(selected) || !hits_all_scopes()) return;
         ++count;
         if (count_only) return;
         if (!admits_fifth(atlas, projections, slices, chosen, use_omissions, join_atlas, eleven_slices)) return;
@@ -668,6 +683,24 @@ int main(int argc, char** argv) {
             for (unsigned j = 0; j < edges.size(); ++j) {
                 const auto [a, b] = edges[j];
                 order[j] = edge_id[permutation[a]][permutation[b]];
+            }
+        }
+    } else if (!std::cin.eof()) {
+        return 1;
+    }
+    if (std::cin >> count) {
+        constexpr unsigned word_size = std::numeric_limits<Mask>::digits;
+        for (unsigned i = 0; i < count; ++i) {
+            const unsigned position = i % word_size;
+            if (!position) fourths.one_hit_scopes.emplace_back();
+            auto& word = fourths.one_hit_scopes.back();
+            const Mask bit = Mask{1} << position;
+            word.required |= bit;
+            unsigned size;
+            if (!(std::cin >> size) || size > edge_count) return 1;
+            for (unsigned j = 0; j < size; ++j) {
+                if (!(std::cin >> edge) || edge >= edge_count || !available[edge]) return 1;
+                word.hit[edge] |= bit;
             }
         }
     } else if (!std::cin.eof()) {

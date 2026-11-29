@@ -75,15 +75,17 @@ and sixth-layer replays exclude two of the remaining
 size-nine thirds. Three more size-eight branches and two size-nine branches are excluded
 by [individual fourth transfers and signed replays](r0381-third-cover.md#transferring-after-one-fourth-comparison).
 [Fourth transfers and the sixth rank test](r0381-third-cover.md#combining-fourth-transfers-with-the-sixth-rank-test)
-exclude sixteen more size-eight branches and three more size-nine
-branches. The ordered frontier has 50 size-eight and 123 size-nine branches.
+exclude seventeen more size-eight branches and three more size-nine
+branches. The ordered frontier has 49 size-eight and 123 size-nine branches.
 [The standalone proof inventory](r0381-third-cover.md#tracking-the-obligations-for-a-standalone-exclusion)
 records the destination prefix for each transferred third. Its image
 cover groups the 13,894 source thirds into 12,322 proof targets
 and checks inclusion witnesses for strict reductions.
-Five fixed lemmas exclude seven source thirds with their layers fixed.
+Six fixed lemmas exclude eight source thirds with their layers fixed.
 [Eleven-wire exclusions from the D(17) proof](r0381-third-cover.md#reusing-eleven-wire-exclusions-from-d17-at-cut-four)
-remove 782 of 1,564 fourths before the fifth replay in those five cases.
+remove 782 of 1,564 fourths before the fifth replay in the first five
+cases. [Requiring an effective fourth on each hard slice](r0381-third-cover.md#requiring-an-effective-fourth-comparison-on-a-hard-eleven-wire-slice)
+also helps close a fixed-prefix case before fifth-layer replay.
 [Replacing third comparisons while retaining the fourth](r0381-third-cover.md#replacing-third-comparisons-while-retaining-the-fourth)
 removed fourth matchings in 58 of 66 size-eight branches and
 27 of 126 size-nine branches in the earlier census.

@@ -74,12 +74,18 @@ def cut_three_symmetry_orders(image):
 
 
 def image_lookup(templates, *, allow_missing=False):
+    keys = tuple(tuple(tuple(map(tuple, layer)) for layer in prefix) for prefix in templates)
+    return cached_image_lookup(keys, allow_missing)
+
+
+@lru_cache(maxsize=4)
+def cached_image_lookup(templates, allow_missing):
     images = [fastcore.outputs(9, prefix) for prefix in templates]
     bins = defaultdict(list)
     for ref, image in enumerate(images):
         bins[fastcore.child_keys(9, image, [()])[0][-1]].append(ref)
 
-    @cache
+    @lru_cache(maxsize=32_768)
     def locate(prefix):
         image = fastcore.outputs(9, prefix)
         key = fastcore.child_keys(9, image, [()])[0][-1]
