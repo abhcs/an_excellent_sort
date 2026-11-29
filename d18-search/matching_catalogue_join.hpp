@@ -77,17 +77,22 @@ struct EdgeUpdate {
     const Words* support;
 };
 
+struct MatchingConflicts {
+    EdgeSet mask;
+    std::array<int, 2 * (width - 2)> adjacent{};
+};
+
 struct CatalogueJoin {
     std::vector<ChoiceView> views;
     std::array<std::vector<EdgeUpdate>, ambient_edges> updates;
     Words domain;
     std::vector<std::pair<std::size_t, Mask>> undo;
-    const std::array<EdgeSet, ambient_edges>& conflicts;
+    const std::array<MatchingConflicts, ambient_edges>& conflicts;
     int id;
     bool enumerate;
     std::uint64_t solutions = 0;
 
-    CatalogueJoin(const std::array<EdgeSet, ambient_edges>& conflicts, int id, bool enumerate)
+    CatalogueJoin(const std::array<MatchingConflicts, ambient_edges>& conflicts, int id, bool enumerate)
         : conflicts(conflicts), id(id), enumerate(enumerate) {}
 
     void emit(const EdgeSet& selected) {
@@ -166,9 +171,11 @@ struct CatalogueJoin {
             if (!available[edge] || (tight && !intersects(tight->offset, *support))) continue;
             const auto branch = undo.size();
             bool possible = restrict_edge(edge, true);
-            const auto conflicts_now = available & conflicts[edge];
-            for (int k = 0; possible && k < ambient_edges; ++k) {
-                if (k != edge && conflicts_now[k]) possible = restrict_edge(k, false);
+            const auto& neighbors = conflicts[edge];
+            const auto conflicts_now = available & neighbors.mask;
+            for (int k : neighbors.adjacent) {
+                if (!possible) break;
+                if (conflicts_now[k]) possible = restrict_edge(k, false);
             }
             auto chosen = selected;
             chosen.set(edge);
@@ -203,10 +210,19 @@ inline std::uint64_t catalogue_driven(const std::vector<ProjectedView>& views,
                 incident[a].set(numbering[a][b]);
                 incident[b].set(numbering[a][b]);
             }
-        std::array<EdgeSet, ambient_edges> sets{};
-        for (int a = 0; a < width; ++a)
-            for (int b = a + 1; b < width; ++b)
-                sets[numbering[a][b]] = incident[a] | incident[b];
+        std::array<MatchingConflicts, ambient_edges> sets{};
+        for (int a = 0; a < width; ++a) {
+            for (int b = a + 1; b < width; ++b) {
+                const int edge = numbering[a][b];
+                auto& neighbors = sets[edge];
+                neighbors.mask = incident[a] | incident[b];
+                auto next = neighbors.adjacent.begin();
+                // Each endpoint has width - 2 other edges. Keep their original order.
+                for (int k = 0; k < ambient_edges; ++k) {
+                    if (k != edge && neighbors.mask[k]) *next++ = k;
+                }
+            }
+        }
         return sets;
     }();
     CatalogueJoin join(conflicts, id, enumerate);

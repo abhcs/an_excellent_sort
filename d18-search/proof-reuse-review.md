@@ -295,6 +295,14 @@ cover instead uses the verified inclusions from idle additions.
 
 ### What the smaller cases tell us about the cost of D(18)
 
+Both fixed targets below begin with the adjacent perfect matching.
+Their second layer starts with `0–3 1–2 4–7 5–6 8–11 9–10`.
+
+| Cover target | Rest of second layer | Third layer |
+| --- | --- | --- |
+| `11858` | `12–15 13–17 14–16` | `0–1 2–4 3–5 6–8 7–10 9–17 11–15 12–14 13–16` |
+| `8033` | `12–17 13–14 15–16` | `0–1 2–4 3–8 5–10 6–7 9–14 11–15 12–13 16–17` |
+
 The smaller-case proofs shared the cost of proving narrow residuals
 and checked a separate map into each parent. The D(13) independent
 check transferred 4,561 refuted ten-wire images to 315,619 parents.
@@ -347,6 +355,17 @@ Adding a four-view stage before the eight-view join took
 three partitions. Following a singleton catalogue row in
 one step took 23.96 seconds, within the two control times
 of 23.52 and 24.02. Both variants gave identical results.
+
+The catalogue join now keeps the list of edges incident to
+each chosen edge. Propagation visits those 32 other edges in
+the same order as before and skips edges outside the list.
+The three-partition control returned the same ordered
+survivors in 21.92 seconds versus 23.31 and 23.87. Two
+512-matching merger controls gave identical projected tests
+in 61.76 and 28.88 seconds, compared with 63.24 and 30.46.
+The enumerating entry point also reproduced all 2,727 fifth
+matchings in the same order across 12 fourths.
+Live searches keep their original executable and journals.
 
 On a separate chosen batch of nine partitions of the same
 target, the checked native search counted 72,430 fourths
