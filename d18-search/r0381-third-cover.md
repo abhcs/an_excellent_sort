@@ -477,6 +477,18 @@ In each case the rank constraints remove every activity at a wire.
 The replay uses the same rank test for the merger and for this
 third with comparisons between different blocks.
 
+For the size-nine third
+`0–2 1–6 3–7 4–10 5–17 8–12 9–13 11–16 14–15`,
+the two realizations give twelve paired prohibitions, or fourteen
+after symmetry. The fourth scopes, path rule and paired transfers
+reduce the structural census from 4,502,195 to 4,263,831.
+After the remaining structural rules, 3,816,122 fourths enter the
+projected screen. It leaves 2,412, and the cut-four fibers leave
+1,227. They admit 28,253 fifth matchings. Sixth-layer mate
+contradictions exclude 27,731. The local rank test excludes 482
+and checking sixth matchings for a compatible seventh excludes
+the last 40.
+
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fourth-rank
 ```
@@ -2373,7 +2385,8 @@ image maps into the old one on the $5\times5\times3$ choices
 of run cut positions. The replay checks larger replacements of
 this kind up to permutations of the equal runs and duality.
 It adds 210 size-seven exclusions across 17 idle-set orbits
-after the two-run replacements.
+after the two-run replacements. It also excludes 156 size-eight
+orbits that the six-wire rule below excludes independently.
 
 For each orbit of idle sets, remove the comparisons that
 admit four-wire replacements and count perfect matchings
@@ -2394,13 +2407,13 @@ second. Componentwise minima and maxima preserve the sorted
 runs, and the output satisfies $x_0\le x_5\le x_6$ and
 $x_2\le x_7$. Both old comparisons therefore fix it. The
 six-wire verifier finds seven forbidden comparison pairs
-across the idle-set representatives. They exclude 5,892
+across the idle-set representatives. They exclude 5,736
 orbits beyond the four-wire and isolated-run rules.
 
 | First comparisons | Maximal orbits | After four-wire replacements | After isolated-run replacements | After the size-eight six-wire test |
 | ---: | ---: | ---: | ---: | ---: |
 | 7 | 1,264,579 | 1,045,451 | 1,039,047 | 1,039,047 |
-| 8 | 1,399,268 | 1,356,534 | 1,354,609 | 1,348,717 |
+| 8 | 1,399,268 | 1,356,534 | 1,354,453 | 1,348,717 |
 
 ```sh
 python3 d18-search/r0381_block_merger.py --minimum 7 --cap 8 --first-replacements --count-only

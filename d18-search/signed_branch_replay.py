@@ -466,7 +466,8 @@ def enumerate_shifted_fifths(screen, atlas, views, active):
 
 
 def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, sixth_templates, sixth_atlas,
-                  *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False, rank_tail=False):
+                  *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False,
+                  rank_tail=False, report=True):
     if ten_atlas is not None:
         from ten_wire_pair_catalogue import mixed_fifths
 
@@ -528,11 +529,13 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
               else (total, isolated, len(pending)))
     if expected is not None and counts != expected:
         raise ValueError('The sixth-layer replay census changed')
-    if ten_atlas is not None:
-        print(f'The mixed ten- and nine-wire join excludes {ten_excluded} fourths.', flush=True)
-    rank_result = f', the rank test excludes {rank_excluded},' if rank_tail else ''
-    print(f'{total} fifth matchings. The sixth-layer mate test excludes {isolated}{rank_result} '
-          f'and the catalogue join excludes {len(pending)}.', flush=True)
+    if report:
+        if ten_atlas is not None:
+            print(f'The mixed ten- and nine-wire join excludes {ten_excluded} fourths.', flush=True)
+        rank_result = f', the rank test excludes {rank_excluded},' if rank_tail else ''
+        print(f'{total} fifth matchings. The sixth-layer mate test excludes {isolated}{rank_result} '
+              f'and the catalogue join excludes {len(pending)}.', flush=True)
+    return counts
 
 
 def replay_rich_seven(case, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
@@ -1051,33 +1054,54 @@ def replay_r0381_expanded_fourth_suffix(prefix, counter, mate_screen, choice_scr
                   pairwise_mates=True)
 
 
+def replay_r0381_rank_suffix(prefix, residual, counter, screen, templates, atlas, mergers,
+                            sixth_templates, sixth_atlas, jobs, expected):
+    check = partial(replay_sixths, prefix, counter=counter, screen=screen, templates=templates,
+                    atlas=atlas, mergers=mergers, sixth_templates=sixth_templates, sixth_atlas=sixth_atlas,
+                    rich_slices=True, rank_tail=True, expected=None, report=False)
+    batches = [residual[i:i + 64] for i in range(0, len(residual), 64)]
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        results = list(pool.map(check, batches))
+    counts = tuple(sum(column) for column in zip(*results, strict=True))
+    if counts != expected:
+        raise ValueError(f'The rank suffix census changed to {counts}')
+    total, mates, rank, join_count = counts
+    print(f'{total:,} fifth matchings. The mate test excludes {mates:,}, the rank test excludes {rank:,}, '
+          f'and the catalogue join excludes {join_count:,}.', flush=True)
+
+
 def replay_r0381_fourth_rank(prefix, counter, mate_screen, choice_screen, header, templates, atlas,
                             mergers, token, proof, jobs):
-    third = ((0, 1), (2, 4), (3, 5), (6, 8), (7, 16), (9, 17), (10, 12), (11, 13), (14, 15))
-    image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
-    legal, _ = fourth_scopes(prefix, third, image, ordinary, fibers)
+    cases = (
+        (((0, 1), (2, 4), (3, 5), (6, 8), (7, 16), (9, 17), (10, 12), (11, 13), (14, 15)),
+         (4, 59, 4, 10), (3_396_926, 696, 621), (11_495, 11_491, 4, 0)),
+        (((0, 2), (1, 6), (3, 7), (4, 10), (5, 17), (8, 12), (9, 13), (11, 16), (14, 15)),
+         (0, 12, 0, 14), (3_816_122, 2_412, 1_227), (28_253, 27_731, 522, 0)),
+    )
     choices = ((0, 0, 0, 0), (2, 2, 2, 2))
-    singles = r0381_transfer_prohibitions(prefix, third, legal, choices)
-    pairs = r0381_transfer_prohibitions(prefix, third, legal, choices, pairs=True)
-    banned, banned_pairs = transport_fourth_bans(singles, pairs, cut_three_symmetry_orders(image))
-    useful = tuple(sorted(pair for pair in banned_pairs if all(edge not in banned for edge in pair)))
-    if (len(singles), len(pairs), len(banned), len(useful)) != (4, 59, 4, 10):
-        raise ValueError('The fourth transfer census for the rank replay changed')
-    count, projected, residual = screen_rich_third(
-        third, prefix=prefix, counter=counter, mate_screen=mate_screen, choice_screen=choice_screen,
-        header=header, templates=templates, atlas=atlas, mergers=mergers, six_wire_paths=True,
-        retain_fourth=True, sparse_eleven=True, fourth_rewrite_order='lexicographic',
-        fourth_symmetries=True, fixed_views=True, fourth_bans=tuple(banned), fourth_pair_bans=useful)
-    if (count, projected, len(residual)) != (3_396_926, 696, 621):
-        raise ValueError('The projected fourth census for the rank replay changed')
-    print(f'{count:,} fourth candidates enter the projected test. {projected} pass and '
-          f'{len(residual)} survive the cut-four fibers.', flush=True)
     singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
     records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
     sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
-    replay_sixths(prefix, [(third, fourth) for fourth in residual], counter, choice_screen, templates, atlas,
-                  mergers, sixth_templates, sixth_atlas, rich_slices=True, rank_tail=True,
-                  expected=(11_495, 11_491, 4, 0))
+    for third, transfers, fourth_counts, fifth_counts in cases:
+        image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
+        legal, _ = fourth_scopes(prefix, third, image, ordinary, fibers)
+        singles = r0381_transfer_prohibitions(prefix, third, legal, choices)
+        pairs = r0381_transfer_prohibitions(prefix, third, legal, choices, pairs=True)
+        banned, banned_pairs = transport_fourth_bans(singles, pairs, cut_three_symmetry_orders(image))
+        useful = tuple(sorted(pair for pair in banned_pairs if all(edge not in banned for edge in pair)))
+        if (len(singles), len(pairs), len(banned), len(useful)) != transfers:
+            raise ValueError(f'The fourth transfer census changed for third {third}')
+        count, projected, residual = screen_rich_third(
+            third, prefix=prefix, counter=counter, mate_screen=mate_screen, choice_screen=choice_screen,
+            header=header, templates=templates, atlas=atlas, mergers=mergers, six_wire_paths=True,
+            retain_fourth=True, sparse_eleven=True, fourth_rewrite_order='lexicographic',
+            fourth_symmetries=True, fixed_views=True, fourth_bans=tuple(banned), fourth_pair_bans=useful)
+        if (count, projected, len(residual)) != fourth_counts:
+            raise ValueError(f'The projected fourth census changed for third {third}')
+        print(f'Third {third}. {count:,} fourth candidates enter the projected test. {projected:,} pass and '
+              f'{len(residual):,} survive the cut-four fibers.', flush=True)
+        replay_r0381_rank_suffix(prefix, [(third, fourth) for fourth in residual], counter, choice_screen,
+                                templates, atlas, mergers, sixth_templates, sixth_atlas, jobs, fifth_counts)
 
 
 def r0169_six_basis(third, *, prefix, counter, mate_screen, header):
@@ -1243,7 +1267,7 @@ def main():
     selection.add_argument('--r0381-expanded-fourth-pairs', action='store_true',
                            help='exclude a size-nine third using expanded paired fourth transfers')
     selection.add_argument('--r0381-fourth-rank', action='store_true',
-                           help='exclude a size-nine third using fourth transfers and the sixth rank test')
+                           help='exclude two size-nine thirds using fourth transfers and the sixth rank test')
     selection.add_argument('--r0381-retained-third-rewrites', action='store_true',
                            help='count fourths removed by larger or earlier thirds that retain the fourth')
     selection.add_argument('--r0381-small-basis', action='store_true',
