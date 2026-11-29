@@ -8,7 +8,8 @@ from itertools import combinations
 import json
 from multiprocessing import get_all_start_methods, get_context
 
-from augmentation_cover import adjacency, independent_sets, third_representatives
+from augmentation_cover import adjacency, independent_sets, third_representatives, third_symmetries
+from joint_third_augmentation import joint_third_augmentation
 from r0381_sparse_thirds import COVER, WIDTH, edge_bits, edges_in, fastcore, single_sentinel_scopes
 from r0381_third_cover import FULL, augmentable_after_layer, augmentable_pairs, pack_image
 from two_layer_path_shift import local_third_replacement, third_replacement
@@ -49,6 +50,14 @@ def census(case):
     return case['case_id'], tuple(results)
 
 
+def replacement_graph(active, idle, witness):
+    free = FULL ^ idle
+    pairs = tuple(combinations(edges_in(idle), 2))
+    return tuple(adjacency(edge for edge in active
+                           if all(free >> v & 1 for v in edge)
+                           and all(witness(edge, pair) is None for pair in pairs)))
+
+
 def replacement_counts(case, *, sizes=SIZES):
     prefix = case['layers']
     image = fastcore.outputs(WIDTH, prefix)
@@ -74,10 +83,7 @@ def replacement_counts(case, *, sizes=SIZES):
             if not idle:
                 after = before
                 continue
-            pairs = tuple(combinations(edges_in(idle), 2))
-            neighbours = tuple(adjacency(edge for edge in active
-                                         if all(free >> v & 1 for v in edge)
-                                         and all(witness(edge, pair) is None for pair in pairs)))
+            neighbours = replacement_graph(active, idle, witness)
             after += count(free, neighbours)
         results.append((before, after))
         count.cache_clear()
@@ -117,12 +123,60 @@ def six_replacements(case):
     return case['case_id'], labelled, len(candidates), len(representatives), len(remaining)
 
 
+def six_frontier(case):
+    """Reduce the six-comparison candidates before replaying fourth matchings."""
+    prefix = case['layers']
+    image = fastcore.outputs(WIDTH, prefix)
+    packed = pack_image(image)
+    active = set(fastcore.nonredundant(WIDTH, image))
+    safe = adjacency(augmentable_pairs(image, active))
+    witness = local_third_replacement(prefix, image)
+    joint = joint_third_augmentation(image)
+    bits = edge_bits(WIDTH)
+    edges = tuple(bits)
+    scopes = single_sentinel_scopes(prefix)
+
+    def perfect(free, neighbours, selected):
+        if not free:
+            if all(selected & scope for scope in scopes):
+                yield selected
+            return
+        a = (free & -free).bit_length() - 1
+        rest = free ^ (1 << a)
+        for b in edges_in(neighbours[a] & rest):
+            yield from perfect(rest ^ (1 << b), neighbours, selected | bits[a, b])
+
+    labels = set()
+    for idle in independent_sets(FULL, safe, WIDTH - 12):
+        labels.update(perfect(FULL ^ idle, replacement_graph(active, idle, witness), 0))
+    labelled = len(labels)
+    orders = [tuple(bits[tuple(sorted((order[a], order[b])))] for a, b in edges)
+              for order, _ in third_symmetries(image)]
+    orbits = maximal = 0
+    surviving = []
+    for mask in sorted(labels):
+        if mask not in labels:
+            continue
+        indices = tuple(edges_in(mask))
+        labels.difference_update(sum(order[i] for i in indices) for order in orders)
+        orbits += 1
+        third = tuple(edges[i] for i in indices)
+        if augmentable_after_layer(packed, active, third):
+            continue
+        maximal += 1
+        if joint(third) is None:
+            surviving.append(third)
+    return case['case_id'], labelled, orbits, maximal, surviving
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case', action='append')
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--replace-six', action='store_true',
                       help='replay the six-comparison representatives of the selected cases')
+    mode.add_argument('--six-frontier', action='store_true',
+                      help='count the six-comparison frontier after replacements and paired augmentations')
     mode.add_argument('--count-replacements', action='store_true',
                       help='count labelled thirds after one-layer replacements')
     parser.add_argument('--size', action='append', type=int, choices=SIZES,
@@ -147,6 +201,12 @@ def main():
                 print(f'{case}. {labelled:,} labelled six-comparison thirds pass the static tests, '
                       f'{maximal:,} pass actual-image augmentation, and {representatives:,} are '
                       f'symmetry representatives. {remaining:,} survive one-layer replacements.')
+            return
+        if args.six_frontier:
+            for case, labelled, orbits, maximal, surviving in pool.map(six_frontier, rows):
+                print(f'{case}. {labelled:,} labelled thirds after local replacements give {orbits:,} orbits. '
+                      f'{maximal:,} survive actual-image augmentation and {len(surviving):,} remain after '
+                      'paired augmentation.', flush=True)
             return
         if args.count_replacements:
             by_case = {}

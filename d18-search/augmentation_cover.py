@@ -192,13 +192,18 @@ def screen_maximal_thirds(screen, image, active, masks):
     return [layer for layer, keep in zip(layers, flags, strict=True) if keep]
 
 
-def third_representatives(image, layers):
-    """Cover third-layer candidates by validated two-layer image symmetries."""
+def third_symmetries(image):
     group, complete = fastcore.automorphisms(image, WIDTH, maxg=12_500, budget=1_000_000)
     if not complete:
         raise ValueError('The two-layer image symmetry census is incomplete')
     group = set(group)
     validate_generators(image, generators(group), group)
+    return group
+
+
+def third_representatives(image, layers):
+    """Cover third-layer candidates by validated two-layer image symmetries."""
+    group = third_symmetries(image)
     remaining = set(layers)
     for layer in sorted(layers):
         if layer not in remaining:

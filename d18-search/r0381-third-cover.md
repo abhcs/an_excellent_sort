@@ -400,6 +400,29 @@ python3 d18-search/joint_third_augmentation.py
 python3 d18-search/augmentation_cover.py --joint-orbits
 ```
 
+This extends to two independent isomorphic cut-two blocks with
+a common binary image $B$ closed under coordinatewise minimum
+and maximum. Suppose the third compares some aligned coordinates
+of the two blocks in a consistent direction, and all their other
+coordinates are idle. Add the missing aligned comparisons. On
+these blocks the completed third maps $(x,y)$ to
+$(x\wedge y,x\vee y)$, which belongs to $B\times B$ and is
+fixed by the original partial comparison. The original third
+therefore produces every output of the completed third, with
+the same comparisons on the other blocks. Maximality rules out
+the partial comparison whenever some aligned comparison can be
+added nonredundantly.
+
+For the six-comparison frontier of `n18-r0002`, one-layer
+replacements leave 943,824 labelled thirds in 1,486 symmetry
+classes. Actual-image augmentation leaves 1,473. The diamond
+block rule excludes another 80, leaving 1,393. All 80 complete
+an aligned componentwise comparison by adding two idle comparisons.
+
+```sh
+python3 d18-search/dense_third_census.py --six-frontier --case n18-r0002
+```
+
 ### Larger third matchings
 
 The larger-layer census fixes an independent idle set in the
