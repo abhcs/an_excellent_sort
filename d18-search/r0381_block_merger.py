@@ -6,7 +6,7 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from functools import reduce
 import gzip
 from hashlib import sha256
-from itertools import product
+from itertools import combinations, product
 import json
 from multiprocessing import get_all_start_methods, get_context
 from operator import and_
@@ -122,14 +122,32 @@ def check_native_batch(batch):
 
 
 def prepare_sixths(directory, screen, prefix, states, templates, atlas, sixth_templates, sixth_atlas,
-                  counter=None, mergers=None):
+                  counter=None, mergers=None, cycle_rewrites=False, pairwise=False):
     prepare(directory, screen, states, templates, atlas)
     global sixth_state
     cuts = [(signs, tuple(sorted(pairs))) for signs, pairs, _, _ in states]
     sixth_state = (prefix, cuts, sixth_atlas, image_lookup(sixth_templates, allow_missing=True),
-                   mate_constraints(sixth_atlas))
+                   mate_constraints(sixth_atlas, pairwise=pairwise))
     global rich_sixth_state
-    rich_sixth_state = None if counter is None else (counter, chain_product(), mergers)
+    rich_sixth_state = None if counter is None else (counter, chain_product(), mergers, cycle_rewrites)
+
+
+def merger_cycle_conflicts(image, fourth):
+    """Identify crossed first comparisons whose following cycle can be uncrossed."""
+    run = {wire: i for i, block in enumerate(BLOCKS) for wire in block}
+    size = len(fastcore.apply_layer(WIDTH, image, fourth))
+    conflicts = []
+    for outer, inner in combinations(sorted(fourth), 2):
+        a, d = outer
+        b, c = inner
+        if not (a < b < c < d and run[a] == run[b] and run[c] == run[d] and run[b] != run[c]):
+            continue
+        # The two local networks both sort the two pairs. Keep the cut-four size priority.
+        unchanged = [edge for edge in fourth if edge not in (outer, inner)]
+        revised = tuple(sorted([*unchanged, (a, c), (b, d)]))
+        if len(fastcore.apply_layer(WIDTH, image, revised)) <= size:
+            conflicts.append(frozenset(((a, b), (c, d))))
+    return conflicts
 
 
 def rank_tail_excludes(fourth, fifth):
@@ -139,7 +157,7 @@ def rank_tail_excludes(fourth, fifth):
 
     _, _, _, fifth_atlas, _ = worker_state
     _, cuts, sixth_atlas, locate, mates = sixth_state
-    counter, image, mergers = rich_sixth_state
+    counter, image, mergers, _ = rich_sixth_state
     bits = edge_bits(WIDTH)
     cut_four = fastcore.apply_layer(WIDTH, image, fourth)
     products = list(matching_slices(counter, cut_four, 4, oriented=True))
@@ -217,6 +235,13 @@ def check_sixth_batch(batch):
     scratch.mkdir()
     fifths = enumerate_fifths(scratch, screen, prefix, fourths, states, atlas, lookup,
                               catalogue_choice=True)
+    if rich_sixth_state is not None:
+        _, image, _, cycle_rewrites = rich_sixth_state
+        if cycle_rewrites:
+            for i, fourth in enumerate(fourths):
+                if len(fourth) == 8 and (conflicts := merger_cycle_conflicts(image, fourth)):
+                    fifths[i] = [fifth for fifth in fifths[i]
+                                 if not any(pair.issubset(fifth) for pair in conflicts)]
     pending, open_without_views = [], []
     isolated = disconnected = 0
     path = scratch / 'sixth-catalogues.txt'
@@ -268,6 +293,15 @@ def verify_rank_samples():
     if not (left & middle and left & right and middle & right) or left & middle & right:
         raise ValueError('The three-interval rank obstruction changed')
     initial = chain_product()
+    crossed = ((1, 4), (2, 7), (5, 8), (6, 10), (9, 15), (11, 12), (13, 16), (14, 17))
+    fifth = ((0, 17), (1, 13), (2, 4), (3, 7), (6, 8), (9, 11), (12, 15), (14, 16))
+    cycle = frozenset(((9, 11), (12, 15)))
+    aligned = tuple(sorted(((9, 12), (11, 15), *(e for e in crossed if e not in ((9, 15), (11, 12))))))
+    shorter = tuple(sorted(((11, 12), *(e for e in fifth if e not in cycle))))
+    before = fastcore.apply_layer(WIDTH, fastcore.apply_layer(WIDTH, initial, crossed), fifth)
+    after = fastcore.apply_layer(WIDTH, fastcore.apply_layer(WIDTH, initial, aligned), shorter)
+    if cycle not in merger_cycle_conflicts(initial, crossed) or before != after:
+        raise ValueError('The crossed-pair merger replacement changed')
     examples = (
         (((0, 5), (1, 4), (2, 7), (3, 6), (8, 13), (9, 14), (10, 15), (11, 16), (12, 17)),
          ((2, 5), (3, 4), (9, 11), (10, 13), (14, 17)), 481, 12, None),
@@ -412,6 +446,7 @@ def main():
     scope.add_argument('--rank-sample', action='store_true', help='replay three merger prefixes using rank bounds')
     scope.add_argument('--singleton-sample', action='store_true', help='check a two-view sixth obstruction')
     scope.add_argument('--mixed-sample', action='store_true', help='check a mixed nine- and ten-wire obstruction')
+    scope.add_argument('--size-seven', action='store_true', help='exclude all maximal size-seven first matchings')
     scope.add_argument('--idle-final-pair', action='store_true', help='replay size eight with wires 16 and 17 idle')
     parser.add_argument('--minimum', type=int, choices=range(10), default=0)
     parser.add_argument('--maximal', action='store_true', help='require maximal augmentation on the idle wires')
@@ -464,11 +499,11 @@ def main():
     if sum(sizes) != 6_121_273:
         raise ValueError('The first-matching census of the merger changed')
     pairs = set()
-    if args.maximal or args.first_replacements or args.idle_final_pair:
+    if args.maximal or args.first_replacements or args.idle_final_pair or args.size_seven:
         pairs, sizes = maximal_census(image, active, gens, group)
     before_counts = sum(sizes[args.minimum:args.cap + 1])
     jobs = None
-    if args.first_replacements or args.idle_final_pair:
+    if args.first_replacements or args.idle_final_pair or args.size_seven:
         from merger_first_layers import first_matching_jobs
 
         selected = [size for size in range(args.minimum, args.cap + 1) if sizes[size]]
@@ -477,12 +512,21 @@ def main():
             selected = [8]
             idle = (1 << 16) | (1 << 17)
             before_counts = 8_248
-        jobs, totals = first_matching_jobs([*prefix, THIRD], image, BLOCKS, group, selected, idle_set=idle)
+        if args.size_seven:
+            selected = [7]
+            before_counts = sizes[7]
+        jobs, totals = first_matching_jobs([*prefix, THIRD], image, BLOCKS, group, selected, idle_set=idle,
+                                           four_wire_only=args.size_seven)
         if args.idle_final_pair and totals != {8: (8_248, 8_248, 8_223, 8_223)}:
             raise ValueError('The census with the final pair idle changed')
+        if args.size_seven and totals != {7: (1_264_579, 1_045_451, 1_045_451, 1_045_451)}:
+            raise ValueError('The size-seven merger census changed')
         for size, (base, local, isolated, six) in totals.items():
             if not args.idle_final_pair and base != sizes[size]:
                 raise ValueError('The maximal merger census changed before the local replacements')
+            if args.size_seven:
+                print(f'{size} comparisons. {base:,} orbits, {local:,} after four-wire replacements.', flush=True)
+                continue
             print(f'{size} comparisons. {base:,} orbits, {local:,} after four-wire replacements '
                   f'and {isolated:,} after isolated-run replacements.', flush=True)
             if size == 8:
@@ -496,8 +540,10 @@ def main():
 
     states = pair_slices(prefix, image)
     bits = edge_bits(WIDTH)
-    rules = [({edge for edge, bit in bits.items() if bit & mask}, minimum)
-             for mask, minimum in count_tests(prefix, THIRD, trace_third(prefix, THIRD))]
+    rules = []
+    if not args.size_seven:
+        rules = [({edge for edge, bit in bits.items() if bit & mask}, minimum)
+                 for mask, minimum in count_tests(prefix, THIRD, trace_third(prefix, THIRD))]
     if args.perfect_sample:
         fourths = sample_perfect_fourths(set(active), rules)
         print(f'{len(fourths):,} sampled perfect matchings pass the count rules', flush=True)
@@ -510,8 +556,8 @@ def main():
                     WIDTH, allowed, size, [(order, False) for order in stabilizer], requirements=requirements):
                 if not any(pattern.issubset(layer) for pattern in forbidden):
                     fourths.append(layer)
-        print(f'{before_counts:,} first-matching orbits, {len(fourths):,} pass replacements and count rules',
-              flush=True)
+        rule_name = 'four-wire replacements' if args.size_seven else 'replacements and count rules'
+        print(f'{before_counts:,} first-matching orbits, {len(fourths):,} pass {rule_name}', flush=True)
     else:
         others = sorted(group - set(gens))
         Random(18).shuffle(others)
@@ -536,7 +582,7 @@ def main():
         worker = check_batch
         initialize = prepare
         setup = directory, screen, states, templates, atlas
-        if args.native_projected or args.idle_final_pair:
+        if args.native_projected or args.idle_final_pair or args.size_seven:
             from signed_fourth_cover import projection_input
 
             native = directory / 'signed-mate-screen'
@@ -546,7 +592,8 @@ def main():
             stages = STAGE_SIZES[-1:]
             worker = check_native_batch
             initialize = prepare_native
-            setup = native, states, projection_input(templates, atlas, require_complete=True), not args.idle_final_pair
+            omissions = not (args.idle_final_pair or args.size_seven)
+            setup = native, states, projection_input(templates, atlas, require_complete=True), omissions
         batches = ((i, fourths[i:i + batch_size]) for i in range(0, len(fourths), batch_size))
         totals = [0] * len(stages)
         shared_fifths = []
@@ -564,6 +611,19 @@ def main():
             print(f'{remaining:,} {kind} have a common next matching across {size} slices', flush=True)
         if args.idle_final_pair and (len(fourths), len(shared_fifths)) != (8_223, 16):
             raise ValueError('The nine-wire replay with the final pair idle changed')
+        if args.size_seven:
+            if (len(fourths), len(shared_fifths)) != (1_045_451, 11):
+                raise ValueError('The size-seven projected fifth census changed')
+            refs = (0, 8, 14, 78)
+            records = [proof['sixth_templates'][ref] for ref in refs]
+            sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, args.jobs)
+            prepare_sixths(directory, screen, [*prefix, THIRD], states, templates, atlas,
+                           sixth_templates, sixth_atlas, pairwise=True)
+            if check_sixth_batch((0, shared_fifths)) != (62, 62, 0, 0, []):
+                raise ValueError('The size-seven sixth mate replay changed')
+            print('Four sixth-layer catalogues exclude all 62 fifth matchings by two-view mate contradictions.',
+                  flush=True)
+            return
         if shared_fifths and (args.mixed_ten or args.idle_final_pair):
             from merger_ten_views import mixed_fifth_excludes
             from nine_wire_merge_atlas import merge_catalogue
@@ -601,7 +661,8 @@ def main():
             if args.rank_tail:
                 from nine_wire_merge_atlas import merge_catalogue
 
-                rank_setup = compile_fiber_counter(directory), [merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)]
+                rank_setup = (compile_fiber_counter(directory),
+                              [merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)], args.first_replacements)
             batches = ((i, shared_fifths[i:i + 64]) for i in range(0, len(shared_fifths), 64))
             fifth_count = isolated = disconnected = open_count = 0
             witness = []
@@ -617,7 +678,8 @@ def main():
                     if example and not witness:
                         witness = example
             check = 'sixth-layer and rank checks' if args.rank_tail else 'shared sixth check'
-            print(f'{fifth_count:,} fifth matchings, {isolated:,} fail the mandatory-wire test, '
+            normalized = ' after cycle replacements' if args.rank_tail and args.first_replacements else ''
+            print(f'{fifth_count:,} fifth matchings{normalized}, {isolated:,} fail the mandatory-wire test, '
                   f'{disconnected:,} fail the connectivity test, {open_count:,} remain after the {check}')
             if witness:
                 print(f'Example continuation with a fifth matching {witness[0]}')

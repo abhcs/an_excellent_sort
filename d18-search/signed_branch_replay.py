@@ -1100,16 +1100,19 @@ def replay_r0381_fourth_rank(prefix, counter, mate_screen, choice_screen, header
          (4, 59, 4, 10), (3_396_926, 696, 621), (11_495, 11_491, 4, 0)),
         (((0, 2), (1, 6), (3, 7), (4, 10), (5, 17), (8, 12), (9, 13), (11, 16), (14, 15)),
          (0, 12, 0, 14), (3_816_122, 2_412, 1_227), (28_253, 27_731, 522, 0)),
+        (((0, 1), (2, 4), (3, 5), (6, 8), (7, 9), (10, 12), (11, 16), (13, 17), (14, 15)),
+         (3, 0, 3, 0), (7_779_361, 1_376, 1_256), (25_332, 25_027, 305, 0)),
     )
     choices = ((0, 0, 0, 0), (2, 2, 2, 2))
     singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
     records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
     sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
     for third, transfers, fourth_counts, fifth_counts in cases:
+        _, pair_count, _, _ = transfers
         image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
         legal, _ = fourth_scopes(prefix, third, image, ordinary, fibers)
         singles = r0381_transfer_prohibitions(prefix, third, legal, choices)
-        pairs = r0381_transfer_prohibitions(prefix, third, legal, choices, pairs=True)
+        pairs = r0381_transfer_prohibitions(prefix, third, legal, choices, pairs=True) if pair_count else ()
         banned, banned_pairs = transport_fourth_bans(singles, pairs, cut_three_symmetry_orders(image))
         useful = tuple(sorted(pair for pair in banned_pairs if all(edge not in banned for edge in pair)))
         if (len(singles), len(pairs), len(banned), len(useful)) != transfers:
@@ -1290,7 +1293,7 @@ def main():
     selection.add_argument('--r0381-expanded-fourth-pairs', action='store_true',
                            help='exclude a size-nine third using expanded paired fourth transfers')
     selection.add_argument('--r0381-fourth-rank', action='store_true',
-                           help='exclude two size-nine thirds using fourth transfers and the sixth rank test')
+                           help='exclude three size-nine thirds using fourth transfers and the sixth rank test')
     selection.add_argument('--r0381-retained-third-rewrites', action='store_true',
                            help='count fourths removed by larger or earlier thirds that retain the fourth')
     selection.add_argument('--r0381-small-basis', action='store_true',

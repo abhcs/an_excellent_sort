@@ -489,6 +489,13 @@ contradictions exclude 27,731. The local rank test excludes 482
 and checking sixth matchings for a compatible seventh excludes
 the last 40.
 
+For `0–1 2–4 3–5 6–8 7–9 10–12 11–16 13–17 14–15`, the
+individual fourth comparisons `6–11`, `7–11` and `14–17`
+give transferred branches. The projected screen tests 7,779,361
+fourths, leaves 1,376, and the cut-four fibers leave 1,256.
+They admit 25,332 fifth matchings. Mate contradictions exclude
+25,027, and the rank checks exclude the other 305.
+
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fourth-rank
 ```
@@ -945,10 +952,11 @@ the following four masks.
 | ffff | f511 | f511 |
 
 Beyond the individual earlier-start prohibitions, the rule
-gives 74 fourth edges across 58 of the 66 remaining size-eight
-thirds and 60 edges across 27 of the 126 remaining size-nine
-thirds. These edge counts precede the cut-three symmetry
-quotient and the other fourth rules.
+gives 74 fourth edges across 58 of the 66 size-eight thirds
+and 60 edges across 27 of the 126 size-nine thirds in the
+census before the three rank replays. These edge counts
+precede the cut-three symmetry quotient and the other
+fourth rules.
 
 | Third used for the count | Canonical fourths before | After these rewrites |
 | --- | ---: | ---: |
@@ -2395,10 +2403,11 @@ signed views reject the fifth in 21. The sixth matching
 projections and rank checks exclude the other 11. Each
 replay finishes within its 2,000-candidate sixth-layer limit. This
 excludes every perfect nonredundant first matching of the
-seven-layer merger. With the size-six exclusion above, the
-remaining maximal first matchings have seven or eight
-comparisons. The same result applies to each of the five
-starts whose internal third layers reduce to this merger.
+seven-layer merger. Together with the size-six exclusion
+above, this reduces the merger to maximal first matchings
+with seven or eight comparisons. The same result applies
+to each of the five starts whose internal third layers
+reduce to this merger.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --cap 9 --minimum 9 --maximal --singleton-sixth --rank-tail
@@ -2476,6 +2485,51 @@ orbits beyond the four-wire and isolated-run rules.
 ```sh
 python3 d18-search/r0381_block_merger.py --minimum 7 --cap 8 --first-replacements --count-only
 ```
+
+### Excluding the size-seven merger matchings
+
+The four-wire rule alone reduces the 1,264,579 maximal
+size-seven orbits to 1,045,451 across 68 idle-set orbits.
+For each retained matching, route the 594 signed placements
+of four sorted pairs and a singleton through that matching.
+The projected fifth test leaves 11 first matchings. Their
+fifth matchings have 62 possibilities in total. Sixth-layer
+catalogues 0, 8, 14 and 78 suffice to exclude all 62. In each
+case, two views give disjoint mate sets for a wire that one
+of the views requires to participate. Thus size eight is the
+only remaining size of a maximal first matching in this merger.
+
+```sh
+python3 d18-search/r0381_block_merger.py --size-seven
+```
+
+### Uncrossing a cycle across the first two merger matchings
+
+Let $a<b<c<d$ with $a,b$ in one sorted run and $c,d$ in
+another. Suppose the fourth matching uses `a–d b–c` and
+the fifth uses `a–b c–d`. With $x_a\le x_b$ and
+$x_c\le x_d$, each of the two minima after the fourth is
+at most each of the two maxima. The fifth then sorts the
+four values in wire order.
+
+The fourth can instead use `a–c b–d`. Its two minima
+are already ordered, as are its two maxima. The fifth can
+use only `b–c` on these wires to obtain the same sorted
+output. Comparisons on all other wires are disjoint from
+these changes, so the cut-five images agree pointwise.
+
+Choose a sorting continuation with a largest fourth
+matching, then a smallest cut-four image. Break ties
+lexicographically among matchings with its idle set.
+The replacement has the same size and idle set and comes
+earlier in lexicographic order. Whenever its cut-four
+image is at most as large, the two original fifth comparisons
+are forbidden together. For example, with fourth comparisons
+`9–15 11–12` and fifth comparisons `9–11 12–15`, use
+`9–12 11–15` in the fourth and `11–12` in the fifth.
+On a sample of 24 size-eight first matchings that passed the
+nine-wire screen, the rule removes 98 of 246 fifth matchings
+before the sixth-layer replay.
 
 ### Ten real wires through a blind first merger matching
 

@@ -191,7 +191,7 @@ class FirstMatchingJob(NamedTuple):
     forbidden: tuple
 
 
-def first_matching_jobs(prefix, image, blocks, group, sizes, *, idle_set=None):
+def first_matching_jobs(prefix, image, blocks, group, sizes, *, idle_set=None, four_wire_only=False):
     """Return reduced idle-set matching problems and their exact orbit counts."""
     active = set(fastcore.nonredundant(WIDTH, image))
     orders = {order for order, _ in group}
@@ -217,10 +217,10 @@ def first_matching_jobs(prefix, image, blocks, group, sizes, *, idle_set=None):
 
             original = orbit_count(active)
             local = orbit_count(allowed)
-            patterns = isolated_patterns(blocks, idle, allowed)
+            patterns = {} if four_wire_only else isolated_patterns(blocks, idle, allowed)
             isolated = local - omitted_isolated_count(size, idle, allowed, stabilizer, patterns)
             forbidden = tuple(frozenset(layer) for choices in patterns.values() for layer in choices)
-            six = six_wire(idle, allowed) if size == 8 else set()
+            six = six_wire(idle, allowed) if size == 8 and not four_wire_only else set()
             six_patterns = tuple(frozenset(layer) for layer in six)
             retained = isolated
             if six:

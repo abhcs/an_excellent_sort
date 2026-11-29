@@ -75,11 +75,11 @@ and sixth-layer replays exclude two of the remaining
 size-nine thirds. Three more size-eight branches and two size-nine branches are excluded
 by [individual fourth transfers and signed replays](r0381-third-cover.md#transferring-after-one-fourth-comparison).
 [Fourth transfers and the sixth rank test](r0381-third-cover.md#combining-fourth-transfers-with-the-sixth-rank-test)
-exclude two more size-nine branches. The ordered frontier has
-66 size-eight and 124 size-nine branches.
+exclude three more size-nine branches. The ordered frontier has
+66 size-eight and 123 size-nine branches.
 [Replacing third comparisons while retaining the fourth](r0381-third-cover.md#replacing-third-comparisons-while-retaining-the-fourth)
 removes fourth matchings in 58 of the size-eight branches and
-27 of the size-nine branches.
+27 of the 126 size-nine branches counted before the three rank replays.
 The [ordered size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
 transfers 10 thirds and excludes the other 22.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
@@ -94,15 +94,16 @@ size-six thirds of `n18-r0116`, including one with
 also close a size-five third of `n18-r0002`.
 [Replacing one third comparison with two](r0381-third-cover.md#replacing-one-third-comparison-with-two)
 raises the count to 371 starts with third layers of size six or larger.
-Eighteen of these starts can begin at seven comparisons in the ordered search,
-including `n18-r0116` and `n18-r0342`.
+Eighteen starts can begin at seven comparisons in the ordered search,
+including `n18-r0116`, `n18-r0342`, `n18-r0379`, and `n18-r0169`.
 [Three- and four-pair signed views at cut three](r0381-third-cover.md#three--and-four-pair-signed-slices-at-cut-three)
 close three seven-comparison third branches of `n18-r0116`.
 [The six-wire path rule and richer signed views](r0381-third-cover.md#three--and-four-pair-signed-slices-at-cut-three)
 close the last size-five third branch of `n18-r0002`,
 bringing the count to 372 starts at six comparisons or larger.
 The rich signed replays for `n18-r0329` and `n18-r0007` exclude the
-remaining size-five thirds in both cases, raising that count to 374.
+remaining size-five thirds in both cases, raising that count to 374
+and leaving 37 starts whose search still includes size five.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.
@@ -133,12 +134,18 @@ The shared fifth-matching replay excludes all 299,160 maximal
 first matchings of size six, so a maximal first matching needs
 at least seven comparisons.
 The [singleton sixth catalogue and rank replay](r0381-third-cover.md#rank-activity-in-the-last-five-merger-layers)
-exclude all 151,832 perfect first-matching orbits. The remaining
-maximal first matchings of this merger have seven or eight
-comparisons.
+exclude all 151,832 perfect first-matching orbits. The
+[size-seven replay](r0381-third-cover.md#excluding-the-size-seven-merger-matchings)
+covers all 1,045,451 orbits after the four-wire
+replacements. The projected fifth test leaves 11 first matchings,
+and four signed sixth-layer catalogues exclude all 62 of their
+fifth matchings. Only maximal first matchings of size eight remain.
 [Local run replacements](r0381-third-cover.md#local-replacements-in-the-remaining-merger-matchings)
-leave 1,039,047 size-seven and 1,348,717 size-eight orbits
-before signed replay. The [size-eight idle-final-pair replay](r0381-third-cover.md#eight-comparison-first-matchings-with-the-final-pair-idle)
+leave 1,348,717 size-eight orbits before signed replay.
+[Uncrossing a four-wire cycle](r0381-third-cover.md#uncrossing-a-cycle-across-the-first-two-merger-matchings)
+removes 98 of 246 fifth matchings in a sample of 24 size-eight
+first matchings that passed the nine-wire screen.
+The [size-eight idle-final-pair replay](r0381-third-cover.md#eight-comparison-first-matchings-with-the-final-pair-idle)
 excludes all 8,223 retained orbits with wires 16 and 17 idle.
 The 594 nine-wire views leave 16, mixed nine- and ten-wire
 views leave one, and the rank test excludes its eight remaining
