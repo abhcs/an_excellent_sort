@@ -54,10 +54,11 @@ suffix also needs the relevant cap on the wider restriction.
   It checks the 18-wire, seven-layer context and the wire permutation
   and complement on each such link.
 - **Full-width grouping is a limited source of reuse.** The 13,894
-  third obligations reduce to 12,322 targets, and 11,115 targets cover
-  only one source third. A bounded relabelled strict-inclusion scan of
-  the current fixed lemma images found no additional targets. Today
-  the smaller signed images are where the measured reuse occurs.
+  third obligations reduce to 12,318 targets, and 11,107 targets cover
+  only one source third. A previous bounded relabelled strict-inclusion
+  scan of the fixed lemma images found no additional targets. The paired
+  idle additions supply 44 further strict links and remove four
+  independent proof targets.
 - **A long fourth search could lose all traversal work on interruption.**
   A fixed-prefix replay can now save completed parts of the native
   search. Each part contains either a singleton report or the subtree
@@ -189,6 +190,27 @@ ordinary branching requirements left the exact count of 6,486,993
 fourths unchanged for `n18-r0381-third-23880`. The packed-only count
 took 18.8 seconds. All three mixtures took at least 19.2 seconds,
 so the packed form remains the default.
+
+A partial fourth matching can also fix some wires as idle for
+every extension. The usual fifth-layer shift excludes a pair
+of such wires from the fifth matching, even before the fourth
+is complete. Adding this information to the fixed-view test
+removed 31 of 381,577 candidates on `n18-r0381-third-59270`
+and 28 of 951,444 on `n18-r0381-third-58149`. The projected
+survivors were identical. The two runs gave mixed timings,
+so this extra test remains a pilot.
+
+Iterating through the set bits of the existing branch mask
+preserved the exact counts and survivor order on both thirds
+and on 24 controls, including checkpoint restarts. The two
+full trials took 49.64 and 61.50 seconds, down from 55.13 and
+64.25 seconds on the same requests. The native search now
+uses this traversal.
+
+Replacing a pair of third comparisons by another pairing on
+the same four wires yielded no checked strict inclusion in
+41,664 trials across 600 high-reuse targets. The cut-three
+cover instead uses the verified inclusions from idle additions.
 
 Keep the search on `n18-r0381` until there is a standalone exclusion
 that can be reproduced and costed. The 364 cases that skip size five

@@ -369,9 +369,14 @@ direct thirds partition the normalized census. A transfer
 conditioned on a fourth layer in a later replay also needs
 an exclusion of its specified destination prefix.
 
-The image cover also tries adding a comparison on two
-third-idle wires. When this gives a strictly smaller image
-equivalent to another target, that target suffices for both.
+The image cover also tries adding comparisons on third-idle
+wires. Two disjoint comparisons that each preserve the cut
+image in some orientation preserve it when composed in
+those orientations. They can be added in the same layer.
+This gives a direct link even when the target reached by
+either single addition is absent from the proof inventory.
+When the resulting image is strictly smaller and equivalent
+to another target, that target suffices for both.
 Every equivalent realization can supply such a link. The
 verifier checks each image inclusion and works up in order of
 increasing image size, so each smaller target has already been
@@ -380,11 +385,19 @@ precedence over an open target. The verifier composes the
 output maps and checks the final inclusion against every
 source third.
 
+For example, one seven-comparison target has third matching
+`0–1 2–4 3–5 6–8 7–10 11–14 15–16`. Adding `9–17` and
+`12–13` to its actual cut-three image reduces it from
+2,723 to 2,155 states. A checked wire map takes an existing
+nine-comparison target into that smaller image. The same
+suffix proof can therefore close both targets.
+
 The full census has 13,393 listed target prefixes and 12,845
 distinct cut-three images up to permutation and duality.
-There are 660 strict links from 523 of those images. The
-resulting cover assigns the 13,894 source thirds to 12,322
-proof targets. Fifteen fixed lemmas already exclude seventeen
+The paired additions increase the strict links from 660 to
+704 and add outgoing links from four more images, for a
+total of 527. The resulting cover assigns the 13,894 source thirds to 12,318
+proof targets. Sixteen fixed lemmas already exclude eighteen
 source thirds. One of those sources has a smaller open
 target as well as a route to a checked lemma.
 
@@ -538,7 +551,7 @@ symmetry tests. All fail the projected fifth test. The
 exclusion can be used at any equivalent cut-three image
 with seven layers left.
 
-Nine more thirds of `n18-r0381` close with the third fixed
+Ten more thirds of `n18-r0381` close with the third fixed
 under the same requirements.
 
 | Third | Additional scopes | Fourth candidates | Projected survivors | Survivors after cut-four views |
@@ -552,6 +565,7 @@ under the same requirements.
 | `0–1 2–4 3–16 5–10 6–14 7–15 8–17 11–12` | 2,980 | 2,067,951 | 1 | 1 |
 | `0–1 2–4 3–10 5–17 6–7 8–12 9–13 14–16` | 1,897 | 5,288,419 | 6 | 6 |
 | `0–4 1–5 2–8 6–14 7–15 9–12 10–16 13–17` | 2,295 | 381,577 | 6 | 0 |
+| `0–1 2–4 3–10 6–14 7–15 8–9 11–16 12–17` | 1,715 | 5,712,225 | 52 | 28 |
 
 For the row with three survivors, the D(17) cut-four bank excludes one of the
 three fourths. The remaining two admit eleven fifth matchings,
@@ -562,6 +576,9 @@ all 267, including 162 by the checked family projections.
 For the row with six survivors, the cut-four bank excludes three of
 them and the cut-five bank excludes all eleven fifths of the other
 three fourths.
+For `n18-r0381-third-21759`, the cut-four bank excludes 16 of
+28 surviving fourths. All 24 fifths on the other twelve fourths
+are excluded at cut five, eight by the checked projection families.
 
 For `n18-r0381-third-59270`, the common fifth-matching test
 excludes all six projected survivors. Five of the six also
@@ -609,7 +626,7 @@ python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-58149 \
   --fixed-lemma n18-r0381-third-34527 --fixed-lemma n18-r0381-third-40423 \
   --fixed-lemma n18-r0381-third-7058 --fixed-lemma n18-r0381-third-35340 \
   --fixed-lemma n18-r0381-third-23566 --fixed-lemma n18-r0381-third-19501 \
-  --fixed-lemma n18-r0381-third-59270
+  --fixed-lemma n18-r0381-third-59270 --fixed-lemma n18-r0381-third-21759
 ```
 
 ### Replay cost and reuse
@@ -633,8 +650,8 @@ current whole image. The five reduced suffix replays close all
 36,606 remaining fifth matchings, compared with 43,044 fifths
 before the eleven-wire exclusions.
 
-Exact wide-image grouping replaces 13,894 source thirds by 12,322
-targets. In the full grouping, 11,115 targets each cover one
+Exact wide-image grouping replaces 13,894 source thirds by 12,318
+targets. In the full grouping, 11,107 targets each cover one
 source. The narrow proof banks offer reuse even when the wide
 images are unrelated. A trial using exact fourth projections of
 only the two-layer ancestors of the 48 D(17) references excluded

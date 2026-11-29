@@ -4,6 +4,7 @@
 import argparse
 from collections import defaultdict
 from functools import lru_cache
+from itertools import combinations
 import json
 from pathlib import Path
 
@@ -102,10 +103,15 @@ def augmentation_links(buckets, equivalent, keys):
         edges = sorted(augmentable_after_layer(states, active, third))
         if not edges:
             continue
-        extended = [tuple(sorted((*third, edge))) for edge in edges]
+        additions = [(edge,) for edge in edges]
+        # Individually image-preserving comparisons can be composed. If
+        # they are disjoint, the composition still fits in the third layer.
+        additions.extend((left, right) for left, right in combinations(edges, 2)
+                         if len(set((*left, *right))) == 4)
+        extended = [tuple(sorted((*third, *extra))) for extra in additions]
         child_keys = fastcore.child_keys(WIDTH, prefix_image(prefix), extended)
         size, _ = keys[layers]
-        for edge, layer, (new_size, _, _, invariant) in zip(edges, extended, child_keys, strict=True):
+        for extra, layer, (new_size, _, _, invariant) in zip(additions, extended, child_keys, strict=True):
             if new_size >= size or not (candidates := buckets.get((new_size, invariant))):
                 continue
             image = third_image((*prefix, layer))
@@ -113,10 +119,12 @@ def augmentation_links(buckets, equivalent, keys):
                 target, witness = match
                 if target in links.get(representative, {}):
                     continue
-                if not image <= third_image(layers):
-                    a, b = edge
+                original = third_image(layers)
+                if not image <= original:
                     swap = list(IDENTITY)
-                    swap[a], swap[b] = swap[b], swap[a]
+                    for a, b in extra:
+                        if not fastcore.apply_layer(WIDTH, original, ((a, b),)) <= original:
+                            swap[a], swap[b] = swap[b], swap[a]
                     witness = compose((tuple(swap), False), witness)
                 witness = compose(inverse(to_realization), witness)
                 if not map_image(third_image(target), *witness) < third_image(representative):

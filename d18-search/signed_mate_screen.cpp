@@ -405,14 +405,18 @@ struct Fourths {
 
     template<class Child>
     void choose(Edges remaining, Edges selected, const Edges& choices, Child child) {
-        for (unsigned edge = 0; edge < edges.size(); ++edge) {
-            if (!choices[edge]) continue;
-            remaining.reset(edge);
-            chosen.push_back(edge);
-            auto next = selected;
-            next.set(edge);
-            child(after_choice(remaining, selected, edge), next);
-            chosen.pop_back();
+        constexpr unsigned word_bits = std::numeric_limits<Mask>::digits;
+        const Edges low_word(std::numeric_limits<Mask>::max());
+        for (unsigned base = 0; base < edge_count; base += word_bits) {
+            for (Mask word = ((choices >> base) & low_word).to_ullong(); word; word &= word - 1) {
+                const unsigned edge = base + __builtin_ctzll(word);
+                remaining.reset(edge);
+                chosen.push_back(edge);
+                auto next = selected;
+                next.set(edge);
+                child(after_choice(remaining, selected, edge), next);
+                chosen.pop_back();
+            }
         }
     }
 

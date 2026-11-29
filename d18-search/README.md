@@ -81,14 +81,14 @@ exclude seventeen more size-eight branches and three more size-nine
 branches. The ordered frontier has 49 size-eight and 123 size-nine branches.
 [The standalone proof inventory](r0381-third-cover.md#tracking-the-obligations-for-a-standalone-exclusion)
 records the destination prefix for each transferred third. Its image
-cover groups the 13,894 source thirds into 12,322 proof targets
+cover groups the 13,894 source thirds into 12,318 proof targets
 and checks inclusion witnesses for strict reductions.
-Fifteen fixed lemmas exclude seventeen source thirds with their layers fixed.
+Sixteen fixed lemmas exclude eighteen source thirds with their layers fixed.
 [Eleven-wire exclusions from the D(17) proof](r0381-third-cover.md#reusing-eleven-wire-exclusions-from-d17-at-cut-four)
 remove 782 of 1,564 fourths before the fifth replay in the first five
 cases. [Requiring an effective fourth on each hard slice](r0381-third-cover.md#requiring-an-effective-fourth-comparison-on-a-hard-eleven-wire-slice)
 also helps close six fixed-prefix cases before fifth-layer replay
-and four more cases whose remaining fifth matchings all fail.
+and five more cases whose remaining fifth matchings all fail.
 [Nine-wire exclusions at cut five](r0381-third-cover.md#reusing-nine-wire-exclusions-from-d17-at-cut-five)
 close all 36,606 remaining fifth matchings in the first five cases
 without constructing a sixth-layer catalogue or applying the rank test.
