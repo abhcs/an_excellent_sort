@@ -75,6 +75,23 @@ suffix also needs the relevant cap on the wider restriction.
   two-view cycle, the same 19 narrow results reproduced both checks
   in 0.03 seconds after a 13.95-second initial run. An incomplete
   receipt reran just its query.
+- **Separate catalogue parents replayed the same five-layer problems.**
+  The 112 nine-wire two-layer catalogues generated 60,440 queries even
+  after quotienting the first matchings within each parent. The search
+  now groups the resulting three-layer images across parents. An image
+  fingerprint selects candidate partners. A full checked relabelling,
+  with optional complement, is required to share a result. This reduces
+  the census to 27,572 independent replays before using any archive
+  exclusions.
+- **The nine-wire catalogue replay omitted applicable D(17) exclusions.**
+  Of the 60,440 catalogue queries, 4,601 have no completion in the
+  recorded atlas. The existing five-layer D(17) archive excludes 1,442
+  of those queries by exact image equivalence. Combining these transfers
+  with the cross-parent groups leaves 27,285 native replays. All 112
+  catalogue row lists were reconstructed exactly in a check that
+  supplied the recorded answer for each remaining representative.
+  The native replay checks each remaining representative and requires
+  the same row list for every parent.
 
 Use the same directory when restarting a fixed-prefix replay.
 The checkpoint filename identifies the exact executable and serialized
@@ -94,6 +111,51 @@ nonempty matchings on fifteen wires.
 python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-35340 \
   --fourth-checkpoints /tmp/d18-fourth-checkpoints
 ```
+
+## A hard slice must reuse a real track across the fourth and fifth
+
+Let a signed slice of the cut-three image contain an eleven-wire
+D(17) reference whose image needs more than six remaining layers.
+Trace its real wires through the fourth comparison layer. A
+comparison between two reals whose relative order varies is effective.
+Every other comparison either leaves the real labels in place or
+routes them by a fixed permutation. Mark the output track of each real
+that took part in an effective fourth comparison.
+
+If the fifth has no effective projected comparison incident to a
+marked track, its effective comparisons use real labels disjoint
+from the effective fourth. The two projected layers can be performed
+in one layer, pushing fixed wire permutations into the suffix.
+Together with the five later layers this gives a generalized
+six-layer completion of the reference. Its image contains all
+sorted binary words, so untangling yields an ordinary six-layer
+completion. This contradicts the archived exclusion. Thus the fifth
+must compare two routed real tracks, at least one of them marked.
+
+The replay retains the verified slice data from the fourth-layer scope
+setup. It uses the same witnesses at the fifth, before searching for
+separate cut-five exclusions. On the first eight fourths per fixed
+third still open after the direct eleven-wire cut-four test, or all
+when fewer remained, the rule reduced 3,377 projected fifths to 1,020
+and closed six of 35 fourths. The scoped test and subsequent
+nine-wire cut-five replay together took 9.90 seconds, compared with
+15.65 seconds for the bank alone over the same candidates. The
+original bank also closes this sample.
+
+For the shared transfer to `n18-r0169`, take the fourth
+`0–1 2–3 4–5 6–14 7–9 8–16 10–11 12–13 15–17`.
+D(17) reference 30 embeds before that fourth in wire order
+`1 3 5 7 11 15 16 2 6 17 12`, with ones at `8 9 13`
+and zeros at the other fixed wires. The effective fourth comparisons
+in this slice are `2–3` and `15–17`. The routed real tracks are
+`1 2 3 5 7 8 11 12 14 15 17`.
+
+The two projected fifth candidates share `2–4 3–16 5–12 6–10 7–11 8–14`.
+One adds `9–15 13–17` and the other adds `9–17 13–15`. Each fifth
+comparison incident to `2 3 15 17` has a fixed partner in the slice.
+This one reference therefore excludes both fifths.
+[Shared transfer](r0381-third-cover.md#two-standalone-exclusions-sharing-a-fixed-prefix) ·
+[D(17) references](../thin-layers/results/d17-residual-covers.json.gz)
 
 ## Eleven-wire matching requirements after the fourth
 

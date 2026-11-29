@@ -2,7 +2,7 @@
 
 from array import array
 from collections import OrderedDict, defaultdict
-from functools import cached_property, lru_cache
+from functools import lru_cache
 import gzip
 from itertools import product
 import json
@@ -25,6 +25,7 @@ FIBER_CACHE_SIZE = 16_384
 FIVE_LAYER_MINIMA = {9: 84, 10: 110, 11: 120}
 SUPPLEMENTAL_MINIMA = {**FIVE_LAYER_MINIMA, 10: 105}
 FULL_WIDE = (1 << WIDTH) - 1
+EDGE_WIRES = {edge: (1 << edge[0]) | (1 << edge[1]) for edge in BITS}
 
 
 class SignedImageBank:
@@ -93,6 +94,28 @@ def cut_five_templates(archive, depths):
         yield width, ref, prefix
 
 
+@lru_cache(maxsize=2)
+def archived_five_layer_templates(*, supplemental=False):
+    """Load D(17) prefixes whose archived exclusions leave five layers."""
+    minima = SUPPLEMENTAL_MINIMA if supplemental else FIVE_LAYER_MINIMA
+    paths = (EXTRA_CUTS, ALTERNATE_CUTS, FOURTH_COMPATIBILITY, EXCEPTIONAL_COVER) if supplemental else (CUTS,)
+    by_width = {width: {} for width in minima}
+    for path in paths:
+        with gzip.open(path, 'rt') as stream:
+            archive = json.load(stream)
+        if path == EXCEPTIONAL_COVER:
+            archive = archive['width12_cuts']
+        if path in (FOURTH_COMPATIBILITY, EXCEPTIONAL_COVER):
+            depths = [9] * len(archive['templates'])
+        else:
+            depths = archive['template_depths']
+        source = path.name.removesuffix('.json.gz')
+        for width, ref, prefix in cut_five_templates(archive, depths):
+            key = (source, ref) if supplemental else ref
+            by_width[width][key] = prefix
+    return by_width
+
+
 class D17CutBank(SignedImageBank):
     """The closed cut-four references and the narrower cut-five archive."""
 
@@ -113,32 +136,15 @@ class D17CutBank(SignedImageBank):
                  set(fastcore.nonredundant(NARROW, {word ^ FULL_NARROW for word in image}))
             for ref, image in images.items()
         }
+        self.last_hard_slices = None
 
-    @cached_property
+    @property
     def five_layer_templates(self):
-        with gzip.open(CUTS, 'rt') as stream:
-            archive = json.load(stream)
-        by_width = {width: {} for width in FIVE_LAYER_MINIMA}
-        for width, ref, prefix in cut_five_templates(archive, archive['template_depths']):
-            by_width[width][ref] = prefix
-        return by_width
+        return archived_five_layer_templates()
 
-    @cached_property
+    @property
     def supplemental_templates(self):
-        by_width = {width: {} for width in SUPPLEMENTAL_MINIMA}
-        for path in (EXTRA_CUTS, ALTERNATE_CUTS, FOURTH_COMPATIBILITY, EXCEPTIONAL_COVER):
-            with gzip.open(path, 'rt') as stream:
-                archive = json.load(stream)
-            if path == EXCEPTIONAL_COVER:
-                archive = archive['width12_cuts']
-            if path in (FOURTH_COMPATIBILITY, EXCEPTIONAL_COVER):
-                depths = [9] * len(archive['templates'])
-            else:
-                depths = archive['template_depths']
-            source = path.name.removesuffix('.json.gz')
-            for width, ref, prefix in cut_five_templates(archive, depths):
-                by_width[width][source, ref] = prefix
-        return by_width
+        return archived_five_layer_templates(supplemental=True)
 
     def fifth_witness(self, counter, image, *, widths=tuple(FIVE_LAYER_MINIMA)):
         for width in widths:
@@ -168,13 +174,24 @@ class D17CutBank(SignedImageBank):
                 return witness
         return None
 
+    def hard_slices(self, counter, image):
+        """Retain the checked cut-three witnesses for the fifth-layer replay."""
+        key = counter, image
+        if self.last_hard_slices is not None and self.last_hard_slices[0] == key:
+            return self.last_hard_slices[1]
+        slices = set()
+        for (ref, high, _, order), _ in self.discover(counter, image):
+            real = sum(1 << v for v in order)
+            unordered = sum(BITS[tuple(sorted((order[a], order[b])))] for a, b in self.unordered[ref])
+            slices.add((real, high, unordered))
+        ordered = tuple(sorted(slices, key=lambda row: (row[2].bit_count(), row)))
+        self.last_hard_slices = key, ordered
+        return ordered
+
     def fourth_scopes(self, counter, image, legal):
         """Each hard slice needs at least one comparison between unordered real wires."""
-        scopes = set()
-        for (ref, _, _, order), _ in self.discover(counter, image):
-            scope = sum(BITS[edge] for a, b in self.unordered[ref]
-                        if (edge := tuple(sorted((order[a], order[b])))) in legal)
-            scopes.add(scope)
+        legal_mask = sum(BITS[edge] for edge in legal)
+        scopes = {unordered & legal_mask for _, _, unordered in self.hard_slices(counter, image)}
         return sorted(scopes, key=lambda scope: (scope.bit_count(), scope))
 
     def screen(self, counter, image, fourths):
@@ -184,6 +201,35 @@ class D17CutBank(SignedImageBank):
             if self.witness(counter, child) is None:
                 remaining.append(fourth)
         return remaining
+
+
+def shared_track_fifths(fourth, fifths, hard_slices):
+    """A six-layer exclusion needs interacting projections of layers four and five."""
+    if not fifths or not hard_slices:
+        return fifths
+    fourth_edges = [(1 << a, 1 << b, BITS[a, b]) for a, b in fourth]
+    fifth_edges = {edge for fifth in fifths for edge in fifth}
+    active = [(BITS[edge], EDGE_WIRES[edge]) for edge in fifth_edges]
+    live = [(fifth, sum(BITS[edge] for edge in fifth)) for fifth in fifths]
+    checked = set()
+    for real, high, unordered in hard_slices:
+        routed = real
+        used = 0
+        for lo, hi, edge in fourth_edges:
+            if unordered & edge:
+                used |= lo | hi
+            # A real value crosses a zero to its right or a one to its left.
+            if (real & lo and not ((real | high) & hi)) or (real & hi and high & lo):
+                routed ^= lo | hi
+        placement = routed, used
+        if placement in checked:
+            continue
+        checked.add(placement)
+        scope = sum(bit for bit, wires in active if routed & wires == wires and used & wires)
+        live = [(fifth, mask) for fifth, mask in live if mask & scope]
+        if not live:
+            break
+    return [fifth for fifth, _ in live]
 
 
 def preimage_placements(matching, real, fixed):

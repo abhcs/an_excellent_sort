@@ -664,9 +664,11 @@ def fifth_candidates(counter, screen, atlas, prepared, ten_atlas):
 def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, sixth_templates, sixth_atlas,
                   *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False,
                   rank_tail=False, report=True, fixed_sixth_products=None, saved_fibers=None,
-                  cut_five_bank=None, sixth_catalogues=None):
+                  cut_five_bank=None, sixth_catalogues=None, shared_track_slices=()):
     if cut_five_bank is not None:
         from d17_cut_four import FifthCutFamilies
+    if shared_track_slices:
+        from d17_cut_four import shared_track_fifths
 
     locate_fifths = image_lookup(templates, allow_missing=True)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
@@ -679,7 +681,7 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
         write_atlas(requests, rows)
         return image_lookup(prefixes, allow_missing=True), mate_constraints(rows, pairwise=pairwise_mates), rows, requests
 
-    total = isolated = rank_excluded = bank_excluded = family_excluded = 0
+    total = isolated = rank_excluded = bank_excluded = family_excluded = shared_track_excluded = 0
     pending = []
     ten_excluded = 0
     prepared = prepare_fifth_problems(prefix, residual, counter, locate_fifths, refs, rich_slices=rich_slices,
@@ -688,6 +690,10 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
         third, fourth, output, fibers, sixth_products, _, _ = problem
         ten_excluded += mixed_excluded
         total += len(fifths)
+        if shared_track_slices:
+            remaining = shared_track_fifths(fourth, fifths, shared_track_slices)
+            shared_track_excluded += len(fifths) - len(remaining)
+            fifths = remaining
         families = None if cut_five_bank is None else FifthCutFamilies(output)
         for fifth in fifths:
             cut_five = None
@@ -740,7 +746,7 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
                 continue
         raise ValueError(f'Retained fourth and fifth {(fourth, fifth)}')
     joined = len(pending) - sum(opened)
-    final = joined + bank_excluded
+    final = joined + bank_excluded + shared_track_excluded
     counts = ((total, isolated, rank_excluded, final) if rank_tail else (total, isolated, final))
     if expected is not None and counts != expected:
         raise ValueError('The sixth-layer replay census changed')
@@ -750,6 +756,8 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
         rank_result = f', the rank test excludes {rank_excluded},' if rank_tail else ''
         print(f'{total} fifth matchings. The sixth-layer mate test excludes {isolated}{rank_result} '
               f'and the catalogue join excludes {joined}.', flush=True)
+        if shared_track_excluded:
+            print(f'The D(17) shared-track rule excludes {shared_track_excluded} fifth matchings.', flush=True)
         if bank_excluded:
             print(f'The D(17) cut-five bank excludes {bank_excluded} further fifth matchings, '
                   f'{family_excluded} through previously checked projections.', flush=True)
@@ -1555,6 +1563,7 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
     print(f'{count:,} fourth candidates, {projected:,} projected survivors, '
           f'{len(residual):,} after cut-four views in {monotonic() - start:.1f}s.', flush=True)
     remaining = residual
+    shared_track_slices = ()
     if cut_bank is not None and residual:
         image = cut_three(prefix, third, counter, rich_slices=True)[0]
         before = cut_bank.reused
@@ -1563,6 +1572,8 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         print(f'The D(17) bank excludes {len(residual) - len(remaining):,} fourths. '
               f'{cut_bank.reused - before:,} use previously checked maps. '
               f'{len(remaining):,} remain after {monotonic() - start:.1f}s.', flush=True)
+        if remaining and early_cuts:
+            shared_track_slices = cut_bank.hard_slices(counter, image)
     fifth_counts = (0, 0, 0, 0)
     if remaining:
         start = monotonic()
@@ -1570,7 +1581,7 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
             prefix, [(third, fourth) for fourth in remaining], counter, choice_screen, templates, atlas,
             mergers, None, None, rich_slices=True, rank_tail=True, expected=None,
             saved_fibers={(third, fourth): saved_fibers[fourth] for fourth in remaining if fourth in saved_fibers},
-            cut_five_bank=cut_bank, sixth_catalogues=sixth_catalogues,
+            cut_five_bank=cut_bank, sixth_catalogues=sixth_catalogues, shared_track_slices=shared_track_slices,
         )
         print(f'The fifth and sixth tests took {monotonic() - start:.1f}s.', flush=True)
     return count, projected, len(residual), fifth_counts

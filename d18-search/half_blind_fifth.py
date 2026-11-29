@@ -2,7 +2,9 @@
 """Check common fifth-matching obstructions on four-layer D(18) prefixes."""
 
 import argparse
+from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 import gzip
 from hashlib import sha256
 import json
@@ -44,20 +46,81 @@ def automorphism_generators(image):
     return generators
 
 
+def first_matching_orbits(width, image):
+    active = fastcore.nonredundant(width, image)
+    return orbits(set(active), automorphism_generators(image))
+
+
+def first_has_completion(binary, width, layers):
+    prefix, first = layers[:-1], layers[-1]
+    result = run_prefix(binary, layers, idle=True, channels=width, depth=8,
+                        component_clauses=fourth_clauses(width, prefix, first), projected=True)
+    if len(result) < 7 or result[6] not in ('FOUND', 'none'):
+        raise ValueError('Incomplete first-matching replay')
+    return result[6] == 'FOUND'
+
+
 def orbit_catalogue(binary, width, prefix):
     image = fastcore.outputs(width, prefix)
-    active = fastcore.nonredundant(width, image)
-    classes = orbits(set(active), automorphism_generators(image))
-    allowed = set()
-    for first in sorted(set(classes.values())):
-        result = run_prefix(binary, [*prefix, first], idle=True, channels=width, depth=8,
-                            component_clauses=fourth_clauses(width, prefix, first), projected=True)
-        if len(result) < 7 or result[6] not in ('FOUND', 'none'):
-            raise ValueError('Incomplete first-matching replay')
-        if result[6] == 'FOUND':
-            allowed.add(first)
+    classes = first_matching_orbits(width, image)
+    allowed = {first for first in sorted(set(classes.values()))
+               if first_has_completion(binary, width, (*prefix, first))}
     bits = edge_bits(width)
     return sorted(sum(bits[edge] for edge in layer) for layer, ref in classes.items() if ref in allowed)
+
+
+def shared_orbit_catalogues(binary, width, prefixes, jobs, *, excluded_prefixes=()):
+    """Replay one five-layer completion query per verified cut-three image class."""
+    buckets = defaultdict(dict)
+    # The archived D(17) images already have a negative completion result.
+    for prefix in excluded_prefixes:
+        image = fastcore.outputs(width, prefix)
+        size, _, _, invariant = fastcore.child_keys(width, image, ((),))[0]
+        buckets[size, invariant][image] = None
+
+    queries = []
+    projected = []
+    count = archived = 0
+    bits = edge_bits(width)
+    wires = tuple(range(width))
+    for prefix in prefixes:
+        image = fastcore.outputs(width, prefix)
+        classes = first_matching_orbits(width, image)
+        representatives = sorted(set(classes.values()))
+        count += len(representatives)
+        references = {}
+        for first, (size, _, _, invariant) in zip(
+            representatives, fastcore.child_keys(width, image, representatives), strict=True
+        ):
+            child = fastcore.apply_layer(width, image, first)
+            group = buckets[size, invariant]
+            if child in group:
+                index = group[child]
+            else:
+                # The fingerprint only selects candidates. Check the whole
+                # image before transferring any five-layer completion result.
+                for reference, index in group.items():
+                    witness = fastcore.equivalent(reference, child, width, budget=10_000)
+                    if witness is None:
+                        continue
+                    order, dual = witness
+                    if tuple(sorted(order)) != wires or mapped_image(reference, order, dual) != child:
+                        raise ValueError('A shared narrow completion query failed its image equivalence check')
+                    break
+                else:
+                    index = len(queries)
+                    group[child] = index
+                    queries.append((*prefix, first))
+            references[first] = index
+            archived += index is None
+        projected.append([(sum(bits[edge] for edge in layer), references[ref]) for layer, ref in classes.items()
+                          if references[ref] is not None])
+
+    print(f'{count:,} nine-wire completion queries reduce to {len(queries):,} distinct replays. '
+          f'{archived:,} queries reuse D(17) exclusions.', flush=True)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        allowed = list(pool.map(partial(first_has_completion, binary, width), queries))
+    return [sorted(mask for mask, index in rows if allowed[index]) for rows in projected]
 
 
 def verify_source_archive(proof):

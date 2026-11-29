@@ -24,6 +24,8 @@ from r0381_sparse_thirds import (
     write_views,
 )
 from r0381_third_cover import FULL, augmentable_pairs
+from half_blind_fifth import shared_orbit_catalogues
+from d17_fifth_intersection import nonredundant_mask
 from two_run_connectivity import possible_next_connection
 
 
@@ -363,6 +365,18 @@ def verify_rank_samples():
 
 def replay_catalogues(token, records, depth, jobs):
     templates = [checked_prefix(9, layers, depth=depth) for layers, _ in records]
+    if depth == 2 and templates:
+        from d17_cut_four import archived_five_layer_templates
+
+        excluded = (*archived_five_layer_templates()[9].values(),
+                    *archived_five_layer_templates(supplemental=True)[9].values())
+        catalogues = shared_orbit_catalogues(token, 9, templates, jobs, excluded_prefixes=excluded)
+        atlas = []
+        for prefix, actual, (_, expected) in zip(templates, catalogues, records, strict=True):
+            if actual != expected or not actual:
+                raise ValueError(f'The catalogue changed for {prefix}')
+            atlas.append((nonredundant_mask(9, fastcore.outputs(9, prefix)), actual))
+        return templates, atlas
 
     def catalogue(row):
         return regenerate_catalogue(token, *row)
