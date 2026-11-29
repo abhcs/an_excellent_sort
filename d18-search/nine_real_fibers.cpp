@@ -99,5 +99,6 @@ int main(int argc, char** argv) {
     if (option == "--d17-cut5-9") return scan<9>(84);
     if (option == "--d17-cut5-10") return scan<10>(110);
     if (option == "--d17-cut5-11") return scan<11>(120);
+    if (option == "--d17-cut5-supplement-10") return scan<10>(105);
     return 1;
 }

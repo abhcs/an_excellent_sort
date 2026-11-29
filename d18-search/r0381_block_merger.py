@@ -504,7 +504,7 @@ def check_idle_pair_tail(fourth):
         cut_five = fastcore.apply_layer(WIDTH, cut_four, fifth)
         if rank_sixth_excludes(cut_five, fifth, sixth_atlas, *constraints):
             counts['rank'] += 1
-        elif bank is not None and bank.fifth_witness(counter, cut_five) is not None:
+        elif bank is not None and bank.fifth_tail_witness(counter, cut_five) is not None:
             counts['d17_fifth'] += 1
         else:
             remaining.append(fifth)

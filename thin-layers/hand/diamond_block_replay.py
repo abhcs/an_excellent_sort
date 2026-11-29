@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache, lru_cache
 import gzip
+from hashlib import sha256
 from itertools import combinations
 import json
 import os
@@ -109,6 +110,42 @@ def check_forward_example(data, case):
           'of wire 13 and leaving it idle', flush=True)
 
 
+class PrefixReplayCache:
+    """Reuse completed tokcore2 invocations with identical proof inputs."""
+
+    def __init__(self, binary, directory):
+        self.binary = binary
+        self.digest = sha256(binary.read_bytes())
+        self.directory = directory
+        directory.mkdir(parents=True, exist_ok=True)
+
+    def replay(self, request, env):
+        from fcntl import LOCK_EX, flock
+
+        digest = self.digest.copy()
+        options = sorted((name, value) for name, value in env.items() if name.startswith('TOK_'))
+        digest.update(json.dumps((options, request)).encode())
+        path = self.directory / (digest.hexdigest() + '.jsonl')
+        with path.open('a+b') as receipt:
+            flock(receipt, LOCK_EX)
+            receipt.seek(0)
+            saved = receipt.read()
+            if saved.endswith(b'\n'):
+                result = json.loads(saved)
+                if not isinstance(result, list) or any(not isinstance(word, str) for word in result):
+                    raise ValueError('Invalid cached narrow replay result')
+                return result
+            result = replay_query(self.binary, request, env)
+            receipt.truncate(0)
+            receipt.write((json.dumps(result) + '\n').encode())
+            return result
+
+
+def replay_query(binary, request, env):
+    return subprocess.run([str(binary)], input=request, env=env,
+                          capture_output=True, text=True, check=True).stdout.split()
+
+
 def run_prefix(binary, prefix, block_mode=4, screen=0, idle=False, *, channels=CHANNELS,
                component_clauses=None, projected=False, first_matchings=False, depth=DEPTH):
     rows = [f'{channels} {depth} 1', str(len(prefix))]
@@ -122,8 +159,10 @@ def run_prefix(binary, prefix, block_mode=4, screen=0, idle=False, *, channels=C
            'TOK_SCREEN_LAYER': str(screen), 'TOK_STATIC': '0', 'TOK_IDLE': str(int(idle)),
            'TOK_COMPONENT': str(int(component_clauses is not None)),
            'TOK_PROJECTED': str(int(projected)), 'TOK_FIRST': str(int(first_matchings))}
-    return subprocess.run([str(binary)], input='\n'.join(rows) + '\n', env=env,
-                          capture_output=True, text=True, check=True).stdout.split()
+    request = '\n'.join(rows) + '\n'
+    if isinstance(binary, PrefixReplayCache):
+        return binary.replay(request, env)
+    return replay_query(binary, request, env)
 
 
 def replay(binary, data, case):

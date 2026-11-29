@@ -9,7 +9,10 @@ import json
 
 from r0381_sparse_thirds import WIDTH, edges_in, fastcore
 from d17_fifth_intersection import checked_prefix
-from d17_residual_replay import ARCHIVE, CUTS, verify_cut_premise, width11_references
+from d17_residual_replay import (
+    ALTERNATE_CUTS, ARCHIVE, CUTS, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY,
+    verify_cut_premise, width11_references,
+)
 from diamond_slice_discover import Library, compile_search, opened_search
 from signed_fourth_cover import BITS, packed_signed_fibers
 
@@ -20,6 +23,7 @@ POSITIVE_REFERENCES = {106, 115}
 WITNESS_CACHE_SIZE = 128
 FIBER_CACHE_SIZE = 16_384
 FIVE_LAYER_MINIMA = {9: 84, 10: 110, 11: 120}
+SUPPLEMENTAL_MINIMA = {**FIVE_LAYER_MINIMA, 10: 105}
 FULL_WIDE = (1 << WIDTH) - 1
 
 
@@ -75,6 +79,20 @@ class SignedImageBank:
         return None
 
 
+def cut_five_templates(archive, depths):
+    records = {record[0] for record in archive['replayed_templates']}
+    for ref, ((width, prefix), depth) in enumerate(zip(archive['templates'], depths, strict=True)):
+        if depth - len(prefix) != 5 or width not in FIVE_LAYER_MINIMA:
+            continue
+        if depth == 9:
+            if ref not in records:
+                raise ValueError('A D(17) cut-five template has no archived refutation')
+            prefix = checked_prefix(width, prefix)
+        else:
+            verify_cut_premise(width, prefix, depth)
+        yield width, ref, prefix
+
+
 class D17CutBank(SignedImageBank):
     """The closed cut-four references and the narrower cut-five archive."""
 
@@ -89,6 +107,7 @@ class D17CutBank(SignedImageBank):
         self.search = opened_search(compile_search(directory) if search_binary is None else search_binary)
         super().__init__(self.search, images, NARROW, '--d17-eleven-wire-bank', 288)
         self.five_layer_banks = {}
+        self.supplemental_banks = {}
         self.unordered = {
             ref: set(fastcore.nonredundant(NARROW, image)) &
                  set(fastcore.nonredundant(NARROW, {word ^ FULL_NARROW for word in image}))
@@ -99,18 +118,26 @@ class D17CutBank(SignedImageBank):
     def five_layer_templates(self):
         with gzip.open(CUTS, 'rt') as stream:
             archive = json.load(stream)
-        records = {record[0] for record in archive['replayed_templates']}
         by_width = {width: {} for width in FIVE_LAYER_MINIMA}
-        for ref, ((width, prefix), depth) in enumerate(zip(archive['templates'], archive['template_depths'], strict=True)):
-            if depth - len(prefix) != 5 or width not in by_width:
-                continue
-            if depth == 9:
-                if ref not in records:
-                    raise ValueError('A D(17) cut-five template has no archived refutation')
-                prefix = checked_prefix(width, prefix)
-            else:
-                verify_cut_premise(width, prefix, depth)
+        for width, ref, prefix in cut_five_templates(archive, archive['template_depths']):
             by_width[width][ref] = prefix
+        return by_width
+
+    @cached_property
+    def supplemental_templates(self):
+        by_width = {width: {} for width in SUPPLEMENTAL_MINIMA}
+        for path in (EXTRA_CUTS, ALTERNATE_CUTS, FOURTH_COMPATIBILITY, EXCEPTIONAL_COVER):
+            with gzip.open(path, 'rt') as stream:
+                archive = json.load(stream)
+            if path == EXCEPTIONAL_COVER:
+                archive = archive['width12_cuts']
+            if path in (FOURTH_COMPATIBILITY, EXCEPTIONAL_COVER):
+                depths = [9] * len(archive['templates'])
+            else:
+                depths = archive['template_depths']
+            source = path.name.removesuffix('.json.gz')
+            for width, ref, prefix in cut_five_templates(archive, depths):
+                by_width[width][source, ref] = prefix
         return by_width
 
     def fifth_witness(self, counter, image, *, widths=tuple(FIVE_LAYER_MINIMA)):
@@ -123,6 +150,21 @@ class D17CutBank(SignedImageBank):
                 )
             bank = self.five_layer_banks[width]
             if (witness := bank.witness(counter, image)) is not None:
+                return witness
+        return None
+
+    def fifth_tail_witness(self, counter, image, *, nine_checked=False):
+        """Try the remaining original banks, then the other checked D(17) archives."""
+        widths = (10, 11) if nine_checked else tuple(FIVE_LAYER_MINIMA)
+        if (witness := self.fifth_witness(counter, image, widths=widths)) is not None:
+            return witness
+        for width, minimum in SUPPLEMENTAL_MINIMA.items():
+            if width not in self.supplemental_banks:
+                images = {ref: fastcore.outputs(width, prefix)
+                          for ref, prefix in self.supplemental_templates[width].items()}
+                option = '--d17-cut5-supplement-10' if width == 10 else f'--d17-cut5-{width}'
+                self.supplemental_banks[width] = SignedImageBank(self.search, images, width, option, minimum)
+            if (witness := self.supplemental_banks[width].witness(counter, image)) is not None:
                 return witness
         return None
 

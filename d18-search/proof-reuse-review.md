@@ -66,13 +66,22 @@ suffix also needs the relevant cap on the wider restriction.
   these parts are disjoint and cover the same matchings as the usual
   traversal. Resuming restores the counts and ordered survivor lists
   from completed parts and runs the rest of the search.
+- **Restarting a wide replay repeated the native narrow proofs.**
+  With checkpointing enabled, each completed token search now has a
+  receipt keyed by the executable, the exact input and its search
+  settings. The replay still regenerates and checks the catalogues
+  from these results. In a test of the three-pair merger and the
+  two-view cycle, the same 19 narrow results reproduced both checks
+  in 0.03 seconds after a 13.95-second initial run. An incomplete
+  receipt reran just its query.
 
 Use the same directory when restarting a fixed-prefix replay.
 The checkpoint filename identifies the exact executable and serialized
 request, including the comparison constraints and signed catalogues.
-The request and narrower checks are regenerated at startup. The journal
-stores results from the same earlier execution and a replay without it
-checks the whole search independently.
+The request and narrower checks are regenerated at startup. The
+directory can be shared across fixed prefixes so their common narrow
+queries use the same receipts. A replay without this directory runs
+the native checks independently.
 
 The partitioned and original traversals agreed on 36 count and
 projected-join controls. One live interruption preserved 80 completed
@@ -138,6 +147,25 @@ cases where it gives a shorter proof or where the cut-five bank
 leaves an open branch. Both tests used previously settled fixed
 prefixes.
 
+The original cut-five bank contained only one of the D(17)
+archives. A fifth that survives the usual tests now also gets
+checked against the extra and alternate width-eleven archives,
+the width-twelve cuts and the fourth-compatibility cuts. The
+original fast search is still used first. The supplemental
+archives include ten-wire images with 105 states, below the
+original ten-wire threshold of 110.
+
+In a same-width comparison of the extra and alternate archives,
+the original bounded search missed 72 of 301 distinct nine-wire
+images and 214 of 283 distinct ten-wire images. Three selected
+templates were independently replayed and each gave a signed
+inclusion into a planted wider image that the original bank
+left open. The 48 saved D(18) beam prefixes still need their
+existing compatibility proofs in 38 cases. The original
+bank closes 10 and the supplemental archives add no direct
+cuts in that sample.
+[D(17) cut archives](../thin-layers/d17-residual-cover.md#replay) · [D(18) beam proofs](sixth-matching-compatibility.md)
+
 The twelve-wire consequence of S11 would force a fifth matching
 to cover a routed twelve-real slice internally whenever the first
 two projected layers use at most five comparisons each. Two such
@@ -150,6 +178,11 @@ The same sample also gave no direct cut-three transfer to the
 seventeen-wire two-layer cover. Its smallest image has 2,592 words.
 Twenty-four bounded inclusion searches passed the size threshold,
 counting both complements, and none found a map.
+
+The D(17) width-twelve sparse-start references supplied no direct
+cut-four inclusion in 35 sampled fourths left by the original
+eleven-wire bank. A separate bounded test using the D(18) beam
+images found no whole-image cut-five transfer in 51 sampled fifths.
 
 Moving 4, 12 or 32 of the smallest packed D(17) scopes into the
 ordinary branching requirements left the exact count of 6,486,993

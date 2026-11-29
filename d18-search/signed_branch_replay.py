@@ -28,6 +28,7 @@ from r0381_sparse_thirds import (
 from r0381_third_cover import augmentable_pairs, diamond_prefix, single_sentinel_scopes
 from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, projection_input, screen_fourths
 from ten_real_merger import check_cycle, ten_real_obstruction
+from diamond_block_replay import PrefixReplayCache
 from d17_fourth_compatibility import lift
 from two_layer_path_shift import (
     earlier_cover_replacement, earlier_fourth_replacements, fourth_conditioned_third_replacements,
@@ -710,7 +711,7 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
                 cut_five = fastcore.apply_layer(WIDTH, output, fifth)
             if not checked:
                 if (cut_five_bank is not None
-                        and cut_five_bank.fifth_witness(counter, cut_five, widths=(10, 11)) is not None):
+                        and cut_five_bank.fifth_tail_witness(counter, cut_five, nine_checked=True) is not None):
                     bank_excluded += 1
                     continue
                 raise ValueError(f'The fifth {fifth} has no sixth-layer view')
@@ -726,7 +727,7 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
             continue
         if cut_five_bank is not None:
             cut_five = fastcore.outputs(WIDTH, [*prefix, third, fourth, fifth])
-            if cut_five_bank.fifth_witness(counter, cut_five, widths=(10, 11)) is not None:
+            if cut_five_bank.fifth_tail_witness(counter, cut_five, nine_checked=True) is not None:
                 bank_excluded += 1
                 continue
         raise ValueError(f'Retained fourth and fifth {(fourth, fifth)}')
@@ -1712,6 +1713,8 @@ def main():
         directory = Path(temporary)
         token = directory / 'tokcore2'
         subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
+        if args.fourth_checkpoints is not None:
+            token = PrefixReplayCache(token, args.fourth_checkpoints / 'narrow-replays')
         binaries = [directory / name for name in ('nine_real_fibers', 'signed_mate_screen', 'matching_atlas_screen')]
         for path in binaries:
             subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{path.name}.cpp'),
