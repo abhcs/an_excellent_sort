@@ -433,6 +433,48 @@ are set to zero.
 | B | `0 14 2 15 13 12 9 3 5` | `6 8 10 16 17` |
 | C | `9 3 14 8 13 12 6 15 5` | `10 16 17` |
 
+#### Reusing the smallest incompatible sets of views
+
+The 907 exclusions above involve 317 distinct ordered placements.
+Seventy of those placements already fail on a pair of views. The
+[small-view archive](results/r0381-small-view-compatibility.json)
+stores 53 such pairs and 243 triples after removing redundant third
+views and grouping by wire relabelling and view order. Its checker
+replays every exclusion with the D(17) overlap rule and the pinned
+nine-wire catalogue rows.
+
+```sh
+python3 d18-search/small_view_compatibility.py
+```
+
+An independent partition of target `11858` had 1,276 sampled fourths
+that reached the catalogue join. Checking the stored pairs among
+the first eight views excluded 67 of them. Checking the original
+ordered triples among the first three views excluded one. The pairs
+left the same survivors and took 2.57 seconds compared with 2.79
+seconds in the paired control. The pairs found no additional matches
+in the sampled `8033`, `n18-r0169` and merger `(0,4)` fourths.
+Expanding the pairs by verified symmetries of the narrow row sets
+gave 121,344 ordered placements and found one additional match in
+the `11858` sample, with the same results elsewhere. The ordinary
+replay continues to run without a separate small-view lookup.
+
+One of the 67 exclusions uses fourth
+`0–2 1–6 3–14 5–10 7–12 8–11 9–13 15–16`. The following
+signed embeddings were checked directly in its cut-four image.
+The fixed wires outside the ones column are zero.
+
+| Narrow prefix | Physical wire order | Fixed ones | Complement |
+| --- | --- | --- | --- |
+| `1–7 / 0–7 2–3` | `15 13 8 6 4 5 12 9 14` | `10 11 16 17` | yes |
+| `3–6 5–7 / 0–5 2–6` | `9 4 6 8 5 15 11 13 12` | `10 16 17` | no |
+
+The 36- and 375-row catalogues assign 25 common edges.
+Only 18 row pairs agree there. In each agreement the two rows
+still assign different comparisons at one shared wire. Six
+agreements clash at wire 13 and six at wire 15. The remaining
+six clash at wires 4, 5 and 12, with two at each wire.
+
 On a separate chosen batch of nine partitions of the same
 target, the checked native search counted 72,430 fourths
 and returned 183. The cut-four views left 104, then direct
@@ -451,6 +493,10 @@ A further snapshot reused their receipts and closed six more.
 The 31 fully checked partitions count 337,446 fourths, with 1,775
 after the native screen, 1,193 after cut-four views, and 24,235
 fifths, all excluded by the suffix checks.
+Later snapshots brought the total to 51 closed partitions. These
+count 572,483 fourths, with 3,061 after the native screen and
+1,942 after cut-four views. The suffix checks exclude all
+34,920 generated fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
