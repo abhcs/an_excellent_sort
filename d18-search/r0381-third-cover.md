@@ -1499,6 +1499,19 @@ This closes the size-five search for `n18-r0002`, bringing the
 number of starts that can begin at six or more comparisons to
 **372 of 411**.
 
+For `n18-r0329`, the 570 labelled size-five candidates give 108
+maximal matchings in 11 symmetry classes. All 11 pass the idle
+slices and the one-layer and paired replacement checks. For their
+fourth matchings, use the path and retained-comparison rules,
+cut-three symmetries, and the signed views fixed by a partial
+matching. The remaining 18,218 fourth matchings all fail the
+projected fifth test. Thus **373 of 411** starts can begin at
+six or more third comparisons.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0329
+```
+
 The richer views close three seven-comparison thirds of
 `n18-r0116`. The fourth counts below include the path-shift
 rule.

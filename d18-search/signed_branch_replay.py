@@ -45,6 +45,9 @@ SIZE_FIVE_PROJECTED = {
     'n18-r0009': ((17_152, 1_536, 5, 5), 7_449_588),
     'n18-r0173': ((1_932, 832, 26, 4), 7_655_950),
 }
+RICH_SIZE_FIVE_PROJECTED = {
+    'n18-r0329': ((570, 108, 11, 11), (772, 238, 2_381, 4_760, 582, 136, 238, 147, 44, 1_413, 7_507)),
+}
 RICH_SEVEN_EXAMPLES = {
     'n18-r0116': (
         (((0, 8), (3, 14), (4, 12), (5, 7), (6, 15), (9, 17), (11, 13)), 1_230_415, 0),
@@ -425,15 +428,29 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
     thirds = [third for third in pending if replace(third) is None and augment(third) is None]
     print(f'{case}. Size-five census {census}. {len(thirds)} thirds survive replacements '
           'and paired augmentations.', flush=True)
+    rules = {}
+    expected = RICH_SIZE_FIVE_PROJECTED.get(case)
+    if expected is not None:
+        expected_census, expected_counts = expected
+        if census != expected_census or len(thirds) != len(expected_counts):
+            raise ValueError(f'The rich size-five census changed for {case}')
+        rules = dict(retain_fourth=True, sparse_eleven=True, fourth_rewrite_order='lexicographic',
+                     fourth_symmetries=True, fixed_views=True)
     check = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
                     choice_screen=choice_screen, header=header, templates=templates, atlas=atlas,
-                    mergers=mergers, six_wire_paths=True)
+                    mergers=mergers, six_wire_paths=True, **rules)
     residual = []
+    counts = []
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         for third, (count, kept, opened) in zip(thirds, pool.map(check, thirds), strict=True):
             print(f'{case} third {third}. {count:,} fourth candidates, {kept:,} projected survivors, '
                   f'{len(opened):,} after checking cut-four fibers.', flush=True)
             residual.extend((third, fourth) for fourth in opened)
+            counts.append((count, kept))
+    if expected is not None:
+        if counts != [(count, 0) for count in expected_counts] or residual:
+            raise ValueError(f'The rich size-five projected replay changed for {case}')
+        print(f'{case}. All {sum(expected_counts):,} fourth candidates are excluded.', flush=True)
     return residual
 
 

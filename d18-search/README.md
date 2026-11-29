@@ -101,6 +101,8 @@ close three seven-comparison third branches of `n18-r0116`.
 [The six-wire path rule and richer signed views](r0381-third-cover.md#three--and-four-pair-signed-slices-at-cut-three)
 close the last size-five third branch of `n18-r0002`,
 bringing the count to 372 starts at six comparisons or larger.
+The rich signed replay for `n18-r0329` excludes all 11 of its
+remaining size-five thirds, raising that count to 373.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.
