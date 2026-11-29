@@ -456,6 +456,31 @@ python3 d18-search/signed_branch_replay.py --r0381-expanded-fourth-pairs
 Add `--count-only` to verify the paired prohibitions and
 structural counts before running the suffix replay.
 
+### Combining fourth transfers with the sixth rank test
+
+For the size-nine third
+`0–1 2–4 3–5 6–8 7–16 9–17 10–12 11–13 14–15`,
+two realizations give four prohibited fourth comparisons and
+59 prohibited pairs. After symmetry and removal of pairs
+that contain a prohibited comparison, ten pairs remain.
+The fourth scopes, path rule and transfers reduce the structural
+census from 5,504,637 to 3,698,193. The other fourth rules
+leave 3,396,926 candidates for the projected screen. Of those,
+696 pass and 621 remain after the additional cut-four fibers.
+
+The surviving fourths admit 11,495 fifth matchings. Signed
+sixth-layer views exclude 11,491 by requiring a wire and ruling
+out every mate. For the other four, carry the required wires
+and forbidden edges into the
+[sixth activity test](#rank-activity-in-the-last-five-merger-layers).
+In each case the rank constraints remove every activity at a wire.
+The replay uses the same rank test for the merger and for this
+third with comparisons between different blocks.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0381-fourth-rank
+```
+
 ### Two views with disjoint sixth-layer projections
 
 For the third `0–4 1–5 2–10 3–11 6–14 7–15 8–12 9–13`,

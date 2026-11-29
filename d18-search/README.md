@@ -74,7 +74,9 @@ excludes two retained size-eight thirds and one size-nine third.
 and sixth-layer replays exclude two of the remaining
 size-nine thirds. Three more size-eight branches and two size-nine branches are excluded
 by [individual fourth transfers and signed replays](r0381-third-cover.md#transferring-after-one-fourth-comparison).
-The ordered frontier has 66 size-eight and 126 size-nine branches.
+[Fourth transfers and the sixth rank test](r0381-third-cover.md#combining-fourth-transfers-with-the-sixth-rank-test)
+exclude another size-nine branch. The ordered frontier has
+66 size-eight and 125 size-nine branches.
 [Replacing third comparisons while retaining the fourth](r0381-third-cover.md#replacing-third-comparisons-while-retaining-the-fourth)
 removes fourth matchings in 58 of the size-eight branches and
 27 of the size-nine branches.

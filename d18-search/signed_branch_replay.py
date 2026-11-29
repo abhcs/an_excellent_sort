@@ -18,7 +18,7 @@ from augmentation_cover import idle_signed_slice, maximal_thirds, maximum_idle_s
 from dense_third_census import six_frontier
 from joint_third_augmentation import fourth_augmentation_rules, joint_third_augmentation
 from nine_wire_merge_atlas import merge_catalogue
-from r0381_block_merger import replay_catalogues
+from r0381_block_merger import SINGLETON_MATCHING, SINGLETON_PREFIX, rank_sixth_excludes, replay_catalogues
 from r0381_sparse_thirds import (
     CERTIFICATE, COVER, HAND, HERE, WIDTH, cut_three_symmetry_orders, edge_bits, fastcore, image_lookup,
     mate_constraints, read_enumerated_matchings, signed_prefix_view, signed_views, trace_cut, trace_third,
@@ -466,7 +466,7 @@ def enumerate_shifted_fifths(screen, atlas, views, active):
 
 
 def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, sixth_templates, sixth_atlas,
-                  *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False):
+                  *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False, rank_tail=False):
     if ten_atlas is not None:
         from ten_wire_pair_catalogue import mixed_fifths
 
@@ -477,7 +477,7 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
     fifth_atlas = [*atlas, *mergers.values()]
     requests = StringIO()
     write_atlas(requests, sixth_atlas)
-    total = isolated = 0
+    total = isolated = rank_excluded = 0
     pending = []
     ten_excluded = 0
     current_third = None
@@ -506,24 +506,32 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
             for real, high, pairs in fibers:
                 signs = tuple(0 if real >> v & 1 else 1 if high >> v & 1 else -1 for v in range(WIDTH))
                 extra_views.append(signed_prefix_view([pairs, fifth, ()], signs, locate_sixths))
-            checked = check_sixth_mates(v for v in (*old_views, *extra_views) if v is not None)
-            if checked is None:
+            constraints = check_sixth_mates((v for v in (*old_views, *extra_views) if v is not None),
+                                           include_bans=True)
+            if constraints is None:
                 isolated += 1
                 continue
+            checked, banned = constraints
             if not checked:
                 raise ValueError(f'The fifth {fifth} has no sixth-layer view')
             cut_five = fastcore.apply_layer(WIDTH, output, fifth)
+            if rank_tail and rank_sixth_excludes(cut_five, fifth, sixth_atlas, checked, banned):
+                rank_excluded += 1
+                continue
             active = shifted_edges(cut_five, fifth)
             write_bounded_views(requests, len(pending), checked, sixth_atlas, active)
             pending.append((fourth, fifth))
     opened = bounded_join_flags(screen, requests, len(pending)) if pending else []
     if any(opened):
         raise ValueError(f'Retained fourth and fifth {pending[opened.index(True)]}')
-    if expected is not None and (total, isolated, len(pending)) != expected:
+    counts = ((total, isolated, rank_excluded, len(pending)) if rank_tail
+              else (total, isolated, len(pending)))
+    if expected is not None and counts != expected:
         raise ValueError('The sixth-layer replay census changed')
     if ten_atlas is not None:
         print(f'The mixed ten- and nine-wire join excludes {ten_excluded} fourths.', flush=True)
-    print(f'{total} fifth matchings. The sixth-layer mate test excludes {isolated} '
+    rank_result = f', the rank test excludes {rank_excluded},' if rank_tail else ''
+    print(f'{total} fifth matchings. The sixth-layer mate test excludes {isolated}{rank_result} '
           f'and the catalogue join excludes {len(pending)}.', flush=True)
 
 
@@ -1043,6 +1051,35 @@ def replay_r0381_expanded_fourth_suffix(prefix, counter, mate_screen, choice_scr
                   pairwise_mates=True)
 
 
+def replay_r0381_fourth_rank(prefix, counter, mate_screen, choice_screen, header, templates, atlas,
+                            mergers, token, proof, jobs):
+    third = ((0, 1), (2, 4), (3, 5), (6, 8), (7, 16), (9, 17), (10, 12), (11, 13), (14, 15))
+    image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
+    legal, _ = fourth_scopes(prefix, third, image, ordinary, fibers)
+    choices = ((0, 0, 0, 0), (2, 2, 2, 2))
+    singles = r0381_transfer_prohibitions(prefix, third, legal, choices)
+    pairs = r0381_transfer_prohibitions(prefix, third, legal, choices, pairs=True)
+    banned, banned_pairs = transport_fourth_bans(singles, pairs, cut_three_symmetry_orders(image))
+    useful = tuple(sorted(pair for pair in banned_pairs if all(edge not in banned for edge in pair)))
+    if (len(singles), len(pairs), len(banned), len(useful)) != (4, 59, 4, 10):
+        raise ValueError('The fourth transfer census for the rank replay changed')
+    count, projected, residual = screen_rich_third(
+        third, prefix=prefix, counter=counter, mate_screen=mate_screen, choice_screen=choice_screen,
+        header=header, templates=templates, atlas=atlas, mergers=mergers, six_wire_paths=True,
+        retain_fourth=True, sparse_eleven=True, fourth_rewrite_order='lexicographic',
+        fourth_symmetries=True, fixed_views=True, fourth_bans=tuple(banned), fourth_pair_bans=useful)
+    if (count, projected, len(residual)) != (3_396_926, 696, 621):
+        raise ValueError('The projected fourth census for the rank replay changed')
+    print(f'{count:,} fourth candidates enter the projected test. {projected} pass and '
+          f'{len(residual)} survive the cut-four fibers.', flush=True)
+    singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
+    records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
+    sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
+    replay_sixths(prefix, [(third, fourth) for fourth in residual], counter, choice_screen, templates, atlas,
+                  mergers, sixth_templates, sixth_atlas, rich_slices=True, rank_tail=True,
+                  expected=(11_495, 11_491, 4, 0))
+
+
 def r0169_six_basis(third, *, prefix, counter, mate_screen, header):
     products = {
         ((0, 15), (1, 13), (2, 12), (4, 10), (5, 9), (6, 8)): (
@@ -1205,6 +1242,8 @@ def main():
                            help='exclude a size-nine third using paired fourth transfers')
     selection.add_argument('--r0381-expanded-fourth-pairs', action='store_true',
                            help='exclude a size-nine third using expanded paired fourth transfers')
+    selection.add_argument('--r0381-fourth-rank', action='store_true',
+                           help='exclude a size-nine third using fourth transfers and the sixth rank test')
     selection.add_argument('--r0381-retained-third-rewrites', action='store_true',
                            help='count fourths removed by larger or earlier thirds that retain the fourth')
     selection.add_argument('--r0381-small-basis', action='store_true',
@@ -1231,6 +1270,7 @@ def main():
                   args.fourth_augmentation_census,
                   args.fourth_rewrite_census, args.r0381_dense_thirds, args.r0381_fixed_views,
                   args.r0381_fourth_transfers, args.r0381_fourth_pairs, args.r0381_expanded_fourth_pairs,
+                  args.r0381_fourth_rank,
                   args.r0381_small_basis, args.r0381_retained_third_rewrites,
                   args.r0169_size_six, args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
@@ -1308,6 +1348,10 @@ def main():
         if args.r0381_expanded_fourth_pairs:
             replay_r0381_expanded_fourth_suffix(prefixes['n18-r0381'], *binaries, header, templates, atlas,
                                                 mergers, token, proof, args.jobs, expanded)
+            return
+        if args.r0381_fourth_rank:
+            replay_r0381_fourth_rank(prefixes['n18-r0381'], *binaries, header, templates, atlas,
+                                    mergers, token, proof, args.jobs)
             return
         if args.r0381_dense_thirds or args.r0381_fixed_views:
             prefix = prefixes['n18-r0381']

@@ -134,8 +134,7 @@ def prepare_sixths(directory, screen, prefix, states, templates, atlas, sixth_te
 
 def rank_tail_excludes(fourth, fifth):
     from d17_fourth_compatibility import lift
-    from rank_activity import rank_activity_filter, rank_columns, rank_next_layer, required_matchings
-    from signed_branch_replay import shifted_edges, sorted_pair_views
+    from signed_branch_replay import sorted_pair_views
     from signed_fourth_cover import matching_slices
 
     _, _, _, fifth_atlas, _ = worker_state
@@ -164,7 +163,15 @@ def rank_tail_excludes(fourth, fifth):
     constraints = mates((view for view in (*old, *new) if view is not None), include_bans=True)
     if constraints is None:
         return True
-    views, banned = constraints
+    return rank_sixth_excludes(cut_five, fifth, sixth_atlas, *constraints)
+
+
+def rank_sixth_excludes(cut_five, fifth, sixth_atlas, views, banned):
+    from d17_fourth_compatibility import lift
+    from rank_activity import rank_activity_filter, rank_columns, rank_next_layer, required_matchings
+    from signed_branch_replay import shifted_edges
+
+    bits = edge_bits(WIDTH)
     projections = []
     required = 0
     for ref, destinations in views:
