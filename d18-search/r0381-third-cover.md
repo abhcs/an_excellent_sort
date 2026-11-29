@@ -2293,6 +2293,97 @@ starts whose internal third layers reduce to this merger.
 python3 d18-search/r0381_block_merger.py --cap 9 --minimum 9 --maximal --singleton-sixth --rank-tail
 ```
 
+### Local replacements in the remaining merger matchings
+
+The [four-wire replacement rule](#replacing-one-third-comparison-with-two)
+also applies to the first merger matching. For example, if
+`1–7` is present and 0 and 6 are idle, complete it with
+`0–6`. The two comparisons send the componentwise minima
+to the first two wires of the first run and the maxima to
+the last two wires of the second run. Both runs remain
+sorted. The resulting words are fixed by `1–7`, and the
+other comparisons in the matching commute with the two
+selected comparisons. Thus the original matching has a
+larger replacement. The verifier also checks local images
+after arbitrary output permutations on the four wires.
+
+A larger replacement can use the full union of two runs
+when the first matching has no comparison from either run
+to the outside. The input is a product of that two-run
+image and the other runs. An inclusion on the two-run image
+therefore gives a full inclusion. Among maximum-size first
+matchings, choose one with the fewest cut-four outputs.
+The same argument then excludes a same-size replacement
+whose local image has strictly fewer outputs.
+
+For example, on isolated runs 4 through 7 and 8 through
+11, replace `4–9 5–11 6–8 7–10` by `4–8 5–9 6–11 7–10`.
+Send outputs in order 4 through 11 to
+$(4,6,7,9,5,8,10,11)$. Checking the $5\mathbin{\times}5$
+possible pairs of run cut positions gives 18 revised
+outputs, all among the 20 original outputs.
+
+For each orbit of idle sets, remove the comparisons that
+admit four-wire replacements and count perfect matchings
+on the remaining wires under the idle-set stabilizer. To
+count isolated-run exclusions, force all comparisons in a
+witnessed two-run pattern. In a fixed matching this also
+forces the rest of their symmetry orbits. Two distinct
+isolated pairs of runs can coexist only when disjoint, so
+the count subtracts their intersections.
+
+The two idle wires of a size-eight matching can also support
+a two-to-three replacement. For example, with 1 and 5 idle,
+replace `0–6 2–7` by `0–5 1–6 2–7`. This aligns the first
+three positions of the first run with the last three of the
+second. Componentwise minima and maxima preserve the sorted
+runs, and the output satisfies $x_0\le x_5\le x_6$ and
+$x_2\le x_7$. Both old comparisons therefore fix it. The
+six-wire verifier finds seven forbidden comparison pairs
+across the idle-set representatives. They exclude 5,892
+orbits beyond the four-wire and isolated-run rules.
+
+| First comparisons | Maximal orbits | After four-wire replacements | After isolated-run replacements | After the size-eight six-wire test |
+| ---: | ---: | ---: | ---: | ---: |
+| 7 | 1,264,579 | 1,045,451 | 1,039,257 | 1,039,257 |
+| 8 | 1,399,268 | 1,356,534 | 1,354,609 | 1,348,717 |
+
+```sh
+python3 d18-search/r0381_block_merger.py --minimum 7 --cap 8 --first-replacements --count-only
+```
+
+### Ten real wires through a blind first merger matching
+
+Keep a contiguous sorted pair in each of the five runs.
+There are $3^4=81$ choices, each with a fixed signed
+placement. If the first merger matching has no comparison
+between two real wires in that placement, it only moves
+real values past signed extremes. At cut four the image
+still contains a product of five sorted pairs on the routed
+positions. The [ten-wire pairing catalogue](#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
+then constrains the fifth matching. Its six-layer tail
+bound applies even when the same fourth matching has real
+comparisons in other signed views.
+
+One sample surviving all 594 nine-wire views has fourth
+`0–17 1–16 3–15 5–8 6–13 7–10 9–12 11–14`.
+The following routed positions give a contradiction.
+
+| Catalogue | Destination wires in narrow order |
+| --- | --- |
+| Ten wires, five sorted pairs | 2, 3, 4, 8, 12, 7, 6, 11, 16, 17 |
+| Ten wires, five sorted pairs | 2, 3, 4, 8, 7, 11, 12, 6, 16, 17 |
+| Nine-wire catalogue 13 | 16, 4, 2, 12, 6, 8, 17, 11, 7 |
+| Nine-wire catalogue 13 | 2, 8, 3, 12, 16, 13, 11, 17, 7 |
+
+The successive joins have 126, 18, 6 and zero compatible
+rows. The verifier checks the routed ten-wire images
+directly on the eighteen-wire cut-four image.
+
+```sh
+python3 d18-search/r0381_block_merger.py --mixed-sample
+```
+
 ## Transfer to four other two-layer starts
 
 The perfect first layer makes every interaction component even.

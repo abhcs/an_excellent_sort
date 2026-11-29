@@ -331,8 +331,11 @@ def main():
     scope.add_argument('--perfect-sample', action='store_true')
     scope.add_argument('--rank-sample', action='store_true', help='replay three merger prefixes using rank bounds')
     scope.add_argument('--singleton-sample', action='store_true', help='check a two-view sixth obstruction')
+    scope.add_argument('--mixed-sample', action='store_true', help='check a mixed nine- and ten-wire obstruction')
     parser.add_argument('--minimum', type=int, choices=range(10), default=0)
     parser.add_argument('--maximal', action='store_true', help='require maximal augmentation on the idle wires')
+    parser.add_argument('--first-replacements', action='store_true',
+                        help='prune first matchings by local and isolated-run image inclusion')
     parser.add_argument('--count-only', action='store_true', help='count first-matching orbits without the suffix replay')
     parser.add_argument('--native-projected', action='store_true',
                         help='apply the shifted mate, omission and projected join checks in one pass')
@@ -344,7 +347,7 @@ def main():
         parser.error('--jobs must be positive')
     if args.minimum > args.cap or (args.perfect_sample and args.minimum):
         parser.error('--minimum is only available within the selected census range')
-    if args.perfect_sample and (args.maximal or args.count_only):
+    if args.perfect_sample and (args.maximal or args.count_only or args.first_replacements):
         parser.error('--perfect-sample runs the complete replay on a sample')
     if args.rank_sample:
         verify_rank_samples()
@@ -363,6 +366,13 @@ def main():
         with TemporaryDirectory(prefix='d18-block-singleton-') as temporary:
             verify_singleton_sixth(compile_token(Path(temporary)), prefix, image)
         return
+    if args.mixed_sample:
+        from merger_ten_views import verify_mixed_sample
+
+        with TemporaryDirectory(prefix='d18-block-mixed-') as temporary:
+            verify_mixed_sample(compile_token(Path(temporary)), proof['templates'], BLOCKS, image,
+                                pair_slices(prefix, image), jobs=args.jobs)
+        return
     _, root_group = symmetry_group()
     group = fourth_group(THIRD, root_group)
     gens = generators(group)
@@ -372,9 +382,24 @@ def main():
     if sum(sizes) != 6_121_273:
         raise ValueError('The first-matching census of the merger changed')
     pairs = set()
-    if args.maximal:
+    if args.maximal or args.first_replacements:
         pairs, sizes = maximal_census(image, active, gens, group)
     before_counts = sum(sizes[args.minimum:args.cap + 1])
+    jobs = None
+    if args.first_replacements:
+        from merger_first_layers import first_matching_jobs
+
+        selected = [size for size in range(args.minimum, args.cap + 1) if sizes[size]]
+        jobs, totals = first_matching_jobs([*prefix, THIRD], image, BLOCKS, group, selected)
+        for size, (base, local, isolated, six) in totals.items():
+            if base != sizes[size]:
+                raise ValueError('The maximal merger census changed before the local replacements')
+            print(f'{size} comparisons. {base:,} orbits, {local:,} after four-wire replacements '
+                  f'and {isolated:,} after isolated-run replacements.', flush=True)
+            if size == 8:
+                print(f'{six:,} remain after replacing two comparisons with three.', flush=True)
+        if args.count_only:
+            return
     if args.count_only:
         print(f'{before_counts:,} first-matching orbits in the selected range')
         print('Orbits by size', sizes)
@@ -387,6 +412,17 @@ def main():
     if args.perfect_sample:
         fourths = sample_perfect_fourths(set(active), rules)
         print(f'{len(fourths):,} sampled perfect matchings pass the count rules', flush=True)
+    elif jobs is not None:
+        fourths = []
+        for size, allowed, stabilizer, forbidden in jobs:
+            requirements = [(scope & allowed, minimum) for scope, minimum in rules]
+            requirements.append((set(allowed), size))
+            for layer in fastcore.canonical_layers(
+                    WIDTH, allowed, size, [(order, False) for order in stabilizer], requirements=requirements):
+                if not any(pattern.issubset(layer) for pattern in forbidden):
+                    fourths.append(layer)
+        print(f'{before_counts:,} first-matching orbits, {len(fourths):,} pass replacements and count rules',
+              flush=True)
     else:
         others = sorted(group - set(gens))
         Random(18).shuffle(others)
