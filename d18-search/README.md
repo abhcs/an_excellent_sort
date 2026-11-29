@@ -83,12 +83,12 @@ branches. The ordered frontier has 49 size-eight and 123 size-nine branches.
 records the destination prefix for each transferred third. Its image
 cover groups the 13,894 source thirds into 12,322 proof targets
 and checks inclusion witnesses for strict reductions.
-Eleven fixed lemmas exclude thirteen source thirds with their layers fixed.
+Twelve fixed lemmas exclude fourteen source thirds with their layers fixed.
 [Eleven-wire exclusions from the D(17) proof](r0381-third-cover.md#reusing-eleven-wire-exclusions-from-d17-at-cut-four)
 remove 782 of 1,564 fourths before the fifth replay in the first five
 cases. [Requiring an effective fourth on each hard slice](r0381-third-cover.md#requiring-an-effective-fourth-comparison-on-a-hard-eleven-wire-slice)
 also helps close five fixed-prefix cases before fifth-layer replay
-and a sixth case with eleven fifth matchings left.
+and two more cases with 11 and 267 fifth matchings left.
 [Nine-wire exclusions at cut five](r0381-third-cover.md#reusing-nine-wire-exclusions-from-d17-at-cut-five)
 close all 36,606 remaining fifth matchings in the first five cases
 without constructing a sixth-layer catalogue or applying the rank test.

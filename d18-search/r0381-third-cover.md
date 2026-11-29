@@ -384,7 +384,7 @@ The full census has 13,393 listed target prefixes and 12,845
 distinct cut-three images up to permutation and duality.
 There are 660 strict links from 523 of those images. The
 resulting cover assigns the 13,894 source thirds to 12,322
-proof targets. Eleven fixed lemmas already exclude thirteen
+proof targets. Twelve fixed lemmas already exclude fourteen
 source thirds. One of those sources has a smaller open
 target as well as a route to a checked lemma.
 
@@ -538,7 +538,7 @@ symmetry tests. All fail the projected fifth test. The
 exclusion can be used at any equivalent cut-three image
 with seven layers left.
 
-Five more thirds of `n18-r0381` close with the third fixed
+Six more thirds of `n18-r0381` close with the third fixed
 under the same requirements.
 
 | Third | Additional scopes | Fourth candidates | Projected survivors | Survivors after cut-four views |
@@ -548,16 +548,20 @@ under the same requirements.
 | `0–1 2–6 3–7 4–8 5–17 9–12 10–13 14–16` | 2,046 | 2,943,243 | 0 | 0 |
 | `0–1 2–6 3–16 4–10 5–11 7–14 8–15 12–17` | 3,061 | 2,506,645 | 3 | 3 |
 | `0–1 2–4 3–6 5–8 7–16 10–14 11–15 12–17` | 1,941 | 2,850,005 | 0 | 0 |
+| `0–1 2–6 3–7 4–10 8–17 11–14 12–13 15–16` | 1,792 | 5,664,438 | 60 | 35 |
 
 For the row with three survivors, the D(17) cut-four bank excludes one of the
 three fourths. The remaining two admit eleven fifth matchings,
 all excluded in the suffix replay.
+For the last row, the cut-four bank excludes 11 of the 35 fourths.
+The other 24 admit 267 fifth matchings. The cut-five bank excludes
+all 267, including 162 by the checked family projections.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-58149 \
   --fixed-lemma n18-r0381-third-63963 --fixed-lemma n18-r0381-third-40077 \
   --fixed-lemma n18-r0381-third-34527 --fixed-lemma n18-r0381-third-40423 \
-  --fixed-lemma n18-r0381-third-7058
+  --fixed-lemma n18-r0381-third-7058 --fixed-lemma n18-r0381-third-35340
 ```
 
 ### Replay cost and reuse
