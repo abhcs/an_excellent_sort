@@ -18,6 +18,7 @@ NARROW = 11
 FULL_NARROW = (1 << NARROW) - 1
 POSITIVE_REFERENCES = {106, 115}
 WITNESS_CACHE_SIZE = 128
+FIBER_CACHE_SIZE = 16_384
 FIVE_LAYER_MINIMA = {9: 84, 10: 110, 11: 120}
 FULL_WIDE = (1 << WIDTH) - 1
 
@@ -34,13 +35,19 @@ class SignedImageBank:
         self.library = Library(search, entries)
         if self.library.minimum != minimum:
             raise ValueError('The cut-fiber scanner threshold changed')
+        library = self.library
+
+        @lru_cache(maxsize=FIBER_CACHE_SIZE)
+        def match_fiber(fiber):
+            return library.includes(array('H', edges_in(fiber)), budget=350, ambient=width, allow_equal=True)
+
+        self.match_fiber = match_fiber
         self.mapped_witnesses = OrderedDict()
         self.reused = 0
 
     def discover(self, counter, image):
         for real, fixed, fiber in packed_signed_fibers(counter, image, self.width, self.option):
-            words = array('H', edges_in(fiber))
-            match = self.library.includes(words, budget=350, ambient=self.width, allow_equal=True)
+            match = self.match_fiber(fiber)
             if match is not None:
                 ref, dual, permutation = match
                 if tuple(sorted(permutation)) != tuple(range(self.width)):

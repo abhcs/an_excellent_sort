@@ -225,8 +225,23 @@ def reuse_fixed_lemmas(cover, prefixes):
     depth = cover.setdefault('remaining_layers', SUFFIX_LAYERS)
     if (width, depth) != (WIDTH, SUFFIX_LAYERS):
         raise ValueError('The fixed lemmas apply to 18 wires and seven remaining layers')
-    keys = image_keys(map(layers_key, cover['targets']))
+    targets = [layers_key(layers) for layers in cover['targets']]
+    keys = image_keys(targets)
     record_fixed_lemmas(cover, fixed_matches(keys, fixed_lemma_prefixes(prefixes)))
+    prefix = prefixes[cover['start']]
+    settled = set()
+    for row in cover['coverage']:
+        index = row['target']
+        if type(index) is not int or not 0 <= index < len(targets):
+            raise ValueError('A source third refers to an invalid proof target')
+        if index not in cover['fixed_lemmas']:
+            continue
+        third = layers_key((row['third'],))[0]
+        order, dual = tuple(row['output_permutation']), row['complement']
+        if (third in settled or sorted(order) != list(IDENTITY) or type(dual) is not bool
+                or not map_image(third_image(targets[index]), order, dual) <= third_image((*prefix, third))):
+            raise ValueError('A source third fails to transfer to its proved target')
+        settled.add(third)
 
 
 def main():

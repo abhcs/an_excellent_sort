@@ -25,7 +25,7 @@ from r0381_sparse_thirds import (
     mate_constraints, read_enumerated_matchings, signed_prefix_view, signed_views, trace_cut, trace_third,
     write_atlas, write_views,
 )
-from r0381_third_cover import augmentable_pairs, diamond_prefix
+from r0381_third_cover import augmentable_pairs, diamond_prefix, single_sentinel_scopes
 from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, projection_input, screen_fourths
 from ten_real_merger import check_cycle, ten_real_obstruction
 from d17_fourth_compatibility import lift
@@ -1513,7 +1513,7 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
           f'{len(residual):,} after cut-four views in {monotonic() - start:.1f}s.', flush=True)
     remaining = residual
     if cut_bank is not None and residual:
-        image = fastcore.outputs(WIDTH, [*prefix, third])
+        image = cut_three(prefix, third, counter, rich_slices=True)[0]
         before = cut_bank.reused
         start = monotonic()
         remaining = cut_bank.screen(counter, image, residual)
@@ -1546,7 +1546,7 @@ def main():
     selection.add_argument('--rich-seven', choices=tuple(RICH_SEVEN_EXAMPLES),
                            help='replay seven-comparison examples with the richer signed slices')
     selection.add_argument('--fixed-third', type=Path, metavar='PREFIX', action='append',
-                           help='exclude completions of three fixed layers from JSON, may be repeated')
+                           help='exclude three fixed layers from JSON using the checked proof banks, may be repeated')
     selection.add_argument('--fixed-lemma', choices=tuple(FIXED_THIRD_LEMMAS), action='append',
                            help='replay a fixed three-layer exclusion, may be repeated')
     selection.add_argument('--r0381-fixed-transfer', action='store_true',
@@ -1594,17 +1594,18 @@ def main():
     parser.add_argument('--count-only', action='store_true',
                         help='stop after verifying the expanded fourth-pair census')
     parser.add_argument('--d17-cut-bank', action='store_true',
-                        help='screen fixed-prefix fourths using the closed eleven-wire D(17) references')
+                        help='include D(17) cut-four and cut-five proofs when replaying named lemmas')
     parser.add_argument('--d17-early-cuts', action='store_true',
-                        help='also require fourth comparisons that change the hard D(17) slices at cut three')
+                        help='also use the cut-three D(17) requirements when replaying named lemmas')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
     if args.count_only and not args.r0381_expanded_fourth_pairs:
         parser.error('--count-only applies to --r0381-expanded-fourth-pairs')
-    use_d17_bank = args.d17_cut_bank or args.d17_early_cuts
-    if use_d17_bank and not (args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer):
+    if (args.d17_cut_bank or args.d17_early_cuts) and not (
+        args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer
+    ):
         parser.error('--d17-cut-bank and --d17-early-cuts require a fixed-prefix replay')
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.fixed_third, args.fixed_lemma,
                   args.r0381_fixed_transfer, args.r0047_size_five,
@@ -1618,23 +1619,51 @@ def main():
                   args.r0169_size_six, args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
         parser.error('--path-shift applies to --case replays')
-    fixed_requests = []
+    raw_requests = {}
     for path in dict.fromkeys(args.fixed_third or ()):
         try:
             prefix, third = read_fixed_third(path)
         except (OSError, ValueError) as error:
             parser.error(str(error))
-        fixed_requests.append((path, prefix, third, None))
+        raw_requests.setdefault((*prefix, third), []).append(path)
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
     cover = COVER.read_bytes()
     if sha256(cover).hexdigest() != proof['cover_sha256']:
         raise ValueError('The two-layer cover changed')
     prefixes = {row['case_id']: row['layers'] for row in map(json.loads, cover.splitlines())}
+    fixed_requests = []
+    if raw_requests:
+        from r0381_obligation_cover import (
+            find_equivalent, fixed_lemma_prefixes, fixed_matches, image_keys, layers_key, third_image,
+        )
+
+        known = fixed_lemma_prefixes({case: layers_key(prefix) for case, prefix in prefixes.items()})
+        keys = image_keys(raw_requests.keys() - known.keys())
+        reused = fixed_matches(keys, known) if keys else {}
+        groups = {}
+        for layers, paths in raw_requests.items():
+            name = known.get(layers)
+            if name is None and layers in reused:
+                name = reused[layers]['lemma']
+            if name is None and 0 in single_sentinel_scopes(layers):
+                name = 'the single-sentinel descent to D(17)'
+            if name is not None:
+                for path in paths:
+                    print(f'All completions of {path} are excluded by {name}.', flush=True)
+                continue
+            group = groups.setdefault(keys[layers], {})
+            equivalent = find_equivalent(third_image(layers), group) if group else None
+            representative = layers if equivalent is None else equivalent[0]
+            group.setdefault(representative, []).extend(paths)
+        fixed_requests.extend((tuple(paths), layers[:2], layers[2], None)
+                              for group in groups.values() for layers, paths in group.items())
+        if not fixed_requests:
+            return
     fixed_names = ('n18-r0169-shared-transfer',) if args.r0381_fixed_transfer else args.fixed_lemma or ()
     for name in dict.fromkeys(fixed_names):
         case, third, expected = FIXED_THIRD_LEMMAS[name]
-        fixed_requests.append((name, prefixes[case], third, expected))
+        fixed_requests.append(((name,), prefixes[case], third, expected))
     if args.r0381_fixed_transfer:
         r0381_fixed_transfer(prefixes)
     if args.rich_size_five and args.rich_size_five not in prefixes:
@@ -1694,6 +1723,8 @@ def main():
         check_cycle(token)
         print(f'{len(atlas)} two-layer and {len(mergers)} sorted-pair catalogues replayed.', flush=True)
         if fixed_requests:
+            use_early_cuts = bool(args.fixed_third or args.d17_early_cuts)
+            use_d17_bank = use_early_cuts or args.d17_cut_bank
             cut_bank = None
             if use_d17_bank or EARLY_FIXED_LEMMAS.intersection(fixed_names):
                 from d17_cut_four import D17CutBank
@@ -1706,21 +1737,22 @@ def main():
                 records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
                 return replay_catalogues(token, records, 3, args.jobs)
 
-            for name, prefix, third, expected in fixed_requests:
-                print(f'Checking {name}.', flush=True)
+            for names, prefix, third, expected in fixed_requests:
+                name = names[0]
+                print(f'Checking {", ".join(map(str, names))}.', flush=True)
                 required_early = name in EARLY_FIXED_LEMMAS
                 bank = cut_bank if use_d17_bank or required_early else None
                 counts = replay_fixed_third(prefix, third, *binaries, header, templates, atlas, mergers,
                                             sixth_catalogues, cut_bank=bank,
-                                            early_cuts=args.d17_early_cuts or required_early)
+                                            early_cuts=use_early_cuts or required_early)
                 if expected is not None:
                     if args.d17_early_cuts and not required_early:
                         if any(actual > limit for actual, limit in zip(counts[:3], expected[:3], strict=True)):
                             raise ValueError(f'The D(17) scopes increased the census for {name}')
                     elif counts[:3] != expected[:3] or (bank is None and counts[3] != expected[3]):
                         raise ValueError(f'The fixed lemma census changed for {name}')
-                label = 'both n18-r0381 thirds' if args.r0381_fixed_transfer else name
-                print(f'All completions of {label} are excluded.', flush=True)
+                for label in ('both n18-r0381 thirds',) if args.r0381_fixed_transfer else names:
+                    print(f'All completions of {label} are excluded.', flush=True)
             return
         if args.r0381_fourth_transfers:
             replay_r0381_fourth_transfers(prefixes['n18-r0381'], *binaries, header, templates, atlas, mergers,

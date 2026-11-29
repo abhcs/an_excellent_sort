@@ -30,6 +30,8 @@ restores five supported complete-cover exclusions. The subsequent
 give the sharp normalized-ending capacity bound floor(7n/2)-3 for n>=17
 and an exact O(n |U|) test for two-layer completion once the prefix image U
 is known. Six-run and ten-run hand certificates exclude example prefixes.
+The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
+search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)
 rules out depth-ten completions for all 48 saved five-layer beam prefixes
 without SAT. It checks signed inclusions into nine-wire images whose

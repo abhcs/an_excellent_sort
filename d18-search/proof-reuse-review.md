@@ -1,0 +1,123 @@
+# Reusing smaller proofs in the D(18) search
+
+The D(13) proof first reduced each surviving class to a narrower image,
+then chose a shared pool of residuals to prove. The independent check
+settled 315,619 of 315,835 classes through 4,561 refuted ten-wire
+images. It searched the other 216 classes directly. D(17) used the
+same arrangement and added a second kind of reuse. When a narrow
+image still admitted a completion, its surviving fourth matchings
+constrained the wider fourth. Combining these constraints closed
+7,044 wider parents without individual fourth-matching replays.
+[D(13) residual descent](../thin-layers/efficient-prefixes.md#91-the-proof-by-a-descent-prefix-by-prefix-about-15-cpu-hours) · [D(17) matching compatibility](../thin-layers/d17-residual-cover.md#compatibility-of-the-fourth-matching-closes-width-14)
+
+For D(18), a reusable proof concerns a binary image on a given number
+of free wires and a given remaining depth. A signed restriction can
+embed that image in a wider one. The available suffix must be at least
+as constrained as the suffix ruled out by the proof. Two images that
+have identical states after a checked relabelling can share a proof.
+An inclusion in the right direction is enough. A proof about a capped
+suffix also needs the relevant cap on the wider restriction.
+
+## Where the current search reuses smaller proofs
+
+| Stage | Checked smaller proof | Effect |
+| --- | --- | --- |
+| Cut three | D(17) and single-sentinel scheduling | A fourth must preserve enough dependency depth on every 17-wire restriction. A restriction with an empty required scope closes the entire fixed third. |
+| Cut three | Six-layer exclusions for 48 eleven-wire D(17) images | Any embedded hard image must receive an effective fourth comparison. These constraints reduced 104,806,175 fourth candidates to 50,802,171 in six fixed-third pilots. |
+| Fourth-matching search | H9 and its first-layer refinement, S11, and checked nine-wire matching catalogues | Project the fourth on signed slices, then intersect requirements on the fifth. H9 and S11 supply comparison minima. The catalogues constrain which projected edges can coexist. |
+| Cut four | The same 48 D(17) images | Direct signed inclusions excluded 782 of 1,564 fourths left by the earlier tests in five fixed-third pilots. |
+| Cut five | Five-layer exclusions from the D(17) cut archive | The nine-wire bank closed all 36,606 generated fifths in those pilots. No sixth-layer catalogue had to be built. |
+
+[Replay counts and proof references](r0381-third-cover.md#reusing-eleven-wire-exclusions-from-d17-at-cut-four)
+
+## Gaps found in the implementation
+
+- **The default skipped known work.** New `--fixed-third` requests
+  used to search even when a checked fixed-prefix lemma applied, and
+  they required an explicit flag to load the D(17) bank. Raw requests
+  now reuse named exclusions, check single-sentinel descent before
+  building catalogues, and group exactly equivalent unresolved images
+  in a batch. The remaining requests use the D(17) bank at cuts three,
+  four and five. Named replays can still check their recorded counts.
+- **Identical narrow problems were searched repeatedly.** Different
+  physical signed placements can yield the same packed narrow image.
+  A bounded cache now reuses the narrow search result within each
+  archive bank. Each successful map is still checked against the
+  whole current wide image. A cached miss supplies no exclusion.
+  Across five cut-three inputs the cache
+  avoided 43,222 of 86,997 native inclusion searches and returned
+  identical comparison scopes. In that paired trial, total scope
+  setup took about 127 seconds with reuse and 142 without it.
+- **Updating the proof cover counted saved source links without
+  rechecking them.** The refresh now replays the source-to-target
+  inclusion for every source counted as solved by a named lemma.
+  It checks the 18-wire, seven-layer context and the wire permutation
+  and complement on each such link.
+- **Full-width grouping is a limited source of reuse.** The 13,894
+  third obligations reduce to 12,322 targets, and 11,115 targets cover
+  only one source third. A bounded relabelled strict-inclusion scan of
+  the current fixed lemma images found no additional targets. Today
+  the smaller signed images are where the measured reuse occurs.
+- **A long fourth search has no native restart point.** Batches can
+  save completed thirds and the merger tail can save completed fourths.
+  The compiled fourth enumerator emits its final count only after
+  traversing the whole tree. An interrupted standalone third may
+  therefore have to repeat that traversal.
+
+## Eleven-wire matching requirements after the fourth
+
+Use the D(17) compatibility method when direct signed inclusion leaves
+a fourth open. The D(17) fourth-layer deadlines and landing
+transversals give upper bounds on the allowed first suffix matchings
+of eleven-wire references. These bounds apply to every wide cut-four
+image containing a reference in a signed slice, including references
+that admit a valid sorter. Lift each reference's scope to the wide
+wires and require agreement with the same wide fifth on all scopes.
+
+A bounded pilot used the first four fourths still open after the
+direct eleven-wire test in each of five fixed thirds, or all of them
+when fewer than four remained. The earlier nine-wire joins generated
+1,113 fifths over those 19 fourths. Adding the eleven-wire
+requirements reduced the fifth count to 160 and closed 10 of the 19
+fourths. These are additional proofs of exclusions already covered
+by the cut-five replay. Testing membership in the stored matching
+bitsets and scanning only fibers large enough to contain a reference
+gave the same result in 19 seconds, compared with 104 seconds when
+lifting each complete narrow row set.
+
+For example, take `n18-r0381-third-24063` and fourth
+`0–3 1–17 2–5 4–8 6–7 9–16 10–11 12–13 14–15`.
+The following three signed slices suffice. The real wires are listed
+in reference order. Wires outside both lists are fixed to zero.
+Complement applies to the narrow image before embedding it.
+
+| D(17) reference | Real wire order | Fixed ones | Complement | Fifths remaining |
+| --- | --- | --- | --- | ---: |
+| 577 | `3 13 10 11 9 17 6 7 4 5 8` | `14 15 16` | no | 51 |
+| 345 | `10 13 11 14 2 4 5 8 3 9 17` | `15 16` | no | 8 |
+| 430 | `11 9 17 3 10 13 12 8 4 5 2` | `14 15 16` | yes | 0 |
+
+Each of the 106 original fifths has an effective projection in all
+three scopes. A projection survives its slice if it belongs to
+`d17_frontier` for the reference. The witness is a contradiction
+between the three projections and the earlier nine-wire views.
+[Deadline and landing-transversal rules](../thin-layers/late-layer-rules.md) · [Reference prefixes](../thin-layers/results/d17-residual-covers.json.gz)
+
+## Where to spend further proof work
+
+Measure reuse before broadening a replay. The cut-four family test
+pruned 403,424 fourths from 20,151,570 after the existing D(17)
+requirements in two pilots. That establishes the rule on those
+inputs, with a roughly 2% marginal gain. For the 19-fourth pilot,
+the cut-five bank and its family rules took 4.74 seconds after the
+nine-wire join. The eleven-wire requirements took 14.90 seconds,
+and replaying their 160 survivors took another 2.17 seconds. Keep the
+cut-five bank as the default and retain the eleven-wire rule for
+cases where it gives a shorter proof or where the cut-five bank
+leaves an open branch. Both tests used previously settled fixed
+prefixes.
+
+Keep the search on `n18-r0381` until there is a standalone exclusion
+that can be reproduced and costed. The 364 cases that skip size five
+are a reduction of the two-layer cover. A closed third and an ordered
+transfer also have separate proof obligations.
