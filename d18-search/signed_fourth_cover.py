@@ -330,7 +330,7 @@ def check_fourth_list(screen, header, views, fourths):
 
 
 def peak_matchable(active, views):
-    """Assign exactly one wire without a comparison inside each nine-real view."""
+    """Assign exactly one wire without a comparison inside each odd real support."""
     forbidden = {edge for _, pairs in views for edge in pairs}
     graph = [0] * WIDTH
     for a, b in active - forbidden:

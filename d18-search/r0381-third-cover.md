@@ -826,6 +826,25 @@ In each row the remaining wire would need another common
 mate, but the other four common wires are already paired.
 The proof uses the two projected catalogues directly.
 
+The same six fourths also admit a proof using
+[S11](../thin-layers/README.md#names-used-here). At cut three
+they share an eleven-real product with four sorted pairs.
+Starting with those four comparisons gives an eleven-wire
+network of depth eight if the seven-layer suffix completes
+the product. After projecting the fourth and deleting
+comparisons within an already sorted pair, at most four
+comparisons remain. A reversed comparison within a pair
+only changes the output labels. S11 therefore requires five
+effective comparisons in the projected fifth layer.
+
+The eleven real wires after each of the six fourths are
+$\{1,2,3,6,7,8,11,12,13,14,15\}$. They may omit only one
+real endpoint. Two or three nine-wire views from the same
+three-pair catalogue each permit only one omission as well.
+Their budgets are compatible by themselves and incompatible
+with the eleven-wire budget. The replay checks this using
+the catalogue's possible mates and the comparison minima.
+
 ```sh
 python3 d18-search/signed_row_cover.py --r0379-fifths
 ```

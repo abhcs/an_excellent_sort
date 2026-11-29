@@ -13,9 +13,10 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from r0381_block_merger import replay_catalogues
-from r0381_sparse_thirds import CERTIFICATE, COVER, HAND, WIDTH, fastcore, mate_constraints
+from r0381_sparse_thirds import CERTIFICATE, COVER, HAND, WIDTH, edge_bits, fastcore, mate_constraints
 from n0116_signed_family import WIDE_BITS, WIDE_GEOMETRY, check_embedding, signed_product
 from d17_fourth_compatibility import edges_in, extensions, join, lift
+from signed_fourth_cover import peak_matchable
 from two_layer_cover import type_step
 
 
@@ -156,21 +157,58 @@ def verify_r0379_fifths(prefix, record, fifth):
     matching_mask(third)
     image = fastcore.outputs(WIDTH, [*prefix, third])
     all_edges = (1 << len(WIDE_BITS)) - 1
+    product = record['eleven_real']
+    real, positive, pairs = (product[key] for key in ('real', 'positive', 'pairs'))
+    paired_wires = {v for pair in pairs for v in pair}
+    if (len(set(real)) != 11 or len(pairs) > 4 or len(paired_wires) != 2 * len(pairs)
+            or not paired_wires <= set(real) or set(positive).intersection(real)):
+        raise ValueError('The eleven-real product does not meet the S11 premise')
+    _, eleven_signs = signed_product(image, real, positive, pairs)
+    paired = {tuple(sorted(edge)) for edge in pairs}
+    narrow_edges = tuple(edge_bits(9))
     for example in record['fourths']:
         fourth = tuple(map(tuple, example['fourth']))
         matching_mask(fourth)
-        domains = []
-        for real, positive, pairs, ref, dest in example['views']:
-            fiber, signs = signed_product(image, real, positive, pairs)
+
+        def checked_view(view):
+            wires, positive, pairs, ref, dest = view
+            fiber, signs = signed_product(image, wires, positive, pairs)
             output = fastcore.apply_layer(WIDTH, fiber, fourth)
             template, catalogue = fifth[ref]
             check_embedding(output, type_step(signs, fourth), template, dest)
-            domains.append(lift(*catalogue, dest, ambient=WIDTH))
+            return ref, tuple(dest)
+
+        domains = [lift(*fifth[ref][1], dest, ambient=WIDTH)
+                   for ref, dest in map(checked_view, example['views'])]
         counts = [len(join(domains[:i], all_edges)[1]) for i in range(1, len(domains) + 1)]
         rows, sweeps = pairwise_rows(domains)
         if counts != example['counts'] or counts[-1] or all(rows) or sweeps != 1:
             raise ValueError('A three-pair fifth-layer contradiction changed')
-        print(f'Fourth {fourth}. Joined fifth rows {counts}.', flush=True)
+
+        if sum(a in real and b in real and (a, b) not in paired for a, b in fourth) > 4:
+            raise ValueError('The projected fourth exceeds the S11 comparison allowance')
+        eleven = sum(1 << v for v, sign in enumerate(type_step(eleven_signs, fourth)) if sign == 0)
+        if tuple(edges_in(eleven)) != tuple(product['destination']):
+            raise ValueError('The eleven-real routing changed')
+        atlas, views, peaks = [], [], []
+        for ref, dest in map(checked_view, example['peak_views']):
+            scope, rows = fifth[ref][1]
+            if any(row.bit_count() != 4 for row in rows):
+                raise ValueError('A nine-wire catalogue does not require four fifth comparisons')
+            ordered = [tuple(sorted((dest[a], dest[b]))) for i, (a, b) in enumerate(narrow_edges)
+                       if not scope >> i & 1]
+            peaks.append((sum(1 << v for v in dest), ordered))
+            views.append((len(atlas), dest))
+            atlas.append((scope, rows))
+        constraints = mate_constraints(atlas)(views, include_bans=True)
+        if constraints is None:
+            raise ValueError('The selected nine-wire mate restrictions already contradict each other')
+        _, banned = constraints
+        active = {edge for edge, mask in WIDE_BITS.items() if not banned & mask}
+        if not peak_matchable(active, peaks) or peak_matchable(active, [(eleven, ()), *peaks]):
+            raise ValueError('The joint nine- and eleven-wire omission proof changed')
+        print(f'Fourth {fourth}. Joined fifth rows {counts}. S11 excludes the joint omission budgets.',
+              flush=True)
 
 
 def main():
@@ -193,7 +231,7 @@ def main():
         token = Path(temporary) / 'tokcore2'
         subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
         if args.r0379_fifths:
-            views = [view for example in record['fourths'] for view in example['views']]
+            views = [view for example in record['fourths'] for key in ('views', 'peak_views') for view in example[key]]
             fifth = replay_selected(token, proof, 'templates', 2, views, args.jobs)
             verify_r0379_fifths(prefix, record, fifth)
             return
