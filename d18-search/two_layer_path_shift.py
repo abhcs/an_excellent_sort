@@ -14,6 +14,13 @@ LOCAL = tuple(range(4))
 LAYERS = tuple(tuple(layer) for layer in matchings(LOCAL))
 PERFECT = tuple(layer for layer in LAYERS if len(layer) == 2)
 PERMUTATIONS = tuple(permutations(LOCAL))
+SIX_LAYERS = tuple(tuple(layer) for layer in matchings(list(range(6))))
+SIX_PERFECT = tuple(layer for layer in SIX_LAYERS if len(layer) == 3)
+SIX_MOVES = {
+    (a, b): (sum(1 << word for word in range(64) if word >> a & 1 and not word >> b & 1),
+             (1 << b) - (1 << a))
+    for a, b in combinations(range(6), 2)
+}
 
 
 def relabel_word(word, order):
@@ -157,6 +164,71 @@ def fourth_path_conflicts(prefix, third, legal):
             edges = tuple(sorted((tuple(sorted((a, x))), tuple(sorted((b, y))))))
             if shifted_path((a, b), edges, active, fibers) is not None:
                 yield edges
+
+
+def apply_six_layer(words, layer):
+    for edge in layer:
+        inversion, shift = SIX_MOVES[edge]
+        moved = words & inversion
+        words = (words ^ moved) | (moved << shift)
+    return words
+
+
+@lru_cache(maxsize=16384)
+def six_wire_replacement(fibers, first_options, old_third, old_fourth):
+    """Test a larger third on an isolated path using fixed output positions."""
+    targets = [(words, apply_six_layer(apply_six_layer(words, old_third), old_fourth))
+               for words in fibers]
+    targets.sort(key=lambda row: (row[1].bit_count(), row[0].bit_count()))
+    for first in first_options:
+        cut_three = [(apply_six_layer(words, first), target) for words, target in targets]
+        for second in SIX_LAYERS:
+            if any(edge in first for edge in second):
+                continue
+            if all(apply_six_layer(words, second) & ~target == 0 for words, target in cut_three):
+                return first, second
+    return None
+
+
+def six_wire_path_replacements(prefix, third, legal, shorter=()):
+    """Yield fourth triples and their replacements on isolated six-wire paths."""
+    image = fastcore.outputs(WIDTH, prefix)
+    active = set(fastcore.nonredundant(WIDTH, image))
+    fibers = local_input_fibers(prefix, image)
+    shorter = {frozenset(pair) for pair in shorter}
+    idle = set(range(WIDTH)) - {v for edge in third for v in edge}
+    neighbors = [set() for _ in range(WIDTH)]
+    for a, b in legal:
+        if b in idle:
+            neighbors[a].add(b)
+        if a in idle:
+            neighbors[b].add(a)
+
+    @lru_cache(maxsize=None)
+    def local_problem(wires):
+        allowed = {(i, j) for i, j in SIX_MOVES if (wires[i], wires[j]) in active}
+        return fibers(wires), tuple(layer for layer in SIX_PERFECT if set(layer) <= allowed)
+
+    for left, right in combinations(third, 2):
+        for (a, b), (c, d) in product((left, left[::-1]), (right, right[::-1])):
+            middle = tuple(sorted((b, c)))
+            if middle not in legal:
+                continue
+            for x, y in product(sorted(neighbors[a]), sorted(neighbors[d])):
+                if x == y:
+                    continue
+                fourth = tuple(sorted((tuple(sorted((a, x))), middle, tuple(sorted((d, y))))))
+                if any(frozenset(pair) in shorter for pair in combinations(fourth, 2)):
+                    continue
+                wires = tuple(sorted((a, b, c, d, x, y)))
+                position = {wire: i for i, wire in enumerate(wires)}
+                local_third = tuple((position[u], position[v]) for u, v in (left, right))
+                local_fourth = tuple((position[u], position[v]) for u, v in fourth)
+                masks, first_options = local_problem(wires)
+                proof = six_wire_replacement(masks, first_options, local_third, local_fourth)
+                if proof is not None:
+                    first, second = (tuple((wires[u], wires[v]) for u, v in layer) for layer in proof)
+                    yield fourth, (left, right), first, second
 
 
 def main():

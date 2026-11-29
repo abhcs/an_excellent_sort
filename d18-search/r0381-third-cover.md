@@ -236,6 +236,39 @@ fall from 642,630 to 322,504 in `n18-r0047` and from
 1,379,815 to 989,810 in `n18-r0116`. The full signed replay
 excludes the remaining fourths in both branches.
 
+### Moving a six-wire path into the third layer
+
+The fiber argument also applies when two third comparisons and
+three fourth comparisons form an isolated alternating path on
+six wires. A local replacement with three nonredundant third
+comparisons rules out the simultaneous occurrence of the three
+old fourth comparisons if the new image lies inside the old image
+on every cut-two fiber. The six-wire replay uses fixed output
+positions.
+
+In the last size-five branch of `n18-r0002`, the local third
+`0–4 1–9` and fourth `0–1 2–4 7–9` allow `2–7` to be added
+to the third. Consider a cut-two word inverted on `2–7`. Wire 4
+is zero because it lies below wire 7 in its diamond. If wire 0
+is zero, set wire 2 to zero and wire 7 to one in the original
+cut-two word. If wire 0 is one, set wire 0 to zero and wire 7
+to one, leaving wire 2 at one. Each edited word still satisfies
+the diamond inequalities. The second edit lets the original
+fourth comparison `2–4` send a one to wire 4, reproducing the
+one sent there by the augmented third comparison `0–4`. The
+original path on the edited word has the same output as the
+augmented path on the starting word. Words already ordered on
+`2–7` need no edit.
+
+The replay finds 23 six-wire patterns after the four-wire rule.
+It checks every replacement on the full 18-wire image and counts
+69,588 fourth matchings containing at least one of the patterns,
+leaving 5,567,432 of 5,637,020.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0002-last-third
+```
+
 ### Replacing one third comparison with two
 
 The same fiber argument applies with layer four omitted.
@@ -307,6 +340,35 @@ least ten starts whose searches can begin at seven comparisons.
 python3 d18-search/dense_third_census.py --count-replacements --size 6 --case n18-r0041 --case n18-r0114 --case n18-r0117 --case n18-r0132 --case n18-r0134
 ```
 
+The full labelled census applies the rule to all 411 starts.
+
+| Third comparisons | After static augmentation | After one-layer replacements |
+| ---: | ---: | ---: |
+| 6 | 172,335,832 | 101,508,597 |
+| 7 | 6,853,847,263 | 5,519,667,383 |
+| 8 | 31,964,182,782 | 30,903,471,868 |
+| 9 | 4,838,237,579 | 4,838,237,579 |
+
+Among the original 364 starts that already skipped size five,
+the size-six count falls from 111,218,205 to 72,880,627.
+Six further starts have no size-six candidate.
+
+| Start | Size-six candidates excluded |
+| --- | ---: |
+| `n18-r0334` | 43,778 |
+| `n18-r0337` | 41,743 |
+| `n18-r0345` | 19,554 |
+| `n18-r0371` | 23,424 |
+| `n18-r0372` | 21,642 |
+| `n18-r0406` | 43,540 |
+
+All six are in the original 364, so **16 starts** now skip
+both size five and size six.
+
+```sh
+python3 d18-search/dense_third_census.py --count-replacements
+```
+
 ### Adding two idle comparisons together
 
 Let $Y$ be the cut-three image and let $c$ and $d$ be two
@@ -328,8 +390,7 @@ The complete comparison preserves their product. Its output
 is already ordered on `0–4` and `1–5`, so the completed
 cut-three image is contained in the original cut-three image.
 The checked sizes are 2,430 before the addition and 1,620
-after it. The larger third matching contradicts maximality,
-leaving one size-five representative open in this start.
+after it. The larger third matching contradicts maximality.
 
 Among 5,149 representatives in the 40 cases still open at size
 five after the other reductions, the paired rule removes 172.
@@ -508,6 +569,26 @@ survivors. The omission test alone leaves 133 and 186
 respectively. Among the first 32 old survivors of each
 sample, pairwise row pruning with at most 20 projected
 catalogues rules out 27 and 24.
+
+For the last size-five third of `n18-r0002`, namely
+`0–4 1–9 5–16 8–12 13–17`, the count and path rules
+leave 5,567,432 fourths. The projected fifth test leaves 40.
+The extra cut-four fibers exclude 38. Each of the remaining two
+fourths forces the same fifth matching
+`1–7 2–6 3–11 4–5 9–16 10–14 12–15 13–17`.
+The same two signed cut-three products give a sixth-layer
+contradiction for both fourths. One requires wire 9 to take a
+mate from $\{5,12,13,14\}$ and the other requires its mate to
+belong to $\{3,7\}$.
+
+| Real wires at cut three | Positive wires | Sorted pairs | Sixth catalogue |
+| --- | --- | --- | ---: |
+| 2, 3, 5, 6, 9, 10, 14, 15, 17 | 7, 11, 16 | `2–3 5–17 14–15` | 91 |
+| 2, 3, 4, 5, 6, 9, 10, 12, 14 | 7, 11, 13, 15, 16, 17 | `2–3 4–6 12–14` | 111 |
+
+This closes the size-five search for `n18-r0002`, bringing the
+number of starts that can begin at six or more comparisons to
+**372 of 411**.
 
 The richer views close three seven-comparison thirds of
 `n18-r0116`. The fourth counts below include the path-shift

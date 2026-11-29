@@ -223,15 +223,17 @@ struct Fourths {
     const std::vector<Scope>& scopes;
     const bool use_omissions;
     const std::vector<MatchRows>& join_atlas;
+    const bool count_only;
     std::array<Edges, edge_count> conflicts{};
+    std::array<std::vector<Edge>, edge_count> triple_conflicts{};
     std::vector<unsigned> chosen;
     std::uint64_t count = 0;
 
     Fourths(const std::vector<Catalogue>& catalogues, const Projections& labels,
             const std::vector<Slice>& views, const std::vector<Scope>& bounds, bool omissions,
-            const std::vector<MatchRows>& rows)
+            const std::vector<MatchRows>& rows, bool count_only)
         : atlas(catalogues), projections(labels), slices(views), scopes(bounds), use_omissions(omissions),
-          join_atlas(rows) {
+          join_atlas(rows), count_only(count_only) {
         std::array<Edges, width> incident{};
         for (unsigned edge = 0; edge < edges.size(); ++edge) {
             const auto [a, b] = edges[edge];
@@ -246,19 +248,31 @@ struct Fourths {
 
     void report() {
         ++count;
+        if (count_only) return;
         if (!admits_fifth(atlas, projections, slices, chosen, use_omissions, join_atlas)) return;
         std::cout << 'm';
         for (unsigned edge : chosen) std::cout << ' ' << edge;
         std::cout << '\n';
     }
 
-    void extend(Edges remaining) {
+    Edges after_choice(Edges remaining, const Edges& selected, unsigned edge) const {
+        remaining &= ~conflicts[edge];
+        for (auto [a, b] : triple_conflicts[edge]) {
+            if (selected[a]) remaining.reset(b);
+            if (selected[b]) remaining.reset(a);
+        }
+        return remaining;
+    }
+
+    void extend(Edges remaining, Edges selected) {
         if (!chosen.empty()) report();
         for (unsigned edge = 0; edge < edges.size(); ++edge) {
             if (!remaining[edge]) continue;
             remaining.reset(edge);
             chosen.push_back(edge);
-            extend(remaining & ~conflicts[edge]);
+            auto next = selected;
+            next.set(edge);
+            extend(after_choice(remaining, selected, edge), next);
             chosen.pop_back();
         }
     }
@@ -281,7 +295,7 @@ struct Fourths {
             }
         }
         if (branch.none()) {
-            extend(remaining);
+            extend(remaining, selected);
             return;
         }
         // Any completion must add an edge from the unmet scope.
@@ -292,7 +306,7 @@ struct Fourths {
             auto next = selected;
             next.set(edge);
             chosen.push_back(edge);
-            visit(remaining & ~conflicts[edge], next);
+            visit(after_choice(remaining, selected, edge), next);
             chosen.pop_back();
         }
     }
@@ -390,9 +404,10 @@ int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     const std::string_view option = argc == 2 ? argv[1] : "";
     const bool test_list = option == "--check-list";
+    const bool count_only = option == "--count";
     const bool use_join = option == "--join" || test_list;
     const bool use_omissions = use_join || option == "--omissions";
-    if (argc != 1 && !use_omissions) return 1;
+    if (argc != 1 && !use_omissions && !count_only) return 1;
     unsigned count;
     if (!(std::cin >> count) || !count) return 1;
     std::vector<Catalogue> atlas(count);
@@ -433,7 +448,7 @@ int main(int argc, char** argv) {
             scope.edges.set(edge);
         }
     }
-    Fourths fourths(atlas, projections, slices, scopes, use_omissions, join_atlas);
+    Fourths fourths(atlas, projections, slices, scopes, use_omissions, join_atlas, count_only);
     if (std::cin >> count) {
         for (unsigned i = 0; i < count; ++i) {
             unsigned first, second;
@@ -442,6 +457,24 @@ int main(int argc, char** argv) {
                 return 1;
             fourths.conflicts[first].set(second);
             fourths.conflicts[second].set(first);
+        }
+    } else if (!std::cin.eof()) {
+        return 1;
+    }
+    if (std::cin >> count) {
+        for (unsigned i = 0; i < count; ++i) {
+            std::array<unsigned, 3> triple;
+            Edges selected;
+            for (unsigned& edge : triple) {
+                if (!(std::cin >> edge) || edge >= edge_count || !available[edge]
+                    || (selected & fourths.conflicts[edge]).any())
+                    return 1;
+                selected.set(edge);
+            }
+            const auto [a, b, c] = triple;
+            fourths.triple_conflicts[a].emplace_back(b, c);
+            fourths.triple_conflicts[b].emplace_back(a, c);
+            fourths.triple_conflicts[c].emplace_back(a, b);
         }
     } else if (!std::cin.eof()) {
         return 1;
