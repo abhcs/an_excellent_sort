@@ -61,10 +61,14 @@ transfers 8,051 of the 13,894 third orbits of `n18-r0381` to
 earlier cases in the ordered cover.
 [Eight- and ten-wire replacements](r0381-third-cover.md#eight--and-ten-wire-earlier-start-transfers)
 transfer another 1,970, leaving 3,873 in that case.
+[Applying shared second comparisons before a rewrite](r0381-third-cover.md#applying-the-shared-second-comparisons-before-a-rewrite)
+transfers 3,388 of those to `n18-r0169`, leaving 485 before
+testing other earlier destinations. Every size-seven branch
+of `n18-r0381` is covered in the ordered search.
 The [ordered size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
 transfers 10 thirds and excludes the other 22.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
-transfers 268 of 694 thirds to earlier cases and excludes
+transfers 292 of 694 thirds to earlier cases and excludes
 two retained thirds through signed views.
 The [joint omission and signed matching replays](r0381-third-cover.md#screening-fourth-matchings-with-joint-omission-budgets)
 raise that count to 367 by closing the size-five thirds of

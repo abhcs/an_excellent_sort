@@ -14,7 +14,8 @@ from joint_third_augmentation import joint_third_augmentation
 from r0381_sparse_thirds import COVER, WIDTH, edge_bits, edges_in, fastcore, single_sentinel_scopes
 from r0381_third_cover import FULL, augmentable_after_layer, augmentable_pairs, pack_image
 from two_layer_path_shift import (
-    equivalent_component_prefixes, local_third_replacement, third_replacement, transfer_thirds,
+    equivalent_component_prefixes, local_third_replacement, shared_second_transfers,
+    third_replacement, transfer_thirds,
 )
 
 
@@ -177,13 +178,14 @@ def six_frontier(case):
     return case['case_id'], labelled, orbits, maximal, surviving
 
 
-def earlier_six_frontier(case, *, wide=False):
+def earlier_six_frontier(case, *, wide=False, shared_second=False):
     """Transfer size-six thirds to earlier cover cases through equivalent prefixes."""
     name, _, _, _, remaining = six_frontier(case)
     start = len(remaining)
     image = fastcore.outputs(WIDTH, case['layers'])
     transferred = Counter()
     wide_counts = {8: Counter(), 10: Counter()}
+    shared_counts = Counter()
     checked = 0
     first = last = None
     for prefix in equivalent_component_prefixes(case['layers']):
@@ -204,7 +206,12 @@ def earlier_six_frontier(case, *, wide=False):
                 (counts,), remaining = transfer_thirds(prefix, name, remaining, widths=(width,))
                 for (_, target), count in counts.items():
                     totals[target] += count
-    return name, start, checked, transferred, wide_counts, remaining
+    if shared_second and remaining:
+        for prefix in dict.fromkeys((first, last)):
+            counts, remaining = shared_second_transfers(prefix, name, remaining)
+            for (_, target), count in counts.items():
+                shared_counts[target] += count
+    return name, start, checked, transferred, wide_counts, shared_counts, remaining
 
 
 def idle_orbit_jobs(image, prefix, size):
@@ -237,12 +244,13 @@ def idle_orbit_jobs(image, prefix, size):
         yield idle, len(graphs), graph, stabilizer
 
 
-def count_idle_orbit(job, *, image, packed, active):
+def count_idle_orbit(job, *, image, packed, active, collect=False):
     idle, multiplicity, graph, stabilizer = job
     bits = edge_bits(WIDTH)
     labels = set(perfect_masks(FULL ^ idle, graph, bits))
     labelled = multiplicity * len(labels)
     orbits = maximal = 0
+    retained = []
     joint = joint_third_augmentation(image)
     surviving = 0
     for third in matching_orbits(labels, bits, stabilizer):
@@ -250,7 +258,12 @@ def count_idle_orbit(job, *, image, packed, active):
         if augmentable_after_layer(packed, active, third):
             continue
         maximal += 1
-        surviving += joint(third) is None
+        if joint(third) is None:
+            surviving += 1
+            if collect:
+                retained.append(third)
+    if collect:
+        return labelled, orbits, maximal, surviving, retained
     return labelled, orbits, maximal, surviving
 
 
@@ -266,6 +279,26 @@ def idle_orbit_frontier(row, size, pool):
     return totals
 
 
+def earlier_seven_frontier(row, pool):
+    case, prefix = row['case_id'], row['layers']
+    image = fastcore.outputs(WIDTH, prefix)
+    count = partial(count_idle_orbit, image=image, packed=pack_image(image),
+                    active=set(fastcore.nonredundant(WIDTH, image)), collect=True)
+    retained = [third for *_, layers in pool.map(count, idle_orbit_jobs(image, prefix, 7))
+                for third in layers]
+    if len(retained) != len(set(retained)):
+        raise ValueError('Two idle-set orbits produced the same representative')
+    print(f'{case}. {len(retained):,} size-seven third representatives.', flush=True)
+    realizations = tuple(equivalent_component_prefixes(prefix))
+    for source in dict.fromkeys((realizations[0], realizations[-1])):
+        if fastcore.outputs(WIDTH, source) != image:
+            raise ValueError('A component realization changed the two-layer image')
+        counts, retained = shared_second_transfers(source, case, retained)
+        print(f'{case}. {counts.total():,} transfers to earlier cases. {len(retained):,} thirds remain.',
+              flush=True)
+        print({target: count for (_, target), count in sorted(counts.items())}, flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case', action='append')
@@ -276,6 +309,8 @@ def main():
                       help='count the six-comparison frontier after replacements and paired augmentations')
     mode.add_argument('--earlier-six-frontier', action='store_true',
                       help='transfer six-comparison thirds through equivalent two-layer prefixes')
+    mode.add_argument('--earlier-seven-frontier', action='store_true',
+                      help='transfer seven-comparison thirds with shared second comparisons')
     mode.add_argument('--idle-orbit-frontier', action='store_true',
                       help='count dense third representatives one idle-set orbit at a time')
     mode.add_argument('--count-replacements', action='store_true',
@@ -284,6 +319,8 @@ def main():
                         help='limit the replacement count to the given third-layer sizes')
     parser.add_argument('--wide', action='store_true',
                         help='also try eight- and ten-wire transfers on the first and last realization')
+    parser.add_argument('--shared-second', action='store_true',
+                        help='also try edits that apply the shared second comparisons before the rewrite')
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -292,6 +329,8 @@ def main():
         parser.error('--size applies to --count-replacements or --idle-orbit-frontier')
     if args.wide and not args.earlier_six_frontier:
         parser.error('--wide applies to --earlier-six-frontier')
+    if args.shared_second and not args.earlier_six_frontier:
+        parser.error('--shared-second applies to --earlier-six-frontier')
     sizes = (7,) if args.idle_orbit_frontier else SIZES
     if args.size:
         sizes = tuple(sorted(set(args.size)))
@@ -316,8 +355,8 @@ def main():
                       'paired augmentation.', flush=True)
             return
         if args.earlier_six_frontier:
-            replay = partial(earlier_six_frontier, wide=args.wide)
-            for case, start, checked, transferred, wide_counts, remaining in pool.map(replay, rows):
+            replay = partial(earlier_six_frontier, wide=args.wide, shared_second=args.shared_second)
+            for case, start, checked, transferred, wide_counts, shared_counts, remaining in pool.map(replay, rows):
                 print(f'{case}. {checked:,} equivalent prefixes transfer {transferred.total():,} of '
                       f'{start:,} thirds to earlier cases.', flush=True)
                 print(dict(sorted(transferred.items())), flush=True)
@@ -325,6 +364,9 @@ def main():
                     for width, counts in wide_counts.items():
                         print(f'{width} wires transfer {counts.total():,} additional thirds. '
                               f'{dict(sorted(counts.items()))}', flush=True)
+                if args.shared_second:
+                    print(f'Applying shared second comparisons first transfers {shared_counts.total():,} '
+                          f'additional thirds. {dict(sorted(shared_counts.items()))}', flush=True)
                 print(f'{len(remaining):,} thirds remain.', flush=True)
             return
         if args.idle_orbit_frontier:
@@ -334,6 +376,10 @@ def main():
                     print(f'{row["case_id"]}. Size {size}. {labelled:,} labelled thirds give {orbits:,} orbits. '
                           f'{maximal:,} survive actual-image augmentation and {surviving:,} remain after '
                           'paired augmentation.', flush=True)
+            return
+        if args.earlier_seven_frontier:
+            for row in rows:
+                earlier_seven_frontier(row, pool)
             return
         if args.count_replacements:
             by_case = {}

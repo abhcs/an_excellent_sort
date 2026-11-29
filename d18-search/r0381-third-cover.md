@@ -266,6 +266,61 @@ earlier cover cases have been excluded.
 python3 d18-search/r0381_third_cover.py --wide-earlier-starts
 ```
 
+### Applying the shared second comparisons before a rewrite
+
+Let $B$ and $B'$ be the old and proposed second matchings.
+Let $S$ contain every endpoint of $B\mathbin{\triangle}B'$
+and its mate in the old third matching $T$, if it has one.
+Then $T$ has no comparison crossing the boundary of $S$.
+All second comparisons with an endpoint outside $S$ belong
+to both $B$ and $B'$. Apply those shared comparisons to the
+first-layer image before constructing the fibers on $S$.
+They commute with the remaining second comparisons in both
+networks because both second layers are matchings.
+
+Condition on each exterior word of this new image. Replace
+the two remaining local matchings if the revised local
+output image lies inside the old one for every fiber, under a
+single permutation of $S$. The exterior third comparisons
+act on the same word on both sides. The inclusion therefore
+holds at cut three of the full networks. This works when
+$S$ covers only part of a long alternating component of
+$B\cup T$.
+
+For example, on $(10,13,14,16,17)$ in the original realization
+of `n18-r0381`, the old second comparison `13–14` becomes
+`13–16 14–17`. The old third compares `10–14 13–16` there.
+Use `10–16 13–14` and swap output wires 14 and 16. The new
+second image is equivalent to `n18-r0169`. The six local
+fibers, with exterior values fixed after the shared second
+comparisons, give the following inclusion check. Each mask
+stores a set of binary words as bits, numbering the five wires
+in the order above from least to most significant.
+
+| Input fiber | Old output | Revised output after the swap |
+| --- | --- | --- |
+| `0x0a0a000a` | `0x30300030` | `0x20300030` |
+| `0x0f0f000f` | `0x31310031` | `0x30310031` |
+| `0x88880088` | `0xa0202020` | `0xa0200020` |
+| `0xaaaa00aa` | `0xb0302030` | `0xb0300030` |
+| `0xcccc00cc` | `0xf0303030` | `0xf0300030` |
+| `0xffff00ff` | `0xf1313031` | `0xf1310031` |
+
+The verifier considers edits of at most two old second
+comparisons. For `n18-r0381`, the eight edits leading to
+`n18-r0169` replace one comparison of a diamond by two that
+join its endpoints to the final pair. Across the five
+realizations, these edits transfer 3,388 of the 3,873
+retained thirds, including all 144 of size seven. After
+transfers specifically to `n18-r0169`, 288 size-eight
+and 197 size-nine thirds remain. The same replay then tries
+the other earlier cases. If `n18-r0381` is the first possible
+start, its third matching needs at least eight comparisons.
+
+```sh
+python3 d18-search/r0381_third_cover.py --wide-earlier-starts --shared-second
+```
+
 ### Augmentation across the full D(18) cover
 
 Make a graph of all augmentable nonredundant pairs of a two-layer
@@ -809,6 +864,25 @@ begin at seven third comparisons.
 python3 d18-search/signed_branch_replay.py --r0169-size-six
 ```
 
+### The size-seven frontier of n18-r0169
+
+The independent idle sets split size-seven matchings into
+orbits under the cut-two symmetries. For each idle-set
+representative, enumerate perfect matchings on its complement
+and retain one per orbit of its stabilizer. One-layer replacements
+leave 7,540,632 labelled matchings in 2,670 orbits. Actual-image
+augmentation leaves 2,648 representatives, all of which pass
+the paired augmentation test.
+
+Applying shared second comparisons before a rewrite transfers
+824 of these representatives to `n18-r0040`, 490 to
+`n18-r0127`, and 173 to `n18-r0161`. The 1,161 remaining
+size-seven representatives still need an exclusion.
+
+```sh
+python3 d18-search/dense_third_census.py --case n18-r0169 --earlier-seven-frontier
+```
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the
@@ -823,6 +897,8 @@ each product against the original 18-wire image. Four- and
 six-wire rewrites then transfer 215 thirds to earlier starts.
 Trying the original and the last product realization transfers
 41 more thirds on eight wires and 12 on ten, leaving 426.
+Applying the shared second comparisons first transfers another
+24 to `n18-r0023`, leaving 402.
 
 For example, in the third
 `0–17 1–15 2–14 4–11 5–9 6–8`, replace the second comparisons
@@ -833,11 +909,11 @@ replace the third comparisons `0–17 1–15 2–14` by
 The replacement transfers to `n18-r0007`.
 
 ```sh
-python3 d18-search/dense_third_census.py --case n18-r0040 --earlier-six-frontier --wide
+python3 d18-search/dense_third_census.py --case n18-r0040 --earlier-six-frontier --wide --shared-second
 ```
 
 The signed replays below exclude three size-six thirds. The
-first two are among the 426 retained after the transfers.
+first two are among the 402 retained after the transfers.
 
 | Third | Fourth candidates | After the projected fifth test | After cut-four fibers |
 | --- | ---: | ---: | ---: |

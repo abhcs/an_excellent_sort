@@ -306,6 +306,32 @@ def replay_wide_prefixes(image, case, retained):
     return retained
 
 
+def replay_shared_second_prefixes(image, case, retained):
+    from two_layer_path_shift import shared_second_transfers
+
+    choices = ((0, 0, 0, 0), *(choice for choice, _ in DIAMOND_SAMPLES))
+    variants = [(choice, diamond_prefix(choice)) for choice in choices]
+    if any(fastcore.outputs(WIDTH, prefix) != image for _, prefix in variants):
+        raise ValueError('A shared-second replay changed the cut-two image')
+    for target in ('n18-r0169', None):
+        for choice, prefix in variants:
+            if not retained:
+                break
+            counts, retained = shared_second_transfers(prefix, case, retained, target_case=target)
+            if counts:
+                destinations = Counter()
+                for (_, destination), count in counts.items():
+                    destinations[destination] += count
+                print(f'Shared second comparisons on {choice} transfer {counts.total():,} '
+                      f'thirds to {dict(sorted(destinations.items()))}.', flush=True)
+        by_size = Counter(map(len, retained))
+        if target == 'n18-r0169' and by_size != {8: 288, 9: 197}:
+            raise ValueError('The retained census after the shared-second transfers to n18-r0169 changed')
+        print(f'Thirds remaining by size after transfers to {target or "all earlier cases"} '
+              f'{dict(sorted(by_size.items()))}.', flush=True)
+    return retained
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -316,7 +342,11 @@ def main():
                       help='also transfer thirds using all 81 verified diamond realizations')
     mode.add_argument('--wide-earlier-starts', action='store_true',
                       help='also replay eight- and ten-wire transfers on five diamond realizations')
+    parser.add_argument('--shared-second', action='store_true',
+                        help='also apply the shared second comparisons before the rewrite')
     args = parser.parse_args()
+    if args.shared_second and not args.wide_earlier_starts:
+        parser.error('--shared-second applies to --wide-earlier-starts')
     row = json.loads(COVER.read_text().splitlines()[CASE])
     if row['case_id'] != 'n18-r0381':
         raise ValueError('The cover case changed')
@@ -409,6 +439,8 @@ def main():
             retained = replay_equivalent_prefixes(image, row['case_id'], retained)
         if args.wide_earlier_starts:
             retained = replay_wide_prefixes(image, row['case_id'], retained)
+        if args.shared_second:
+            retained = replay_shared_second_prefixes(image, row['case_id'], retained)
         print(f'{len(frontier) - len(retained):,} of {len(frontier):,} thirds transfer to earlier cases.')
 
 

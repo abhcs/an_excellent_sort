@@ -37,7 +37,10 @@ def local_word_masks(width):
 def local_layer_options(width, old):
     if width in LOCAL_LAYERS:
         return LOCAL_LAYERS[width]
-    # At width ten, retain all but at most two of the old comparisons.
+    if width < 8:
+        return tuple(sorted((tuple(layer) for layer in matchings(list(range(width)))),
+                            key=lambda layer: (-len(layer), layer)))
+    # On wider supports, retain all but at most two old comparisons.
     layers = set()
     for kept in combinations(old, max(0, len(old) - 2)):
         used = {wire for edge in kept for wire in edge}
@@ -143,18 +146,11 @@ def replacement(fibers, first_options, old_third, old_fourth, second_options=LAY
     return None
 
 
-def earlier_cover_replacement(prefix, case, *, width=4):
-    """Find a cut-three replacement whose first two layers have an earlier cover case."""
-    if width not in (4, 6, 8, 10):
-        raise ValueError('Earlier cover replacements use four, six, eight, or ten wires')
-    first, second = (tuple(map(tuple, layer)) for layer in prefix)
+def earlier_cover_targets(first, at_one, case, *, target_case=None):
     earlier = {}
     for row in map(json.loads, COVER.read_text().splitlines()):
-        if row['case_id'] < case:
+        if row['case_id'] < case and (target_case is None or row['case_id'] == target_case):
             earlier[tuple(map(tuple, row['sentence']))] = row
-    at_one = fastcore.outputs(WIDTH, (first,))
-    at_two = fastcore.apply_layer(WIDTH, at_one, second)
-    fibers = local_input_fibers((first,), at_one)
 
     @lru_cache(maxsize=None)
     def earlier_case(new_second):
@@ -174,6 +170,31 @@ def earlier_cover_replacement(prefix, case, *, width=4):
         if {relabel_word(word ^ flip, order) for word in new_image} != set(representative):
             raise ValueError('An earlier two-layer image map failed direct replay')
         return row['case_id'], new_image
+
+    return earlier_case, target
+
+
+def verified_third_transfer(at_two, third, earlier, new_second, new_third, wires, order):
+    name, new_image = earlier
+    permutation = list(range(WIDTH))
+    for wire, i in zip(wires, order, strict=True):
+        permutation[wire] = wires[i]
+    original = set(fastcore.apply_layer(WIDTH, at_two, third))
+    revised = fastcore.apply_layer(WIDTH, new_image, new_third)
+    if not original.issuperset(relabel_word(word, permutation) for word in revised):
+        raise ValueError('An earlier two-layer replacement failed full cut-three inclusion')
+    return name, new_second, new_third, tuple(permutation)
+
+
+def earlier_cover_replacement(prefix, case, *, width=4):
+    """Find a cut-three replacement whose first two layers have an earlier cover case."""
+    if width not in (4, 6, 8, 10, 12):
+        raise ValueError('Earlier cover replacements use four, six, eight, ten, or twelve wires')
+    first, second = (tuple(map(tuple, layer)) for layer in prefix)
+    at_one = fastcore.outputs(WIDTH, (first,))
+    at_two = fastcore.apply_layer(WIDTH, at_one, second)
+    fibers = local_input_fibers((first,), at_one)
+    earlier_case, target = earlier_cover_targets(first, at_one, case)
 
     @lru_cache(maxsize=None)
     def local_problem(wires):
@@ -206,17 +227,10 @@ def earlier_cover_replacement(prefix, case, *, width=4):
                     proof = (*fixed, tuple(range(6))) if fixed is not None else None
                 if proof is None or (earlier_image := target(new_second)) is None:
                     continue
-                name, new_image = earlier_image
                 _, following, order = proof
                 new_third = tuple(sorted(outside_third | {(wires[a], wires[b]) for a, b in following}))
-                permutation = list(range(WIDTH))
-                for wire, i in zip(wires, order, strict=True):
-                    permutation[wire] = wires[i]
-                original = set(fastcore.apply_layer(WIDTH, at_two, third))
-                revised = fastcore.apply_layer(WIDTH, new_image, new_third)
-                if not original.issuperset(relabel_word(word, permutation) for word in revised):
-                    raise ValueError('An earlier two-layer replacement failed full cut-three inclusion')
-                return name, new_second, new_third, tuple(permutation)
+                return verified_third_transfer(at_two, third, earlier_image, new_second, new_third,
+                                               wires, order)
         return None
 
     def witness(third):
@@ -230,6 +244,70 @@ def earlier_cover_replacement(prefix, case, *, width=4):
         return replace(third, supports, permute=False) or replace(third, supports, permute=True)
 
     return witness
+
+
+def shared_second_replacement(prefix, case, *, target_case=None, max_width=10):
+    """Try second-layer edits after applying unchanged comparisons outside the support."""
+    first, second = (tuple(map(tuple, layer)) for layer in prefix)
+    at_one = fastcore.outputs(WIDTH, (first,))
+    at_two = fastcore.apply_layer(WIDTH, at_one, second)
+    earlier_case, target = earlier_cover_targets(first, at_one, case, target_case=target_case)
+    candidates = []
+    old_second = set(second)
+    for layer in local_layer_options(WIDTH, second):
+        if layer != second and (row := earlier_case(layer)) is not None:
+            changed = frozenset(wire for edge in old_second.symmetric_difference(layer) for wire in edge)
+            candidates.append((len(changed), row['case_id'], layer, changed))
+    candidates.sort()
+
+    @lru_cache(maxsize=48)
+    def fibers_after(fixed):
+        image = fastcore.apply_layer(WIDTH, at_one, fixed)
+        return local_input_fibers((first, fixed), image)
+
+    @lru_cache(maxsize=32_768)
+    def local_problem(wires, new_second):
+        support = set(wires)
+        # Every changed edge lies inside the support. Apply the shared edges
+        # outside it before constructing the conditional fibers.
+        fixed = tuple(edge for edge in second if not support.issuperset(edge))
+        position = {wire: i for i, wire in enumerate(wires)}
+        old, new = (tuple((position[a], position[b]) for a, b in layer if a in support and b in support)
+                    for layer in (second, new_second))
+        return position, fibers_after(fixed)(wires), old, new
+
+    def witness(third):
+        mates = {wire: other for a, b in third for wire, other in ((a, b), (b, a))}
+        for _, _, new_second, changed in candidates:
+            support = changed | {mates[wire] for wire in changed if wire in mates}
+            if len(support) > max_width:
+                continue
+            wires = tuple(sorted(support))
+            position, fibers, old, new = local_problem(wires, new_second)
+            local_third = tuple((position[a], position[b]) for a, b in third if a in support)
+            proof = relabeled_local_replacement(len(wires), fibers, new, old, local_third)
+            if proof is None or (earlier_image := target(new_second)) is None:
+                continue
+            _, following, order = proof
+            revised = [(a, b) for a, b in third if a not in support]
+            revised.extend((wires[a], wires[b]) for a, b in following)
+            revised = tuple(sorted(revised))
+            return verified_third_transfer(at_two, third, earlier_image, new_second, revised, wires, order)
+        return None
+
+    return witness
+
+
+def shared_second_transfers(prefix, case, thirds, *, target_case=None):
+    witness = shared_second_replacement(prefix, case, target_case=target_case)
+    counts = Counter()
+    retained = []
+    for third in thirds:
+        if proof := witness(third):
+            counts[len(third), proof[0]] += 1
+        else:
+            retained.append(third)
+    return counts, retained
 
 
 def transfer_thirds(prefix, case, thirds, *, widths):
