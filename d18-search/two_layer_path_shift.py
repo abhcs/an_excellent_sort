@@ -6,8 +6,9 @@ from itertools import combinations, permutations, product
 import json
 
 from block_merger_transfer import components
-from r0381_third_cover import COVER, WIDTH, edges_in, fastcore, pack_image, variable_tables
+from r0381_third_cover import COVER, FULL, WIDTH, edges_in, fastcore, pack_image, variable_tables
 from late_layer_rules import matchings
+from two_layer_cover import reflection, signature
 
 
 LOCAL = tuple(range(4))
@@ -85,6 +86,71 @@ def replacement(fibers, first_options, old_third, old_fourth, second_options=LAY
                for mask, target in zip(fibers, targets, strict=True)):
             return first, second, order
     return None
+
+
+def earlier_cover_replacement(prefix, case):
+    """Find a cut-three replacement whose first two layers have an earlier cover case."""
+    first, second = (tuple(map(tuple, layer)) for layer in prefix)
+    earlier = {}
+    for row in map(json.loads, COVER.read_text().splitlines()):
+        if row['case_id'] < case:
+            earlier[tuple(map(tuple, row['sentence']))] = row
+    at_one = fastcore.outputs(WIDTH, (first,))
+    at_two = fastcore.apply_layer(WIDTH, at_one, second)
+    fibers = local_input_fibers((first,), at_one)
+
+    @lru_cache(maxsize=None)
+    def target(new_second):
+        sentence = signature(WIDTH, first, new_second)
+        row = earlier.get(min(sentence, reflection(sentence)))
+        if row is None:
+            return None
+        new_image = fastcore.apply_layer(WIDTH, at_one, new_second)
+        representative = fastcore.outputs(WIDTH, row['layers'])
+        result = fastcore.equivalent(new_image, representative, WIDTH, budget=120_000)
+        if result is None:
+            return None
+        order, dual = result
+        flip = FULL if dual else 0
+        if {relabel_word(word ^ flip, order) for word in new_image} != set(representative):
+            raise ValueError('An earlier two-layer image map failed direct replay')
+        return row['case_id'], new_image
+
+    def witness(third):
+        for wires in components((second, third)):
+            if len(wires) != 4:
+                continue
+            position = {wire: i for i, wire in enumerate(wires)}
+            inside_second = tuple(edge for edge in second if edge[0] in position)
+            inside_third = tuple(edge for edge in third if edge[0] in position)
+            outside_second = set(second).difference(inside_second)
+            outside_third = set(third).difference(inside_third)
+            local_second = tuple((position[a], position[b]) for a, b in inside_second)
+            local_third = tuple((position[a], position[b]) for a, b in inside_third)
+            for layer in LAYERS:
+                if layer == local_second:
+                    continue
+                new_second = tuple(sorted(outside_second | {(wires[a], wires[b]) for a, b in layer}))
+                earlier_case = target(new_second)
+                if earlier_case is None:
+                    continue
+                proof = replacement(fibers(wires), (layer,), local_second, local_third)
+                if proof is None:
+                    continue
+                name, new_image = earlier_case
+                _, following, order = proof
+                new_third = tuple(sorted(outside_third | {(wires[a], wires[b]) for a, b in following}))
+                permutation = list(range(WIDTH))
+                for wire, i in zip(wires, order, strict=True):
+                    permutation[wire] = wires[i]
+                original = set(fastcore.apply_layer(WIDTH, at_two, third))
+                revised = fastcore.apply_layer(WIDTH, new_image, new_third)
+                if not original.issuperset(relabel_word(word, permutation) for word in revised):
+                    raise ValueError('An earlier two-layer replacement failed full cut-three inclusion')
+                return name, new_second, new_third, tuple(permutation)
+        return None
+
+    return witness
 
 
 def available_perfect(wires, active):

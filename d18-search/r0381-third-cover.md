@@ -120,6 +120,47 @@ matching. It removes 42 more orbits from the exclusion search.
 It suffices to exclude the remaining 13,894 orbits, comprising
 874 with seven comparisons, 10,617 with eight, and 2,403 with nine.
 
+### Transferring thirds to earlier two-layer starts
+
+For a proof across the full two-layer cover, order its cases by
+case ID and suppose a depth-ten completion starts in the first
+case that admits one. Choose an isolated four-wire component of
+layers two and three. Condition on the exterior wire assignment at
+cut one. Replace the two local layers by matchings whose image in
+every fiber is contained in the old image after one fixed output
+permutation. The exterior comparisons stay fixed and act on the
+same exterior word. Suffix transfer gives a completion of the
+replacement prefix.
+
+If the replacement cut-two image is equivalent to an earlier
+cover case, it gives a completion there. This contradicts the
+choice of the first case. The verifier checks equivalence to the
+earlier cut-two image and inclusion on the full cut-three image.
+
+For example, take the third that compares `0–1 2–3 4–5 6–7
+8–9 10–11 12–13 14–15`. On wires `0, 1, 2, 3`, replace
+second `0–3 1–2` and third `0–1 2–3` by second `0–2 1–3`
+and third `1–2`. Both versions send the product of the two
+sorted pairs to local binary masks `0, 8, 12, 14, 15`.
+The new second layer yields the cut-two image of `n18-r0171`
+up to a permutation.
+
+| Earlier start | Size seven | Size eight | Size nine | Total |
+| --- | ---: | ---: | ---: | ---: |
+| `n18-r0169` | 32 | 166 | 0 | 198 |
+| `n18-r0170` | 0 | 78 | 0 | 78 |
+| `n18-r0171` | 18 | 546 | 158 | 722 |
+| `n18-r0346` | 75 | 809 | 214 | 1,098 |
+| **Total** | **125** | **1,599** | **372** | **2,096** |
+
+The ordered cover leaves 11,798 third orbits in the reduced census when
+`n18-r0381` is the first possible start. The four earlier cases
+are still part of the cover.
+
+```sh
+python3 d18-search/r0381_third_cover.py --earlier-starts
+```
+
 ### Augmentation across the full D(18) cover
 
 Make a graph of all augmentable nonredundant pairs of a two-layer

@@ -230,7 +230,10 @@ def augmentable_after_layer(states, active, layer):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--count-only', action='store_true')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--count-only', action='store_true')
+    mode.add_argument('--earlier-starts', action='store_true',
+                      help='count third layers transferred to earlier two-layer cover cases')
     args = parser.parse_args()
     row = json.loads(COVER.read_text().splitlines()[CASE])
     if row['case_id'] != 'n18-r0381':
@@ -268,6 +271,7 @@ def main():
     maximal = Counter()
     height_two = Counter()
     maximal_after_layer = Counter()
+    frontier = []
     packed = pack_image(image)
     active_set = set(active)
     for layer in representatives:
@@ -281,6 +285,8 @@ def main():
                 height_two[len(layer)] += 1
             if not augmentable_after_layer(packed, active_set, layer):
                 maximal_after_layer[len(layer)] += 1
+                if args.earlier_starts:
+                    frontier.append(layer)
     print(f'{sum(excluded.values())} third-layer orbits excluded by D(17), '
           f'with counts by size {dict(sorted(excluded.items()))}')
     if maximal != {7: 894, 8: 10_639, 9: 2_403}:
@@ -293,6 +299,26 @@ def main():
           f'with counts by size {dict(sorted(maximal.items()))}')
     print(f'{sum(height_two.values())} of those orbits compare exclusively across the lower and upper roles')
     print(f'{sum(maximal_after_layer.values()):,} orbits remain after testing their own third-layer images')
+    if args.earlier_starts:
+        from two_layer_path_shift import earlier_cover_replacement
+
+        replace = earlier_cover_replacement(prefix, row['case_id'])
+        transferred = Counter()
+        for layer in frontier:
+            proof = replace(layer)
+            if proof is not None:
+                transferred[len(layer), proof[0]] += 1
+        expected = {
+            (7, 'n18-r0169'): 32, (8, 'n18-r0169'): 166,
+            (8, 'n18-r0170'): 78,
+            (7, 'n18-r0171'): 18, (8, 'n18-r0171'): 546, (9, 'n18-r0171'): 158,
+            (7, 'n18-r0346'): 75, (8, 'n18-r0346'): 809, (9, 'n18-r0346'): 214,
+        }
+        if transferred != expected:
+            raise ValueError('The census of replacements into earlier two-layer starts changed')
+        for (size, case), count in sorted(transferred.items()):
+            print(f'{count:,} size-{size} thirds transfer to {case}.')
+        print(f'{sum(transferred.values()):,} of {len(frontier):,} thirds transfer to earlier cases.')
 
 
 if __name__ == '__main__':
