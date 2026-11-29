@@ -319,7 +319,7 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
                  path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False,
                  retain_fourth=False, sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
                  fixed_views=False, signed_products=None, fourth_bans=(), fourth_pair_bans=(), fixed_third=False,
-                 early_cut_bank=None):
+                 early_cut_bank=None, checkpoint_dir=None):
     if fixed_third and (path_shift or six_wire_paths or retain_fourth or fourth_rewrite_order
                         or fourth_bans or fourth_pair_bans):
         raise ValueError('A fixed-third replay requires fourth rules that preserve the third')
@@ -358,11 +358,12 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
         counted, survivors = screen_fourths(mate_screen, header, states, legal, scopes,
                                            conflicts=conflicts, path_triples=path_triples, augmentations=idle_rules,
                                            symmetries=symmetry_orders, fixed_views=fixed_views,
-                                           one_hit_scopes=one_hit_scopes)
+                                           one_hit_scopes=one_hit_scopes, checkpoint_dir=checkpoint_dir)
     count, fourths = screen_fourths(mate_screen, header, states, legal, scopes, omissions=True,
                                    catalogue_join=catalogue_join, conflicts=conflicts, path_triples=path_triples,
                                    augmentations=idle_rules, eleven_slices=eleven_slices, symmetries=symmetry_orders,
-                                   fixed_views=fixed_views, one_hit_scopes=one_hit_scopes)
+                                   fixed_views=fixed_views, one_hit_scopes=one_hit_scopes,
+                                   checkpoint_dir=checkpoint_dir)
     if count_mates and (count != counted or not set(fourths).issubset(survivors)):
         raise ValueError('The two fourth-layer screens disagree')
     return image, states, count, len(survivors) if count_mates else None, fourths
@@ -504,7 +505,7 @@ def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, hea
                       mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False,
                       sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
                       fixed_views=False, fourth_bans=(), fourth_pair_bans=(), fixed_third=False,
-                      early_cut_bank=None, saved_fibers=None):
+                      early_cut_bank=None, saved_fibers=None, checkpoint_dir=None):
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header,
                                                     catalogue_join=True, path_shift=not fixed_third, rich_slices=True,
@@ -513,7 +514,8 @@ def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, hea
                                                     fourth_rewrite_order=fourth_rewrite_order,
                                                     fourth_symmetries=fourth_symmetries, fixed_views=fixed_views,
                                                     fourth_bans=fourth_bans, fourth_pair_bans=fourth_pair_bans,
-                                                    fixed_third=fixed_third, early_cut_bank=early_cut_bank)
+                                                    fixed_third=fixed_third, early_cut_bank=early_cut_bank,
+                                                    checkpoint_dir=checkpoint_dir)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
                                  image_lookup(templates, allow_missing=True), image, states, fourths,
@@ -989,6 +991,24 @@ def verify_fixed_view_routes(mate_screen):
                                     catalogue_join=True, fixed_views=True)
     if count or opened:
         raise ValueError('A fixed-view contradiction left a fourth extension')
+
+    with TemporaryDirectory(prefix='d18-fourth-resume-') as temporary:
+        directory = Path(temporary)
+        legal = {(0, 1), (2, 3), (4, 5), (0, 2), (1, 3), (5, 6)}
+        scopes = [(bits[0, 1] | bits[0, 2], 1)]
+        options = dict(catalogue_join=True, one_hit_scopes=(bits[4, 5] | bits[5, 6],))
+        expected = screen_fourths(mate_screen, header, (), legal, scopes, **options)
+        result = screen_fourths(mate_screen, header, (), legal, scopes, checkpoint_dir=directory, **options)
+        if result != expected:
+            raise ValueError('Partitioning changed the fourth search')
+        journal, = directory.glob('*.jsonl')
+        records = journal.read_bytes().splitlines(keepends=True)
+        if len(records) < 2 or not expected[1]:
+            raise ValueError('The resume control did not exercise multiple nonempty search paths')
+        journal.write_bytes(b''.join(records[::2]) + b'[1')
+        result = screen_fourths(mate_screen, header, (), legal, scopes, checkpoint_dir=directory, **options)
+        if result != expected or len(journal.read_bytes().splitlines()) != len(records):
+            raise ValueError('Resuming from a partial journal changed the fourth search')
 
 
 def replay_r0381_small_basis(prefix, counter, mate_screen, header):
@@ -1504,7 +1524,7 @@ def r0381_fixed_transfer(prefixes):
 
 
 def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, header, templates, atlas, mergers,
-                       sixth_catalogues, cut_bank=None, early_cuts=False):
+                       sixth_catalogues, cut_bank=None, early_cuts=False, checkpoint_dir=None):
     saved_fibers = {}
     start = monotonic()
     count, projected, residual = screen_rich_third(
@@ -1512,6 +1532,7 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         header=header, templates=templates, atlas=atlas, mergers=mergers, sparse_eleven=True,
         fourth_symmetries=True, fixed_views=True, fixed_third=True,
         early_cut_bank=cut_bank if early_cuts else None, saved_fibers=saved_fibers,
+        checkpoint_dir=checkpoint_dir,
     )
     print(f'{count:,} fourth candidates, {projected:,} projected survivors, '
           f'{len(residual):,} after cut-four views in {monotonic() - start:.1f}s.', flush=True)
@@ -1601,6 +1622,8 @@ def main():
                         help='include D(17) cut-four and cut-five proofs when replaying named lemmas')
     parser.add_argument('--d17-early-cuts', action='store_true',
                         help='also use the cut-three D(17) requirements when replaying named lemmas')
+    parser.add_argument('--fourth-checkpoints', type=Path, metavar='DIR',
+                        help='save and resume completed native fourth-search partitions for fixed prefixes')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -1611,6 +1634,10 @@ def main():
         args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer
     ):
         parser.error('--d17-cut-bank and --d17-early-cuts require a fixed-prefix replay')
+    if args.fourth_checkpoints is not None and not (
+        args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer
+    ):
+        parser.error('--fourth-checkpoints requires a fixed-prefix replay')
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.fixed_third, args.fixed_lemma,
                   args.r0381_fixed_transfer, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
@@ -1748,7 +1775,8 @@ def main():
                 bank = cut_bank if use_d17_bank or required_early else None
                 counts = replay_fixed_third(prefix, third, *binaries, header, templates, atlas, mergers,
                                             sixth_catalogues, cut_bank=bank,
-                                            early_cuts=use_early_cuts or required_early)
+                                            early_cuts=use_early_cuts or required_early,
+                                            checkpoint_dir=args.fourth_checkpoints)
                 if expected is not None:
                     if args.d17_early_cuts and not required_early:
                         if any(actual > limit for actual, limit in zip(counts[:3], expected[:3], strict=True)):

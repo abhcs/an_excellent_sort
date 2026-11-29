@@ -58,11 +58,32 @@ suffix also needs the relevant cap on the wider restriction.
   only one source third. A bounded relabelled strict-inclusion scan of
   the current fixed lemma images found no additional targets. Today
   the smaller signed images are where the measured reuse occurs.
-- **A long fourth search has no native restart point.** Batches can
-  save completed thirds and the merger tail can save completed fourths.
-  The compiled fourth enumerator emits its final count only after
-  traversing the whole tree. An interrupted standalone third may
-  therefore have to repeat that traversal.
+- **A long fourth search could lose all traversal work on interruption.**
+  A fixed-prefix replay can now save completed parts of the native
+  search. Each part contains either a singleton report or the subtree
+  reached by the first two edge choices. The existing scope test chooses
+  the branch edge and removes earlier choices before descending, so
+  these parts are disjoint and cover the same matchings as the usual
+  traversal. Resuming restores the counts and ordered survivor lists
+  from completed parts and runs the rest of the search.
+
+Use the same directory when restarting a fixed-prefix replay.
+The checkpoint filename identifies the exact executable and serialized
+request, including the comparison constraints and signed catalogues.
+The request and narrower checks are regenerated at startup. The journal
+stores results from the same earlier execution and a replay without it
+checks the whole search independently.
+
+The partitioned and original traversals agreed on 36 count and
+projected-join controls. One live interruption preserved 80 completed
+parts. Restarting with a separately compiled copy of the executable
+reused those parts and completed the exact count of 10,349,535
+nonempty matchings on fifteen wires.
+
+```sh
+python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-35340 \
+  --fourth-checkpoints /tmp/d18-fourth-checkpoints
+```
 
 ## Eleven-wire matching requirements after the fourth
 
@@ -116,6 +137,20 @@ cut-five bank as the default and retain the eleven-wire rule for
 cases where it gives a shorter proof or where the cut-five bank
 leaves an open branch. Both tests used previously settled fixed
 prefixes.
+
+The twelve-wire consequence of S11 would force a fifth matching
+to cover a routed twelve-real slice internally whenever the first
+two projected layers use at most five comparisons each. Two such
+supports with odd intersection would therefore exclude the fourth.
+The five cut-three images above contained no twelve-wire signed
+product with five or fewer sorted pairs, so this form produced no
+additional constraints in that sample.
+
+Moving 4, 12 or 32 of the smallest packed D(17) scopes into the
+ordinary branching requirements left the exact count of 6,486,993
+fourths unchanged for `n18-r0381-third-23880`. The packed-only count
+took 18.8 seconds. All three mixtures took at least 19.2 seconds,
+so the packed form remains the default.
 
 Keep the search on `n18-r0381` until there is a standalone exclusion
 that can be reproduced and costed. The 364 cases that skip size five

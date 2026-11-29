@@ -6,6 +6,7 @@ from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from functools import cache, lru_cache, reduce
 import gzip
+from hashlib import sha256
 from io import StringIO
 from itertools import combinations
 import json
@@ -13,7 +14,7 @@ from multiprocessing import get_all_start_methods, get_context
 from operator import or_
 from pathlib import Path
 import subprocess
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 
 from augmentation_cover import idle_signed_slice, maximal_thirds, size_five_counts, third_representatives
 from r0381_block_merger import replay_catalogues
@@ -275,9 +276,95 @@ def projection_request(header, views, indices):
     return request
 
 
+def read_fourth_partitions(journal):
+    saved = {}
+    while True:
+        offset = journal.tell()
+        line = journal.readline()
+        if not line:
+            return saved
+        if not line.endswith(b'\n'):
+            journal.truncate(offset)
+            return saved
+        index, count, rows = json.loads(line)
+        if (type(index) is not int or index < 0 or index in saved or type(count) is not int
+                or not isinstance(rows, list) or count < len(rows)
+                or any(not isinstance(row, str) or not row.startswith('m ') for row in rows)):
+            raise ValueError('Invalid fourth-search partition in checkpoint')
+        saved[index] = count, rows
+
+
+def checkpointed_fourths(command, request, directory):
+    from fcntl import LOCK_EX, LOCK_NB, flock
+
+    digest = sha256(Path(command[0]).read_bytes())
+    digest.update(('\0'.join(command[1:]) + '\0' + request).encode())
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / (digest.hexdigest() + '.jsonl')
+    with path.open('a+b') as journal, TemporaryFile(mode='w+') as source:
+        try:
+            flock(journal, LOCK_EX | LOCK_NB)
+        except BlockingIOError as error:
+            raise ValueError(f'The fourth search is already using {path}') from error
+        journal.seek(0)
+        saved = read_fourth_partitions(journal)
+        if saved:
+            print(f'Reusing {len(saved):,} completed fourth-search partitions.', flush=True)
+        print(len(saved), *sorted(saved), file=source)
+        source.write(request)
+        source.seek(0)
+        rows, pending = [], []
+        seen = set()
+        count = computed = 0
+        terminal = None
+        with subprocess.Popen([*command, '--checkpoint'], stdin=source, stdout=subprocess.PIPE,
+                              text=True) as process:
+            try:
+                for line in process.stdout:
+                    words = line.split()
+                    if not words or terminal is not None:
+                        raise ValueError('Invalid output from the checkpointed fourth search')
+                    kind, *fields = words
+                    if kind == 'm':
+                        pending.append(line.rstrip('\n'))
+                    elif kind == 'p' and len(fields) in (1, 2):
+                        index = int(fields[0])
+                        if index < 0 or index in seen:
+                            raise ValueError('Repeated or invalid fourth-search partition')
+                        seen.add(index)
+                        if len(fields) == 1:
+                            if pending or index not in saved:
+                                raise ValueError('The fourth search skipped an unrecorded partition')
+                            total, pending = saved.pop(index)
+                        else:
+                            total = int(fields[1])
+                            if index in saved or total < len(pending):
+                                raise ValueError('Invalid fourth-search partition count')
+                            journal.write((json.dumps((index, total, pending)) + '\n').encode())
+                            journal.flush()
+                            computed += total
+                        count += total
+                        rows.extend(pending)
+                        pending = []
+                    elif kind == 'c' and len(fields) == 1:
+                        terminal = int(fields[0])
+                    else:
+                        raise ValueError('Unknown output from the checkpointed fourth search')
+                status = process.wait()
+            except BaseException:
+                process.kill()
+                raise
+        if status:
+            raise subprocess.CalledProcessError(status, process.args)
+        if terminal != computed or pending or saved:
+            raise ValueError('The checkpointed fourth search did not complete its partition cover')
+        rows.append(f'c {count}')
+        return rows
+
+
 def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False,
                    conflicts=(), path_triples=(), augmentations=(), eleven_slices=(), symmetries=(),
-                   count_only=False, fixed_views=False, one_hit_scopes=()):
+                   count_only=False, fixed_views=False, one_hit_scopes=(), checkpoint_dir=None):
     if eleven_slices and (count_only or not (omissions or catalogue_join)):
         raise ValueError('Eleven-wire slices require the omission screen')
     edges = tuple(BITS)
@@ -321,8 +408,11 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
         command.append('--omissions')
     if fixed_views:
         command.append('--fixed-views')
-    result = subprocess.run(command, input=request.getvalue(), text=True, capture_output=True,
-                            check=True).stdout.splitlines()
+    data = request.getvalue()
+    if checkpoint_dir is None:
+        result = subprocess.run(command, input=data, text=True, capture_output=True, check=True).stdout.splitlines()
+    else:
+        result = checkpointed_fourths(command, data, checkpoint_dir)
     if not result:
         raise ValueError('No output from the compiled fourth-layer search')
     marker, count = result[-1].split()

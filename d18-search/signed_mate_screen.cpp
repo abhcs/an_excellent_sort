@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <optional>
 #include <string_view>
 #include <tuple>
 #include <unordered_map>
@@ -21,6 +22,8 @@ constexpr unsigned narrow_edges = narrow * (narrow - 1) / 2;
 constexpr unsigned full = (1u << width) - 1;
 using Edges = std::bitset<edge_count>;
 using Edge = std::pair<unsigned, unsigned>;
+constexpr unsigned partition_width = edge_count + 1;
+using Partitions = std::bitset<partition_width * partition_width>;
 
 const auto edges = ordered_pairs<width>();
 const auto& small_edges = narrow_pairs;
@@ -400,53 +403,98 @@ struct Fourths {
         return false;
     }
 
-    void extend(Edges remaining, Edges selected) {
-        const auto [current, extendable] = canonical(remaining, selected);
-        if (!extendable || fixed_view_obstruction(remaining)) return;
-        if (current && !chosen.empty()) report(selected);
+    template<class Child>
+    void choose(Edges remaining, Edges selected, const Edges& choices, Child child) {
         for (unsigned edge = 0; edge < edges.size(); ++edge) {
-            if (!remaining[edge]) continue;
+            if (!choices[edge]) continue;
             remaining.reset(edge);
             chosen.push_back(edge);
             auto next = selected;
             next.set(edge);
-            extend(after_choice(remaining, selected, edge), next);
+            child(after_choice(remaining, selected, edge), next);
             chosen.pop_back();
         }
     }
 
-    void visit(Edges remaining, Edges selected) {
+    void extend(Edges remaining, Edges selected) {
+        const auto [current, extendable] = canonical(remaining, selected);
+        if (!extendable || fixed_view_obstruction(remaining)) return;
+        if (current && !chosen.empty()) report(selected);
+        choose(remaining, selected, remaining, [this](Edges rest, Edges next) { extend(rest, next); });
+    }
+
+    std::optional<Edges> unmet_scope(const Edges& remaining, const Edges& selected) const {
         Edges branch;
         unsigned best_count = std::numeric_limits<unsigned>::max(), best_needed = 1;
         for (const auto& scope : scopes) {
             const auto taken = (selected & scope.edges).count();
             if (taken >= scope.minimum) continue;
             const unsigned needed = scope.minimum - taken;
-            if (needed > width / 2 - chosen.size()) return;
+            if (needed > width / 2 - chosen.size()) return std::nullopt;
             const Edges choices = remaining & scope.edges;
             const unsigned options = choices.count();
-            if (options < needed) return;
+            if (options < needed) return std::nullopt;
             if (std::uint64_t(options) * best_needed < std::uint64_t(best_count) * needed) {
                 branch = choices;
                 best_count = options;
                 best_needed = needed;
             }
         }
-        if (branch.none()) {
+        return branch;
+    }
+
+    void visit(Edges remaining, Edges selected) {
+        const auto branch = unmet_scope(remaining, selected);
+        if (!branch) return;
+        if (branch->none()) {
             extend(remaining, selected);
             return;
         }
         // Any completion must add an edge from the unmet scope.
         // Partition those completions by their first such edge.
-        for (unsigned edge = 0; edge < edges.size(); ++edge) {
-            if (!branch[edge]) continue;
-            remaining.reset(edge);
-            auto next = selected;
-            next.set(edge);
-            chosen.push_back(edge);
-            visit(after_choice(remaining, selected, edge), next);
-            chosen.pop_back();
+        choose(remaining, selected, *branch, [this](Edges rest, Edges next) { visit(rest, next); });
+    }
+
+    template<class Search>
+    void partition(unsigned id, Partitions& saved, Search search) {
+        if (saved[id]) {
+            saved.reset(id);
+            std::cout << "p " << id << std::endl;
+            return;
         }
+        const auto before = count;
+        search();
+        std::cout << "p " << id << ' ' << count - before << std::endl;
+    }
+
+    // Keep the same search paths and output order as visit and extend.
+    // Checkpoint the singleton reports and the subtrees at depth two.
+    void checkpoint(Edges remaining, Edges selected, bool scoped, Partitions& saved) {
+        if (chosen.size() == 2) {
+            const unsigned id = (chosen[0] + 1) * partition_width + chosen[1] + 1;
+            partition(id, saved, [&] {
+                if (scoped) visit(remaining, selected);
+                else extend(remaining, selected);
+            });
+            return;
+        }
+        if (scoped) {
+            const auto branch = unmet_scope(remaining, selected);
+            if (!branch) return;
+            if (branch->any()) {
+                choose(remaining, selected, *branch, [&](Edges rest, Edges next) {
+                    checkpoint(rest, next, true, saved);
+                });
+                return;
+            }
+        }
+        const auto [current, extendable] = canonical(remaining, selected);
+        if (!extendable || fixed_view_obstruction(remaining)) return;
+        if (current && !chosen.empty())
+            partition((chosen[0] + 1) * partition_width, saved, [&] { report(selected); });
+        choose(remaining, selected, remaining, [&](Edges rest, Edges next) {
+            checkpoint(rest, next, false, saved);
+        });
     }
 };
 
@@ -562,8 +610,10 @@ int check_fourth_list(const std::vector<Catalogue>& atlas, const Projections& pr
 
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
-    const bool fixed_views = argc > 1 && std::string_view(argv[argc - 1]) == "--fixed-views";
-    const int arguments = argc - fixed_views;
+    const bool checkpoint = argc > 1 && std::string_view(argv[argc - 1]) == "--checkpoint";
+    const int end = argc - checkpoint;
+    const bool fixed_views = end > 1 && std::string_view(argv[end - 1]) == "--fixed-views";
+    const int arguments = end - fixed_views;
     const std::string_view option = arguments == 2 ? argv[1] : "";
     const bool test_list = option == "--check-list" || option == "--check-list-join";
     const bool count_only = option == "--count";
@@ -571,6 +621,15 @@ int main(int argc, char** argv) {
     const bool use_omissions = (use_join && option != "--check-list-join") || option == "--omissions";
     if (arguments != 1 && !use_join && !use_omissions && !count_only) return 1;
     unsigned count;
+    Partitions saved;
+    if (checkpoint) {
+        if (test_list || !(std::cin >> count) || count > saved.size()) return 1;
+        for (unsigned i = 0; i < count; ++i) {
+            unsigned id;
+            if (!(std::cin >> id) || id >= saved.size() || saved[id]) return 1;
+            saved.set(id);
+        }
+    }
     if (!(std::cin >> count) || !count) return 1;
     std::vector<Catalogue> atlas(count);
     std::vector<MatchRows> join_atlas;
@@ -706,6 +765,11 @@ int main(int argc, char** argv) {
     } else if (!std::cin.eof()) {
         return 1;
     }
-    fourths.visit(available, {});
+    if (checkpoint) {
+        fourths.checkpoint(available, {}, true, saved);
+        if (saved.any() || !std::cout) return 1;
+    } else {
+        fourths.visit(available, {});
+    }
     std::cout << "c " << fourths.count << '\n';
 }
