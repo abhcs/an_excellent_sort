@@ -269,6 +269,54 @@ leaving 5,567,432 of 5,637,020.
 python3 d18-search/signed_branch_replay.py --r0002-last-third
 ```
 
+### Adding a third comparison while retaining the fourth
+
+Let $Y$ be the cut-three image, $e$ a nonredundant comparison
+on two third-idle wires, and $P$ part of the fourth matching.
+If $P(e(Y))\subseteq P(Y)$, every extension of $P$ to the
+fourth matching preserves this inclusion by applying its
+other comparisons to both sides. Adding $e$ yields a
+larger third and a depth-ten completion whenever the old
+prefix has one. If $e$ is reversed, carry the output swap
+through the fourth and the suffix to obtain ascending
+comparisons. Thus a maximal third forbids $P$.
+
+Two words have the same image under the disjoint comparisons
+of $P$ exactly when one is obtained from the other by
+swapping some of its pairs. It suffices to check that every
+word in $e(Y)\setminus Y$ belongs to the closure of $Y$ under
+these swaps. One comparison in $P$ gives a forbidden fourth
+edge, and two give a forbidden pair of edges.
+
+For the `n18-r0379` third `0–17 2–16 3–13 4–12 6–10 7–9`,
+let $e$ compare `1–11` and $P$ compare `3–11`. With the outside
+wires fixed, write the three local bits in order $1,3,11$.
+The four distinct cut-three fibers containing an inversion on
+$e$ are listed below.
+
+| Local words |
+| --- |
+| `000 001 010 011 100 110 111` |
+| `000 001 010 011 110 111` |
+| `000 010 011 100 110 111` |
+| `010 011 110 111` |
+
+Adding $e$ to word `100` and then applying $P$ gives `001`,
+which $P$ already obtains from `010`. Starting at `110`
+gives `011`, already present in every listed fiber.
+Thus `3–11` is forbidden for this third.
+
+Across eight six-comparison thirds of `n18-r0379`, the
+count and path rules leave 170,129 fourth matchings.
+The retained-fourth rule leaves 120,094 using one comparison
+and 115,013 using up to two. This removes 55,116 fourths
+before signed replay. The verifier checks each inclusion
+directly on the full image, including reversed additions.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0379-retained-additions
+```
+
 ### Fourth comparisons that make an idle pair augmentable
 
 Fix the cut-three image $X$ and a small part $P$ of the fourth
@@ -401,11 +449,32 @@ Six further starts have no size-six candidate.
 | `n18-r0372` | 21,642 |
 | `n18-r0406` | 43,540 |
 
-All six are in the original 364, so **16 starts** now skip
-both size five and size six.
+All six are in the original 364, so the replacement census
+lets **16 starts** skip both size five and size six.
 
 ```sh
 python3 d18-search/dense_third_census.py --count-replacements
+```
+
+### The six-comparison frontier of n18-r0379
+
+The cut-two augmentation graph permits at most six idle wires,
+so the search starts at six third comparisons. Local replacements
+leave 10,844 labelled size-six matchings in 399 symmetry classes.
+Actual-image augmentation leaves 360 classes.
+
+The richer signed cut-three views exclude every one of those
+360 thirds without SAT. Before the retained-fourth rule, the
+count and path rules leave 19,431,573 fourth matchings in total.
+The projected fifth test rejects all of them. The replay below
+also applies the retained-fourth rule, so its fourth counts
+may be smaller.
+
+`n18-r0379` can start at seven third comparisons, raising the
+number of such starts to **17 of 411**.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0379-size-six
 ```
 
 ### Adding two idle comparisons together
@@ -721,6 +790,44 @@ every remaining fifth, closing this six-comparison third.
 ```sh
 python3 d18-search/ten_wire_pair_catalogue.py
 python3 d18-search/signed_branch_replay.py --r0002-dense-six-third
+```
+
+### Common fifth comparisons on overlapping real sets
+
+Suppose two signed views with real sets $A$ and $B$ each
+permit at most $u_A$ and $u_B$ omitted real endpoints. At
+least $|A\cap B|-u_A-u_B$ wires of the intersection
+have an effective mate in both views. Each such wire has
+the same mate in both, and that mate lies in the intersection.
+The number of common effective comparisons is therefore at
+least $\lceil(|A\cap B|-u_A-u_B)/2\rceil$.
+
+For `n18-r0379` with third `0–13 2–17 3–16 4–12 6–10 7–9`,
+six fourth matchings survive the omission test after the
+retained-fourth rule. Each is excluded by two or three
+signed views of the same product of three sorted pairs.
+The single 90-row nine-wire catalogue suffices for all six.
+A single pairwise pruning sweep empties a domain in each case.
+
+For two of the fourths, the two decisive projections share
+wires $0,1,2,12,14$. Both require four effective fifth
+comparisons, so at least two must agree inside the
+intersection. Among the catalogue rows, only the following
+two-comparison patterns occur in both projections.
+
+| Shared fifth comparisons | Remaining common wire matched in both views |
+| --- | --- |
+| `0–12 1–2` | 14 |
+| `0–2 1–12` | 14 |
+| `0–14 1–12` | 2 |
+| `0–12 1–14` | 2 |
+
+In each row the remaining wire would need another common
+mate, but the other four common wires are already paired.
+The proof uses the two projected catalogues directly.
+
+```sh
+python3 d18-search/signed_row_cover.py --r0379-fifths
 ```
 
 ### Fifth-layer obstructions shared by fourth-matching families

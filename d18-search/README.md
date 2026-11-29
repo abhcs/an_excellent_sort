@@ -65,7 +65,7 @@ size-six thirds of `n18-r0116`, including one with
 also close a size-five third of `n18-r0002`.
 [Replacing one third comparison with two](r0381-third-cover.md#replacing-one-third-comparison-with-two)
 raises the count to 371 starts with third layers of size six or larger.
-Sixteen of these starts can begin at seven comparisons,
+Seventeen of these starts can begin at seven comparisons,
 including `n18-r0116` and `n18-r0342`.
 [Three- and four-pair signed views at cut three](r0381-third-cover.md#three--and-four-pair-signed-slices-at-cut-three)
 close three seven-comparison third branches of `n18-r0116`.
@@ -75,6 +75,8 @@ bringing the count to 372 starts at six comparisons or larger.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.
+The [six-comparison replay for `n18-r0379`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0379)
+excludes all 360 normalized thirds of that size.
 All 411 starts still have larger third layers to account for.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes

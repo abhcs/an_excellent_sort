@@ -20,6 +20,7 @@ from two_layer_cover import type_step
 
 
 RECORD = Path(__file__).resolve().parent / 'results' / 'r0116-row-cover.json'
+R0379_RECORD = RECORD.with_name('r0379-three-pair-rows.json')
 
 
 def matching_mask(layer):
@@ -150,13 +151,37 @@ def verify(prefix, record, fifth, sixth):
           f'{len(effects)} signed row obstructions.', flush=True)
 
 
+def verify_r0379_fifths(prefix, record, fifth):
+    third = tuple(map(tuple, record['third']))
+    matching_mask(third)
+    image = fastcore.outputs(WIDTH, [*prefix, third])
+    all_edges = (1 << len(WIDE_BITS)) - 1
+    for example in record['fourths']:
+        fourth = tuple(map(tuple, example['fourth']))
+        matching_mask(fourth)
+        domains = []
+        for real, positive, pairs, ref, dest in example['views']:
+            fiber, signs = signed_product(image, real, positive, pairs)
+            output = fastcore.apply_layer(WIDTH, fiber, fourth)
+            template, catalogue = fifth[ref]
+            check_embedding(output, type_step(signs, fourth), template, dest)
+            domains.append(lift(*catalogue, dest, ambient=WIDTH))
+        counts = [len(join(domains[:i], all_edges)[1]) for i in range(1, len(domains) + 1)]
+        rows, sweeps = pairwise_rows(domains)
+        if counts != example['counts'] or counts[-1] or all(rows) or sweeps != 1:
+            raise ValueError('A three-pair fifth-layer contradiction changed')
+        print(f'Fourth {fourth}. Joined fifth rows {counts}.', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=3)
+    parser.add_argument('--r0379-fifths', action='store_true',
+                        help='replay six fifth-layer contradictions using a single three-pair catalogue')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
-    record = json.loads(RECORD.read_text())
+    record = json.loads((R0379_RECORD if args.r0379_fifths else RECORD).read_text())
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
     source = COVER.read_bytes()
@@ -167,6 +192,11 @@ def main():
     with TemporaryDirectory(prefix='d18-row-cover-') as temporary:
         token = Path(temporary) / 'tokcore2'
         subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
+        if args.r0379_fifths:
+            views = [view for example in record['fourths'] for view in example['views']]
+            fifth = replay_selected(token, proof, 'templates', 2, views, args.jobs)
+            verify_r0379_fifths(prefix, record, fifth)
+            return
         fifth = replay_selected(token, proof, 'templates', 2, record['fifth_views'], args.jobs)
         sixth = replay_selected(token, proof, 'sixth_templates', 3,
                                 [view for effect in record['sixth_effects'] for view in effect['views']], args.jobs)

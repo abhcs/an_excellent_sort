@@ -6,7 +6,7 @@ from itertools import combinations, permutations, product
 import json
 
 from block_merger_transfer import components
-from r0381_third_cover import COVER, WIDTH, edges_in, fastcore
+from r0381_third_cover import COVER, WIDTH, edges_in, fastcore, pack_image, variable_tables
 from late_layer_rules import matchings
 
 
@@ -229,6 +229,43 @@ def six_wire_path_replacements(prefix, third, legal, shorter=()):
                 if proof is not None:
                     first, second = (tuple((wires[u], wires[v]) for u, v in layer) for layer in proof)
                     yield fourth, (left, right), first, second
+
+
+def retained_fourth_additions(image, third, legal, conflicts):
+    """Find fourth comparisons that permit a larger third while retaining the fourth."""
+    states = pack_image(image)
+    ones = variable_tables(WIDTH)
+    idle = sorted(set(range(WIDTH)) - {v for edge in third for v in edge})
+    escaping = {}
+    for lo, hi in combinations(idle, 2):
+        distance = (1 << hi) - (1 << lo)
+        up = ((states & ones[lo] & ~ones[hi]) << distance) & ~states
+        down = ((states & ones[hi] & ~ones[lo]) >> distance) & ~states
+        if up:
+            escaping[lo, hi] = up
+        if down:
+            escaping[hi, lo] = down
+    if not escaping:
+        return {}, {}
+
+    def swap_closure(words, edge):
+        a, b = edge
+        distance = (1 << b) - (1 << a)
+        return words | ((words & ones[a] & ~ones[b]) << distance) | ((words & ones[b] & ~ones[a]) >> distance)
+
+    def addition(closure):
+        outside = ~closure
+        return next((edge for edge, words in escaping.items() if not words & outside), None)
+
+    closures = {f: swap_closure(states, f) for f in sorted(legal)}
+    singles = {f: e for f, words in closures.items() if (e := addition(words)) is not None}
+    doubles = {}
+    for f, g in combinations((f for f in closures if f not in singles), 2):
+        if (f, g) in conflicts or set(f).intersection(g):
+            continue
+        if (e := addition(swap_closure(closures[f], g))) is not None:
+            doubles[f, g] = e
+    return singles, doubles
 
 
 def main():

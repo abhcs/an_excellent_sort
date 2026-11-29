@@ -8,12 +8,14 @@ from functools import partial
 import gzip
 from hashlib import sha256
 from io import StringIO
+from itertools import combinations
 import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from augmentation_cover import idle_signed_slice, maximal_thirds, size_five_counts, third_representatives
+from augmentation_cover import idle_signed_slice, maximal_thirds, maximum_idle_size, size_five_counts, third_representatives
+from dense_third_census import six_frontier
 from joint_third_augmentation import fourth_augmentation_rules, joint_third_augmentation
 from nine_wire_merge_atlas import merge_catalogue
 from r0381_block_merger import replay_catalogues
@@ -24,7 +26,9 @@ from r0381_sparse_thirds import (
 from r0381_third_cover import augmentable_pairs
 from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, projection_input, screen_fourths
 from ten_real_merger import check_cycle, ten_real_obstruction
-from two_layer_path_shift import fourth_path_conflicts, six_wire_path_replacements, third_replacement
+from two_layer_path_shift import (
+    fourth_path_conflicts, relabel_word, retained_fourth_additions, six_wire_path_replacements, third_replacement,
+)
 
 
 BRANCHES = {
@@ -50,6 +54,11 @@ R0002_LAST_SIXTH_REFS = (91, 111)
 R0002_SIX_THIRD = ((0, 8), (1, 13), (3, 15), (4, 12), (5, 11), (7, 9))
 R0002_DENSE_SIX_THIRD = ((0, 13), (1, 17), (3, 15), (4, 8), (5, 11), (7, 9))
 R0002_DENSE_SIXTH_REFS = (10, 13, 78, 89, 90, 130)
+R0379_SIX_SAMPLES = {
+    0: (8_162, 5_649, 5_258), 4: (34_033, 26_323, 25_099), 101: (14_452, 7_510, 6_789),
+    166: (8_495, 5_644, 5_601), 171: (11_554, 10_023, 9_078), 234: (9_646, 7_283, 6_397),
+    252: (32_027, 15_159, 14_583), 321: (51_760, 42_503, 42_208),
+}
 VIEW_COUNTS = (8, 32, 128, 594)
 BATCH_SIZE = 256
 WIDE_EDGES = tuple(edge_bits(WIDTH))
@@ -176,14 +185,30 @@ def cut_three(prefix, third, counter, *, rich_slices=False):
     return image, ordinary, fibers, states
 
 
+def restrict_fourth_constraints(legal, scopes, pairs, triples, singles, doubles):
+    legal = set(legal) - singles.keys()
+    bits = edge_bits(WIDTH)
+    allowed = sum(bits[edge] for edge in legal)
+    scopes = [(scope & allowed, minimum) for scope, minimum in scopes]
+    pairs = {pair for pair in (*pairs, *doubles) if set(pair) <= legal}
+    triples = [triple for triple in triples if set(triple) <= legal
+               and not any(pair in pairs for pair in combinations(triple, 2))]
+    return legal, scopes, sorted(pairs), triples
+
+
 def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False,
-                 path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False):
+                 path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False,
+                 retain_fourth=False):
     image, ordinary, fibers, states = cut_three(prefix, third, counter, rich_slices=rich_slices)
     legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
     conflicts = sorted(set(fourth_path_conflicts(prefix, third, legal))) if path_shift else ()
     path_triples = ()
     if six_wire_paths:
         path_triples = sorted({fourth for fourth, *_ in six_wire_path_replacements(prefix, third, legal, conflicts)})
+    if retain_fourth:
+        singles, doubles = retained_fourth_additions(image, third, legal, set(conflicts))
+        legal, scopes, conflicts, path_triples = restrict_fourth_constraints(
+            legal, scopes, conflicts, path_triples, singles, doubles)
     augmentations = fourth_augmentation_rules(image, legal, set(conflicts)) if augment_fourths else ()
     counted = None
     if count_mates:
@@ -330,11 +355,12 @@ def replay_projected_size_five(case, prefix, counter, mate_screen, header, jobs)
 
 
 def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
-                      mergers, six_wire_paths=False, augment_fourths=False):
+                      mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False):
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header,
                                                     catalogue_join=True, path_shift=True, rich_slices=True,
-                                                    six_wire_paths=six_wire_paths, augment_fourths=augment_fourths)
+                                                    six_wire_paths=six_wire_paths, augment_fourths=augment_fourths,
+                                                    retain_fourth=retain_fourth)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
                                  image_lookup(templates, allow_missing=True), image, states, fourths)
@@ -550,6 +576,73 @@ def verify_fourth_augmentation_census(prefixes, counter, mate_screen):
               flush=True)
 
 
+def r0379_six_frontier(prefix):
+    image = fastcore.outputs(WIDTH, prefix)
+    active = fastcore.nonredundant(WIDTH, image)
+    if maximum_idle_size(augmentable_pairs(image, active)) != 6:
+        raise ValueError('The n18-r0379 static idle bound changed')
+    _, labelled, orbits, maximal, thirds = six_frontier({'case_id': 'n18-r0379', 'layers': prefix})
+    if (labelled, orbits, maximal, len(thirds)) != (10_844, 399, 360, 360):
+        raise ValueError('The n18-r0379 size-six census changed')
+    return thirds
+
+
+def verify_r0379_retained_additions(prefix, counter, mate_screen):
+    thirds = r0379_six_frontier(prefix)
+    empty_atlas = '1\n0 1 0\n0\n'
+    for i, expected in R0379_SIX_SAMPLES.items():
+        third = thirds[i]
+        image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
+        legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
+        pairs = sorted(set(fourth_path_conflicts(prefix, third, legal)))
+        triples = sorted({fourth for fourth, *_ in six_wire_path_replacements(prefix, third, legal, pairs)})
+        singles, doubles = retained_fourth_additions(image, third, legal, set(pairs))
+        witnesses = [((edge,), added) for edge, added in singles.items()] + list(doubles.items())
+        for fourth, (a, b) in witnesses:
+            edge = tuple(sorted((a, b)))
+            added = fastcore.apply_layer(WIDTH, image, (edge,))
+            if a > b:
+                order = list(range(WIDTH))
+                order[a], order[b] = b, a
+                added = {relabel_word(word, order) for word in added}
+            original = set(fastcore.apply_layer(WIDTH, image, fourth))
+            updated = fastcore.apply_layer(WIDTH, added, fourth)
+            if set(added) <= set(image) or not original.issuperset(updated):
+                raise ValueError(f'The retained fourth {fourth} failed to allow the added comparison {(a, b)}')
+        counts = []
+        for forbidden, forbidden_pairs in (({}, {}), (singles, {}), (singles, doubles)):
+            active, bounds, pair_rules, triple_rules = restrict_fourth_constraints(
+                legal, scopes, pairs, triples, forbidden, forbidden_pairs)
+            counts.append(screen_fourths(mate_screen, empty_atlas, (), active, bounds, conflicts=pair_rules,
+                                         path_triples=triple_rules, count_only=True)[0])
+        if tuple(counts) != expected:
+            raise ValueError(f'The retained-fourth census changed for n18-r0379 third {third}')
+        print(f'n18-r0379 third {third}. Fourth counts after retaining one or two comparisons {counts}.',
+              flush=True)
+
+
+def replay_r0379_size_six(prefix, counter, mate_screen, choice_screen, header, templates, atlas, mergers,
+                          token, proof, jobs):
+    thirds = r0379_six_frontier(prefix)
+    check = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
+                    choice_screen=choice_screen, header=header, templates=templates, atlas=atlas, mergers=mergers,
+                    six_wire_paths=True, retain_fourth=True)
+    remaining = []
+    total = 0
+    with ProcessPoolExecutor(max_workers=jobs) as pool:
+        for third, (count, kept, opened) in zip(thirds, pool.map(check, thirds), strict=True):
+            print(f'n18-r0379 third {third}. {count:,} fourth candidates, {kept:,} projected survivors, '
+                  f'{len(opened):,} after cut-four views.', flush=True)
+            total += count
+            remaining.extend((third, fourth) for fourth in opened)
+    if remaining:
+        sixth_templates, sixth_atlas = replay_catalogues(token, proof['sixth_templates'], 3, jobs)
+        replay_sixths(prefix, remaining, counter, choice_screen, templates, atlas, mergers,
+                      sixth_templates, sixth_atlas, rich_slices=True, expected=None)
+    print(f'n18-r0379. All {len(thirds)} six-comparison thirds excluded across {total:,} fourth candidates.',
+          flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group()
@@ -574,6 +667,10 @@ def main():
                            help='replay the six-comparison third using the mixed ten-wire join')
     selection.add_argument('--fourth-augmentation-census', action='store_true',
                            help='count fourths removed by conditional augmentation in three branches')
+    selection.add_argument('--r0379-retained-additions', action='store_true',
+                           help='check eight retained-fourth addition examples')
+    selection.add_argument('--r0379-size-six', action='store_true',
+                           help='replay all six-comparison thirds of n18-r0379')
     parser.add_argument('--path-shift', action='store_true',
                         help='apply four-wire path conflicts in the individual branch replay')
     parser.add_argument('--jobs', type=int, default=4)
@@ -582,7 +679,8 @@ def main():
         parser.error('--jobs must be positive')
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
-                  args.r0002_six_third, args.r0002_dense_six_third, args.fourth_augmentation_census)
+                  args.r0002_six_third, args.r0002_dense_six_third, args.fourth_augmentation_census,
+                  args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
         parser.error('--path-shift applies to --case replays')
     with gzip.open(CERTIFICATE, 'rt') as stream:
@@ -603,6 +701,9 @@ def main():
                             '-o', str(path)], check=True)
         if args.fourth_augmentation_census:
             verify_fourth_augmentation_census(prefixes, *binaries[:2])
+            return
+        if args.r0379_retained_additions:
+            verify_r0379_retained_additions(prefixes['n18-r0379'], *binaries[:2])
             return
         templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
         header = projection_input(templates, atlas, require_complete=True)
@@ -638,6 +739,10 @@ def main():
         if args.r0002_dense_six_third:
             replay_r0002_dense_six_third(prefixes['n18-r0002'], *binaries, header, templates, atlas,
                                          mergers, token, proof, args.jobs)
+            return
+        if args.r0379_size_six:
+            replay_r0379_size_six(prefixes['n18-r0379'], *binaries, header, templates, atlas, mergers,
+                                  token, proof, args.jobs)
             return
         if args.rich_size_five:
             case = args.rich_size_five
