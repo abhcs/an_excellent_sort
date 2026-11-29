@@ -1,0 +1,167 @@
+"""Rank constraints on two unknown layers before a normalized ending."""
+
+from functools import cache, lru_cache
+from itertools import combinations
+
+from two_layer_topology import adjacent_matchings
+
+
+@cache
+def final_matchings(width):
+    return tuple(sum(1 << a for a, _ in layer) for layer in adjacent_matchings(width))
+
+
+@cache
+def final_support(width, depth, lo, hi):
+    """Final matchings whose blocks can be reached from one wire in depth layers."""
+    last = final_matchings(width)
+    count = hi - lo + 1
+    capacity = 1 << (depth - 1)
+    needed = count - capacity
+    if needed <= 0:
+        return (1 << len(last)) - 1
+    if needed > capacity:
+        return 0
+    internal = ((1 << (hi - lo)) - 1) << lo
+    return sum(1 << i for i, matching in enumerate(last) if (matching & internal).bit_count() >= needed)
+
+
+def rank_columns(width, image):
+    """Pack each wire's values in increasing order of the threshold rank."""
+    if 0 not in image or (1 << width) - 1 not in image:
+        raise ValueError('A comparator image must contain the constant words')
+    words = sorted(image, key=int.bit_count, reverse=True)
+    zero_count = tuple(width - word.bit_count() for word in words)
+    all_rows = (1 << len(words)) - 1
+    columns = tuple(sum(1 << i for i, word in enumerate(words) if word >> v & 1) for v in range(width))
+
+    @lru_cache(maxsize=65_536)
+    def interval(ones):
+        zeros = all_rows ^ ones
+        first_zero = (zeros & -zeros).bit_length() - 1
+        last_one = ones.bit_length() - 1
+        return zero_count[first_zero] - 1, zero_count[last_one]
+
+    @lru_cache(maxsize=65_536)
+    def pair_support(left, right, depth):
+        return (final_support(width, depth, *interval(left & right))
+                & final_support(width, depth, *interval(left | right)))
+
+    return columns, interval, pair_support
+
+
+def rank_activity_filter(width, image, active, *, remaining, required=(), maximal_first=False):
+    """Return surviving first edges, mandatory wires, and rounds of rejected activities.
+
+    After the first matching there is one more unknown matching and then
+    `remaining` layers. A rejected activity has no valid partner in that
+    second matching. If a first matching is chosen with the most comparisons,
+    every second edge must touch one of its wires.
+    """
+    if remaining < 1:
+        raise ValueError('Rank activity bounds require a final matching')
+    columns, interval, pair_support = rank_columns(width, image)
+    activities = [{} for _ in range(width)]
+    for wire, ones in enumerate(columns):
+        if wire not in required and final_support(width, remaining + 1, *interval(ones)):
+            activities[wire][None] = ones
+    for a, b in sorted(active):
+        left, right = columns[a], columns[b]
+        if pair_support(left, right, remaining + 1):
+            activities[a][b] = left & right
+            activities[b][a] = left | right
+
+    def has_partner(wire, mate, ones):
+        if final_support(width, remaining, *interval(ones)):
+            return True
+        for other, choices in enumerate(activities):
+            if wire == other:
+                continue
+            for partner, values in choices.items():
+                if other == mate:
+                    if partner != wire:
+                        continue
+                elif partner == wire or (mate is not None and partner == mate):
+                    continue
+                if maximal_first and mate is None and partner is None:
+                    continue
+                if pair_support(ones, values, remaining):
+                    return True
+        return False
+
+    rounds = []
+    while all(activities):
+        rejected = tuple((v, m) for v, options in enumerate(activities) for m, ones in options.items()
+                         if not has_partner(v, m, ones))
+        if not rejected:
+            break
+        for v, mate in rejected:
+            activities[v].pop(mate, None)
+            if mate is not None:
+                activities[mate].pop(v, None)
+        rounds.append(rejected)
+    isolated = next((v for v, options in enumerate(activities) if not options), None)
+    edges = tuple((a, b) for a, options in enumerate(activities) for b in options if b is not None and a < b)
+    mandatory = frozenset(v for v, options in enumerate(activities) if None not in options)
+    return edges, mandatory, rounds, isolated
+
+
+def required_matchings(width, edges, required):
+    """Enumerate matchings in the given graph that cover every required wire."""
+    neighbors = [set() for _ in range(width)]
+    for a, b in edges:
+        neighbors[a].add(b)
+        neighbors[b].add(a)
+
+    def extend(free):
+        if not free:
+            yield ()
+            return
+        v = min(free, key=lambda w: (w not in required, len(free & neighbors[w]), w))
+        if v not in required:
+            yield from extend(free - {v})
+        for w in sorted(free & neighbors[v]):
+            edge = tuple(sorted((v, w)))
+            for tail in extend(free - {v, w}):
+                yield (edge, *tail)
+
+    yield from extend(set(range(width)))
+
+
+def rank_next_layer(columns, interval, pair_support, *, remaining, previous=(), maximal_previous=False):
+    """Find one matching satisfying rank reachability and a common final layer."""
+    width = len(columns)
+    values = list(columns)
+    used = set()
+    for a, b in previous:
+        values[a], values[b] = columns[a] & columns[b], columns[a] | columns[b]
+        used.update((a, b))
+    idle = tuple(final_support(width, remaining, *interval(ones)) for ones in values)
+    partners = [dict() for _ in range(width)]
+    for a, b in combinations(range(width), 2):
+        # Remove redundant comparisons and comparisons that can move to the previous layer.
+        if not values[a] & ~values[b] or (maximal_previous and a not in used and b not in used):
+            continue
+        if support := pair_support(values[a], values[b], remaining):
+            partners[a][b] = partners[b][a] = support
+
+    @cache
+    def search(free, last):
+        if not free:
+            return ()
+        options = []
+        for v in free:
+            edges = [(w, last & mask) for w, mask in partners[v].items() if w in free and last & mask]
+            stay = last & idle[v]
+            if not edges and not stay:
+                return None
+            options.append((len(edges) + bool(stay), v, stay, edges))
+        _, v, stay, edges = min(options)
+        if stay and (tail := search(free - {v}, stay)) is not None:
+            return tail
+        for w, support in edges:
+            if (tail := search(free - {v, w}, support)) is not None:
+                return (tuple(sorted((v, w))), *tail)
+        return None
+
+    return search(frozenset(range(width)), (1 << len(final_matchings(width))) - 1)

@@ -72,12 +72,12 @@ reduces one size-eight replay from 15,164 to 5,560 fourths and
 excludes two retained size-eight thirds and one size-nine third.
 [Transfers conditioned on two fourth comparisons](r0381-third-cover.md#transferring-after-two-fourth-comparisons)
 and sixth-layer replays exclude two of the remaining
-size-nine thirds. Three more size-eight branches and one size-nine branch are excluded
+size-nine thirds. Three more size-eight branches and two size-nine branches are excluded
 by [individual fourth transfers and signed replays](r0381-third-cover.md#transferring-after-one-fourth-comparison).
-The ordered frontier has 66 size-eight and 127 size-nine branches.
+The ordered frontier has 66 size-eight and 126 size-nine branches.
 [Replacing third comparisons while retaining the fourth](r0381-third-cover.md#replacing-third-comparisons-while-retaining-the-fourth)
 removes fourth matchings in 58 of the size-eight branches and
-28 of the size-nine branches.
+27 of the size-nine branches.
 The [ordered size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
 transfers 10 thirds and excludes the other 22.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
@@ -128,6 +128,10 @@ Its first matching needs at least six nonredundant comparisons.
 The shared fifth-matching replay excludes all 299,160 maximal
 first matchings of size six, so a maximal first matching needs
 at least seven comparisons.
+The [singleton sixth catalogue and rank replay](r0381-third-cover.md#rank-activity-in-the-last-five-merger-layers)
+exclude all 151,832 perfect first-matching orbits. The remaining
+maximal first matchings of this merger have seven or eight
+comparisons.
 The six-crossing lower bound also applies to internal third
 matchings in four other two-layer cases.
 The [four-view omission argument](r0381-third-cover.md#four-signed-views-with-different-comparison-minima)

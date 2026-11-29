@@ -382,6 +382,12 @@ the same incompatible pair of projections into catalogue 118.
 The last two share a contradiction using two placements of
 catalogue 119 and one of catalogue 92.
 
+The size-nine third `0–1 2–4 3–16 5–8 6–14 7–15 9–17 10–12 11–13`
+forbids `1–3 12–17 13–17` by earlier-start transfers.
+Of 1,729,729 fourth candidates, three pass both fifth-layer
+tests. Their four fifths have sixth-layer mate contradictions
+using catalogues 79 and 87.
+
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fourth-transfers
 ```
@@ -903,7 +909,7 @@ the following four masks.
 
 Beyond the individual earlier-start prohibitions, the rule
 gives 74 fourth edges across 58 of the 66 remaining size-eight
-thirds and 62 edges across 28 of the 127 remaining size-nine
+thirds and 60 edges across 27 of the 126 remaining size-nine
 thirds. These edge counts precede the cut-three symmetry
 quotient and the other fourth rules.
 
@@ -2190,6 +2196,101 @@ matching.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --cap 6 --minimum 6 --maximal
+```
+
+### Rank activity in the last five merger layers
+
+The perfect first merger matching census has 151,832 orbits.
+Of these, 15,841 admit a common fifth matching on the 594
+signed slices. The shared sixth replay considers 222,406
+fifth matchings across them. Mandatory-wire contradictions
+remove 216,761, and the catalogue join removes another 355.
+It leaves 5,290 fourth–fifth pairs.
+
+A single additional nine-wire catalogue excludes 5,258 of
+those pairs. The three-layer narrow prefix
+`01 23 45 78 / 03 56 / 12 47` has just one first matching
+with five layers left. That matching is `01 23 57 68`.
+Different signed placements of the same image can force
+different mates for one ambient wire.
+
+For example, take fourth `0–4 1–5 2–6 3–7 8–12 9–14 10–16 11–15 13–17`
+and fifth `2–4 3–5 9–13 10–12 11–17 14–16`. The two
+signed views below transport the singleton catalogue to
+incompatible sixth matchings.
+
+| Destination wires in narrow order | Required sixth comparisons |
+| --- | --- |
+| 1, 2, 4, 3, 9, 12, 11, 13, 14 | `1–2 3–4 12–13 11–14` |
+| 1, 2, 4, 3, 10, 11, 17, 12, 14 | `1–2 3–4 11–12 14–17` |
+
+```sh
+python3 d18-search/r0381_block_merger.py --singleton-sample
+```
+
+The [partial-layer rank test](d18_rank_partner_round7_partial.md)
+can prune all possible sixth activities together. A sixth activity
+at a wire is either idle or a choice of its mate. The activity
+fixes the wire's column of binary values regardless of other
+sixth gate choices. On an image word with $k$ zeros, a zero
+on that column witnesses that the minimum attainable rank is
+at most $k-1$, and a one witnesses that the maximum is at least
+$k$, using zero-based ranks. Extremizing these thresholds gives
+the exact endpoints. The ordinary input domain reaches the
+chain product through the first three layers, so the rank
+interval argument for full sorting networks applies.
+
+If a candidate sixth activity cannot stay idle in the seventh,
+test its possible seventh partners against all their compatible
+sixth activities. The seventh comparison's two rank columns
+are the AND and OR of its input columns. A sixth activity with
+no possible seventh partner is excluded. When the activity is
+a comparison, exclude it at both ends and repeat the test.
+If a wire loses every sixth activity, the fixed prefix is
+impossible. For a maximum-size sixth, a seventh comparison
+between two wires idle at the sixth would move into it and
+increase its size.
+
+The interval test can also use the same final matching for
+every rank column. With $d$ layers left, there are at most
+$2^{d-1}$ possible positions in the forward cone immediately
+before the final layer. Each lies in one block of the final
+matching, so a required rank interval $I$ can intersect at
+most $2^{d-1}$ such blocks. The last nonredundant comparisons
+are adjacent. The interval intersects $|I|-e(I)$ blocks, where
+$e(I)$ counts final edges contained in $I$. Thus the last matching
+must contain at least $|I|-2^{d-1}$ edges inside $I$.
+
+For $d=3$, the three intervals $[0,7]$, $[3,9]$, and $[9,16]$
+are pairwise feasible. The first forces `0–1 2–3 4–5 6–7`
+and the third forces `9–10 11–12 13–14 15–16`. The middle
+interval then contains only `4–5 6–7`, and it needs three
+edges. This gives a shared final-layer contradiction with
+one interval shorter than a full cone.
+
+In one merger prefix the activity test eliminates every sixth
+choice at wire 12. In two others it leaves a graph of 64
+sixth edges with ten mandatory wires. Each graph admits 844
+sixth matchings. For each of those matchings, the rank intervals
+rule out a seventh with a common final matching. These three
+replays use the chain product and rank tests alone.
+
+```sh
+python3 d18-search/r0381_block_merger.py --rank-sample
+```
+
+Of the 32 pairs left by the singleton catalogue, cut-four
+signed views reject the fifth in 21. The sixth matching
+projections and rank checks exclude the other 11. Each
+replay finishes within its 2,000-candidate sixth-layer limit. This
+excludes every perfect nonredundant first matching of the
+seven-layer merger. With the size-six exclusion above, the
+remaining maximal first matchings have seven or eight
+comparisons. The same result applies to each of the five
+starts whose internal third layers reduce to this merger.
+
+```sh
+python3 d18-search/r0381_block_merger.py --cap 9 --minimum 9 --maximal --singleton-sixth --rank-tail
 ```
 
 ## Transfer to four other two-layer starts

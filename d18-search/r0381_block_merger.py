@@ -3,11 +3,13 @@
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from functools import reduce
 import gzip
 from hashlib import sha256
 from itertools import product
 import json
 from multiprocessing import get_all_start_methods, get_context
+from operator import and_
 from pathlib import Path
 from random import Random
 import subprocess
@@ -27,6 +29,8 @@ from two_run_connectivity import possible_next_connection
 BLOCKS = tuple(tuple(range(i, min(i + 4, WIDTH))) for i in range(0, WIDTH, 4))
 THIRD = tuple((a, a + 1) for a in range(0, 16, 2))
 STAGE_SIZES = (32, 96, 594)
+SINGLETON_PREFIX = (((0, 1), (2, 3), (4, 5), (7, 8)), ((0, 3), (5, 6)), ((1, 2), (4, 7)))
+SINGLETON_MATCHING = ((0, 1), (2, 3), (5, 7), (6, 8))
 
 
 def chain_product():
@@ -117,12 +121,73 @@ def check_native_batch(batch):
     return [len(remaining)], remaining
 
 
-def prepare_sixths(directory, screen, prefix, states, templates, atlas, sixth_templates, sixth_atlas):
+def prepare_sixths(directory, screen, prefix, states, templates, atlas, sixth_templates, sixth_atlas,
+                  counter=None, mergers=None):
     prepare(directory, screen, states, templates, atlas)
     global sixth_state
     cuts = [(signs, tuple(sorted(pairs))) for signs, pairs, _, _ in states]
     sixth_state = (prefix, cuts, sixth_atlas, image_lookup(sixth_templates, allow_missing=True),
                    mate_constraints(sixth_atlas))
+    global rich_sixth_state
+    rich_sixth_state = None if counter is None else (counter, chain_product(), mergers)
+
+
+def rank_tail_excludes(fourth, fifth):
+    from d17_fourth_compatibility import lift
+    from rank_activity import rank_activity_filter, rank_columns, rank_next_layer, required_matchings
+    from signed_branch_replay import shifted_edges, sorted_pair_views
+    from signed_fourth_cover import matching_slices
+
+    _, _, _, fifth_atlas, _ = worker_state
+    _, cuts, sixth_atlas, locate, mates = sixth_state
+    counter, image, mergers = rich_sixth_state
+    bits = edge_bits(WIDTH)
+    cut_four = fastcore.apply_layer(WIDTH, image, fourth)
+    products = list(matching_slices(counter, cut_four, 4, oriented=True))
+    fifth_views = sorted_pair_views(products, {3: len(fifth_atlas), 4: len(fifth_atlas) + 1})
+    atlas = [*fifth_atlas, *mergers]
+    mask = sum(bits[e] for e in fifth)
+    for view in fifth_views:
+        if view is None:
+            return True
+        ref, destinations = view
+        scope, rows = lift(*atlas[ref], destinations, ambient=WIDTH)
+        if not any(mask & scope == edges for edges, _ in rows):
+            return True
+
+    cut_five = fastcore.apply_layer(WIDTH, cut_four, fifth)
+    old = (signed_prefix_view((pairs, fourth, fifth), signs, locate) for signs, pairs in cuts)
+    new = []
+    for real, high, pairs in products:
+        signs = tuple(0 if real >> v & 1 else 1 if high >> v & 1 else -1 for v in range(WIDTH))
+        new.append(signed_prefix_view((pairs, fifth, ()), signs, locate))
+    constraints = mates((view for view in (*old, *new) if view is not None), include_bans=True)
+    if constraints is None:
+        return True
+    views, banned = constraints
+    projections = []
+    required = 0
+    for ref, destinations in views:
+        scope, rows = lift(*sixth_atlas[ref], destinations, ambient=WIDTH)
+        required |= reduce(and_, (wires for _, wires in rows), FULL)
+        projections.append((scope, {edges for edges, _ in rows}))
+    active = [e for e in shifted_edges(cut_five, fifth) if not bits[e] & banned]
+    edges, need, _, isolated = rank_activity_filter(
+        WIDTH, cut_five, active, remaining=3, required={v for v in range(WIDTH) if required >> v & 1},
+        maximal_first=True)
+    if isolated is not None:
+        return True
+
+    columns = rank_columns(WIDTH, cut_five)
+    for index, sixth in enumerate(required_matchings(WIDTH, edges, need)):
+        if index == 2_000:
+            return False
+        mask = sum(bits[e] for e in sixth)
+        if any(mask & scope not in rows for scope, rows in projections):
+            continue
+        if rank_next_layer(*columns, remaining=3, previous=sixth, maximal_previous=True) is not None:
+            return False
+    return True
 
 
 def check_sixth_batch(batch):
@@ -156,6 +221,8 @@ def check_sixth_batch(batch):
                     open_without_views.append((fourth, fifth))
     flags = has_shared_matching(screen, path, len(pending), catalogue_choice=True)
     remaining = open_without_views + [row for row, flag in zip(pending, flags, strict=True) if flag]
+    if rich_sixth_state is not None:
+        remaining = [row for row in remaining if not rank_tail_excludes(*row)]
     return sum(map(len, fifths)), isolated, disconnected, len(remaining), remaining[:1]
 
 
@@ -172,6 +239,58 @@ def sample_perfect_fourths(active, requirements):
     return list(sample)
 
 
+def verify_rank_samples():
+    from rank_activity import final_support, rank_activity_filter, rank_columns, rank_next_layer, required_matchings
+
+    left, middle, right = (final_support(WIDTH, 3, lo, hi) for lo, hi in ((0, 7), (3, 9), (9, 16)))
+    if not (left & middle and left & right and middle & right) or left & middle & right:
+        raise ValueError('The three-interval rank obstruction changed')
+    initial = chain_product()
+    examples = (
+        (((0, 5), (1, 4), (2, 7), (3, 6), (8, 13), (9, 14), (10, 15), (11, 16), (12, 17)),
+         ((2, 5), (3, 4), (9, 11), (10, 13), (14, 17)), 481, 12, None),
+        (((0, 4), (1, 7), (2, 6), (3, 5), (8, 15), (9, 14), (10, 13), (11, 16), (12, 17)),
+         ((1, 3), (2, 4), (5, 7), (8, 10), (9, 11), (13, 15), (14, 17)), 444, None, 844),
+        (((0, 5), (1, 6), (2, 7), (3, 16), (4, 17), (8, 14), (9, 15), (10, 12), (11, 13)),
+         ((1, 3), (2, 5), (6, 17), (8, 10), (9, 11), (12, 14), (13, 15)), 444, None, 844),
+    )
+    for fourth, fifth, size, pivot, expected in examples:
+        image = fastcore.apply_layer(WIDTH, fastcore.apply_layer(WIDTH, initial, fourth), fifth)
+        active = fastcore.nonredundant(WIDTH, image)
+        edges, required, rounds, isolated = rank_activity_filter(
+            WIDTH, image, active, remaining=3, maximal_first=True)
+        if len(image) != size or isolated != pivot:
+            raise ValueError('A rank activity sample changed')
+        if pivot is not None:
+            print(f'Wire {pivot} loses every sixth activity. Rank-pruning rounds {len(rounds)}.', flush=True)
+            continue
+        if (len(edges), len(required)) != (64, 10):
+            raise ValueError('A rank activity sample changed its sixth matching constraints')
+        columns = rank_columns(WIDTH, image)
+        checked = 0
+        for sixth in required_matchings(WIDTH, edges, required):
+            if rank_next_layer(*columns, remaining=3, previous=sixth, maximal_previous=True) is not None:
+                raise ValueError('A rank activity sample retains a seventh matching')
+            checked += 1
+        if checked != expected:
+            raise ValueError(f'A rank activity sample now has {checked} candidate sixth matchings')
+        print(f'All {checked:,} candidate sixth matchings lack a compatible seventh.', flush=True)
+
+    control = json.loads((HERE / 'results/prefix-parity-crosschecks.json').read_text())[1]['network']
+    prefix = tuple(tuple(map(tuple, layer)) for layer in control)
+    if len(prefix) != 11 or len(fastcore.outputs(WIDTH, prefix)) != WIDTH + 1:
+        raise ValueError('The positive rank control no longer sorts')
+    image = fastcore.outputs(WIDTH, prefix[:6])
+    first = prefix[6]
+    edges, required, _, isolated = rank_activity_filter(
+        WIDTH, image, fastcore.nonredundant(WIDTH, image), remaining=3)
+    if (isolated is not None or not set(first) <= set(edges)
+            or not required <= {v for edge in first for v in edge}
+            or rank_next_layer(*rank_columns(WIDTH, image), remaining=3, previous=first) is None):
+        raise ValueError('The rank activity checks rejected the sorting control')
+    print('The verified eleven-layer sorting network passes the rank checks.', flush=True)
+
+
 def replay_catalogues(token, records, depth, jobs):
     templates = [checked_prefix(9, layers, depth=depth) for layers, _ in records]
 
@@ -183,16 +302,42 @@ def replay_catalogues(token, records, depth, jobs):
     return templates, atlas
 
 
+def verify_singleton_sixth(token, prefix, image):
+    mask = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
+    templates, atlas = replay_catalogues(token, [(SINGLETON_PREFIX, [mask])], 3, 1)
+    lookup = image_lookup(templates, allow_missing=True)
+    fourth = ((0, 4), (1, 5), (2, 6), (3, 7), (8, 12), (9, 14), (10, 16), (11, 15), (13, 17))
+    fifth = ((2, 4), (3, 5), (9, 13), (10, 12), (11, 17), (14, 16))
+    views = {view for signs, pairs, _, _ in pair_slices(prefix, image)
+             if (view := signed_prefix_view((pairs, fourth, fifth), signs, lookup)) is not None}
+    conflict = ((0, (1, 2, 4, 3, 9, 12, 11, 13, 14)), (0, (1, 2, 4, 3, 10, 11, 17, 12, 14)))
+    if not set(conflict) <= views or mate_constraints(atlas)(conflict) is not None:
+        raise ValueError('The two-view singleton-catalogue witness changed')
+    print(f'The singleton catalogue has {len(views)} placements in the sample. '
+          'Two of them force different mates for wire 12.', flush=True)
+    return templates, atlas
+
+
+def compile_token(directory):
+    token = directory / 'tokcore2'
+    subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
+    return token
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     scope = parser.add_mutually_exclusive_group()
     scope.add_argument('--cap', type=int, choices=range(1, 10), default=4)
     scope.add_argument('--perfect-sample', action='store_true')
+    scope.add_argument('--rank-sample', action='store_true', help='replay three merger prefixes using rank bounds')
+    scope.add_argument('--singleton-sample', action='store_true', help='check a two-view sixth obstruction')
     parser.add_argument('--minimum', type=int, choices=range(10), default=0)
     parser.add_argument('--maximal', action='store_true', help='require maximal augmentation on the idle wires')
     parser.add_argument('--count-only', action='store_true', help='count first-matching orbits without the suffix replay')
     parser.add_argument('--native-projected', action='store_true',
                         help='apply the shifted mate, omission and projected join checks in one pass')
+    parser.add_argument('--singleton-sixth', action='store_true', help='include the extra singleton sixth catalogue')
+    parser.add_argument('--rank-tail', action='store_true', help='apply cut-four views and rank tests to remaining fifths')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -201,6 +346,9 @@ def main():
         parser.error('--minimum is only available within the selected census range')
     if args.perfect_sample and (args.maximal or args.count_only):
         parser.error('--perfect-sample runs the complete replay on a sample')
+    if args.rank_sample:
+        verify_rank_samples()
+        return
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
     source = COVER.read_bytes()
@@ -211,6 +359,10 @@ def main():
     image = set(fastcore.apply_layer(WIDTH, initial, THIRD))
     if image != chain_product() or not image <= initial:
         raise ValueError('The saturated internal third layer does not produce the claimed chain product')
+    if args.singleton_sample:
+        with TemporaryDirectory(prefix='d18-block-singleton-') as temporary:
+            verify_singleton_sixth(compile_token(Path(temporary)), prefix, image)
+        return
     _, root_group = symmetry_group()
     group = fourth_group(THIRD, root_group)
     gens = generators(group)
@@ -247,9 +399,8 @@ def main():
 
     with TemporaryDirectory(prefix='d18-block-merger-') as temporary:
         directory = Path(temporary)
-        token = directory / 'tokcore2'
+        token = compile_token(directory)
         screen = directory / 'matching-atlas-screen'
-        subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
         subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'),
                         '-o', str(screen)], check=True)
 
@@ -294,14 +445,26 @@ def main():
                     raise ValueError('Invalid sixth catalogue references for the perfect-matching sample')
                 sixth_records = [sixth_records[i] for i in refs]
             sixth_templates, sixth_atlas = replay_catalogues(token, sixth_records, 3, args.jobs)
+            if args.singleton_sixth:
+                extra_templates, extra_atlas = verify_singleton_sixth(token, prefix, image)
+                sixth_templates.extend(extra_templates)
+                sixth_atlas.extend(extra_atlas)
             print(f'{len(sixth_atlas)} sixth-layer catalogues replayed', flush=True)
+            rank_setup = ()
+            if args.rank_tail:
+                from nine_wire_merge_atlas import merge_catalogue
+
+                counter = directory / 'nine-real-fibers'
+                subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'nine_real_fibers.cpp'),
+                                '-o', str(counter)], check=True)
+                rank_setup = counter, [merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)]
             batches = ((i, shared_fifths[i:i + 64]) for i in range(0, len(shared_fifths), 64))
             fifth_count = isolated = disconnected = open_count = 0
             witness = []
             with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method),
                                      initializer=prepare_sixths,
                                      initargs=(directory, screen, [*prefix, THIRD], states, templates, atlas,
-                                               sixth_templates, sixth_atlas)) as pool:
+                                               sixth_templates, sixth_atlas, *rank_setup)) as pool:
                 for fifths, rejected, cannot_connect, remaining, example in pool.map(check_sixth_batch, batches):
                     fifth_count += fifths
                     isolated += rejected
@@ -309,9 +472,9 @@ def main():
                     open_count += remaining
                     if example and not witness:
                         witness = example
+            check = 'sixth-layer and rank checks' if args.rank_tail else 'shared sixth check'
             print(f'{fifth_count:,} fifth matchings, {isolated:,} fail the mandatory-wire test, '
-                  f'{disconnected:,} fail the connectivity test, '
-                  f'{open_count:,} remain after the shared sixth check')
+                  f'{disconnected:,} fail the connectivity test, {open_count:,} remain after the {check}')
             if witness:
                 print(f'Example continuation with a fifth matching {witness[0]}')
                 raise SystemExit(1)

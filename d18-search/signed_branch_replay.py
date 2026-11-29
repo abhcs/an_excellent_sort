@@ -901,6 +901,8 @@ def replay_r0381_fourth_transfers(prefix, counter, mate_screen, choice_screen, h
          {(2, 7), (3, 7)}, (1_798_340, 7, 3), (8, 78), (13, 13, 0)),
         (((0, 4), (1, 5), (2, 8), (3, 12), (6, 9), (7, 16), (10, 14), (11, 15), (13, 17)),
          set(), (1_204_808, 16, 14), (1, 8, 10, 13, 51, 60, 78, 92, 105, 118, 119), (49, 43, 6)),
+        (((0, 1), (2, 4), (3, 16), (5, 8), (6, 14), (7, 15), (9, 17), (10, 12), (11, 13)),
+         {(1, 3), (12, 17), (13, 17)}, (1_729_729, 3, 3), (79, 87), (4, 4, 0)),
     )
     refs = sorted({ref for _, _, _, indices, _ in sixth_samples for ref in indices})
     sixth_templates, sixth_atlas = replay_catalogues(token, [proof['sixth_templates'][i] for i in refs], 3, jobs)
