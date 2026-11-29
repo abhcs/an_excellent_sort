@@ -271,7 +271,7 @@ def projection_request(header, views, indices):
 
 def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False,
                    conflicts=(), path_triples=(), augmentations=(), eleven_slices=(), symmetries=(),
-                   count_only=False):
+                   count_only=False, fixed_views=False):
     if eleven_slices and (count_only or not (omissions or catalogue_join)):
         raise ValueError('Eleven-wire slices require the omission screen')
     edges = tuple(BITS)
@@ -309,6 +309,8 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
         command.append('--join')
     elif omissions:
         command.append('--omissions')
+    if fixed_views:
+        command.append('--fixed-views')
     result = subprocess.run(command, input=request.getvalue(), text=True, capture_output=True,
                             check=True).stdout.splitlines()
     if not result:

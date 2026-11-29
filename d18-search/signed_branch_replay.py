@@ -201,7 +201,8 @@ def restrict_fourth_constraints(legal, scopes, pairs, triples, singles, doubles)
 
 def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False,
                  path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False,
-                 retain_fourth=False, sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False):
+                 retain_fourth=False, sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
+                 fixed_views=False):
     image, ordinary, fibers, states = cut_three(prefix, third, counter, rich_slices=rich_slices)
     legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
     conflicts = set(fourth_path_conflicts(prefix, third, legal)) if path_shift else set()
@@ -224,10 +225,11 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
     if count_mates:
         counted, survivors = screen_fourths(mate_screen, header, states, legal, scopes,
                                            conflicts=conflicts, path_triples=path_triples, augmentations=idle_rules,
-                                           symmetries=symmetry_orders)
+                                           symmetries=symmetry_orders, fixed_views=fixed_views)
     count, fourths = screen_fourths(mate_screen, header, states, legal, scopes, omissions=True,
                                    catalogue_join=catalogue_join, conflicts=conflicts, path_triples=path_triples,
-                                   augmentations=idle_rules, eleven_slices=eleven_slices, symmetries=symmetry_orders)
+                                   augmentations=idle_rules, eleven_slices=eleven_slices, symmetries=symmetry_orders,
+                                   fixed_views=fixed_views)
     if count_mates and (count != counted or not set(fourths).issubset(survivors)):
         raise ValueError('The two fourth-layer screens disagree')
     return image, states, count, len(survivors) if count_mates else None, fourths
@@ -367,14 +369,14 @@ def replay_projected_size_five(case, prefix, counter, mate_screen, header, jobs)
 
 def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
                       mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False,
-                      sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False):
+                      sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False, fixed_views=False):
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header,
                                                     catalogue_join=True, path_shift=True, rich_slices=True,
                                                     six_wire_paths=six_wire_paths, augment_fourths=augment_fourths,
                                                     retain_fourth=retain_fourth, sparse_eleven=sparse_eleven,
                                                     fourth_rewrite_order=fourth_rewrite_order,
-                                                    fourth_symmetries=fourth_symmetries)
+                                                    fourth_symmetries=fourth_symmetries, fixed_views=fixed_views)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
                                  image_lookup(templates, allow_missing=True), image, states, fourths)
@@ -656,11 +658,34 @@ def verify_fourth_rewrite_census(prefix, counter, mate_screen, jobs):
                   flush=True)
 
 
+def verify_fixed_view_routes(mate_screen):
+    header = '1\n1 1 1\n1\n0 0 0 0 1 2 3 4 5 6 7 8\n'
+    chosen = ((1, 3), (4, 5), (6, 7), (8, 9))
+    moving = (0, 10)
+    legal = {*chosen, moving}
+    bits = edge_bits(WIDTH)
+    scopes = [(bits[edge], 1) for edge in chosen]
+    left = None, (), tuple(range(9)), {}
+    dest = (0, 2, 1, *range(3, 9))
+    right = None, (), dest, {moving: (0, 0, 10 + WIDTH)}
+    static = None, (), dest, {}
+    _, opened = screen_fourths(mate_screen, header, (left, right), legal, scopes,
+                               catalogue_join=True, fixed_views=True)
+    if opened != [tuple(sorted((*chosen, moving)))]:
+        raise ValueError('An extension that routes a real wire was lost')
+    count, opened = screen_fourths(mate_screen, header, (left, static), legal, scopes,
+                                    catalogue_join=True, fixed_views=True)
+    if count or opened:
+        raise ValueError('A fixed-view contradiction left a fourth extension')
+
+
 def replay_r0381_dense_thirds(size, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
-                             mergers, jobs):
-    samples = {
+                             mergers, jobs, *, fixed_views=False):
+    seven = ((0, 4), (1, 5), (2, 10), (3, 14), (6, 16), (8, 12), (9, 13))
+    eight = ((0, 4), (1, 5), (2, 8), (3, 9), (6, 10), (7, 11), (12, 17), (14, 16))
+    by_size = {
         7: (
-            (((0, 4), (1, 5), (2, 10), (3, 14), (6, 16), (8, 12), (9, 13)), (79_159, 0, 0)),
+            (seven, (79_159, 0, 0)),
             (((0, 4), (1, 5), (2, 8), (6, 9), (10, 12), (11, 13), (14, 16)), (101_575, 0, 0)),
             (((0, 1), (2, 4), (3, 5), (6, 10), (8, 12), (9, 13), (14, 16)), (428_055, 0, 0)),
             (((0, 4), (1, 6), (2, 8), (5, 10), (9, 12), (13, 16), (14, 17)), (652_049, 0, 0)),
@@ -669,13 +694,16 @@ def replay_r0381_dense_thirds(size, prefix, counter, mate_screen, choice_screen,
             (((0, 6), (1, 10), (2, 12), (3, 16), (4, 11), (7, 13), (8, 14), (15, 17)), (6_222_882, 0, 0)),
             (((0, 1), (2, 6), (3, 10), (4, 11), (5, 17), (8, 12), (9, 14), (13, 16)), (13_589_264, 0, 0)),
             (((0, 1), (2, 4), (3, 10), (5, 11), (6, 8), (7, 9), (12, 17), (14, 16)), (2_334_901, 0, 0)),
-            (((0, 4), (1, 5), (2, 8), (3, 9), (6, 10), (7, 11), (12, 17), (14, 16)), (21_646, 19, 19)),
+            (eight, (21_646, 19, 19)),
         ),
-    }[size]
+    }
+    samples = ((seven, (48_924, 0, 0)), (eight, (19_316, 19, 19))) if fixed_views else by_size[size]
+    if fixed_views:
+        verify_fixed_view_routes(mate_screen)
     check = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
                     choice_screen=choice_screen, header=header, templates=templates, atlas=atlas,
                     mergers=mergers, six_wire_paths=True, retain_fourth=True, sparse_eleven=True,
-                    fourth_rewrite_order='lexicographic', fourth_symmetries=True)
+                    fourth_rewrite_order='lexicographic', fourth_symmetries=True, fixed_views=fixed_views)
     residual = []
     with ProcessPoolExecutor(max_workers=jobs) as pool:
         for (third, expected), (count, projected, remaining) in zip(
@@ -784,6 +812,8 @@ def main():
                            help='check four-wire rewrites in eight seven-comparison branches of n18-r0381')
     selection.add_argument('--r0381-dense-thirds', type=int, choices=(7, 8),
                            help='replay selected dense n18-r0381 thirds with cut-three symmetries')
+    selection.add_argument('--r0381-fixed-views', action='store_true',
+                           help='replay two n18-r0381 thirds using views fixed by a partial fourth matching')
     selection.add_argument('--r0379-retained-additions', action='store_true',
                            help='check eight retained-fourth addition examples')
     selection.add_argument('--r0379-size-six', action='store_true',
@@ -797,7 +827,7 @@ def main():
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
                   args.r0002_six_third, args.r0002_dense_six_third, args.fourth_augmentation_census,
-                  args.fourth_rewrite_census, args.r0381_dense_thirds,
+                  args.fourth_rewrite_census, args.r0381_dense_thirds, args.r0381_fixed_views,
                   args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
         parser.error('--path-shift applies to --case replays')
@@ -850,10 +880,11 @@ def main():
         mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
         check_cycle(token)
         print(f'{len(atlas)} two-layer and {len(mergers)} sorted-pair catalogues replayed.', flush=True)
-        if args.r0381_dense_thirds:
+        if args.r0381_dense_thirds or args.r0381_fixed_views:
             prefix = prefixes['n18-r0381']
             residual = replay_r0381_dense_thirds(args.r0381_dense_thirds, prefix, *binaries, header,
-                                                 templates, atlas, mergers, args.jobs)
+                                                 templates, atlas, mergers, args.jobs,
+                                                 fixed_views=args.r0381_fixed_views)
             if residual:
                 records = [proof['sixth_templates'][ref] for ref in R0381_DENSE_SIXTH_REFS]
                 sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, args.jobs)

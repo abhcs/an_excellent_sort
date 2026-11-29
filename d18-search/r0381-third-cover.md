@@ -349,6 +349,43 @@ python3 d18-search/signed_branch_replay.py --r0381-dense-thirds 7
 python3 d18-search/signed_branch_replay.py --r0381-dense-thirds 8
 ```
 
+### Signed views fixed by a partial fourth matching
+
+Fix some fourth comparisons and let $E$ be the edges still
+available to extend that matching. A signed view is fixed if all
+edges of $E$ leave its real comparison mask and its real-wire map
+unchanged. Every fourth extension then produces the same projected
+image on those real wires. If the fixed views require a fifth-layer
+mate for some wire and exclude every possible mate, they rule out
+the entire family of extensions. The test can begin with all
+ambient fifth edges allowed.
+
+For third `0–4 1–5 2–10 3–14 6–16 8–12 9–13`, take the
+partial fourth `2–3 4–11 5–17 6–10 7–16 12–15 13–14`.
+Its four idle wires are `0, 1, 8, 9`. They are all fixed to
+the negative extreme in each of the following cut-three views.
+Comparisons on those wires leave both views unchanged.
+
+| Negative extremes | Positive extremes | Sorted pair | Allowed fifth mates of 13 |
+| --- | --- | --- | --- |
+| 0, 1, 4, 5, 6, 8, 9 | 14, 15 | 2–10 | 3, 10, 11, 12, 17 |
+| 0, 1, 8, 9 | 2, 10, 11, 14, 17 | 6–16 | 2, 4, 5, 6, 7 |
+
+Both projections force wire 13 to compare, using two placements
+of two-layer catalogue reference 3. The mate sets are disjoint.
+This excludes all ten extensions, including the empty extension.
+
+The replay tries up to 32 fixed views per partial matching.
+It reduces 79,159 canonical fourth candidates to 48,924 in the
+seven-comparison example and 21,646 to 19,316 in the eight-comparison
+example above with 19 projected survivors. The projected survivor
+lists agree with the unrestricted replay. The extra check is
+optional because scanning fixed views can offset the time saved.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0381-fixed-views
+```
+
 ### Moving a six-wire path into the third layer
 
 The fiber argument also applies when two third comparisons and
