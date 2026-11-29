@@ -475,6 +475,49 @@ still assign different comparisons at one shared wire. Six
 agreements clash at wire 13 and six at wire 15. The remaining
 six clash at wires 4, 5 and 12, with two at each wire.
 
+#### Sharing a two-view obstruction across fourth matchings
+
+Fix two signed slices of the cut-three image. A fourth's
+projection on either slice depends only on the comparisons
+that change its projected matching or its wire map. Thus a
+two-view incompatibility excludes every fourth that agrees
+with its witness on those comparisons. Once a comparison is
+required, all other comparisons at its endpoints are absent
+because the fourth is a matching.
+
+The 67 two-view hits in partition `12423` give four conditions
+of this kind. They exclude 179 of its 6,761 fourths before
+their individual joins. To broaden a family, remove a presence
+or absence requirement and check the resulting local matching
+choices in the two views. The four archived conditions allow
+eleven local fourths in all. The checker verifies both cut-three
+slices and replays the incompatibility on every local choice.
+
+For example, one condition on target `11858` requires
+`7–12 8–11 9–13` and excludes each comparison in
+`4–5 4–6 4–14 4–16 5–6 5–14 5–16 6–14 6–16 14–16`.
+The excluded comparisons `10–14 10–16 15–16` from its
+original condition are permitted in the broader proof.
+
+In a held-out group of 28,310 fourths, the broader conditions
+exclude 103 before the individual joins. The original conditions
+exclude 34. Applying the broader conditions while extending a
+partial matching avoids reporting 35 of the 103. The resulting
+39 projected survivors are identical in every run. The 9.76-second
+branch replay and 9.75-second control give no overall speed gain
+in this sample. Another three held-out partitions have no hits
+from the original conditions. Matching the cut-three signs and
+sorted pairs of these witnesses found no corresponding placements
+in the image of target `8033`.
+
+Applying the same construction to the 907 three-view sample
+hits gives 598 distinct conditions after removing conditions
+subsumed by others. The independent checker verifies all 598.
+Together they reject 1,902 fourths on the 26,692-fourth
+training sample. None applies on a later held-out group of
+30,468 fourths. These conditions are useful as local proofs
+in the parts of the search where they are discovered.
+
 #### Repeated narrow domains inside the join
 
 After applying the wide edge bans, a view's row domain depends
@@ -507,10 +550,10 @@ A further snapshot reused their receipts and closed six more.
 The 31 fully checked partitions count 337,446 fourths, with 1,775
 after the native screen, 1,193 after cut-four views, and 24,235
 fifths, all excluded by the suffix checks.
-Later snapshots brought the total to 57 closed partitions. These
-count 645,422 fourths, with 3,581 after the native screen and
-2,264 after cut-four views. The suffix checks exclude all
-36,208 generated fifths.
+Later snapshots brought the total to 77 closed partitions. These
+count 1,016,215 fourths, with 6,028 after the native screen and
+3,806 after cut-four views. The suffix checks exclude all
+60,533 generated fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -619,14 +662,14 @@ Each transfer is triggered by two comparisons and checked
 on the chain product before any suffix replay.
 
 For the merger's idle pair `(0,4)`, the 1,168 D(17) cut-three
-scopes leave 123,628 fourths. A saved snapshot covers 46,592
-of them and returns 261 projected fourths. The suffix replay
-reused the preceding 133 results and checked the other 128.
+scopes leave 123,628 fourths. A saved snapshot covers 75,264
+of them and returns 377 projected fourths. The suffix replay
+reused the preceding 292 results and checked the other 85.
 Across the snapshot, signed inclusion in the D(17) archive
-excludes 30 fourths, mixed nine- and ten-wire views exclude 22,
-and cut-four views exclude 18. The remaining fourths give
-1,598 fifths. The cycle, ten-wire and mate tests close all
-1,598. The orbit remains open while the remaining fourths are checked.
+excludes 62 fourths, mixed nine- and ten-wire views exclude 33,
+and cut-four views exclude 23. The remaining fourths give
+2,590 fifths. The cycle, ten-wire and mate tests close all
+2,590. The orbit remains open while the remaining fourths are checked.
 
 Keep the search on `n18-r0381` until there is a standalone exclusion
 that can be reproduced and costed. The 364 cases that skip size five
