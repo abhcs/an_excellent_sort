@@ -318,8 +318,10 @@ the other earlier cases. On the original prefix realization
 that step transfers another 236 branches, leaving 118 of
 size eight and 131 of size nine. The realization with choice
 `(2,2,2,2)` transfers 22 more size-eight branches to
-`n18-r0161`. If `n18-r0381` is the first possible start,
-its third matching needs at least eight comparisons.
+`n18-r0161`. The choice `(1,2,1,2)` transfers another seven,
+leaving 89 size-eight and 131 size-nine thirds before direct
+replay. If `n18-r0381` is the first possible start, its third
+matching needs at least eight comparisons.
 
 ```sh
 python3 d18-search/r0381_third_cover.py --wide-earlier-starts --shared-second
@@ -350,6 +352,41 @@ from 15,164 to 5,560. The projected fifth test excludes all 5,560.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fourth-transfers
+```
+
+The scan of the 227 thirds after the first two shared
+second-layer sweeps finds 384 individual prohibitions in 201
+branches. Of these branches, 85 have size eight and 116 have
+size nine. Each witness transfers to `n18-r0169` when its
+fourth comparison is present.
+
+### Transferring after two fourth comparisons
+
+For a disjoint pair of fourth comparisons $e,f$, replace the
+single swap orbit by the orbit under both swaps. Its members
+have the same output under $e;f$. Inclusion in that closure
+therefore excludes a fourth matching that uses both comparisons.
+
+For the size-nine third
+`0–4 1–5 2–8 3–9 6–12 7–16 10–14 11–15 13–17`,
+one pair is `6–7 12–16`. Replace `12–15` in layer two
+by `12–17 15–16`, replace `7–16 11–15` in layer three
+by `7–15 11–16`, and swap outputs 15 and 16. The two
+fourth comparisons make the revised image a subset of
+the original and transfer the branch to `n18-r0169`.
+
+Two realizations give 14 prohibited pairs, or 18 under
+cut-three symmetry. With the fourth scope counts and
+four-wire path rule, this reduces 284,997 canonical fourths
+to 263,371. The other structural rules and the projected
+screen leave eight fourths. The richer signed projections
+then give 12 candidate fifths. Eight have a two-view
+mate obstruction and the other four have incompatible
+projected rows. Seven sixth-layer catalogues suffice for
+the entire replay.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0381-fourth-pairs
 ```
 
 ### Two views with disjoint sixth-layer projections

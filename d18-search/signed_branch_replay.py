@@ -24,7 +24,7 @@ from r0381_sparse_thirds import (
     mate_constraints, read_enumerated_matchings, signed_prefix_view, signed_views, trace_cut, trace_third,
     write_atlas, write_views,
 )
-from r0381_third_cover import augmentable_pairs
+from r0381_third_cover import augmentable_pairs, diamond_prefix
 from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, projection_input, screen_fourths
 from ten_real_merger import check_cycle, ten_real_obstruction
 from d17_fourth_compatibility import lift
@@ -210,10 +210,20 @@ def restrict_fourth_constraints(legal, scopes, pairs, triples, singles, doubles)
     return legal, scopes, sorted(pairs), triples
 
 
+def transport_fourth_bans(singles, pairs, orders):
+    """Transport transfer witnesses through the verified cut-three symmetries."""
+    banned = set(singles)
+    banned |= {tuple(sorted((order[a], order[b]))) for order in orders for a, b in banned}
+    banned_pairs = set(pairs)
+    banned_pairs |= {tuple(sorted(tuple(sorted((order[a], order[b]))) for a, b in pair))
+                     for order in orders for pair in banned_pairs}
+    return dict.fromkeys(banned), banned_pairs
+
+
 def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False,
                  path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False,
                  retain_fourth=False, sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
-                 fixed_views=False, signed_products=None, fourth_bans=()):
+                 fixed_views=False, signed_products=None, fourth_bans=(), fourth_pair_bans=()):
     image, ordinary, fibers, states = cut_three(prefix, third, counter, rich_slices=rich_slices,
                                                 signed_products=signed_products)
     legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
@@ -230,12 +240,10 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
         legal, scopes, conflicts, path_triples = restrict_fourth_constraints(
             legal, scopes, conflicts, path_triples, singles, doubles)
     symmetry_orders = cut_three_symmetry_orders(image) if fourth_symmetries else ()
-    if fourth_bans:
-        banned = set(fourth_bans)
-        banned.update(tuple(sorted((order[a], order[b])))
-                      for order in symmetry_orders for a, b in fourth_bans)
+    if fourth_bans or fourth_pair_bans:
+        banned, banned_pairs = transport_fourth_bans(fourth_bans, fourth_pair_bans, symmetry_orders)
         legal, scopes, conflicts, path_triples = restrict_fourth_constraints(
-            legal, scopes, conflicts, path_triples, dict.fromkeys(banned), ())
+            legal, scopes, conflicts, path_triples, banned, banned_pairs)
     augmentations = fourth_augmentation_rules(image, legal, set(conflicts)) if augment_fourths else ()
     idle_rules = sorted(set(augmentations).union(fourth_idle_rewrite_rules(rewrites, legal)))
     eleven_slices = list(matching_slices(counter, image, 4, oriented=True, width=11)) if sparse_eleven else ()
@@ -388,7 +396,7 @@ def replay_projected_size_five(case, prefix, counter, mate_screen, header, jobs)
 def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
                       mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False,
                       sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
-                      fixed_views=False, fourth_bans=()):
+                      fixed_views=False, fourth_bans=(), fourth_pair_bans=()):
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header,
                                                     catalogue_join=True, path_shift=True, rich_slices=True,
@@ -396,7 +404,7 @@ def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, hea
                                                     retain_fourth=retain_fourth, sparse_eleven=sparse_eleven,
                                                     fourth_rewrite_order=fourth_rewrite_order,
                                                     fourth_symmetries=fourth_symmetries, fixed_views=fixed_views,
-                                                    fourth_bans=fourth_bans)
+                                                    fourth_bans=fourth_bans, fourth_pair_bans=fourth_pair_bans)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
                                  image_lookup(templates, allow_missing=True), image, states, fourths)
@@ -843,6 +851,50 @@ def replay_r0381_fourth_transfers(prefix, counter, mate_screen, choice_screen, h
           'The projected fifth test rejects all remaining fourths.', flush=True)
 
 
+def replay_r0381_fourth_pairs(prefix, counter, mate_screen, choice_screen, header, templates, atlas,
+                              mergers, token, proof, jobs):
+    case = 'n18-r0381'
+    third = ((0, 4), (1, 5), (2, 8), (3, 9), (6, 12), (7, 16), (10, 14), (11, 15), (13, 17))
+    image, ordinary, fibers, _ = cut_three(prefix, third, counter, rich_slices=True)
+    legal, scopes = fourth_scopes(prefix, third, image, ordinary, fibers)
+    cut_two = fastcore.outputs(WIDTH, prefix)
+    pairs = set()
+    for choice in ((0, 0, 0, 0), (2, 2, 2, 2)):
+        alternative = diamond_prefix(choice)
+        if fastcore.outputs(WIDTH, alternative) != cut_two:
+            raise ValueError('A paired-transfer prefix changed the cut-two image')
+        transfer = earlier_fourth_replacements(alternative, case, target_case='n18-r0169', pairs=True)
+        pairs.update(transfer(third, legal))
+
+    orders = cut_three_symmetry_orders(image)
+    _, banned_pairs = transport_fourth_bans((), pairs, orders)
+    if (len(pairs), len(banned_pairs)) != (14, 18):
+        raise ValueError('The paired fourth-transfer census changed')
+    conflicts = fourth_path_conflicts(prefix, third, legal)
+    counts = []
+    for additional in ((), banned_pairs):
+        active, tests, pairs_for_screen, _ = restrict_fourth_constraints(legal, scopes, conflicts, (), {}, additional)
+        count, _ = screen_fourths(mate_screen, header, (), active, tests, conflicts=pairs_for_screen,
+                                  symmetries=orders, count_only=True)
+        counts.append(count)
+    if counts != [284_997, 263_371]:
+        raise ValueError('The paired fourth-transfer structural counts changed')
+    print(f'Paired transfers reduce the structural fourth count from {counts[0]:,} to {counts[1]:,}.', flush=True)
+
+    count, projected, residual = screen_rich_third(
+        third, prefix=prefix, counter=counter, mate_screen=mate_screen, choice_screen=choice_screen,
+        header=header, templates=templates, atlas=atlas, mergers=mergers, six_wire_paths=True,
+        retain_fourth=True, sparse_eleven=True, fourth_rewrite_order='lexicographic',
+        fourth_symmetries=True, fixed_views=True, fourth_pair_bans=tuple(sorted(pairs)))
+    if (count, projected, len(residual)) != (204_229, 8, 8):
+        raise ValueError('The paired-transfer projected counts changed')
+    print(f'{count:,} fourth candidates enter the projected test. {len(residual)} survive.', flush=True)
+    records = [proof['sixth_templates'][ref] for ref in (5, 8, 10, 35, 64, 78, 92)]
+    sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
+    replay_sixths(prefix, [(third, fourth) for fourth in residual], counter, choice_screen, templates, atlas,
+                  mergers, sixth_templates, sixth_atlas, rich_slices=True, expected=(12, 8, 4), pairwise_mates=True)
+
+
 def r0169_six_basis(third, *, prefix, counter, mate_screen, header):
     products = {
         ((0, 15), (1, 13), (2, 12), (4, 10), (5, 9), (6, 8)): (
@@ -1001,6 +1053,8 @@ def main():
                            help='replay two n18-r0381 thirds using views fixed by a partial fourth matching')
     selection.add_argument('--r0381-fourth-transfers', action='store_true',
                            help='check individual fourth comparisons that transfer to an earlier start')
+    selection.add_argument('--r0381-fourth-pairs', action='store_true',
+                           help='exclude a size-nine third using paired fourth transfers')
     selection.add_argument('--r0381-small-basis', action='store_true',
                            help='replay two seven-comparison n18-r0381 thirds using 33 or 34 signed views')
     selection.add_argument('--r0169-size-six', action='store_true',
@@ -1020,7 +1074,7 @@ def main():
                   args.r0002_six_third, args.r0002_dense_six_third, args.r0040_six_pilots,
                   args.fourth_augmentation_census,
                   args.fourth_rewrite_census, args.r0381_dense_thirds, args.r0381_fixed_views,
-                  args.r0381_fourth_transfers, args.r0381_small_basis,
+                  args.r0381_fourth_transfers, args.r0381_fourth_pairs, args.r0381_small_basis,
                   args.r0169_size_six, args.r0379_retained_additions, args.r0379_size_six)
     if args.path_shift and any(restricted):
         parser.error('--path-shift applies to --case replays')
@@ -1081,6 +1135,10 @@ def main():
         print(f'{len(atlas)} two-layer and {len(mergers)} sorted-pair catalogues replayed.', flush=True)
         if args.r0381_fourth_transfers:
             replay_r0381_fourth_transfers(prefixes['n18-r0381'], *binaries, header, templates, atlas, mergers)
+            return
+        if args.r0381_fourth_pairs:
+            replay_r0381_fourth_pairs(prefixes['n18-r0381'], *binaries, header, templates, atlas, mergers,
+                                      token, proof, args.jobs)
             return
         if args.r0381_dense_thirds or args.r0381_fixed_views:
             prefix = prefixes['n18-r0381']

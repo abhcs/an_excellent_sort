@@ -308,26 +308,31 @@ def shared_second_replacement(prefix, case, *, target_case=None, max_width=10):
     return witness
 
 
-def earlier_fourth_replacements(prefix, case, *, target_case=None):
-    """Find individual fourth comparisons that allow a transfer to an earlier start."""
+def earlier_fourth_replacements(prefix, case, *, target_case=None, pairs=False):
+    """Find fourth comparisons or disjoint pairs that allow an earlier-start transfer."""
     at_two, target, problems = shared_second_problems(prefix, case, target_case, 8)
 
     def witnesses(third, legal):
         found = {}
         for new_second, wires, position, fibers, old, new, local_third in problems(third):
-            edges = tuple((position[a], position[b]) for a, b in sorted(legal)
-                          if a in position and b in position and (a, b) not in found)
-            if not edges:
+            edges = tuple((a, b) for a, b in sorted(legal) if a in position and b in position)
+            if pairs:
+                fourths = (pair for pair in combinations(edges, 2)
+                           if pair not in found and not set(pair[0]).intersection(pair[1]))
+            else:
+                fourths = ((edge,) for edge in edges if edge not in found)
+            local_fourths = tuple(tuple((position[a], position[b]) for a, b in fourth) for fourth in fourths)
+            if not local_fourths:
                 continue
-            proofs = local_fourth_transfers(len(wires), fibers, old, new, local_third, edges)
+            proofs = local_fourth_transfers(len(wires), fibers, old, new, local_third, local_fourths)
             if not proofs or (earlier_image := target(new_second)) is None:
                 continue
             outside = [(a, b) for a, b in third if a not in position]
-            for (a, b), following, order in proofs:
-                fourth = wires[a], wires[b]
+            for local_fourth, following, order in proofs:
+                fourth = tuple((wires[a], wires[b]) for a, b in local_fourth)
                 revised = tuple(sorted(outside + [(wires[x], wires[y]) for x, y in following]))
-                found[fourth] = verified_third_transfer(at_two, third, earlier_image, new_second,
-                                                         revised, wires, order, fourth=(fourth,))
+                found[fourth if pairs else fourth[0]] = verified_third_transfer(
+                    at_two, third, earlier_image, new_second, revised, wires, order, fourth=fourth)
         return found
 
     return witnesses
@@ -591,32 +596,40 @@ def relabeled_local_replacement(width, fibers, first, old_first, old_second):
     return None
 
 
+@lru_cache(maxsize=65_536)
+def local_swap_closure(width, words, edge):
+    a, b = edge
+    _, ones, moves = local_word_masks(width)
+    inverted, shift = moves[edge]
+    ascending = ones[b] & ~ones[a]
+    return words | ((words & inverted) << shift) | ((words & ascending) >> shift)
+
+
 @lru_cache(maxsize=16_384)
-def local_fourth_transfers(width, fibers, old_second, new_second, old_third, edges):
-    """Embed the revised third image in the swap closure for each tested fourth edge."""
+def local_fourth_transfers(width, fibers, old_second, new_second, old_third, fourths):
+    """Embed the revised third image in the swap closure of each partial fourth."""
     old = tuple(apply_local_layer(width, apply_local_layer(width, words, old_second), old_third)
                 for words in fibers)
     middle = tuple(apply_local_layer(width, words, new_second) for words in fibers)
-    _, ones, moves = local_word_masks(width)
     options = {}
-    for a, b in edges:
-        inverted, shift = moves[a, b]
-        ascending = ones[b] & ~ones[a]
-        targets = tuple(words | ((words & inverted) << shift) | ((words & ascending) >> shift)
-                        for words in old)
+    for fourth in fourths:
+        targets = old
+        for edge in fourth:
+            targets = tuple(local_swap_closure(width, words, edge) for words in targets)
         if targets != old:
-            options[a, b] = targets
+            options[fourth] = targets
+    new_edges, old_edges = set(new_second), set(old_third)
     found = []
     for third in local_layer_options(width, old_third):
         if not options:
             break
-        if set(new_second).intersection(third) or len(set(old_third) - set(third)) > 2:
+        if not new_edges.isdisjoint(third) or len(old_edges.difference(third)) > 2:
             continue
         revised = tuple(apply_local_layer(width, words, third) for words in middle)
-        for edge, targets in tuple(options.items()):
+        for fourth, targets in tuple(options.items()):
             if order := local_output_inclusion(width, tuple(zip(targets, revised, strict=True))):
-                found.append((edge, third, order))
-                del options[edge]
+                found.append((fourth, third, order))
+                del options[fourth]
     return tuple(found)
 
 
