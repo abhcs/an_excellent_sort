@@ -81,6 +81,10 @@ FIXED_THIRD_LEMMAS = {
         'n18-r0169', ((0, 4), (1, 5), (2, 8), (6, 9), (10, 12), (11, 13), (14, 15), (16, 17)),
         (1_879_156, 383, 356, (8_195, 8_184, 11, 0)),
     ),
+    'n18-r0169-third-4045': (
+        'n18-r0169', ((0, 1), (2, 4), (3, 5), (6, 8), (7, 9), (10, 12), (11, 16), (13, 17)),
+        (5_081_284, 1_465, 1_087, (25_472, 25_309, 163, 0)),
+    ),
     'n18-r0381-third-23880': (
         'n18-r0381', ((0, 1), (2, 4), (3, 16), (5, 17), (6, 10), (7, 14), (8, 12), (9, 13)),
         (2_755_922, 5, 5, (161, 161, 0, 0)),
@@ -88,6 +92,10 @@ FIXED_THIRD_LEMMAS = {
     'n18-r0381-third-24063': (
         'n18-r0381', ((0, 1), (2, 4), (3, 16), (6, 8), (7, 9), (10, 14), (11, 15), (12, 17)),
         (2_058_960, 76, 45, (3_401, 3_401, 0, 0)),
+    ),
+    'n18-r0381-third-35105': (
+        'n18-r0381', ((0, 1), (2, 6), (3, 7), (4, 10), (5, 17), (8, 12), (9, 13), (14, 16)),
+        (2_731_771, 136, 71, (5_815, 5_793, 22, 0)),
     ),
 }
 R0381_DENSE_SIXTH_REFS = (1, 8, 78, 87, 130)
@@ -1168,6 +1176,12 @@ def replay_r0381_fourth_rank(prefix, counter, mate_screen, choice_screen, header
          (2, 0, 2, 0), (1_973_663, 0, 0), (0, 0, 0, 0)),
         (((0, 1), (2, 6), (3, 16), (4, 10), (5, 11), (7, 14), (8, 15), (12, 17)),
          (2, 0, 2, 0), (4_203_329, 0, 0), (0, 0, 0, 0)),
+        (((0, 1), (2, 4), (3, 6), (5, 8), (7, 16), (10, 14), (11, 15), (12, 17)),
+         (1, 0, 1, 0), (4_496_051, 0, 0), (0, 0, 0, 0)),
+        (((0, 1), (2, 6), (3, 7), (4, 10), (8, 17), (11, 14), (12, 13), (15, 16)),
+         (2, 0, 2, 0), (9_269_893, 5, 3), (22, 22, 0, 0)),
+        (((0, 1), (2, 4), (3, 10), (5, 17), (6, 7), (8, 12), (9, 13), (14, 16)),
+         (1, 0, 1, 0), (9_296_961, 7, 7), (25, 25, 0, 0)),
     )
     choices = ((0, 0, 0, 0), (2, 2, 2, 2))
     singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
@@ -1359,7 +1373,7 @@ def r0381_fixed_transfer(prefixes):
 
 
 def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, header, templates, atlas, mergers,
-                       token, proof, jobs):
+                       token, proof, jobs, cut_bank=None):
     count, projected, residual = screen_rich_third(
         third, prefix=prefix, counter=counter, mate_screen=mate_screen, choice_screen=choice_screen,
         header=header, templates=templates, atlas=atlas, mergers=mergers, sparse_eleven=True,
@@ -1367,13 +1381,19 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
     )
     print(f'{count:,} fourth candidates, {projected:,} projected survivors, '
           f'{len(residual):,} after cut-four views.', flush=True)
+    remaining = residual
+    if cut_bank is not None and residual:
+        image = fastcore.outputs(WIDTH, [*prefix, third])
+        remaining = cut_bank.screen(counter, image, residual)
+        print(f'The D(17) bank excludes {len(residual) - len(remaining):,} fourths. '
+              f'{len(remaining):,} remain for the fifth replay.', flush=True)
     fifth_counts = (0, 0, 0, 0)
-    if residual:
+    if remaining:
         singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
         records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
         sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
         fifth_counts = replay_sixths(
-            prefix, [(third, fourth) for fourth in residual], counter, choice_screen, templates, atlas,
+            prefix, [(third, fourth) for fourth in remaining], counter, choice_screen, templates, atlas,
             mergers, sixth_templates, sixth_atlas, rich_slices=True, rank_tail=True, expected=None,
         )
     return count, projected, len(residual), fifth_counts
@@ -1439,12 +1459,16 @@ def main():
                         help='apply four-wire path conflicts in the individual branch replay')
     parser.add_argument('--count-only', action='store_true',
                         help='stop after verifying the expanded fourth-pair census')
+    parser.add_argument('--d17-cut-bank', action='store_true',
+                        help='screen fixed-prefix fourths using the closed eleven-wire D(17) references')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
     if args.count_only and not args.r0381_expanded_fourth_pairs:
         parser.error('--count-only applies to --r0381-expanded-fourth-pairs')
+    if args.d17_cut_bank and not (args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer):
+        parser.error('--d17-cut-bank requires a fixed-prefix replay')
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.fixed_third, args.fixed_lemma,
                   args.r0381_fixed_transfer, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
@@ -1531,9 +1555,15 @@ def main():
         check_cycle(token)
         print(f'{len(atlas)} two-layer and {len(mergers)} sorted-pair catalogues replayed.', flush=True)
         if args.fixed_third or fixed_name:
+            cut_bank = None
+            if args.d17_cut_bank:
+                from d17_cut_four import D17CutBank
+
+                cut_bank = D17CutBank(directory)
             counts = replay_fixed_third(fixed_prefix, fixed_layer, *binaries, header, templates, atlas, mergers,
-                                        token, proof, args.jobs)
-            if fixed_name and counts != expected_fixed:
+                                        token, proof, args.jobs, cut_bank=cut_bank)
+            if fixed_name and (counts[:3] != expected_fixed[:3] or
+                               (cut_bank is None and counts[3] != expected_fixed[3])):
                 raise ValueError(f'The fixed lemma census changed for {fixed_name}')
             label = 'both n18-r0381 thirds' if args.r0381_fixed_transfer else (fixed_name or args.fixed_third)
             print(f'All completions of {label} are excluded.', flush=True)

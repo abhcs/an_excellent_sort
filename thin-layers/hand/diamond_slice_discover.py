@@ -37,7 +37,7 @@ def opened_search(path):
     lib.diamond_profile.restype = None
     lib.diamond_signed_slice.argtypes = [INT, INT, INT, words, INT, offsets, profiles, words, INT, INT, offsets]
     lib.diamond_signed_slice.restype = INT
-    lib.diamond_inclusion.argtypes = [INT, INT, INT, words, INT, offsets, profiles, words, INT, offsets]
+    lib.diamond_inclusion.argtypes = [INT, INT, INT, INT, words, INT, offsets, profiles, words, INT, offsets]
     lib.diamond_inclusion.restype = INT
     return lib
 
@@ -79,12 +79,12 @@ class Library:
             return identifier, real, fixed, dual, permutation
         return None
 
-    def includes(self, states, budget=900, *, ambient=CHANNELS):
+    def includes(self, states, budget=900, *, ambient=CHANNELS, allow_equal=False):
         if not 0 < ambient <= CHANNELS or not states or states[-1] >= 1 << ambient:
             raise ValueError('Expected a nonempty image in the ambient width')
         image = (SHORT * len(states)).from_buffer(states)
         out = (INT * ambient)()
-        found = self.lib.diamond_inclusion(ambient, self.size_ordered, len(image), image,
+        found = self.lib.diamond_inclusion(ambient, self.size_ordered, allow_equal, len(image), image,
                                            len(self.keys), self.offsets, self.profiles, self.words,
                                            budget, out)
         if found >= 0:

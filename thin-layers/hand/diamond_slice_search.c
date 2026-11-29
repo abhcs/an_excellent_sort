@@ -147,14 +147,14 @@ static int find_image(int width, int size, const uint16_t *target, const Profile
     return -1;
 }
 
-int diamond_inclusion(int width, int ordered, int size, const uint16_t *target, int count,
+int diamond_inclusion(int width, int ordered, int allow_equal, int size, const uint16_t *target, int count,
                       const int *offsets,
                       const Profile *profiles, const uint16_t *words, int budget, int *permutation) {
     Profile profile;
     diamond_profile(target, size, &profile);
     for (int i = 0; i < count; i++) {
         int length = offsets[i + 1] - offsets[i];
-        if (length >= size) {
+        if (length > size || (length == size && !allow_equal)) {
             if (ordered) break;
             continue;
         }

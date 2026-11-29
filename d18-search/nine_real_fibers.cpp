@@ -95,5 +95,6 @@ int main(int argc, char** argv) {
     if (option == "--ten-real-four-pairs") return scan<10>(324);
     if (option == "--ten-real-five-pairs") return scan<10>(243);
     if (option == "--eleven-real-four-pairs") return scan<11>(648);
+    if (option == "--d17-eleven-wire-bank") return scan<11>(288);
     return 1;
 }

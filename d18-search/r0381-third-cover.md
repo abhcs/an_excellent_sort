@@ -334,8 +334,8 @@ python3 d18-search/r0381_third_cover.py --wide-earlier-starts --shared-second
 ### Tracking the obligations for a standalone exclusion
 
 The two-layer cover reduces the search to representative images on
-the same eighteen wires. A recursive suffix problem is specified by its wire
-count, layers remaining, and image up to output permutation and
+the same eighteen wires. A recursive suffix problem is specified by
+its wire count, layers remaining, and image up to output permutation and
 duality. A signed restriction gives a child on fewer wires. An
 impossible child excludes its parent. A child's catalogue can also
 give necessary conditions on the next matching. A parent matching
@@ -372,11 +372,21 @@ an exclusion of its specified destination prefix.
 The image cover also tries adding a comparison on two
 third-idle wires. When this gives a strictly smaller image
 equivalent to another target, that target suffices for both.
-Each link strictly decreases the image size. The verifier
-composes the output permutations and complements and checks
-the final image inclusion on every source third. Of the 2,996
-distinct images in the shared-second pilot, 221 have such a
-link. This leaves 2,775 proof targets for 3,388 source thirds.
+Every equivalent realization can supply such a link. The
+verifier checks each image inclusion and works up in order of
+increasing image size, so each smaller target has already been
+assigned a destination. Any reachable checked lemma takes
+precedence over an open target. The verifier composes the
+output maps and checks the final inclusion against every
+source third.
+
+The full census has 13,393 listed target prefixes and 12,845
+distinct cut-three images up to permutation and duality.
+There are 660 strict links from 523 of those images. The
+resulting cover assigns the 13,894 source thirds to 12,322
+proof targets. Five fixed lemmas already exclude seven
+source thirds. One of those sources has a smaller open
+target as well as a route to a checked lemma.
 
 ```sh
 python3 d18-search/r0381_third_cover.py --standalone-obligations /tmp/r0381-obligations.json
@@ -399,7 +409,9 @@ lemma. Recheck a named lemma once with
 `signed_branch_replay.py --fixed-lemma NAME`. To update an
 existing image cover after adding lemmas, run
 `r0381_obligation_cover.py --reuse-fixed-lemmas` with the
-old cover and the desired output file.
+old cover and the desired output file. Rebuilding from the
+original obligations can also find routes to the new lemmas
+through intermediate images.
 
 ### Two standalone exclusions sharing a fixed prefix
 
@@ -422,6 +434,57 @@ excludes both source thirds with their first three layers fixed.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fixed-transfer
+```
+
+Another fixed target of `n18-r0169`, with third matching
+`0–1 2–4 3–5 6–8 7–9 10–12 11–16 13–17`, also covers two
+sources in the full image cover. The replay screens 5,081,284
+fourths. Of the 1,465 that pass the projected fifth test,
+1,087 survive the cut-four views. They admit 25,472 fifth
+matchings. Mate contradictions exclude 25,309 and the rank
+test excludes 163.
+
+```sh
+python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0169-third-4045
+```
+
+### Reusing eleven-wire exclusions from D(17) at cut four
+
+After the fourth layer of a hypothetical depth-ten sorter,
+six layers remain. The [original D(17) residual proof](../thin-layers/d17-residual-cover.md#the-width-13-exceptional-family-is-closed)
+excludes six-layer completions of 48 particular eleven-wire
+images. If a signed slice of a cut-four image contains any
+of these narrower images, the six-layer wide suffix would
+give a six-layer suffix on that image. Tracing the seven
+fixed wires as signed extremes and untangling preserves the
+depth bound.
+
+For the fixed third named `n18-r0381-third-23880`, consider
+the fourth `0–3 1–17 2–5 4–16 6–15 7–11 8–9 10–14 12–13`.
+Fix ones on wires `11 14 16` and zeros on `0 2 8 9`.
+In the free-wire order `5 6 10 12 3 7 15 1 17 13 4`,
+the slice contains D(17) reference 82. Its three layers
+are `1–2 5–6 7–8 / 2–6 4–8 / 0–2 3–9 7–10`.
+The verifier applies this map to every state in the
+eleven-wire image.
+
+| Fixed-prefix lemma | Fourths after the earlier cut-four views | Excluded by D(17) | Fourths for the fifth replay |
+| --- | ---: | ---: | ---: |
+| `n18-r0381-third-23880` | 5 | 2 | 3 |
+| `n18-r0381-third-24063` | 45 | 34 | 11 |
+| `n18-r0381-third-35105` | 71 | 27 | 44 |
+| `n18-r0169-shared-transfer` | 356 | 214 | 142 |
+| `n18-r0169-third-4045` | 1,087 | 505 | 582 |
+| **Total** | **1,564** | **782** | **782** |
+
+The fixed-prefix replay checks each image inclusion before
+using the exclusion. The D(17) proof supplies the narrower
+facts, whole-image witness checks supply the transfers, and
+the fifth replay handles the remaining fourths.
+
+```sh
+python3 thin-layers/hand/d17_residual_replay.py --cuts --replay 4
+python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0169-third-4045 --d17-cut-bank
 ```
 
 ### Transferring after one fourth comparison
@@ -598,10 +661,12 @@ maximal-third and earlier-third rules within `n18-r0381`.
 | `0–1 2–4 3–16 6–8 7–9 10–14 11–15 12–17` | 1,689,598 | 26 | 16 | 324 | 0 |
 | `0–1 2–6 3–7 4–10 5–17 8–12 9–13 14–16` | 2,263,098 | 40 | 22 | 296 | 1 |
 
-The first two rows also have fixed-third exclusions. The
-fixed replays check 2,755,922 and 2,058,960 fourth matchings
-respectively. The suffix tests exclude all 161 and 3,401
-remaining fifth matchings by mate contradictions.
+All three rows also have fixed-third exclusions. The fixed
+replays check 2,755,922, 2,058,960 and 2,731,771 fourth
+matchings respectively. Mate contradictions exclude all
+161 and 3,401 fifths for the first two rows. For the third
+row they exclude 5,793 fifths, and the rank test excludes
+the other 22.
 
 For the single fifth reaching the rank test in the last row,
 the signed views and shifted-edge rule leave 30 sixth comparisons.
@@ -615,25 +680,27 @@ The third `0–1 2–4 3–5 6–10 7–16 8–14 11–15 12–17`
 also has three fourth comparisons that transfer, and all
 5,150,428 remaining fourths fail the same test.
 
-Three further size-eight thirds use the same rules.
+Five further size-eight thirds use the same rules.
 
 | Third | Transferred fourth comparisons | Fourth candidates | After projected fifth test | After cut-four fibers | Fifths excluded by mates |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `0–1 2–6 3–16 4–10 7–11 8–14 9–15 12–17` | 3 | 5,110,346 | 5 | 3 | 5 |
 | `0–1 2–4 3–16 6–10 7–11 8–12 13–17 14–15` | 2 | 8,100,335 | 1 | 1 | 2 |
 | `0–1 2–4 3–5 6–8 9–12 10–16 13–17 14–15` | 3 | 9,568,520 | 2 | 2 | 9 |
+| `0–1 2–6 3–7 4–10 8–17 11–14 12–13 15–16` | 2 | 9,269,893 | 5 | 3 | 22 |
+| `0–1 2–4 3–10 5–17 6–7 8–12 9–13 14–16` | 1 | 9,296,961 | 7 | 7 | 25 |
 
-These five size-eight thirds each have two fourth comparisons
-that transfer. The projected fifth test excludes all remaining
-fourths.
+The projected fifth test alone excludes the remaining fourths
+of six more size-eight thirds.
 
-| Third | Fourth candidates |
-| --- | ---: |
-| `0–1 2–6 3–16 4–8 5–17 7–12 10–14 11–15` | 2,719,979 |
-| `0–1 2–6 3–7 4–8 5–17 9–12 10–13 14–16` | 4,594,713 |
-| `0–4 1–5 2–8 3–14 6–15 9–12 10–16 13–17` | 1,275,112 |
-| `0–4 1–6 2–8 3–9 7–14 10–15 11–16 12–17` | 1,973,663 |
-| `0–1 2–6 3–16 4–10 5–11 7–14 8–15 12–17` | 4,203,329 |
+| Third | Transferred fourth comparisons | Fourth candidates |
+| --- | ---: | ---: |
+| `0–1 2–6 3–16 4–8 5–17 7–12 10–14 11–15` | 2 | 2,719,979 |
+| `0–1 2–6 3–7 4–8 5–17 9–12 10–13 14–16` | 2 | 4,594,713 |
+| `0–4 1–5 2–8 3–14 6–15 9–12 10–16 13–17` | 2 | 1,275,112 |
+| `0–4 1–6 2–8 3–9 7–14 10–15 11–16 12–17` | 2 | 1,973,663 |
+| `0–1 2–6 3–16 4–10 5–11 7–14 8–15 12–17` | 2 | 4,203,329 |
+| `0–1 2–4 3–6 5–8 7–16 10–14 11–15 12–17` | 1 | 4,496,051 |
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fourth-rank
@@ -2794,16 +2861,20 @@ python3 d18-search/r0381_block_merger.py --idle-pair 0 3
 
 ### Eight-comparison first matchings with wire 16 and a quadruple wire idle
 
-For each of the idle-set orbits represented by $\{0,16\}$
-and $\{1,16\}$, the four-wire rules leave 70,680
+For each of the idle-set orbits represented by $\{0,16\}$,
+$\{1,16\}$ and $\{2,16\}$, the four-wire rules leave 70,680
 first-matching orbits. The 594 signed nine-wire views leave
-five and three respectively. The mixed nine- and ten-wire
-join excludes all eight, bringing the number of closed
-size-eight idle-set orbits to five.
+five, three and three respectively. The mixed nine- and
+ten-wire join excludes ten of these eleven matchings. The
+remaining matching, from $\{2,16\}$, admits 41 fifths.
+The ten-wire views exclude 39, and the sixth-layer mate tests
+exclude two. This closes six of the 13 size-eight idle-set
+orbits.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --idle-pair 0 16
 python3 d18-search/r0381_block_merger.py --idle-pair 1 16
+python3 d18-search/r0381_block_merger.py --idle-pair 2 16
 ```
 
 ## Transfer to four other two-layer starts

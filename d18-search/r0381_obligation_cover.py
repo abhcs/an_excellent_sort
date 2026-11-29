@@ -52,6 +52,14 @@ def compose(outer, inner):
     return tuple(order[wire] for wire in inner_order), dual ^ inner_dual
 
 
+def inverse(witness):
+    order, dual = witness
+    result = list(IDENTITY)
+    for wire, destination in enumerate(order):
+        result[destination] = wire
+    return tuple(result), dual
+
+
 def image_keys(targets):
     by_prefix = defaultdict(list)
     for target in sorted(targets):
@@ -84,39 +92,58 @@ def augmentation_input(prefix):
     return pack_image(image), set(fastcore.nonredundant(WIDTH, image))
 
 
-def augmentation_links(buckets):
-    links = {}
-    for (size, _), representatives in buckets.items():
-        for representative in representatives:
-            prefix, third = representative[:2], representative[2]
-            if 2 * len(third) == WIDTH:
+def augmentation_links(buckets, equivalent, keys):
+    links = defaultdict(dict)
+    for layers, (representative, to_realization) in equivalent.items():
+        prefix, third = layers[:2], layers[2]
+        if 2 * len(third) == WIDTH:
+            continue
+        states, active = augmentation_input(prefix)
+        edges = sorted(augmentable_after_layer(states, active, third))
+        if not edges:
+            continue
+        extended = [tuple(sorted((*third, edge))) for edge in edges]
+        child_keys = fastcore.child_keys(WIDTH, prefix_image(prefix), extended)
+        size, _ = keys[layers]
+        for edge, layer, (new_size, _, _, invariant) in zip(edges, extended, child_keys, strict=True):
+            if new_size >= size or not (candidates := buckets.get((new_size, invariant))):
                 continue
-            states, active = augmentation_input(prefix)
-            edges = sorted(augmentable_after_layer(states, active, third))
-            if not edges:
-                continue
-            extended = [tuple(sorted((*third, edge))) for edge in edges]
-            keys = fastcore.child_keys(WIDTH, prefix_image(prefix), extended)
-            for edge, layer, (new_size, _, _, invariant) in zip(edges, extended, keys, strict=True):
-                if new_size >= size or not (candidates := buckets.get((new_size, invariant))):
+            image = third_image((*prefix, layer))
+            if match := find_equivalent(image, candidates):
+                target, witness = match
+                if target in links.get(representative, {}):
                     continue
-                image = third_image((*prefix, layer))
-                if match := find_equivalent(image, candidates):
-                    target, witness = match
-                    old_image = third_image(representative)
-                    if not image <= old_image:
-                        a, b = edge
-                        swap = list(IDENTITY)
-                        swap[a], swap[b] = swap[b], swap[a]
-                        witness = compose((tuple(swap), False), witness)
-                    if not map_image(third_image(target), *witness) < old_image:
-                        raise ValueError('A strict cut-three augmentation failed direct replay')
-                    links[representative] = target, witness
-                    break
+                if not image <= third_image(layers):
+                    a, b = edge
+                    swap = list(IDENTITY)
+                    swap[a], swap[b] = swap[b], swap[a]
+                    witness = compose((tuple(swap), False), witness)
+                witness = compose(inverse(to_realization), witness)
+                if not map_image(third_image(target), *witness) < third_image(representative):
+                    raise ValueError('A strict cut-three augmentation failed direct replay')
+                links[representative][target] = witness
     return links
 
 
-def cover_obligations(inventory, prefix):
+def resolve_augmentations(keys, links, fixed):
+    """Choose a checked descendant if one exists, composing the inclusion witnesses."""
+    resolved = {}
+    for layers in sorted(keys, key=keys.__getitem__):
+        if layers in fixed or layers not in links:
+            resolved[layers] = layers, (IDENTITY, False)
+            continue
+
+        def priority(child):
+            target, _ = resolved[child]
+            return target not in fixed, keys[target], target, child
+
+        next_layer = min(links[layers], key=priority)
+        target, witness = resolved[next_layer]
+        resolved[layers] = target, compose(links[layers][next_layer], witness)
+    return resolved
+
+
+def cover_obligations(inventory, prefix, lemmas):
     obligations = []
     for record in inventory['transfer_targets']:
         third = tuple(map(tuple, record['third']))
@@ -132,21 +159,25 @@ def cover_obligations(inventory, prefix):
 
     buckets = defaultdict(list)
     equivalent = {}
-    for layers, key in image_keys({target for _, target, _ in obligations}).items():
-        if match := find_equivalent(third_image(layers), buckets[key]):
+    keys = image_keys({target for _, target, _ in obligations})
+    for layers, key in keys.items():
+        candidates = buckets[key]
+        if candidates and (match := find_equivalent(third_image(layers), candidates)):
             equivalent[layers] = match
         else:
-            buckets[key].append(layers)
+            candidates.append(layers)
             equivalent[layers] = layers, (IDENTITY, False)
-    strict = augmentation_links(buckets)
+    representatives = {layers: key for key, members in buckets.items() for layers in members}
+    fixed = fixed_matches(representatives, lemmas)
+    strict = augmentation_links(buckets, equivalent, keys)
+    resolved = resolve_augmentations(representatives, strict, fixed)
 
     targets = {}
     coverage = []
     for third, layers, order in obligations:
         target, witness = equivalent[layers]
-        while target in strict:
-            target, further = strict[target]
-            witness = compose(witness, further)
+        target, further = resolved[target]
+        witness = compose(witness, further)
         order, dual = compose((order, False), witness)
         if not map_image(third_image(target), order, dual) <= third_image((*prefix, third)):
             raise ValueError('A proof target fails to embed in its source third image')
@@ -154,33 +185,48 @@ def cover_obligations(inventory, prefix):
         coverage.append(dict(third=third, target=index, output_permutation=order, complement=dual))
     counts = dict(source_thirds=len(obligations), input_targets=len(equivalent),
                   distinct_images=sum(map(len, buckets.values())), augmentation_links=len(strict),
+                  augmentation_edges=sum(map(len, strict.values())),
                   proof_targets=len(targets))
-    return dict(start=inventory['start'], width=WIDTH, remaining_layers=SUFFIX_LAYERS,
-                counts=counts, targets=list(targets), coverage=coverage)
+    cover = dict(start=inventory['start'], width=WIDTH, remaining_layers=SUFFIX_LAYERS,
+                 counts=counts, targets=list(targets), coverage=coverage)
+    record_fixed_lemmas(cover, fixed)
+    return cover
+
+
+def fixed_lemma_prefixes(prefixes):
+    from signed_branch_replay import FIXED_THIRD_LEMMAS
+
+    return {(*prefixes[case], third): name for name, (case, third, _) in FIXED_THIRD_LEMMAS.items()}
+
+
+def fixed_matches(keys, lemmas):
+    buckets = defaultdict(list)
+    for layers, key in image_keys(lemmas).items():
+        buckets[key].append(layers)
+    matches = {}
+    for layers, key in keys.items():
+        candidates = buckets.get(key)
+        if candidates and (match := find_equivalent(third_image(layers), candidates)):
+            lemma, (order, dual) = match
+            matches[layers] = dict(lemma=lemmas[lemma], output_permutation=order, complement=dual)
+    return matches
+
+
+def record_fixed_lemmas(cover, matches):
+    targets = map(layers_key, cover['targets'])
+    reused = {index: matches[layers] for index, layers in enumerate(targets) if layers in matches}
+    cover['fixed_lemmas'] = reused
+    cover['counts']['reused_targets'] = len(reused)
+    cover['counts']['reused_thirds'] = sum(row['target'] in reused for row in cover['coverage'])
 
 
 def reuse_fixed_lemmas(cover, prefixes):
-    from signed_branch_replay import FIXED_THIRD_LEMMAS
-
     width = cover.setdefault('width', WIDTH)
     depth = cover.setdefault('remaining_layers', SUFFIX_LAYERS)
     if (width, depth) != (WIDTH, SUFFIX_LAYERS):
         raise ValueError('The fixed lemmas apply to 18 wires and seven remaining layers')
-    lemmas = {(*prefixes[case], third): name for name, (case, third, _) in FIXED_THIRD_LEMMAS.items()}
-    buckets = defaultdict(list)
-    for layers, key in image_keys(lemmas).items():
-        buckets[key].append(layers)
-    targets = [layers_key(layers) for layers in cover['targets']]
-    keys = image_keys(targets)
-    reused = {}
-    for index, layers in enumerate(targets):
-        candidates = buckets.get(keys[layers])
-        if candidates and (match := find_equivalent(third_image(layers), candidates)):
-            lemma, (order, dual) = match
-            reused[index] = dict(lemma=lemmas[lemma], output_permutation=order, complement=dual)
-    cover['fixed_lemmas'] = reused
-    cover['counts']['reused_targets'] = len(reused)
-    cover['counts']['reused_thirds'] = sum(row['target'] in reused for row in cover['coverage'])
+    keys = image_keys(map(layers_key, cover['targets']))
+    record_fixed_lemmas(cover, fixed_matches(keys, fixed_lemma_prefixes(prefixes)))
 
 
 def main():
@@ -192,8 +238,11 @@ def main():
     args = parser.parse_args()
     inventory = json.loads(args.inventory.read_text())
     prefixes = {row['case_id']: layers_key(row['layers']) for row in map(json.loads, COVER.read_text().splitlines())}
-    result = inventory if args.reuse_fixed_lemmas else cover_obligations(inventory, prefixes[inventory['start']])
-    reuse_fixed_lemmas(result, prefixes)
+    if args.reuse_fixed_lemmas:
+        result = inventory
+        reuse_fixed_lemmas(result, prefixes)
+    else:
+        result = cover_obligations(inventory, prefixes[inventory['start']], fixed_lemma_prefixes(prefixes))
     args.output.write_text(json.dumps(result) + '\n')
     print(result['counts'], flush=True)
 

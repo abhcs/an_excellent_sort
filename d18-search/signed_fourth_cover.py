@@ -136,28 +136,34 @@ def smallest_directed_matchings(fiber, maximum, width=9, *, ascending_only=False
     return ()
 
 
-def matching_slices(counter, image, maximum, *, oriented=False, width=9):
-    """Find signed fibers containing an image of a small matching."""
+def packed_signed_fibers(counter, image, width, option):
     data = ' '.join(map(str, (len(image), *image)))
-    command = [str(counter)]
-    if (width, maximum, oriented) == (10, 4, True):
-        command.append('--ten-real-four-pairs')
-    elif (width, maximum, oriented) == (10, 5, True):
-        command.append('--ten-real-five-pairs')
-    elif (width, maximum, oriented) == (11, 4, True):
-        command.append('--eleven-real-four-pairs')
-    elif width != 9:
-        raise ValueError('Unsupported signed fiber width or pair count')
-    elif maximum == 3:
-        command.append('--three-pairs')
-    elif maximum == 4:
-        command.append('--four-pairs')
+    command = [str(counter), option] if option else [str(counter)]
     result = subprocess.run(command, input=data, text=True, capture_output=True, check=True)
     for line in result.stdout.splitlines():
         real, high, count, *words = map(int, line.split())
         fiber = sum(word << (i * 64) for i, word in enumerate(words))
         if len(words) != 1 << (width - 6) or real.bit_count() != width or real & high or count != fiber.bit_count():
             raise ValueError('Invalid packed signed fiber')
+        yield real, high, fiber
+
+
+def matching_slices(counter, image, maximum, *, oriented=False, width=9):
+    """Find signed fibers containing an image of a small matching."""
+    option = None
+    if (width, maximum, oriented) == (10, 4, True):
+        option = '--ten-real-four-pairs'
+    elif (width, maximum, oriented) == (10, 5, True):
+        option = '--ten-real-five-pairs'
+    elif (width, maximum, oriented) == (11, 4, True):
+        option = '--eleven-real-four-pairs'
+    elif width != 9:
+        raise ValueError('Unsupported signed fiber width or pair count')
+    elif maximum == 3:
+        option = '--three-pairs'
+    elif maximum == 4:
+        option = '--four-pairs'
+    for real, high, fiber in packed_signed_fibers(counter, image, width, option):
         wires = tuple(edges_in(real))
         if oriented or maximum >= 3:
             for pairs in smallest_directed_matchings(fiber, maximum, width, ascending_only=not oriented):
