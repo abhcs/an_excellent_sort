@@ -191,6 +191,23 @@ def replay(case, prefix, counter, mate_screen, choice_screen, templates, atlas, 
         raise ValueError(f'A normalized fourth was retained: {opened[0]}')
 
 
+def replay_family_third(prefix, counter, mate_screen, choice_screen, templates, atlas, mergers, header):
+    from n0116_signed_family import RESIDUAL_FOURTHS, THIRD
+
+    image, states, count, _, candidates = screen_third(THIRD, prefix=prefix, counter=counter,
+                                                        mate_screen=mate_screen, header=header,
+                                                        catalogue_join=True)
+    if (count, len(candidates)) != (5_506_702, 4):
+        raise ValueError('The fourth matching census changed for the n18-r0116 family')
+    refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
+    _, opened = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
+                               image_lookup(templates, allow_missing=True), image, states, candidates)
+    if set(opened) != set(RESIDUAL_FOURTHS):
+        raise ValueError('The final two n18-r0116 fourth matchings changed')
+    print(f'n18-r0116. {count:,} fourth matchings pass the count rules. '
+          'Four pass the projected join and two remain after checking additional fibers.', flush=True)
+
+
 def replay_size_five_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas):
     _, states, count, mates, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header, count_mates=True)
@@ -327,6 +344,8 @@ def main():
                            help='replay all size-five third representatives of n18-r0047')
     selection.add_argument('--size-five', choices=tuple(SIZE_FIVE_PROJECTED), action='append',
                            help='replay a reduced case with the compiled projected join')
+    selection.add_argument('--r0116-family-third', action='store_true',
+                           help='replay the six-comparison third with the two-view family obstruction')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -364,6 +383,13 @@ def main():
         mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
         check_cycle(token)
         print(f'{len(atlas)} two-layer and {len(mergers)} sorted-pair catalogues replayed.', flush=True)
+        if args.r0116_family_third:
+            from n0116_signed_family import CASE, verify
+
+            prefix = prefixes[CASE]
+            replay_family_third(prefix, *binaries, templates, atlas, mergers, header)
+            verify(prefix, proof, token, args.jobs)
+            return
         for case in args.case or BRANCHES:
             replay(case, prefixes[case], *binaries, templates, atlas, mergers, header)
 

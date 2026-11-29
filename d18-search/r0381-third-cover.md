@@ -553,6 +553,59 @@ six to **367 of 411**.
 python3 d18-search/signed_branch_replay.py --size-five n18-r0009 --size-five n18-r0173
 ```
 
+### A two-view obstruction shared by fourth and fifth matchings
+
+In `n18-r0116`, take third `0–1 2–4 6–7 8–16 10–14 12–13`.
+The seven fourth comparisons
+`1–12 2–3 7–8 9–10 11–14 13–15 16–17`
+can be extended independently by `0–6` and `4–5`.
+All four fourth matchings produce identical images on the
+twelve signed cut-three products used below. One can check
+this by keeping every comparison that can change a word
+in a product, including changes to the fixed bits.
+
+Ten of the products give fifth-layer catalogues. The joint
+scope has 64 comparisons. Joining the catalogues in the
+recorded order leaves the following numbers of partial
+matchings.
+
+```text
+588  430  196  165  122  73  59  44  4  1
+```
+
+The sole partial matching contains
+`2–16 3–15 4–13 7–9 8–12 10–11`.
+It has 76 extensions even when every ambient edge is
+available. The other two products constrain layer six.
+Among the 76 fifths, their real images depend only on
+`3–15 4–13 7–9 8–12` and on whether `1–6`
+is present. The other fifth comparisons preserve the
+real values at their signed positions. The comparison
+`1–6` moves one real value in the second view and leaves
+both mate demands unchanged.
+
+In the first view, its four possible sixth projections
+all require wire 2 to compare with wire 4. In the second,
+its two possible projections require wire 2 to compare
+with 9 or 10. Thus the same contradiction excludes every
+one of the 76 fifth extensions for all four fourth matchings.
+The verifier replays three fifth-layer and two sixth-layer
+catalogues and checks the signed inclusions directly.
+
+```sh
+python3 d18-search/n0116_signed_family.py
+```
+
+Across this third matching, 5,506,702 fourths pass the count
+rules. Four pass the shared projected join. Two fail the
+additional cut-four fiber checks. The other two are members
+of the four-matching family above, closing this entire
+normalized size-six third branch.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0116-family-third
+```
+
 ### Six-layer mergers of sorted pairs on nine wires
 
 The exact nine-wire replay strengthens the peak test. Prepend
