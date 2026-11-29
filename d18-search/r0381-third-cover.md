@@ -397,7 +397,7 @@ distinct cut-three images up to permutation and duality.
 The paired additions increase the strict links from 660 to
 704 and add outgoing links from four more images, for a
 total of 527. The resulting cover assigns the 13,894 source thirds to 12,318
-proof targets. Sixteen fixed lemmas already exclude eighteen
+proof targets. Seventeen fixed lemmas already exclude nineteen
 source thirds. One of those sources has a smaller open
 target as well as a route to a checked lemma.
 
@@ -551,7 +551,7 @@ symmetry tests. All fail the projected fifth test. The
 exclusion can be used at any equivalent cut-three image
 with seven layers left.
 
-Ten more thirds of `n18-r0381` close with the third fixed
+Eleven more thirds of `n18-r0381` close with the third fixed
 under the same requirements.
 
 | Third | Additional scopes | Fourth candidates | Projected survivors | Survivors after cut-four views |
@@ -566,6 +566,7 @@ under the same requirements.
 | `0–1 2–4 3–10 5–17 6–7 8–12 9–13 14–16` | 1,897 | 5,288,419 | 6 | 6 |
 | `0–4 1–5 2–8 6–14 7–15 9–12 10–16 13–17` | 2,295 | 381,577 | 6 | 0 |
 | `0–1 2–4 3–10 6–14 7–15 8–9 11–16 12–17` | 1,715 | 5,712,225 | 52 | 28 |
+| `0–1 2–4 3–5 6–10 7–16 8–14 11–15 12–17` | 3,087 | 3,117,363 | 0 | 0 |
 
 For the row with three survivors, the D(17) cut-four bank excludes one of the
 three fourths. The remaining two admit eleven fifth matchings,
@@ -626,7 +627,8 @@ python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-58149 \
   --fixed-lemma n18-r0381-third-34527 --fixed-lemma n18-r0381-third-40423 \
   --fixed-lemma n18-r0381-third-7058 --fixed-lemma n18-r0381-third-35340 \
   --fixed-lemma n18-r0381-third-23566 --fixed-lemma n18-r0381-third-19501 \
-  --fixed-lemma n18-r0381-third-59270 --fixed-lemma n18-r0381-third-21759
+  --fixed-lemma n18-r0381-third-59270 --fixed-lemma n18-r0381-third-21759 \
+  --fixed-lemma n18-r0381-third-5344
 ```
 
 ### Replay cost and reuse
@@ -3137,17 +3139,32 @@ python3 d18-search/r0381_block_merger.py --idle-pair 2 16
 ### The idle pair 0 and 1
 
 For this size-eight orbit, the four-wire rules leave 80,480
-first matchings. The 594 signed nine-wire views leave 266.
+first matchings. In the replay before applying the D(17) cut-three
+scopes, the 594 signed nine-wire views left 266.
 The D(17) cut-four archive excludes 123 of those by direct
 signed inclusion. The mixed nine- and ten-wire test excludes
 38 and the cut-four views exclude six. The remaining 99
 first matchings admit 2,310 fifths. Cycle replacements exclude
 437, ten-wire constraints exclude 818, and sixth-layer mate
-contradictions exclude 1,055. This closes seven of the 13
-size-eight idle-set orbits.
+contradictions exclude 1,055.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --idle-pair 0 1 --d17-cut-bank
+```
+
+### The idle pair 0 and 2
+
+The four-wire rules also leave 80,480 first matchings for this
+orbit. The 1,068 cut-three scopes from D(17) reduce them to
+77,024. The nine-wire projections leave 381. The D(17) cut-four
+archive excludes 93 by image inclusion. The cut-four views
+exclude another 46. The remaining 242 first matchings admit
+992 fifths. Cycle replacements exclude 93 fifths and
+sixth-layer mate contradictions exclude the other 899.
+This closes eight of the 13 size-eight idle-set orbits.
+
+```sh
+python3 d18-search/r0381_block_merger.py --idle-pair 0 2 --d17-cut-bank
 ```
 
 ## Transfer to four other two-layer starts

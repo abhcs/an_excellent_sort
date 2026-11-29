@@ -525,22 +525,17 @@ def check_idle_pair_tail(fourth):
     return counts, remaining
 
 
-def replay_idle_pair_tail(token, screen, directory, image, states, templates, atlas, proof, fourths, jobs, method,
-                          *, d17_cuts=False):
+def replay_idle_pair_tail(token, screen, counter, image, states, templates, atlas, proof, fourths, jobs, method,
+                          *, d17_search=None):
     from nine_wire_merge_atlas import merge_catalogue
     from ten_wire_pair_catalogue import five_pair_catalogue
 
-    d17_search = None
-    if d17_cuts:
-        from diamond_slice_discover import compile_search
-
-        d17_search = compile_search(directory)
     mergers = [merge_catalogue(token, k, jobs)[:2] for k in (3, 4)]
     ten_atlas = five_pair_catalogue(token, mergers[1], jobs)
     singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
     sixth_templates, sixth_atlas = replay_catalogues(token, [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])],
                                                      3, jobs)
-    setup = (screen, compile_fiber_counter(directory), image, states, templates, atlas, mergers, ten_atlas,
+    setup = (screen, counter, image, states, templates, atlas, mergers, ten_atlas,
              sixth_templates, sixth_atlas, d17_search)
     counts = Counter()
     with ProcessPoolExecutor(max_workers=jobs, mp_context=get_context(method), initializer=prepare_idle_pair_tail,
@@ -553,7 +548,7 @@ def replay_idle_pair_tail(token, screen, directory, image, states, templates, at
         raise ValueError('The size-eight suffix replay failed to account for a fifth matching')
     print(f'{counts["mixed"]:,} first matchings fail the mixed screen and '
           f'{counts["cut_four"]:,} fail the cut-four signed screen.', flush=True)
-    if d17_cuts:
+    if d17_search is not None:
         print(f'The D(17) archive excludes {counts["d17_fourth"]:,} first matchings and '
               f'{counts["d17_fifth"]:,} fifth matchings.', flush=True)
     print(f'{counts["fifths"]:,} fifth matchings. Cycle replacements exclude {counts["cycle"]:,}, '
@@ -711,6 +706,26 @@ def main():
 
     with TemporaryDirectory(prefix='d18-block-merger-') as temporary:
         directory = Path(temporary)
+        idle_counter = compile_fiber_counter(directory) if args.idle_pair is not None else None
+        d17_search = None
+        if args.d17_cut_bank:
+            from d17_cut_four import D17CutBank
+            from diamond_slice_discover import compile_search
+
+            d17_search = compile_search(directory)
+            bank = D17CutBank(directory, search_binary=d17_search)
+            scopes = bank.fourth_scopes(idle_counter, image, jobs[0].allowed)
+            retained = []
+            for fourth in fourths:
+                mask = sum(bits[edge] for edge in fourth)
+                if all(mask & scope for scope in scopes):
+                    retained.append(fourth)
+            print(f'{len(scopes):,} D(17) cut-three scopes leave {len(retained):,} of {len(fourths):,} '
+                  'first matchings.', flush=True)
+            if not retained:
+                print(f'The idle-pair orbit of {tuple(sorted(args.idle_pair))} is excluded.', flush=True)
+                return
+            fourths = retained
         token = compile_token(directory)
         screen = directory / 'matching-atlas-screen'
         subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'),
@@ -754,8 +769,8 @@ def main():
             raise ValueError('The nine-wire replay with the final pair idle changed')
         if args.idle_pair is not None:
             if shared_fifths:
-                replay_idle_pair_tail(token, screen, directory, image, states, templates, atlas, proof,
-                                      shared_fifths, args.jobs, method, d17_cuts=args.d17_cut_bank)
+                replay_idle_pair_tail(token, screen, idle_counter, image, states, templates, atlas, proof,
+                                      shared_fifths, args.jobs, method, d17_search=d17_search)
             print(f'The idle-pair orbit of {tuple(sorted(args.idle_pair))} is excluded.', flush=True)
             return
         if args.size_seven:

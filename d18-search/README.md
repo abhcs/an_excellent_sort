@@ -83,11 +83,11 @@ branches. The ordered frontier has 49 size-eight and 123 size-nine branches.
 records the destination prefix for each transferred third. Its image
 cover groups the 13,894 source thirds into 12,318 proof targets
 and checks inclusion witnesses for strict reductions.
-Sixteen fixed lemmas exclude eighteen source thirds with their layers fixed.
+Seventeen fixed lemmas exclude nineteen source thirds with their layers fixed.
 [Eleven-wire exclusions from the D(17) proof](r0381-third-cover.md#reusing-eleven-wire-exclusions-from-d17-at-cut-four)
 remove 782 of 1,564 fourths before the fifth replay in the first five
 cases. [Requiring an effective fourth on each hard slice](r0381-third-cover.md#requiring-an-effective-fourth-comparison-on-a-hard-eleven-wire-slice)
-also helps close six fixed-prefix cases before fifth-layer replay
+also helps close seven fixed-prefix cases before fifth-layer replay
 and five more cases whose remaining fifth matchings all fail.
 [Nine-wire exclusions at cut five](r0381-third-cover.md#reusing-nine-wire-exclusions-from-d17-at-cut-five)
 close all 36,606 remaining fifth matchings in the first five cases
@@ -177,9 +177,10 @@ The [three idle orbits with wire 16 and a quadruple wire idle](r0381-third-cover
 each have 70,680 first-matching orbits after the four-wire rules.
 Mixed nine- and ten-wire views and the sixth-layer mate test
 exclude all eleven survivors.
-The [idle pair 0 and 1](r0381-third-cover.md#the-idle-pair-0-and-1)
-closes after the D(17) signed cuts and merger tests. Seven
-of the 13 size-eight idle-set orbits are now excluded.
+The idle pairs [0 and 1](r0381-third-cover.md#the-idle-pair-0-and-1)
+and [0 and 2](r0381-third-cover.md#the-idle-pair-0-and-2) close after
+the D(17) signed cuts and merger tests. Eight of the 13 size-eight
+idle-set orbits are now excluded.
 The six-crossing lower bound also applies to internal third
 matchings in four other two-layer cases.
 The [four-view omission argument](r0381-third-cover.md#four-signed-views-with-different-comparison-minima)

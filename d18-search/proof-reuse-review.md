@@ -91,7 +91,11 @@ suffix also needs the relevant cap on the wider restriction.
   catalogue row lists were reconstructed exactly in a check that
   supplied the recorded answer for each remaining representative.
   The native replay checks each remaining representative and requires
-  the same row list for every parent.
+  the same row list for every parent. On eight control catalogues,
+  the grouped and independent native replays produced identical
+  row lists. The grouped route used 266 of the original 402 queries.
+  A fresh grouped native replay reproduced all 112 catalogues and
+  saved receipts for the narrower queries.
 
 Use the same directory when restarting a fixed-prefix replay.
 The checkpoint filename identifies the exact executable and serialized
@@ -99,7 +103,9 @@ request, including the comparison constraints and signed catalogues.
 The request and narrower checks are regenerated at startup. The
 directory can be shared across fixed prefixes so their common narrow
 queries use the same receipts. A replay without this directory runs
-the native checks independently.
+the native checks independently. A changed native executable creates
+a new partition checkpoint. A finished fixed-prefix lemma remains
+available to the proof cover.
 
 The partitioned and original traversals agreed on 36 count and
 projected-join controls. One live interruption preserved 80 completed
