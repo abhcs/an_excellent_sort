@@ -180,11 +180,11 @@ def image_slices(counter, image, *, maximum=2):
         yield real, matching, trace_cut(signs, matching)
 
 
-def fourth_scopes(prefix, third, image, ordinary, slices):
-    """Compute necessary scoped counts for a lexicographically maximal third and fourth."""
+def fourth_scopes(prefix, third, image, ordinary, slices, *, fixed_third=False):
+    """Compute necessary scoped counts for the fourth matching."""
     used = {v for edge in third for v in edge}
     active = set(fastcore.nonredundant(WIDTH, image))
-    legal = {edge for edge in active if used.intersection(edge)}
+    legal = active if fixed_third else {edge for edge in active if used.intersection(edge)}
     allowed = sum(BITS[edge] for edge in legal)
     tests = {}
 

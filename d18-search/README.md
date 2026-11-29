@@ -75,10 +75,14 @@ and sixth-layer replays exclude two of the remaining
 size-nine thirds. Three more size-eight branches and two size-nine branches are excluded
 by [individual fourth transfers and signed replays](r0381-third-cover.md#transferring-after-one-fourth-comparison).
 [Fourth transfers and the sixth rank test](r0381-third-cover.md#combining-fourth-transfers-with-the-sixth-rank-test)
-exclude five more size-eight branches and three more size-nine
-branches. The ordered frontier has 61 size-eight and 123 size-nine branches.
+exclude thirteen more size-eight branches and three more size-nine
+branches. The ordered frontier has 53 size-eight and 123 size-nine branches.
 [The standalone proof inventory](r0381-third-cover.md#tracking-the-obligations-for-a-standalone-exclusion)
-records the destination prefix for each transferred third.
+records the destination prefix for each transferred third. Its image
+cover groups equivalent targets and checks inclusion witnesses for
+strict reductions.
+[One fixed transfer target](r0381-third-cover.md#two-standalone-exclusions-sharing-a-fixed-prefix)
+excludes two source thirds with their layers fixed.
 [Replacing third comparisons while retaining the fourth](r0381-third-cover.md#replacing-third-comparisons-while-retaining-the-fourth)
 removed fourth matchings in 58 of 66 size-eight branches and
 27 of 126 size-nine branches in the earlier census.
@@ -157,6 +161,9 @@ fifth matchings.
 are excluded by the signed views, cycle rewrite, and rank tests.
 The replays cover 81,376 first-matching orbits after four-wire
 replacements and exclude all 5,777 fifth matchings in the suffix census.
+The [idle orbits of pairs 0 and 16 and 1 and 16](r0381-third-cover.md#eight-comparison-first-matchings-with-wire-16-and-a-quadruple-wire-idle)
+each have 70,680 first-matching orbits after the four-wire rules.
+The mixed nine- and ten-wire join excludes all eight survivors.
 The six-crossing lower bound also applies to internal third
 matchings in four other two-layer cases.
 The [four-view omission argument](r0381-third-cover.md#four-signed-views-with-different-comparison-minima)
