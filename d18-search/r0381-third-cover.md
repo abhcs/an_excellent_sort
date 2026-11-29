@@ -446,6 +446,34 @@ at six comparisons or more.
 python3 d18-search/signed_fourth_cover.py
 ```
 
+### Three- and four-pair signed slices at cut three
+
+A nine-real product with three or four sorted pairs at cut
+three imposes no positive lower bound on the number of fourth
+comparisons through the comparison-count rule. It still
+constrains the fifth matching. Route its real values through
+the fourth comparison layer and use the resulting two-layer
+nine-wire image to look up the fifth-layer catalogue. The
+earlier two-layer atlas covers these additional inputs to the
+projected join.
+
+For the two open size-five thirds of `n18-r0002`, the
+original views leave 138 and 188 fourth matchings in separate
+samples of 1,024. The richer views eliminate all of these
+survivors. The omission test alone leaves 133 and 186
+respectively. Among the first 32 old survivors of each
+sample, pairwise row pruning with at most 20 projected
+catalogues rules out 27 and 24.
+
+The seven-comparison third `0–8 3–14 4–12 5–7 6–15 9–17
+11–13` of `n18-r0116` has 1,230,415 fourth candidates
+after the count and path-shift rules. With the richer signed
+views, the projected catalogue test excludes every one.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-seven n18-r0116
+```
+
 ### Three-pair signed slices at cut four
 
 At cut four only six layers remain. If a nine-real fiber contains

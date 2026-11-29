@@ -76,7 +76,7 @@ def directed_inversions(width):
 
 
 @lru_cache(maxsize=16_384)
-def smallest_directed_matchings(fiber, maximum, width=9):
+def smallest_directed_matchings(fiber, maximum, width=9, *, ascending_only=False):
     """Cover absent words by the inversions of disjoint oriented comparisons."""
     all_wires = (1 << width) - 1
     missing = ((1 << (1 << width)) - 1) ^ fiber
@@ -92,6 +92,8 @@ def smallest_directed_matchings(fiber, maximum, width=9):
     for (a, b), inversion in inversions.items():
         if inversion & fiber:
             continue
+        if ascending_only and a > b:
+            return ()
         endpoints = (1 << a) | (1 << b)
         if endpoints & ~available:
             return ()
@@ -120,6 +122,8 @@ def smallest_directed_matchings(fiber, maximum, width=9):
         result = set()
         for a in edges_in(ones):
             for b in edges_in(zeros):
+                if ascending_only and a > b:
+                    continue
                 rest = absent & ~inversions[a, b]
                 for tail in cover(rest, free ^ (1 << a) ^ (1 << b), budget - 1):
                     result.add(tuple(sorted(((a, b), *tail))))
@@ -151,8 +155,8 @@ def matching_slices(counter, image, maximum, *, oriented=False, width=9):
         if len(words) != 1 << (width - 6) or real.bit_count() != width or real & high or count != fiber.bit_count():
             raise ValueError('Invalid packed signed fiber')
         wires = tuple(edges_in(real))
-        if oriented:
-            for pairs in smallest_directed_matchings(fiber, maximum, width):
+        if oriented or maximum >= 3:
+            for pairs in smallest_directed_matchings(fiber, maximum, width, ascending_only=not oriented):
                 yield real, high, tuple((wires[a], wires[b]) for a, b in pairs)
             continue
         size = maximum
@@ -165,8 +169,8 @@ def matching_slices(counter, image, maximum, *, oriented=False, width=9):
             yield real, high, tuple((wires[a], wires[b]) for a, b in pairs)
 
 
-def image_slices(counter, image):
-    for real, high, pairs in matching_slices(counter, image, 2):
+def image_slices(counter, image, *, maximum=2):
+    for real, high, pairs in matching_slices(counter, image, maximum):
         signs = tuple(0 if real >> v & 1 else 1 if high >> v & 1 else -1 for v in IDENTITY)
         matching = set(pairs)
         yield real, matching, trace_cut(signs, matching)
@@ -187,6 +191,8 @@ def fourth_scopes(prefix, third, image, ordinary, slices):
     for scope, minimum in count_tests(prefix, third, ordinary):
         require(scope, minimum)
     for real, matching, _ in slices:
+        if len(matching) >= 3:
+            continue
         scope = sum(BITS[a, b] for a, b in legal
                     if (a, b) not in matching and real >> a & 1 and real >> b & 1)
         require(scope, 3 - len(matching))
