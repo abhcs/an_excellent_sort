@@ -1,14 +1,15 @@
 """Reduce first matchings on a product of sorted runs."""
 
 from functools import cache
-from itertools import combinations, permutations, product
+from itertools import accumulate, combinations, permutations, product
 from typing import NamedTuple
 
 from dense_third_census import idle_orbit_jobs
+from late_layer_rules import matchings
 from r0381_third_cover import WIDTH, fastcore, fixed_matchings
 from two_layer_path_shift import (
     SIX_PERFECT, apply_local_layer, fiber_image, local_input_fibers, local_output_inclusion,
-    local_permuted_words, relabel_word,
+    local_permuted_words, local_rank_counts, relabel_word,
 )
 
 
@@ -16,12 +17,17 @@ def rename(matching, order):
     return tuple(sorted(tuple(sorted((order[a], order[b]))) for a, b in matching))
 
 
+def run_product_words(blocks):
+    return sum(1 << sum(words) for words in product(*(
+        [sum(1 << v for v in block[k:]) for k in range(len(block) + 1)] for block in blocks
+    )))
+
+
 @cache
 def isolated_replacements(left, right):
     """Grow an isolated two-run matching or strictly shrink its output image."""
     width = left + right
-    image = sum(1 << (((1 << left) - (1 << a)) | (((1 << right) - (1 << b)) << left))
-                for a, b in product(range(left + 1), range(right + 1)))
+    image = run_product_words((range(left), range(left, width)))
     layers = [
         tuple(zip(early, order, strict=True))
         for size in range(1, min(left, right) + 1)
@@ -45,6 +51,47 @@ def isolated_replacements(left, right):
     return bad
 
 
+@cache
+def isolated_three_run_replacements(lengths):
+    """Find isolated three-run matchings that can grow by image inclusion."""
+    width = sum(lengths)
+    offsets = tuple(accumulate((0, *lengths)))
+    blocks = tuple(range(a, b) for a, b in zip(offsets, offsets[1:]))
+    run = {wire: i for i, block in enumerate(blocks) for wire in block}
+    image = run_product_words(blocks)
+    orders = [order for order in permutations(range(3))
+              if tuple(lengths[i] for i in order) == lengths]
+    plain = [tuple(v for i in order for v in blocks[i]) for order in orders]
+    dual = [tuple(v for i in order for v in reversed(blocks[i])) for order in orders]
+
+    images = {}
+    for layer in matchings(list(range(width))):
+        if len(layer) < 3 or any(run[a] == run[b] for a, b in layer):
+            continue
+        if len({(run[a], run[b]) for a, b in layer}) < 2:
+            continue
+        if any(rename(layer, order) < layer for order in plain):
+            continue
+        images[layer] = apply_local_layer(width, image, layer)
+    ranks = {layer: local_rank_counts(width, words) for layer, words in images.items()}
+    targets = sorted(images, key=lambda layer: (-len(layer), images[layer].bit_count(), layer))
+    bad = set()
+    for old in sorted(images):
+        if len(old) * 2 == width or any(rename(old, order) < old for order in dual):
+            continue
+        for new in targets:
+            if len(new) <= len(old):
+                break
+            if any(have < need for have, need in zip(ranks[old], ranks[new], strict=True)):
+                continue
+            if mapping := local_output_inclusion(width, ((images[old], images[new]),)):
+                if fiber_image(local_permuted_words(mapping), images[new]) & ~images[old]:
+                    raise ValueError('An isolated three-run replacement failed direct replay')
+                bad.update(rename(old, order) for order in (*plain, *dual))
+                break
+    return bad
+
+
 def isolated_patterns(blocks, idle, allowed):
     patterns = {}
     for left, right in combinations(blocks, 2):
@@ -54,6 +101,23 @@ def isolated_patterns(blocks, idle, allowed):
         for layer in isolated_replacements(len(left), len(right)):
             old = tuple((wires[a], wires[b]) for a, b in layer)
             if {v for e in old for v in e} == needed and set(old) <= allowed:
+                choices.add(old)
+        if choices:
+            patterns[frozenset(wires)] = choices
+    for triple in combinations(blocks, 3):
+        lengths = tuple(map(len, triple))
+        if lengths != (4, 4, 2):
+            continue
+        wires = tuple(v for block in triple for v in block)
+        used = {v for v in wires if not idle >> v & 1}
+        if len(used) == len(wires) or any(used.isdisjoint(block) for block in triple):
+            continue
+        choices = set()
+        for layer in isolated_three_run_replacements(lengths):
+            if len(layer) * 2 != len(used):
+                continue
+            old = tuple((wires[a], wires[b]) for a, b in layer)
+            if {v for e in old for v in e} == used and set(old) <= allowed:
                 choices.add(old)
         if choices:
             patterns[frozenset(wires)] = choices
@@ -88,7 +152,7 @@ def omitted_isolated_count(size, idle, allowed, stabilizer, patterns):
             return remaining_count(sum(1 << v for v in vertices), len(forced))
 
         total += sum(count_event(layer) for _, choices in events for layer in choices)
-        # Five runs allow at most two disjoint isolated pairs of runs.
+        # Distinct connected components are disjoint, and each uses at least two runs.
         total -= sum(count_event((*a, *b)) for (left, A), (right, B) in combinations(events, 2)
                      if left.isdisjoint(right) for a, b in product(A, B))
     if total % len(stabilizer):

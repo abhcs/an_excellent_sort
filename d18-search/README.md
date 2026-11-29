@@ -135,7 +135,7 @@ exclude all 151,832 perfect first-matching orbits. The remaining
 maximal first matchings of this merger have seven or eight
 comparisons.
 [Local run replacements](r0381-third-cover.md#local-replacements-in-the-remaining-merger-matchings)
-leave 1,039,257 size-seven and 1,348,717 size-eight orbits
+leave 1,039,047 size-seven and 1,348,717 size-eight orbits
 before signed replay. The [size-eight idle-final-pair replay](r0381-third-cover.md#eight-comparison-first-matchings-with-the-final-pair-idle)
 excludes all 8,223 retained orbits with wires 16 and 17 idle.
 The 594 nine-wire views leave 16, mixed nine- and ten-wire

@@ -2364,14 +2364,27 @@ $(4,6,7,9,5,8,10,11)$. Checking the $5\mathbin{\times}5$
 possible pairs of run cut positions gives 18 revised
 outputs, all among the 20 original outputs.
 
+The same inclusion rule applies to an isolated triple of runs.
+On two quadruples and a pair, take the three comparisons
+`2–4 3–5 7–8` in local wire order. Replace them by
+`0–5 1–6 2–7 3–8 4–9` and send outputs 0 through 9 to
+`2, 3, 6, 7, 0, 1, 4, 5, 8, 9`, respectively. The revised
+image maps into the old one on the $5\times5\times3$ choices
+of run cut positions. The replay checks larger replacements of
+this kind up to permutations of the equal runs and duality.
+It adds 210 size-seven exclusions across 17 idle-set orbits
+after the two-run replacements.
+
 For each orbit of idle sets, remove the comparisons that
 admit four-wire replacements and count perfect matchings
 on the remaining wires under the idle-set stabilizer. To
 count isolated-run exclusions, force all comparisons in a
 witnessed two-run pattern. In a fixed matching this also
-forces the rest of their symmetry orbits. Two distinct
-isolated pairs of runs can coexist only when disjoint, so
-the count subtracts their intersections.
+forces the rest of their symmetry orbits. Force a three-run
+pattern in the same way. The two- and three-run patterns are
+connected on their runs, so distinct witnessed components
+can coexist only when disjoint. The count subtracts those
+intersections.
 
 The two idle wires of a size-eight matching can also support
 a two-to-three replacement. For example, with 1 and 5 idle,
@@ -2386,7 +2399,7 @@ orbits beyond the four-wire and isolated-run rules.
 
 | First comparisons | Maximal orbits | After four-wire replacements | After isolated-run replacements | After the size-eight six-wire test |
 | ---: | ---: | ---: | ---: | ---: |
-| 7 | 1,264,579 | 1,045,451 | 1,039,257 | 1,039,257 |
+| 7 | 1,264,579 | 1,045,451 | 1,039,047 | 1,039,047 |
 | 8 | 1,399,268 | 1,356,534 | 1,354,609 | 1,348,717 |
 
 ```sh
