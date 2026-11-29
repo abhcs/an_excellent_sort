@@ -319,9 +319,10 @@ that step transfers another 236 branches, leaving 118 of
 size eight and 131 of size nine. The realization with choice
 `(2,2,2,2)` transfers 22 more size-eight branches to
 `n18-r0161`. The choice `(1,2,1,2)` transfers another seven,
-leaving 89 size-eight and 131 size-nine thirds before direct
-replay. If `n18-r0381` is the first possible start, its third
-matching needs at least eight comparisons.
+leaving 89 size-eight and 131 size-nine thirds. Applying
+`(0,2,2,1)` next transfers nine more size-eight branches to
+`n18-r0161`. If `n18-r0381` is the first possible start,
+its third matching needs at least eight comparisons.
 
 ```sh
 python3 d18-search/r0381_third_cover.py --wide-earlier-starts --shared-second
@@ -349,6 +350,14 @@ There are 16 fourth comparisons with witnesses in this branch.
 Closing those prohibitions under verified cut-three symmetries
 and applying the fourth rules reduces the canonical fourth count
 from 15,164 to 5,560. The projected fifth test excludes all 5,560.
+
+For the retained third `0–4 1–10 2–16 5–17 6–12 7–13 8–14 9–15`,
+the prohibited fourth edges are `1–2 2–10 12–17 13–17`.
+The projected fifth test excludes all 657,827 remaining
+canonical fourth candidates in this branch.
+For `0–1 2–4 3–16 5–17 6–8 7–12 10–14 11–15`, the
+prohibitions `1–3 8–17 12–17` leave 2,008,617 canonical
+fourths, also all excluded by the projected fifth test.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fourth-transfers
@@ -387,6 +396,28 @@ the entire replay.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0381-fourth-pairs
+```
+
+### Including another third comparison in a fourth-layer transfer
+
+The support $S$ of a conditional rewrite can include another
+whole third comparison or a third-idle wire in addition to
+the changed second endpoints and their third mates. It stays
+closed under the old third matching, so the same exterior-fiber
+proof applies. In the enlarged supports the verifier tries
+fourth patterns that touch at least one added wire.
+
+For the size-nine third
+`0–4 1–5 2–8 3–9 6–14 7–15 10–12 11–16 13–17`,
+this finds 101 paired prohibitions in the first two
+realizations, compared with 30 before enlarging the support.
+After symmetry and the two single-comparison prohibitions,
+the number of applicable paired prohibitions rises from four
+to six. The structural fourth count falls from 376,453 to
+375,016.
+
+```sh
+python3 d18-search/signed_branch_replay.py --r0381-expanded-fourth-pairs
 ```
 
 ### Two views with disjoint sixth-layer projections
@@ -972,11 +1003,20 @@ the paired augmentation test.
 
 Applying shared second comparisons before a rewrite transfers
 824 of these representatives to `n18-r0040`, 490 to
-`n18-r0127`, and 173 to `n18-r0161`. The 1,161 remaining
-size-seven representatives still need an exclusion.
+`n18-r0127`, and 173 to `n18-r0161`, leaving 1,161
+size-seven representatives before direct replay.
+
+The projected fifth test rejects every fourth for two of
+these thirds, leaving 1,159 size-seven branches.
+
+| Third | Canonical fourth candidates |
+| --- | ---: |
+| `1–7 2–11 3–10 5–16 6–9 13–17 14–15` | 53,334 |
+| `1–11 2–7 3–6 5–10 8–17 9–16 14–15` | 139,837 |
 
 ```sh
 python3 d18-search/dense_third_census.py --case n18-r0169 --earlier-seven-frontier
+python3 d18-search/signed_branch_replay.py --rich-seven n18-r0169
 ```
 
 ### Reducing the six-comparison frontier of n18-r0040

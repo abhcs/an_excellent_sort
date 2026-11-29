@@ -275,16 +275,23 @@ def shared_second_problems(prefix, case, target_case, max_width):
                     for layer in (second, new_second))
         return position, fibers_after(fixed)(wires), old, new
 
-    def problems(third):
+    def problems(third, *, extra_third_block=False):
         mates = {wire: other for a, b in third for wire, other in ((a, b), (b, a))}
+        blocks = ()
+        if extra_third_block:
+            blocks = (*map(frozenset, third), *(frozenset((v,)) for v in range(WIDTH) if v not in mates))
         for _, _, new_second, changed in candidates:
-            support = changed | {mates[wire] for wire in changed if wire in mates}
-            if len(support) > max_width:
+            base = changed | {mates[wire] for wire in changed if wire in mates}
+            if len(base) > max_width:
                 continue
-            wires = tuple(sorted(support))
-            position, fibers, old, new = local_problem(wires, new_second)
-            local_third = tuple((position[a], position[b]) for a, b in third if a in support)
-            yield new_second, wires, position, fibers, old, new, local_third
+            extensions = (frozenset(), *(block for block in blocks
+                                         if base.isdisjoint(block) and len(base) + len(block) <= max_width))
+            for extra in extensions:
+                support = base | extra
+                wires = tuple(sorted(support))
+                position, fibers, old, new = local_problem(wires, new_second)
+                local_third = tuple((position[a], position[b]) for a, b in third if a in support)
+                yield new_second, wires, position, fibers, old, new, local_third, extra
 
     return at_two, target, problems
 
@@ -294,7 +301,7 @@ def shared_second_replacement(prefix, case, *, target_case=None, max_width=10):
     at_two, target, problems = shared_second_problems(prefix, case, target_case, max_width)
 
     def witness(third):
-        for new_second, wires, position, fibers, old, new, local_third in problems(third):
+        for new_second, wires, position, fibers, old, new, local_third, _ in problems(third):
             proof = relabeled_local_replacement(len(wires), fibers, new, old, local_third)
             if proof is None or (earlier_image := target(new_second)) is None:
                 continue
@@ -308,19 +315,21 @@ def shared_second_replacement(prefix, case, *, target_case=None, max_width=10):
     return witness
 
 
-def earlier_fourth_replacements(prefix, case, *, target_case=None, pairs=False):
+def earlier_fourth_replacements(prefix, case, *, target_case=None, pairs=False, extra_third_block=False):
     """Find fourth comparisons or disjoint pairs that allow an earlier-start transfer."""
     at_two, target, problems = shared_second_problems(prefix, case, target_case, 8)
 
     def witnesses(third, legal):
         found = {}
-        for new_second, wires, position, fibers, old, new, local_third in problems(third):
+        for new_second, wires, position, fibers, old, new, local_third, extra in problems(
+                third, extra_third_block=extra_third_block):
             edges = tuple((a, b) for a, b in sorted(legal) if a in position and b in position)
             if pairs:
                 fourths = (pair for pair in combinations(edges, 2)
-                           if pair not in found and not set(pair[0]).intersection(pair[1]))
+                           if pair not in found and not set(pair[0]).intersection(pair[1])
+                           and (not extra or not extra.isdisjoint((*pair[0], *pair[1]))))
             else:
-                fourths = ((edge,) for edge in edges if edge not in found)
+                fourths = ((edge,) for edge in edges if edge not in found and (not extra or not extra.isdisjoint(edge)))
             local_fourths = tuple(tuple((position[a], position[b]) for a, b in fourth) for fourth in fourths)
             if not local_fourths:
                 continue

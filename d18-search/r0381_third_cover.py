@@ -310,14 +310,21 @@ def replay_shared_second_prefixes(image, case, retained):
     from two_layer_path_shift import shared_second_transfers
 
     choices = ((0, 0, 0, 0), *(choice for choice, _ in DIAMOND_SAMPLES))
-    variants = [(choice, diamond_prefix(choice)) for choice in choices]
-    if any(fastcore.outputs(WIDTH, prefix) != image for _, prefix in variants):
+    extra = (0, 2, 2, 1)
+    variants = {choice: diamond_prefix(choice) for choice in (*choices, extra)}
+    if any(fastcore.outputs(WIDTH, prefix) != image for prefix in variants.values()):
         raise ValueError('A shared-second replay changed the cut-two image')
-    for target in ('n18-r0169', None):
-        for choice, prefix in variants:
+    stages = (
+        ('n18-r0169', choices, {8: 288, 9: 197}),
+        (None, choices[:3], {8: 89, 9: 131}),
+        ('n18-r0161', (extra,), {8: 80, 9: 131}),
+        (None, choices[3:], None),
+    )
+    for target, realizations, expected in stages:
+        for choice in realizations:
             if not retained:
                 break
-            counts, retained = shared_second_transfers(prefix, case, retained, target_case=target)
+            counts, retained = shared_second_transfers(variants[choice], case, retained, target_case=target)
             if counts:
                 destinations = Counter()
                 for (_, destination), count in counts.items():
@@ -325,8 +332,8 @@ def replay_shared_second_prefixes(image, case, retained):
                 print(f'Shared second comparisons on {choice} transfer {counts.total():,} '
                       f'thirds to {dict(sorted(destinations.items()))}.', flush=True)
         by_size = Counter(map(len, retained))
-        if target == 'n18-r0169' and by_size != {8: 288, 9: 197}:
-            raise ValueError('The retained census after the shared-second transfers to n18-r0169 changed')
+        if expected is not None and by_size != expected:
+            raise ValueError(f'The retained census after transfers to {target or "all earlier cases"} changed')
         print(f'Thirds remaining by size after transfers to {target or "all earlier cases"} '
               f'{dict(sorted(by_size.items()))}.', flush=True)
     return retained

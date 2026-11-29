@@ -64,13 +64,15 @@ transfer another 1,970, leaving 3,873 in that case.
 [Applying shared second comparisons before a rewrite](r0381-third-cover.md#applying-the-shared-second-comparisons-before-a-rewrite)
 transfers 3,388 of those to `n18-r0169`, leaving 485 before
 testing other earlier destinations. The first three
-realizations for those destinations leave 220. Every
+realizations for those destinations leave 220. A further
+realization sends nine to `n18-r0161`. Every
 size-seven branch of `n18-r0381` is covered in the ordered
 search. A [transfer conditioned on a fourth comparison](r0381-third-cover.md#transferring-after-one-fourth-comparison)
-reduces one size-eight replay from 15,164 to 5,560 fourths.
+reduces one size-eight replay from 15,164 to 5,560 fourths and
+excludes two retained size-eight thirds.
 [Transfers conditioned on two fourth comparisons](r0381-third-cover.md#transferring-after-two-fourth-comparisons)
 and a sixth-layer replay exclude one of the remaining
-size-nine thirds, leaving 219 ordered branches.
+size-nine thirds. The ordered frontier has 208 branches.
 The [ordered size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
 transfers 10 thirds and excludes the other 22.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
