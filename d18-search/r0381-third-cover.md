@@ -307,6 +307,38 @@ least ten starts whose searches can begin at seven comparisons.
 python3 d18-search/dense_third_census.py --count-replacements --size 6 --case n18-r0041 --case n18-r0114 --case n18-r0117 --case n18-r0132 --case n18-r0134
 ```
 
+### Adding two idle comparisons together
+
+Let $Y$ be the cut-three image and let $c$ and $d$ be two
+disjoint comparisons on idle wires. For each comparison,
+consider the words it sends outside $Y$ when applied alone.
+If $c$ sends a word outside $Y$, then $d$ must act on that
+word for the joint addition to succeed, and conversely. Once
+both inclusions hold, the only remaining check is that the
+words inverted on both comparisons return to $Y$ after both
+swaps. These three tests give the exact joint-image test.
+
+The third `0–4 1–5 8–12 9–16 13–17` of `n18-r0002` can
+add `2–6` and `3–7` together. Each comparison sends some
+words outside the old cut-three image by itself. Together
+they complete the componentwise comparison of two four-wire
+diamond blocks. The two blocks are identical and their
+images are closed under coordinatewise minimum and maximum.
+The complete comparison preserves their product. Its output
+is already ordered on `0–4` and `1–5`, so the completed
+cut-three image is contained in the original cut-three image.
+The checked sizes are 2,430 before the addition and 1,620
+after it. The larger third matching contradicts maximality,
+leaving one size-five representative open in this start.
+
+Among 5,149 representatives in the 40 cases still open at size
+five after the other reductions, the paired rule removes 172.
+
+```sh
+python3 d18-search/joint_third_augmentation.py
+python3 d18-search/augmentation_cover.py --joint-orbits
+```
+
 ### Larger third matchings
 
 The larger-layer census fixes an independent idle set in the
@@ -469,7 +501,7 @@ nine-wire image to look up the fifth-layer catalogue. The
 earlier two-layer atlas covers these additional inputs to the
 projected join.
 
-For the two open size-five thirds of `n18-r0002`, the
+For the two size-five thirds of `n18-r0002` that were open at this stage, the
 original views leave 138 and 188 fourth matchings in separate
 samples of 1,024. The richer views eliminate all of these
 survivors. The omission test alone leaves 133 and 186
@@ -477,13 +509,53 @@ respectively. Among the first 32 old survivors of each
 sample, pairwise row pruning with at most 20 projected
 catalogues rules out 27 and 24.
 
-The seven-comparison third `0–8 3–14 4–12 5–7 6–15 9–17
-11–13` of `n18-r0116` has 1,230,415 fourth candidates
-after the count and path-shift rules. With the richer signed
-views, the projected catalogue test excludes every one.
+The richer views close three seven-comparison thirds of
+`n18-r0116`. The fourth counts below include the path-shift
+rule.
+
+| Third comparisons | Fourth candidates | After the projected fifth test |
+| --- | ---: | ---: |
+| `0–8 3–14 4–12 5–7 6–15 9–17 11–13` | 1,230,415 | 0 |
+| `0–8 1–14 2–7 4–12 5–10 6–16 11–15` | 1,387,882 | 0 |
+| `0–9 2–17 3–14 4–16 6–7 8–11 12–13` | 6,975,721 | 4 |
+
+The four surviving fourths of the last third have 24 possible
+fifths between them. Across all 24, one sixth-layer view forces
+wire 11 or 12 to take a mate from $\{2,3,4,7,8,9\}$. The
+second view requires all six of those prospective mates to
+compare inside its real support, which contains neither wire
+11 nor wire 12. The same two signed cut-three products yield
+the two views after routing through each fourth and fifth.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-seven n18-r0116
+```
+
+### Fifth-layer obstructions shared by fourth-matching families
+
+Only fourth comparisons that change a real value or move its
+physical position can change a signed projection. If two
+fourth matchings agree on those edges for every selected
+product, the resulting real images and their wire positions
+coincide. Comparisons between fixed values may change which
+extremes occupy the other positions. The same fifth-row
+contradiction therefore applies to either matching.
+
+In two size-five branches of `n18-r0002`, a small set of views gives a contradiction
+after one sweep of pairwise row pruning. Fixing the selected
+edges inside their joint scope leaves the following numbers
+of fourth matchings under the count and path-shift rules.
+
+| Third comparisons | Signed views | Edges in scope | Selected edges in scope | Fourths excluded together |
+| --- | ---: | ---: | ---: | ---: |
+| `0–4 1–5 8–12 9–16 13–17` | 7 | 61 | 3 | 414 |
+| `0–4 1–9 5–16 8–12 13–17` | 4 | 54 | 4 | 190 |
+
+The checker also applies all covered fourth matchings to
+the recorded products and compares their real images directly.
+
+```sh
+python3 d18-search/n0002_projection_cores.py
 ```
 
 ### Three-pair signed slices at cut four

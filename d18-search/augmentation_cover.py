@@ -20,6 +20,7 @@ from d17_fourth_compatibility import edges_in
 from late_layer_rules import matchings
 from two_layer_cover import half_blind_family
 from two_layer_path_shift import third_replacement
+from joint_third_augmentation import joint_third_augmentation
 
 
 SIGNED_SIZE_FIVE_EXCLUSIONS = {
@@ -240,6 +241,7 @@ def replay(args, screen):
     size_five_orbits = []
     idle_orbits = []
     replacement_orbits = []
+    joint_orbits = []
     orbit_replay = args.size_five_orbits or args.idle_orbits
     for row in map(json.loads, COVER.read_text().splitlines()):
         prefix = row['layers']
@@ -266,9 +268,14 @@ def replay(args, screen):
                         suffix = f', with {len(remaining):,} after idle signed slices'
                         if args.replacement_orbits and remaining:
                             witness = third_replacement(prefix, image)
-                            undominated = sum(witness(layer) is None for layer in remaining)
-                            replacement_orbits.append((row['case_id'], len(remaining), undominated))
-                            suffix += f' and {undominated:,} after one-layer replacements'
+                            undominated = [layer for layer in remaining if witness(layer) is None]
+                            replacement_orbits.append((row['case_id'], len(remaining), len(undominated)))
+                            suffix += f' and {len(undominated):,} after one-layer replacements'
+                            if args.joint_orbits and undominated:
+                                augment = joint_third_augmentation(image)
+                                kept = sum(augment(layer) is None for layer in undominated)
+                                joint_orbits.append((row['case_id'], len(undominated), kept))
+                                suffix += f' and {kept:,} after paired augmentations'
                     print(f"{row['case_id']} has {len(maximal):,} maximal candidates in "
                           f"{len(representatives):,} symmetry classes{suffix}.", flush=True)
                 if inspect_slices:
@@ -334,6 +341,17 @@ def replay(args, screen):
         print(f'One-layer replacements reduce {before:,} size-five representatives to {after:,}.')
         print(f'{len(additional)} further two-layer cases require at least six third comparisons.')
         print('Cases newly closed at size five', ', '.join(sorted(additional)))
+    if joint_orbits:
+        before, after = map(sum, zip(*(row[1:] for row in joint_orbits), strict=True))
+        closed = {case for case, _, remaining in joint_orbits if not remaining}
+        additional = closed - SIGNED_SIZE_FIVE_EXCLUSIONS
+        print(f'Paired augmentations reduce {before:,} size-five representatives to {after:,}.')
+        pending = [row[1:] for row in joint_orbits if row[0] not in SIGNED_SIZE_FIVE_EXCLUSIONS]
+        if pending:
+            before, after = map(sum, zip(*pending, strict=True))
+            print(f'They reduce {before:,} representatives to {after:,} in cases open after the signed replays.')
+        print(f'{len(additional)} further two-layer cases require at least six third comparisons.')
+        print('Cases newly closed at size five by paired augmentations', ', '.join(sorted(additional)))
 
 
 def main():
@@ -347,7 +365,10 @@ def main():
                         help='apply idle signed slices after the full size-five symmetry reduction')
     parser.add_argument('--replacement-orbits', action='store_true',
                         help='also apply one-layer replacements to the size-five representatives')
+    parser.add_argument('--joint-orbits', action='store_true',
+                        help='also check two idle comparisons for joint augmentation')
     args = parser.parse_args()
+    args.replacement_orbits |= args.joint_orbits
     args.idle_orbits |= args.replacement_orbits
     if args.idle_slices < 0:
         parser.error('--idle-slices must be nonnegative')

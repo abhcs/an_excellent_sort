@@ -29,6 +29,13 @@ def matching_mask(layer):
     return sum(WIDE_BITS[tuple(edge)] for edge in layer)
 
 
+def real_change_scope(fiber, signs):
+    """Find comparisons that can change a real value or its physical position."""
+    real = sum(1 << v for v, sign in enumerate(signs) if not sign)
+    swaps = set(fastcore.nonredundant(WIDTH, fiber))
+    return sum(WIDE_BITS[e] for e, ends in WIDE_GEOMETRY if ends & real and e in swaps)
+
+
 def pairwise_rows(views):
     """Delete each projected row that has no compatible row in another view."""
     views = tuple(views)
@@ -101,9 +108,7 @@ def verify(prefix, record, fifth, sixth):
         atlas = []
         for real, positive, pairs, ref, dest in effect['views']:
             output, signs = cut_four(real, positive, pairs)
-            free = sum(1 << v for v, sign in enumerate(signs) if not sign)
-            swaps = set(fastcore.nonredundant(WIDTH, output))
-            sensitive |= sum(WIDE_BITS[e] for e, ends in WIDE_GEOMETRY if ends & free and e in swaps)
+            sensitive |= real_change_scope(output, signs)
             template, catalogue = sixth[ref]
             check_embedding(fastcore.apply_layer(WIDTH, output, layer), type_step(signs, layer), template, dest)
             views.append((len(atlas), tuple(dest)))

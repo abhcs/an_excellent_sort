@@ -14,6 +14,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from augmentation_cover import idle_signed_slice, maximal_thirds, size_five_counts, third_representatives
+from joint_third_augmentation import joint_third_augmentation
 from nine_wire_merge_atlas import merge_catalogue
 from r0381_block_merger import replay_catalogues
 from r0381_sparse_thirds import (
@@ -37,8 +38,13 @@ SIZE_FIVE_PROJECTED = {
     'n18-r0173': ((1_932, 832, 26, 4), 7_655_950),
 }
 RICH_SEVEN_EXAMPLES = {
-    'n18-r0116': (((0, 8), (3, 14), (4, 12), (5, 7), (6, 15), (9, 17), (11, 13)), 1_230_415),
+    'n18-r0116': (
+        (((0, 8), (3, 14), (4, 12), (5, 7), (6, 15), (9, 17), (11, 13)), 1_230_415, 0),
+        (((0, 8), (1, 14), (2, 7), (4, 12), (5, 10), (6, 16), (11, 15)), 1_387_882, 0),
+        (((0, 9), (2, 17), (3, 14), (4, 16), (6, 7), (8, 11), (12, 13)), 6_975_721, 4),
+    ),
 }
+RICH_SEVEN_SIXTH_REFS = (15, 129)
 VIEW_COUNTS = (8, 32, 128, 594)
 BATCH_SIZE = 256
 WIDE_EDGES = tuple(edge_bits(WIDTH))
@@ -327,9 +333,12 @@ def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, hea
 def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
                           mergers, jobs):
     census, pending = size_five_frontier(prefix)
-    witness = third_replacement(prefix, fastcore.outputs(WIDTH, prefix))
-    thirds = [third for third in pending if witness(third) is None]
-    print(f'{case}. Size-five census {census}. {len(thirds)} thirds survive replacements.', flush=True)
+    image = fastcore.outputs(WIDTH, prefix)
+    replace = third_replacement(prefix, image)
+    augment = joint_third_augmentation(image)
+    thirds = [third for third in pending if replace(third) is None and augment(third) is None]
+    print(f'{case}. Size-five census {census}. {len(thirds)} thirds survive replacements '
+          'and paired augmentations.', flush=True)
     check = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
                     choice_screen=choice_screen, header=header, templates=templates, atlas=atlas,
                     mergers=mergers)
@@ -400,6 +409,26 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
           f'and the catalogue join excludes {len(pending)}.', flush=True)
 
 
+def replay_rich_seven(case, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
+                      token, proof, jobs):
+    residual = []
+    for third, expected_count, expected_kept in RICH_SEVEN_EXAMPLES[case]:
+        _, _, count, _, opened = screen_third(third, prefix=prefix, counter=counter,
+                                               mate_screen=mate_screen, header=header, path_shift=True,
+                                               rich_slices=True, catalogue_join=True)
+        if (count, len(opened)) != (expected_count, expected_kept):
+            raise ValueError(f'{case}: the seven-comparison replay changed')
+        print(f'{case} third {third}. {count:,} fourth candidates and {len(opened)} projected survivors.',
+              flush=True)
+        residual.extend((third, fourth) for fourth in opened)
+    if residual:
+        mergers = {k: merge_catalogue(token, k, jobs)[:2] for k in (3, 4)}
+        records = [proof['sixth_templates'][ref] for ref in RICH_SEVEN_SIXTH_REFS]
+        sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
+        replay_sixths(prefix, residual, counter, choice_screen, templates, atlas, mergers,
+                      sixth_templates, sixth_atlas, expected=(24, 24, 0))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     selection = parser.add_mutually_exclusive_group()
@@ -411,7 +440,7 @@ def main():
     selection.add_argument('--rich-size-five', metavar='CASE',
                            help='replay a case with three- and four-pair signed views at cut three')
     selection.add_argument('--rich-seven', choices=tuple(RICH_SEVEN_EXAMPLES),
-                           help='replay a seven-comparison third with the richer signed slices')
+                           help='replay seven-comparison examples with the richer signed slices')
     selection.add_argument('--r0116-family-third', action='store_true',
                            help='replay the six-comparison third with the two-view family obstruction')
     selection.add_argument('--r0002-mate-third', action='store_true',
@@ -447,14 +476,8 @@ def main():
         print(f'{len(atlas)} two-layer catalogues replayed.', flush=True)
         if args.rich_seven:
             case = args.rich_seven
-            third, expected = RICH_SEVEN_EXAMPLES[case]
-            _, _, count, _, opened = screen_third(third, prefix=prefixes[case], counter=binaries[0],
-                                                   mate_screen=binaries[1], header=header, path_shift=True,
-                                                   rich_slices=True, catalogue_join=True)
-            if count != expected or opened:
-                raise ValueError(f'{case}: the seven-comparison replay changed')
-            print(f'{case}. All {count:,} fourth matchings fail the richer projected catalogue test.',
-                  flush=True)
+            replay_rich_seven(case, prefixes[case], *binaries, header, templates, atlas,
+                              token, proof, args.jobs)
             return
         if args.size_five:
             for case in args.size_five:

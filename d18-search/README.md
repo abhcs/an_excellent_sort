@@ -68,7 +68,9 @@ raises the count to 371 starts with third layers of size six or larger.
 At least ten of these starts can begin at seven comparisons,
 including `n18-r0116` and `n18-r0342`.
 [Three- and four-pair signed views at cut three](r0381-third-cover.md#three--and-four-pair-signed-slices-at-cut-three)
-close one seven-comparison third branch of `n18-r0116`.
+close three seven-comparison third branches of `n18-r0116`.
+[Adding two idle comparisons together](r0381-third-cover.md#adding-two-idle-comparisons-together)
+leaves one open size-five third branch of `n18-r0002`.
 All 411 starts still have larger third layers to account for.
 The $D(17)$ restriction and
 [matching replays](r0381-sparse-thirds.md) exclude all 417 classes
