@@ -16,10 +16,13 @@ from r0381_sparse_thirds import HERE, fastcore
 
 
 PROOF = HERE / 'results' / 'r0381-d17-initial-catalogue-preimages.json.gz'
+LEARNED_PROOF = HERE / 'results' / 'r0381-d17-initial-learned-preimages.json.gz'
+ARCHIVES = (PROOF, LEARNED_PROOF)
+# Original transfer checker from 5476b8d, which produced complete partition receipts.
+ORIGINAL_VERIFIER = bytes.fromhex('2e6597cf92f4cdd0341ebc89c840e0b265e976f7f88c50ca0ff53f703cba7441')
 
 
-@lru_cache(maxsize=2)
-def read_placements(path, _state):
+def read_placements(path):
     with gzip.open(path, 'rt') as stream:
         proof = json.load(stream)
     starts = {}
@@ -39,13 +42,31 @@ def read_placements(path, _state):
     return proof['supports'], starts
 
 
-def initial_preimage_starts():
-    return read_placements(PROOF, archive_state(PROOF))
+def placement_archives():
+    return tuple((path, archive_state(path)) for path in ARCHIVES)
 
 
 @lru_cache(maxsize=2)
-def checked_supports(_placement_state, _catalogue_state):
-    records, _ = initial_preimage_starts()
+def read_archives(archives):
+    records = []
+    starts = {}
+    for path, _ in archives:
+        supports, placements = read_placements(path)
+        for prefix, rows in placements.items():
+            starts.setdefault(prefix, []).extend(
+                (len(records) + i, fixed, dual, order) for i, fixed, dual, order in rows
+            )
+        records.extend(supports)
+    return records, starts
+
+
+def initial_preimage_starts():
+    return read_archives(placement_archives())
+
+
+@lru_cache(maxsize=2)
+def checked_supports(archives, _catalogue_state):
+    records, _ = read_archives(archives)
     prefixes, _, rows = read_catalogues()
     images = {ref: fastcore.outputs(NARROW, prefixes[ref]) for ref in rows}
     supports = tuple(check_support(record, images) for record in records)
@@ -63,7 +84,7 @@ def extend_initial_catalogues(image, layers, families):
     _, starts = initial_preimage_starts()
     if not (placements := starts.get(layers_key(layers))):
         return families, 0
-    supports, rows, edges = checked_supports(archive_state(PROOF), archive_state(CATALOGUES))
+    supports, rows, edges = checked_supports(placement_archives(), archive_state(CATALOGUES))
     rules = {placed_rule(image, supports[i], fixed, dual, order) for i, fixed, dual, order in placements}
     if families is None:
         families = FourthCatalogueFamilies(image, ())
@@ -75,9 +96,15 @@ def extend_initial_catalogues(image, layers, families):
     return families, len(rules)
 
 
-def initial_tail_context(prior):
-    context = prior.copy()
-    context.update(b'd18-initial-catalogue-transfers-v1')
-    for path in (Path(__file__), PROOF, CATALOGUES):
-        context.update(sha256(path.read_bytes()).digest())
-    return context
+def initial_tail_contexts(prior):
+    original = prior.copy()
+    original.update(b'd18-initial-catalogue-transfers-v1')
+    original.update(ORIGINAL_VERIFIER)
+    for path in (PROOF, CATALOGUES):
+        original.update(sha256(path.read_bytes()).digest())
+
+    current = original.copy()
+    current.update(b'd18-learned-initial-catalogue-transfers-v1')
+    for path in (Path(__file__), LEARNED_PROOF):
+        current.update(sha256(path.read_bytes()).digest())
+    return original, current

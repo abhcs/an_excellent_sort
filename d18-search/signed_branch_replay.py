@@ -1572,7 +1572,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
     )
     from d17_catalogue_families import PROOF as CATALOGUE_FAMILY_PROOF
     from d17_catalogue_preimages import PROOF as CATALOGUE_PREIMAGE_PROOF
-    from d17_initial_catalogue_transfers import PROOF as INITIAL_CATALOGUE_PREIMAGE_PROOF
+    from d17_initial_catalogue_transfers import ARCHIVES as INITIAL_CATALOGUE_PREIMAGE_PROOFS
     from d17_initial_catalogues import CATALOGUES as INITIAL_CATALOGUES
     from d17_residual_replay import ALTERNATE_CATALOGUES
 
@@ -1592,7 +1592,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS, EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY, DOUBLE_RELEASE_PROOF,
         HERE / 'd17_catalogue_families.py', CATALOGUE_FAMILY_PROOF, ALTERNATE_CATALOGUES,
         HERE / 'd17_catalogue_preimages.py', CATALOGUE_PREIMAGE_PROOF,
-        HERE / 'd17_initial_catalogue_transfers.py', INITIAL_CATALOGUE_PREIMAGE_PROOF,
+        HERE / 'd17_initial_catalogue_transfers.py', *INITIAL_CATALOGUE_PREIMAGE_PROOFS,
         HAND / 'd17_initial_catalogues.py', INITIAL_CATALOGUES,
         HERE / 'd17_mixed_catalogues.py',
     )
@@ -1901,10 +1901,11 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
             prior_contexts += (context,)
             context = mixed_tail_context(context, mixed_catalogues.binary)
         if initial_count:
-            from d17_initial_catalogue_transfers import initial_tail_context
+            from d17_initial_catalogue_transfers import initial_tail_contexts
 
-            prior_contexts += (context,)
-            context = initial_tail_context(context)
+            earlier, current = initial_tail_contexts(context)
+            prior_contexts += (context, earlier)
+            context = current
     directory = checkpoint_dir / 'fourth-tails'
     directory.mkdir(parents=True, exist_ok=True)
     work = [(index, batch) for index, batch in fourths if batch]

@@ -823,6 +823,16 @@ These partitions used the full tail verifier. A later receipt audit
 counted 246 of 379 partitions fully closed on `11858` and 71 of 442
 on `8033`. The latter had 146 completed native partitions.
 
+A cut-four scan supplied four more pointwise supports for the two
+initial references. Checking their signed placements in the cut-three
+image added seven rules on `11858`, including one for reference `115`.
+Together the rules applied to 88 fourths outside the earlier placement
+cover. The single-row reference applied to 22 of them. The new join
+excluded all 88 in 5.93 seconds. The previous full check took 21.32
+seconds and generated 336 fifths. Checking the same four supports on
+`8033` found no placements covering an open fourth. The verifier keeps
+the earlier archive and its completed partition receipts.
+
 A pilot checked whether one nine-row view could rule out a fourth by
 comparing its rows with each other view separately. All 173 exclusions
 out of 256 fourths also followed from the existing mixed join, which
