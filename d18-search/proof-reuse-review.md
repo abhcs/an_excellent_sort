@@ -146,6 +146,16 @@ generated fifths with identical counts. The replays took 19.39 and
 14.21 seconds, down from 25.32 and 20.93. A second index for
 fifth-family preimages took 19.61 and 15.18 seconds and was left out.
 
+A separate cut-four cache trial carried the full child image, its
+signed views and its active fifth edges into the suffix. On 96
+fourths of `11858`, it reduced full-width cut-three-to-four image
+computations from 205 to 75. It reproduced the ordered fifth list
+and closed all 1,302 fifths with the same counts. The timed replay
+took 27.23 seconds, compared with 25.79 for the existing fiber
+cache. A forced four-entry cache also reproduced the proof.
+The production replay keeps the fiber cache, which retains less
+data per fourth.
+
 The inverse of the isolated three-wire merger path could use the
 closed `2–4` orbit as a destination. Its pilot tested 128 projected
 fourths with a possible inverse path in the open `1–4` orbit. The
@@ -557,6 +567,67 @@ end-to-end time from 85.89 to 73.60 seconds. The 32-fiber control
 removes 1,022 and takes 79.96 seconds. The fixed-third replay
 uses 16.
 
+### Refining a fifth-matching catalogue before the wide join
+
+Let a signed nine-wire fiber $B$ at cut four contain a product $P$
+of three or four sorted pairs and the remaining singletons. Write
+$E(X)$ for the unordered pairs of an image $X$. Every allowed
+projection onto $E(P)$ is in the checked sorted-pair catalogue.
+The only possible edges of $E(B)\setminus E(P)$ are the sorted
+pairs of $P$. For each catalogue row, extend it by the available
+extra edges that avoid its endpoints. Apply each extension to
+$B$ on nine wires. If the result contains an archived D(17)
+five-layer exclusion, remove that row on $E(B)$. Comparisons
+outside $E(B)$ act by fixed routing on the fiber, so every wide
+fifth must project to a surviving row. The wide join can use the
+refined rows alongside the original signed views.
+
+On 24 sampled fourths of target `11858`, this reduces 5,168
+fifths to 2,026. It closes six entire fourths by incompatibility
+of their views. A separate check lifted 32 of the narrow
+refutations into the corresponding full-width fifth outputs.
+
+The fourth `0–14 1–10 2–3 4–9 5–16 6–17 7–11 8–13` had 22
+fifths under the original join. Five original views and two
+refinements suffice to exclude it. The 188-state fiber reduces
+967 rows to 818. The 299-state fiber reduces 90 rows to two.
+The seven-view certificate replays only the five ordinary
+atlas entries it uses and the two sorted-pair catalogues.
+
+Those five entries reduce 2,104 queries to 1,808 after sharing
+equivalent children and applying the D(17) exclusions. The
+first selective run wrote 1,018 new native query receipts to
+the cache used by the full-atlas run. The cache key identifies
+the concrete token input, and selecting a subset can change
+which prefix represents an equivalent child. Reuse across
+subsets needs the checked map from the requested child to
+the already replayed representative.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --refined-catalogue-example \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
+| Control | Baseline | Refinement or grouping | End-to-end time |
+| --- | ---: | ---: | ---: |
+| Native suffix on 12 fourths | 4,839 fifths generated | 2,415 fifths generated | 10.82 s → 26.57 s |
+| Narrow queries using shared trimmed preimages | 11,241 distinct queries | 8,841 distinct queries | 11.28 s → 25.33 s |
+
+Both native suffix controls close all of their generated
+fifths. The preimage controls give the same 9,879 row
+exclusions. The timing includes constructing and checking the
+new restrictions. The routine suffix keeps its existing order.
+The refinement is available for individual fourths where a
+small intersection of views gives a shorter proof.
+
+A transport check used the two refined fibers with their
+physical wires and signs fixed. In 447,467 projected fourths
+of `11858` and 221,399 of `8033`, it found six fourths that
+could reuse a refined domain, including the certificate's
+source. Only the source closed with all seven transported
+views. This control measures reuse at those physical
+placements. A search with new wire maps is a separate test.
+
 ### Releasing a fixed wire before the fifth
 
 Take one cut-four signed fiber on nine real wires. Release one
@@ -868,7 +939,31 @@ partitions and found 22 closed end to end. Those 22 account
 for 186,582 fourth candidates and 10,378 generated fifths.
 Eleven of the 22 have no projected survivors.
 
+The next receipt audit matched 198 of 379 partitions on `11858`
+and 34 of 442 on `8033`. The closed partitions account for
+6,122,930 fourth candidates and 7,658,115 fifths on `11858`,
+and 393,367 fourth candidates and 41,234 fifths on `8033`.
+The native ledger is complete on `11858` and has 94 partitions
+on `8033`. These are two fixed thirds within `n18-r0381`.
+
 ## Where to spend further proof work
+
+The scheduling unit for a shared proof is a reachable image, its
+remaining depth, and any constraints used on the suffix. A signed
+inclusion is the checked dependency from a wide obligation to a
+narrow one. A proved exclusion closes that obligation. A proved
+catalogue instead narrows the next matching, and several
+catalogues can close the parent by intersection. The two-layer
+starts and their fixed thirds are the roots of these dependencies.
+
+Index the open obligations by the narrow images or catalogue
+constraints they share. Count newly covered obligations after
+applying the current proof bank. Include discovery, checking and
+transport in the cost, and measure on held-out branches before
+making a new rule part of the default search. The fixed-third
+controls below put a bound on the gains from reusing an exact
+physical placement. New maps matter when the same proof is
+available on different wires.
 
 Measure reuse before broadening a replay. The cut-four family test
 pruned 403,424 fourths from 20,151,570 after the existing D(17)

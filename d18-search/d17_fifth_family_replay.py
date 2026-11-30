@@ -16,12 +16,15 @@ from d17_cut_four import (
     fourth_preimage_archive, unordered_pairs,
 )
 from d17_fifth_intersection import matching_masks
+from d17_fourth_compatibility import extensions, lift
 from diamond_slice_replay import check_layers
 from nine_wire_merge_atlas import merge_catalogue
 from r0381_block_merger import compile_fiber_counter, compile_token, replay_catalogues
 from r0381_obligation_cover import map_image
 from r0381_sparse_thirds import CERTIFICATE, COVER, HERE, WIDTH, edge_bits, edges_in, fastcore, image_lookup
-from signed_branch_replay import FIXED_THIRD_LEMMAS, enumerate_shifted_fifths_batch, prepare_fifth_problems
+from signed_branch_replay import (
+    FIXED_THIRD_LEMMAS, enumerate_shifted_fifths_batch, prepare_fifth_problems, sorted_pair_views,
+)
 from signed_fourth_cover import BITS
 
 
@@ -116,10 +119,81 @@ def replay_families(records, prefixes, counter, screen, templates, atlas, merger
         print(f'{name}. {total:,} fifths generated after the family cuts. All are excluded.', flush=True)
 
 
-def paired_idle_image(prefix):
+def paired_idle_prefix(prefix):
     second = (*prefix[1][:6], (12, 15), (13, 17), (14, 16))
     third = ((0, 1), (2, 4), (3, 5), (6, 8), (7, 10), (9, 17), (11, 15), (12, 14), (13, 16))
-    return fastcore.outputs(WIDTH, [prefix[0], second, third])
+    return prefix[0], second, third
+
+
+def paired_idle_image(prefix):
+    return fastcore.outputs(WIDTH, paired_idle_prefix(prefix))
+
+
+def refined_fifth_domain(image, fiber, atlas, refs, active, bank):
+    """Use a full cut-four fiber to refine its sorted-pair catalogue."""
+    real, fixed, _ = fiber
+    wires = tuple(edges_in(real))
+    source = frozenset(sum(1 << i for i, wire in enumerate(wires) if word >> wire & 1)
+                       for word in fibers(image, real)[fixed])
+    ref, dest = next(sorted_pair_views((fiber,), refs))
+    scope, rows = lift(*atlas[ref], dest, ambient=WIDTH)
+    unordered = unordered_pairs(NARROW, source)
+    edge_map = {BITS[wires[a], wires[b]].bit_length() - 1: (a, b) for a, b in unordered}
+    full_scope = sum(1 << edge for edge in edge_map)
+    extra = [WIDE_EDGES[i] for i in edges_in(full_scope & ~scope)]
+    if scope & ~full_scope or len({wire for edge in extra for wire in edge}) != 2 * len(extra):
+        raise ValueError('The full signed fiber does not extend the sorted-pair scope')
+    allowed = sum(BITS[edge] for edge in active) & full_scope
+    eligible = ((row, used) for row, used in rows if not row & ~allowed)
+    remaining = []
+    tried = 0
+    for mask in extensions(scope, eligible, allowed, ambient=WIDTH):
+        layer = tuple(edge_map[i] for i in edges_in(mask))
+        tried += 1
+        if not bank.excludes_image(fastcore.apply_layer(NARROW, source, layer)):
+            remaining.append(sum(NARROW_BITS[edge] for edge in layer))
+    narrow_scope = sum(NARROW_BITS[edge] for edge in unordered)
+    return wires, (narrow_scope, tuple(sorted(remaining))), (len(source), tried, len(remaining))
+
+
+def replay_refined_catalogue_example(prefix, counter, screen, token, records, jobs, bank):
+    """Verify a fourth exclusion by intersecting seven narrow catalogues."""
+    *prefix, third = paired_idle_prefix(prefix)
+    fourth = ((0, 14), (1, 10), (2, 3), (4, 9), (5, 16), (6, 17), (7, 11), (8, 13))
+    placements = (
+        (21, (1, 4, 14, 7, 9, 8, 3, 5, 13)),
+        (30, (1, 5, 3, 7, 6, 8, 16, 4, 14)),
+        (37, (6, 1, 7, 8, 5, 4, 16, 14, 13)),
+        (44, (11, 5, 1, 14, 13, 0, 8, 4, 7)),
+        (47, (7, 0, 13, 11, 14, 17, 1, 10, 5)),
+    )
+    templates, atlas = replay_catalogues(token, [records[ref] for ref, _ in placements], 2, jobs)
+    mergers = {k: merge_catalogue(token, k, jobs)[:2] for k in (3, 4)}
+    original = {(i, dest) for i, (_, dest) in enumerate(placements)}
+    fibers_to_refine = (
+        (158378, 99328, ((1, 9), (3, 13), (7, 11), (14, 17))),
+        (16894, 241152, ((2, 3), (8, 5), (14, 1))),
+    )
+    base = [*atlas, *mergers.values()]
+    refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
+    prepared = prepare_fifth_problems(prefix, [(third, fourth)], counter, image_lookup(templates, allow_missing=True),
+                                      refs, rich_slices=True, fixed_sixth_products=None, saved_fibers=None)
+    _, _, image, scanned, _, views, active = next(prepared)
+    if not original <= views or not set(fibers_to_refine) <= set(scanned):
+        raise ValueError('A refined catalogue example is missing a checked view')
+    selected = original.copy()
+    counts = []
+    narrow = bank.five_layer_bank(NARROW)
+    for fiber in fibers_to_refine:
+        wires, domain, count = refined_fifth_domain(image, fiber, base, refs, active, narrow)
+        selected.add((len(base), wires))
+        base.append(domain)
+        counts.append(count)
+    if counts != [(188, 967, 818), (299, 90, 2)]:
+        raise ValueError(f'The refined catalogue census changed to {counts}')
+    if enumerate_shifted_fifths_batch(screen, base, [(selected, active)])[0]:
+        raise ValueError('The seven-view refinement leaves a fifth')
+    print('Target 11858. Seven views, including two refined fibers, exclude the fourth.')
 
 
 def replay_cross_fourth_example(prefix):
@@ -248,6 +322,10 @@ def main():
                         help='verify the archived D(17) exclusions for families of fourth matchings')
     parser.add_argument('--cross-target-example', action='store_true',
                         help='verify the transfer of an 11858 fourth proof to 8033')
+    parser.add_argument('--refined-catalogue-example', action='store_true',
+                        help='verify the seven-view fourth exclusion from refined cut-four fibers')
+    parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
+                        help='reuse completed narrow catalogue proofs from this directory')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
@@ -272,18 +350,24 @@ def main():
                     families = bank.checked_fourth_families(fastcore.outputs(WIDTH, layers), layers)
                     patterns = sum(len(forbidden) for _, forbidden in families)
                     print(f'{patterns:,} fourth projections checked on {len(families)} signed fibers for third {layers[-1]}.')
-    if args.cross_fourth_example or args.ten_wire_example or args.verify_fourth_families or args.cross_target_example:
+    other_example = any((args.cross_fourth_example, args.ten_wire_example,
+                         args.verify_fourth_families, args.cross_target_example))
+    if other_example and not args.refined_catalogue_example:
         return
     with TemporaryDirectory(prefix='d18-fifth-families-') as temporary:
         directory = Path(temporary)
-        token = compile_token(directory)
+        token = compile_token(directory, replay_cache=args.narrow_replay_cache)
         counter = compile_fiber_counter(directory)
         screen = directory / 'matching-atlas-screen'
-        subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
-        templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
-        mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
-        replay_families(json.loads(PROOF.read_text()), prefixes, counter, screen, templates, atlas,
-                        mergers, D17CutBank(directory))
+        subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'), '-o', str(screen)], check=True)
+        bank = D17CutBank(directory)
+        if args.refined_catalogue_example:
+            replay_refined_catalogue_example(prefixes['n18-r0381'], counter, screen, token,
+                                             proof['templates'], args.jobs, bank)
+        else:
+            templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
+            mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
+            replay_families(json.loads(PROOF.read_text()), prefixes, counter, screen, templates, atlas, mergers, bank)
 
 
 if __name__ == '__main__':
