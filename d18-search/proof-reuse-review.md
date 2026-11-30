@@ -116,9 +116,9 @@ closed partitions, with 226 native screens complete.
 The following batch of eight brings the total to 156 of
 442. Its audit matches the closed partitions to 159,943
 projected fourths and 1,341,285 excluded fifths.
-Four more compatible suffix receipts bring the verified total to
-160 of 442, with 230 native partitions complete. They bring the
-closed portion to 173,033 projected fourths and 1,485,194 excluded
+Eight more compatible suffix receipts bring the verified total to
+164 of 442, with 234 native partitions complete. They bring the
+closed portion to 185,664 projected fourths and 1,604,071 excluded
 fifths.
 
 Applying any fourth matching to a fixed image with no
@@ -386,10 +386,21 @@ give 1,437 signed placements. Applying their verified projection
 patterns after the existing one-hit scopes would avoid 141,471 of
 1,103,939 calls to the projected join. Those four thirds already
 close with the existing scopes and join. The paired counts measure
-pruning before the join.
+pruning before the join. A broader pass finds 48,396 placements
+on the exact 136-third census.
 
-The combined audit covers at least 102 of the 136 distinct
-thirds. The driver can reuse both checkpoint directories.
+The scoped screen leaves six fourths on each of two further
+thirds. On the first, two placements of a one-comparison reference
+44 support and one placement of reference 30 cover all six.
+The required comparison in both reference 44 placements is `15–17`.
+On the second, a zero-comparison reference 82 support covers two,
+and the cut-five bank excludes the four remaining fifths. All
+four placements cover pairs of fourths that differ only by
+the comparison `0–1`. Rechecking the four placements uses two
+new narrow supports and the previously checked reference 30.
+
+The combined audit covers 125 of the 136 distinct thirds.
+The driver can reuse both checkpoint directories.
 [Archived placements](results/r0381-d17-fourth-preimages.json)
 
 ```sh
