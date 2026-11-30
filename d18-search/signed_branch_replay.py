@@ -1590,6 +1590,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS, EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY, DOUBLE_RELEASE_PROOF,
         HERE / 'd17_catalogue_families.py', CATALOGUE_FAMILY_PROOF, ALTERNATE_CATALOGUES,
         HERE / 'd17_catalogue_preimages.py', CATALOGUE_PREIMAGE_PROOF,
+        HERE / 'd17_mixed_catalogues.py',
     )
     identity = sha256(f'fixed-third-v1 18 7 {proof_sha256}'.encode())
     for path in proof_inputs:
@@ -1758,7 +1759,7 @@ def replay_tail_partitions(directory, context, fourths, check, *, workers, prior
 
 def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas, mergers,
                          sixth_catalogues, cut_bank, early_cuts, image, states, fourths, *, report,
-                         fourth_families=None, fourth_catalogues=None):
+                         fourth_families=None, fourth_catalogues=None, mixed_catalogues=None):
     saved_fibers = {}
     start = monotonic()
     if fourth_families is None and cut_bank is not None:
@@ -1770,9 +1771,19 @@ def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas
         if report:
             print(f'Checked D(17) families exclude {len(fourths) - len(survivors):,} fourths.', flush=True)
         fourths = survivors
+    locate = image_lookup(templates, allow_missing=True)
+    if mixed_catalogues is not None:
+        fourths = list(fourths)
+        selected, requests = mixed_catalogues.requests(fourths, states, locate, max_views=VIEW_COUNTS[-1])
+        if selected:
+            flags = bounded_join_flags(mixed_catalogues.binary, requests, len(selected))
+            rejected = {fourth for fourth, allowed in zip(selected, flags, strict=True) if not allowed}
+            fourths = [fourth for fourth in fourths if fourth not in rejected]
+            if report:
+                print(f'The early mixed-catalogue join excludes {len(rejected):,} '
+                      f'of {len(selected):,} fourths.', flush=True)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
-    _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
-                                 image_lookup(templates, allow_missing=True), image, states, fourths,
+    _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs, locate, image, states, fourths,
                                  saved_fibers=saved_fibers)
     if report:
         print(f'{len(residual):,} fourth matchings after cut-four views in {monotonic() - start:.1f}s.',
@@ -1807,7 +1818,8 @@ def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas
 
 def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, header, templates, atlas, mergers,
                        sixth_catalogues, cut_bank=None, early_cuts=False, checkpoint_dir=None,
-                       checkpoint_workers=1, *, proof_sha256=None, snapshot=False, family_screen=None):
+                       checkpoint_workers=1, *, proof_sha256=None, snapshot=False, family_screen=None,
+                       mixed_catalogue_directory=None):
     partitioned = checkpoint_dir is not None and proof_sha256 is not None
     if snapshot and not partitioned:
         raise ValueError('A fourth snapshot requires a checkpoint directory and proof identity')
@@ -1829,6 +1841,7 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         projections = sum(len(forbidden) for _, forbidden in families)
         print(f'{projections:,} checked D(17) fourth projections on {len(families)} signed fibers.', flush=True)
     fourth_catalogues = None
+    mixed_catalogues = None
     preimage_count = 0
     if cut_bank is not None and early_cuts:
         from d17_catalogue_families import catalogue_families
@@ -1840,9 +1853,14 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         )
         if preimage_count:
             print(f'{preimage_count:,} checked placements of D(17) catalogue preimages.', flush=True)
+        if fourth_catalogues is not None and mixed_catalogue_directory is not None:
+            from d17_mixed_catalogues import MixedCatalogueScreen, compile_mixed_screen
+
+            binary = compile_mixed_screen(mixed_catalogue_directory)
+            mixed_catalogues = MixedCatalogueScreen(binary, [*atlas, *mergers.values()], fourth_catalogues)
     check = partial(replay_fixed_fourths, prefix, third, counter, choice_screen, templates, atlas, mergers,
                     sixth_catalogues, cut_bank, early_cuts, image, states, report=not partitioned,
-                    fourth_catalogues=fourth_catalogues)
+                    fourth_catalogues=fourth_catalogues, mixed_catalogues=mixed_catalogues)
     if not partitioned:
         print(f'{count:,} fourth candidates and {len(fourths):,} projected survivors '
               f'in {monotonic() - start:.1f}s.', flush=True)
@@ -1862,6 +1880,11 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
 
             prior_contexts += (context,)
             context = preimage_tail_context(context)
+        if mixed_catalogues is not None:
+            from d17_mixed_catalogues import mixed_tail_context
+
+            prior_contexts += (context,)
+            context = mixed_tail_context(context, mixed_catalogues.binary)
     directory = checkpoint_dir / 'fourth-tails'
     directory.mkdir(parents=True, exist_ok=True)
     work = [(index, batch) for index, batch in fourths if batch]
@@ -2135,7 +2158,8 @@ def main():
                                             early_cuts=use_early_cuts or required_early,
                                             checkpoint_dir=args.fourth_checkpoints, checkpoint_workers=args.jobs,
                                             proof_sha256=proof_sha256, snapshot=args.fourth_snapshot,
-                                            family_screen=family_screen if expected is None else None)
+                                            family_screen=family_screen if expected is None else None,
+                                            mixed_catalogue_directory=directory if expected is None else None)
                 if args.fourth_snapshot:
                     continue
                 if expected is not None:

@@ -667,6 +667,42 @@ paired times were 36.52 and 43.36 seconds. Each replay used
 a fresh cut bank, and the order of the two methods was
 reversed between the starts.
 
+#### Joining the catalogues before the cut-four scan
+
+The nine-wire views transported from cut three already restrict
+the same fifth matching as the eleven-wire preimages. Join
+them before computing the wide cut-four image. The early join
+uses every ambient fifth edge incident to a wire used by the
+fourth. This is an upper bound on the active edge graph of a
+normalized fifth, so an empty join excludes the fourth.
+
+The native join uses eleven local indices for this check.
+The nine-wire rows keep their original scopes and have no
+edge incident to either padding index. Thus their constraints
+on the physical fifth are unchanged. Running the nine-wire
+controls through the padded join gave the same decision in
+all 640 requests. The mixed join excluded 167 of 384 sampled
+fourths on `8033` and 97 of 256 on `11858` before the
+cut-four scan. All of these sampled fourths passed the
+nine-wire early join.
+
+The ordinary nine-wire executable rebuilt byte for byte.
+The mixed stage uses a separate native executable and records
+its proof inputs in new tail receipts. The baseline, local
+catalogue and preimage receipts remain usable.
+
+In a paired control on 64 fourths per start eligible for
+the transferred views, both replays closed every fourth.
+The early join excluded 36 fourths on `8033` and 25 on
+`11858` before scanning their cut-four fibers. The complete
+`8033` replay went from 19.36 to 16.97 seconds and generated
+1,372 fifths instead of 1,575. The `11858` replay went from
+28.46 to 26.60 seconds and generated 3,611 fifths instead of
+3,919. The order of the paired runs was reversed between
+the starts. The raw fixed-third replay uses the early join
+when it has an archive of checked catalogue placements for
+that third.
+
 ### Checking for a required fifth comparison before the tail
 
 The nine-wire five-layer archive also supplies requirements at cut

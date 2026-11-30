@@ -14,7 +14,12 @@
 namespace matching_catalogue {
 
 inline constexpr int width = 18;
+#ifdef D18_CATALOGUE_NARROW
+inline constexpr int narrow = D18_CATALOGUE_NARROW;
+#else
 inline constexpr int narrow = 9;
+#endif
+static_assert(narrow == 9 || narrow == 11);
 inline constexpr int max_choice_views = 594;
 using Mask = std::uint64_t;
 using Wires = std::uint32_t;
