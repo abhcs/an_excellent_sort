@@ -94,12 +94,54 @@ fourth candidates. The default replay for this case
 now uses those tests.
 [Odd-component omission bound](r0381-third-cover.md#an-odd-component-obstruction-in-one-signed-view)
 
-The next fixed-third receipt audit verifies 357 of the
-379 `11858` partitions through the suffix. The closed
-partitions account for 15,666,797 fourth candidates,
-331,346 projected survivors and 14,655,322 excluded fifths.
-The fixed third `8033` has 182 native partitions and
-90 verified through the suffix, out of 442.
+The receipt audit verifies 358 of the 379 `11858`
+partitions through the suffix. The closed partitions
+account for 15,802,394 fourth candidates, 338,146 projected
+survivors and 15,276,983 excluded fifths. The same audit
+checks 52 completed chunks in partitions still open.
+These chunks account for another 26,624 projected fourths
+and 5,066,652 excluded fifths. The fixed third `8033`
+has 185 native partitions and 90 verified through the
+suffix, out of 442.
+
+### Local matching proofs inside the omission test
+
+For the graph of one signed view, let $M(A)$ be the largest
+matching on the remaining real wires $A$. Choose $v\in A$.
+Either $v$ is unmatched and the subproblem is $A-v$, or
+it is matched to a neighbor $w$ and the subproblem is
+$A-\{v,w\}$ with one additional comparison. If the
+catalogue minimum is $m$, then $M(A)<m$ excludes the
+fourth. The inequality $M(A-v)<m$ makes $v$ compulsory
+in this view. The inequality $1+M(A-\{v,w\})<m$ forbids
+the comparison $v$–$w$. These implications depend only
+on the small graph and the minimum, so the replay can
+share them when those inputs repeat.
+
+An eight-view control using this recurrence and propagating
+the compulsory mates closes 2,326 of the 2,331 earlier
+joint omission rejections on four `n18-r0198` thirds,
+all 2,576 on two `n18-r0156` thirds, and 3,311 of 3,883
+on two `n18-r0148` thirds. The first control made 5,691
+requests for small graph proofs and computed 284 distinct
+answers. Paired native timings were mixed, and all controls
+returned the same projected survivors.
+
+The two-view union and intersection bound also handles
+290 of the 383 `n18-r0198` cases left by the single-view
+odd-component bound. It handles all 475 such cases on the
+two `n18-r0156` thirds. In an `n18-r0031` control, applying
+the two-view bound to slices already fixed by a partial
+fourth reduced the candidates reaching the projected screen
+from 97,028 to 91,701. The paired native runs took 6.74
+and 7.02 seconds and returned identical projected survivors.
+[Capacity proof with three checked views](r0381-third-cover.md#a-matching-capacity-bound-for-two-signed-views)
+
+The signed replays close every size-five representative
+of `n18-r0031` and `n18-r0073`. Their 19,481,810 fourth
+candidates all fail the projected screen. The global
+size-five count reaches 387 of 411.
+[The two size-five replays](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0031-and-n18-r0073)
 
 ### What the smaller proofs require of the D(18) search
 

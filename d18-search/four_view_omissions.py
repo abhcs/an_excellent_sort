@@ -1,17 +1,23 @@
 #!/usr/bin/env python3
-"""Verify the signed views and mate restrictions for the n18-r0047 hand proof."""
+"""Verify compact signed-slice omission proofs."""
 
+import argparse
+from functools import reduce
 import gzip
 from hashlib import sha256
 import json
+from operator import or_
 from pathlib import Path
-import subprocess
 from tempfile import TemporaryDirectory
 
-from r0381_block_merger import replay_catalogues
-from r0381_sparse_thirds import CERTIFICATE, COVER, HAND, WIDTH, edge_bits, fastcore, mapped_image, mate_constraints
+from r0381_block_merger import compile_token, replay_catalogues
+from r0381_sparse_thirds import (
+    CERTIFICATE, COVER, WIDTH, edge_bits, edges_in, fastcore, mapped_image, mate_constraints,
+)
 from r0381_third_cover import cube
+from d17_fourth_compatibility import lift
 from two_layer_cover import type_step
+from two_real_graph import components
 
 
 CASE = 'n18-r0047'
@@ -30,22 +36,33 @@ VIEWS = (
     ((1, 2, 3, 4, 6, 7, 8, 12, 15), (5, 9, 11, 13, 14, 16, 17), ((1, 3), (4, 6)),
      4, (6, 10, 3, 8, 11, 1, 15, 2, 7)),
 )
-REFS = (2, 3, 4)
 MATES = {3: (13, 14), 7: (1, 6, 8, 10, 12), 15: (13, 14, 16, 17)}
 
+CAPACITY_CASE = 'n18-r0198'
+CAPACITY_THIRD = ((0, 10), (2, 12), (3, 8), (7, 13), (14, 16))
+CAPACITY_FOURTH = ((0, 2), (1, 3), (4, 12), (5, 7), (6, 14), (8, 11), (9, 16), (10, 15), (13, 17))
+CAPACITY_VIEWS = (
+    ((1, 3, 4, 5, 6, 11, 15, 16, 17), (8, 13), ((3, 11), (15, 17)),
+     3, (8, 3, 13, 15, 12, 7, 14, 1, 16)),
+    ((1, 4, 5, 6, 11, 12, 15, 16, 17), (8, 13), ((12, 16), (15, 17)),
+     3, (16, 12, 13, 15, 3, 7, 14, 4, 8)),
+    ((1, 5, 6, 9, 11, 12, 13, 14, 15), (8, 16, 17), ((5, 13), (9, 11)),
+     2, (7, 9, 6, 8, 3, 12, 13, 14, 15)),
+)
 
-def check_views(image, templates):
+
+def check_views(image, templates, fourth, records, references):
     projected = []
-    for name, (real, positive, pairs, ref, dest) in zip('ABCD', VIEWS, strict=True):
+    for name, (real, positive, pairs, ref, dest) in enumerate(records, 1):
         fiber = {word for word in cube(real, sum(1 << v for v in positive))
                  if all((word >> a & 1) <= (word >> b & 1) for a, b in pairs)}
         if not fiber <= image:
             raise ValueError(f'View {name} is absent from the cut-three image')
         signs = tuple(0 if v in real else 1 if v in positive else -1 for v in range(WIDTH))
-        signs = type_step(signs, FOURTH)
+        signs = type_step(signs, fourth)
         fixed = sum(1 << v for v, sign in enumerate(signs) if sign == 1)
-        observed = set(fastcore.apply_layer(WIDTH, fiber, FOURTH))
-        template = REFS.index(ref)
+        observed = set(fastcore.apply_layer(WIDTH, fiber, fourth))
+        template = references.index(ref)
         narrow = fastcore.outputs(9, templates[template])
         if set(dest) != {v for v, sign in enumerate(signs) if sign == 0} or not any(
             observed == {fixed | word for word in mapped_image(narrow, dest, dual)}
@@ -56,24 +73,12 @@ def check_views(image, templates):
     return projected
 
 
-def main():
-    with gzip.open(CERTIFICATE, 'rt') as stream:
-        proof = json.load(stream)
-    cover = COVER.read_bytes()
-    if sha256(cover).hexdigest() != proof['cover_sha256']:
-        raise ValueError('The two-layer cover changed')
-    prefix = next(row['layers'] for row in map(json.loads, cover.splitlines()) if row['case_id'] == CASE)
-    image = fastcore.outputs(WIDTH, [*prefix, THIRD])
-    with TemporaryDirectory(prefix='d18-four-view-') as temporary:
-        token = Path(temporary) / 'tokcore2'
-        subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
-        templates, atlas = replay_catalogues(token, [proof['templates'][ref] for ref in REFS], 2, 3)
+def verify_joint_omissions(views, atlas):
     if [(len(rows), min(mask.bit_count() for mask in rows)) for _, rows in atlas] != [
         (90, 4), (36, 4), (601, 3),
     ]:
         raise ValueError('The catalogue counts or comparison minima changed')
 
-    views = check_views(image, templates)
     constraints = mate_constraints(atlas)(views, include_bans=True)
     if constraints is None:
         raise ValueError('The four views have an isolated mandatory wire')
@@ -93,6 +98,58 @@ def main():
         raise ValueError('The comparison 6–10 is effective in view D')
     print('Verified four signed cut-four images, their joint mate domains, '
           'the three compulsory wires in C, and the redundant pair in D.')
+
+
+def verify_two_view_capacity(views, atlas):
+    constraints = mate_constraints(atlas)(views, include_bans=True)
+    if constraints is None:
+        raise ValueError('The capacity example closes by mates alone')
+    _, banned = constraints
+    graphs = []
+    required = 0
+    for ref, dest in views[:2]:
+        _, choices = lift(*atlas[ref], dest, ambient=WIDTH)
+        required += min(edges.bit_count() for edges, _ in choices)
+        graphs.append(reduce(or_, (edges for edges, _ in choices)) & ~banned)
+
+    first, second = graphs
+    ambient_edges = tuple(edge_bits(WIDTH))
+    parts = []
+    for graph in (first | second, first & second):
+        graph_edges = (ambient_edges[i] for i in edges_in(graph))
+        parts.append(tuple(tuple(part) for part in components(WIDTH, graph_edges) if len(part) > 1))
+    expected_parts = [((1, 4, 13), (3, 7, 8, 12, 14, 16)), ((3, 7, 8, 12, 14, 16),)]
+    bounds = [sum(len(part) // 2 for part in group) for group in parts]
+    if parts != expected_parts or required != 8 or sum(bounds) >= required:
+        raise ValueError(f'The two-view capacity proof changed: {parts}, {required}')
+    print('Three checked signed views give a union capacity of 4 and a shared capacity of 3. '
+          'The two size-four requirements need a total of 8.')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--two-view-capacity', action='store_true', help='verify the capacity proof for n18-r0198')
+    parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
+                        help='reuse completed narrow catalogue proofs from this directory')
+    args = parser.parse_args()
+    case, third, fourth, records = ((CAPACITY_CASE, CAPACITY_THIRD, CAPACITY_FOURTH, CAPACITY_VIEWS)
+                                    if args.two_view_capacity else (CASE, THIRD, FOURTH, VIEWS))
+    references = tuple(sorted({ref for _, _, _, ref, _ in records}))
+    with gzip.open(CERTIFICATE, 'rt') as stream:
+        proof = json.load(stream)
+    cover = COVER.read_bytes()
+    if sha256(cover).hexdigest() != proof['cover_sha256']:
+        raise ValueError('The two-layer cover changed')
+    prefix = next(row['layers'] for row in map(json.loads, cover.splitlines()) if row['case_id'] == case)
+    image = fastcore.outputs(WIDTH, [*prefix, third])
+    with TemporaryDirectory(prefix='d18-omissions-') as temporary:
+        token = compile_token(Path(temporary), replay_cache=args.narrow_replay_cache)
+        templates, atlas = replay_catalogues(token, proof['templates'], 2, 3, selection=references)
+    views = check_views(image, templates, fourth, records, references)
+    if args.two_view_capacity:
+        verify_two_view_capacity(views, atlas)
+    else:
+        verify_joint_omissions(views, atlas)
 
 
 if __name__ == '__main__':

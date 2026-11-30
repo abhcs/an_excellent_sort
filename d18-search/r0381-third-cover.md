@@ -1794,6 +1794,29 @@ python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0198 \
   --fourth-checkpoints /tmp/d18-size-five-replays
 ```
 
+### The size-five frontiers of n18-r0031 and n18-r0073
+
+The initial tests give 9,120 labelled thirds. Maximality
+leaves 1,008, in 35 symmetry classes. The idle signed
+slices leave all 35. Paired augmentation removes three
+classes. The signed replay excludes all 15,666,310 fourths
+of the remaining 32 thirds.
+
+For `n18-r0073`, 6,184 labelled thirds leave 2,884 maximal
+thirds in 150 symmetry classes. The idle signed slices
+leave 93. The one-to-two replacement leaves 46, paired
+augmentation leaves 38, and the six-wire replacement
+leaves 33. The signed replay excludes all 3,815,500
+fourths of those thirds. Together these two replays give
+387 of 411 starts a lower bound of six on the third
+matching size in the ordered search.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0031 \
+  --rich-size-five n18-r0073 \
+  --fourth-checkpoints /tmp/d18-size-five-replays
+```
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,
@@ -2668,6 +2691,40 @@ On two size-five thirds of `n18-r0156`, the empty-set
 bound excludes 2,101 of the 2,576 fourths that pass the
 mate test and fail the joint omission test. Sets of size
 one or two add no exclusions in that control.
+
+#### A matching capacity bound for two signed views
+
+Let $E_A$ and $E_B$ be the two sets of effective comparisons
+still permitted by the catalogue rows and the wide mate
+graph. Let $F$ be a proposed fifth matching. The two
+projected sizes count each comparison in their union once
+and each common comparison one extra time:
+
+$$
+ |F\cap E_A|+|F\cap E_B|
+ = |F\cap(E_A\cup E_B)|+|F\cap(E_A\cap E_B)|.
+$$
+
+Both terms on the right are matchings. On either graph
+their size is bounded by the sum of $\lfloor |C|/2\rfloor$
+over its connected components $C$. If the two bounds
+sum to less than the catalogue minima, the fourth
+cannot extend.
+
+For the first `n18-r0198` third, one example has fourth
+`0–2 1–3 4–12 5–7 6–14 8–11 9–16 10–15 13–17`.
+Two placements of catalogue 3 each require four effective
+fifth comparisons. One placement of catalogue 2 supplies
+additional mate restrictions. The union graph has
+nontrivial components on `1,4,13` and `3,7,8,12,14,16`,
+and the shared graph has just the second component.
+Their capacities sum to $4+3=7$, short of eight.
+The replay checks all three signed views and both
+catalogues.
+
+```sh
+python3 d18-search/four_view_omissions.py --two-view-capacity
+```
 
 #### Replay totals
 
