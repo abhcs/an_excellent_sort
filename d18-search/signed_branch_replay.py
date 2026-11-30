@@ -239,7 +239,8 @@ def sorted_pair_views(fibers, refs):
         yield refs[len(pairs)], paired + remaining
 
 
-def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths, *, saved_fibers=None):
+def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths, *,
+                   saved_fibers=None, nine_inclusions=None, nine_preimages=None, saved_nine_views=None):
     check_mates = mate_constraints(atlas)
     rejected = Counter()
     preamble = StringIO()
@@ -261,10 +262,22 @@ def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths,
             if None in extra:
                 rejected['first'] += 1
                 continue
-            views = check_mates([*extra, *signed_views(fourth, states, locate)])
+            transported = set()
+            if nine_preimages is not None:
+                mask = sum(edge_bits(WIDTH)[edge] for edge in fourth)
+                transported = {(ref, order[:9]) for ref, order in nine_preimages.routed_views(fourth, mask)}
+            views = check_mates([*extra, *signed_views(fourth, states, locate), *transported])
             if views is None:
                 rejected['mate'] += 1
                 continue
+            if nine_inclusions is not None and (lifted := nine_inclusions.views(output, views)):
+                views = check_mates([*views, *lifted])
+                if views is None:
+                    rejected['signed-inclusion'] += 1
+                    continue
+                transported.update(lifted)
+            if transported and saved_nine_views is not None:
+                saved_nine_views[fourth] = transported
             if save:
                 saved_fibers[fourth] = fibers
             if not views:
@@ -286,9 +299,10 @@ def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths,
                 else:
                     rejected['ten-real'] += 1
     remaining = without_views + with_views
-    if saved_fibers is not None:
-        for fourth in saved_fibers.keys() - set(remaining):
-            del saved_fibers[fourth]
+    for saved in (saved_fibers, saved_nine_views):
+        if saved is not None:
+            for fourth in saved.keys() - set(remaining):
+                del saved[fourth]
     return rejected, remaining
 
 
@@ -636,7 +650,8 @@ def enumerate_shifted_fifths_batch(screen, atlas, problems):
     return candidates
 
 
-def prepare_fifth_problems(prefix, residual, counter, locate, refs, *, rich_slices, fixed_sixth_products, saved_fibers):
+def prepare_fifth_problems(prefix, residual, counter, locate, refs, *, rich_slices, fixed_sixth_products, saved_fibers,
+                           saved_nine_views=None):
     current_third = None
     for third, fourth in residual:
         if third != current_third:
@@ -655,6 +670,8 @@ def prepare_fifth_problems(prefix, residual, counter, locate, refs, *, rich_slic
         if None in extra:
             continue
         views = set(extra) | set(signed_views(fourth, states, locate))
+        if saved_nine_views is not None:
+            views.update(saved_nine_views.get((third, fourth), ()))
         active = shifted_edges(output, fourth)
         yield third, fourth, output, fibers, sixth_products, views, active
 
@@ -679,7 +696,8 @@ def fifth_candidates(counter, screen, atlas, prepared, ten_atlas):
 def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, sixth_templates, sixth_atlas,
                   *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False,
                   rank_tail=False, report=True, fixed_sixth_products=None, saved_fibers=None,
-                  cut_five_bank=None, sixth_catalogues=None, shared_track_slices=(), fourth_catalogues=None):
+                  cut_five_bank=None, sixth_catalogues=None, shared_track_slices=(), fourth_catalogues=None,
+                  saved_nine_views=None):
     if cut_five_bank is not None:
         from d17_cut_four import FifthCutFamilies
     if shared_track_slices:
@@ -700,7 +718,8 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
     pending = []
     ten_excluded = scope_excluded = catalogue_excluded = 0
     prepared = prepare_fifth_problems(prefix, residual, counter, locate_fifths, refs, rich_slices=rich_slices,
-                                      fixed_sixth_products=fixed_sixth_products, saved_fibers=saved_fibers)
+                                      fixed_sixth_products=fixed_sixth_products, saved_fibers=saved_fibers,
+                                      saved_nine_views=saved_nine_views)
     for problem, fifths, mixed_excluded in fifth_candidates(counter, screen, fifth_atlas, prepared, ten_atlas):
         third, fourth, output, fibers, sixth_products, _, _ = problem
         ten_excluded += mixed_excluded
@@ -1575,6 +1594,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
     from d17_initial_catalogue_transfers import ARCHIVES as INITIAL_CATALOGUE_PREIMAGE_PROOFS
     from d17_initial_catalogues import CATALOGUES as INITIAL_CATALOGUES
     from d17_residual_replay import ALTERNATE_CATALOGUES
+    from nine_wire_catalogue_families import PROOF as NINE_CATALOGUE_FAMILY_PROOF
 
     proof_inputs = (
         Path(__file__), HERE / 'r0381_obligation_cover.py', HERE / 'r0381_third_cover.py',
@@ -1594,7 +1614,8 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         HERE / 'd17_catalogue_preimages.py', CATALOGUE_PREIMAGE_PROOF,
         HERE / 'd17_initial_catalogue_transfers.py', *INITIAL_CATALOGUE_PREIMAGE_PROOFS,
         HAND / 'd17_initial_catalogues.py', INITIAL_CATALOGUES,
-        HERE / 'd17_mixed_catalogues.py',
+        HERE / 'd17_mixed_catalogues.py', HERE / 'nine_wire_catalogue_inclusions.py',
+        HERE / 'nine_wire_catalogue_families.py', NINE_CATALOGUE_FAMILY_PROOF,
     )
     identity = sha256(f'fixed-third-v1 18 7 {proof_sha256}'.encode())
     for path in proof_inputs:
@@ -1769,8 +1790,10 @@ def replay_tail_partitions(directory, context, fourths, check, *, workers, prior
 
 def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas, mergers,
                          sixth_catalogues, cut_bank, early_cuts, image, states, fourths, *, report,
-                         fourth_families=None, fourth_catalogues=None, mixed_catalogues=None):
+                         fourth_families=None, fourth_catalogues=None, mixed_catalogues=None, nine_inclusions=None,
+                         nine_preimages=None):
     saved_fibers = {}
+    saved_nine_views = {} if nine_inclusions is not None or nine_preimages is not None else None
     start = monotonic()
     if fourth_families is None and cut_bank is not None:
         fourth_families = cut_bank.checked_fourth_families(image, (*prefix, third))
@@ -1794,7 +1817,8 @@ def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas
                       f'of {len(selected):,} fourths.', flush=True)
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs, locate, image, states, fourths,
-                                 saved_fibers=saved_fibers)
+                                 saved_fibers=saved_fibers, nine_inclusions=nine_inclusions,
+                                 nine_preimages=nine_preimages, saved_nine_views=saved_nine_views)
     if report:
         print(f'{len(residual):,} fourth matchings after cut-four views in {monotonic() - start:.1f}s.',
               flush=True)
@@ -1820,6 +1844,8 @@ def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas
             saved_fibers={(third, fourth): saved_fibers[fourth] for fourth in remaining if fourth in saved_fibers},
             cut_five_bank=cut_bank, sixth_catalogues=sixth_catalogues, shared_track_slices=shared_track_slices,
             fourth_catalogues=fourth_catalogues, report=report,
+            saved_nine_views={(third, fourth): views for fourth, views in saved_nine_views.items()}
+            if saved_nine_views else None,
         )
         if report:
             print(f'The fifth and sixth tests took {monotonic() - start:.1f}s.', flush=True)
@@ -1852,6 +1878,9 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         print(f'{projections:,} checked D(17) fourth projections on {len(families)} signed fibers.', flush=True)
     fourth_catalogues = None
     mixed_catalogues = None
+    nine_inclusions = None
+    nine_preimages = None
+    nine_family_count = 0
     preimage_count = 0
     initial_count = 0
     if cut_bank is not None and early_cuts:
@@ -1868,14 +1897,26 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         fourth_catalogues, initial_count = extend_initial_catalogues(image, layers, fourth_catalogues)
         if initial_count:
             print(f'{initial_count:,} checked transfers of the initial D(17) catalogues.', flush=True)
-        if fourth_catalogues is not None and mixed_catalogue_directory is not None:
+        if mixed_catalogue_directory is not None:
             from d17_mixed_catalogues import MixedCatalogueScreen, compile_mixed_screen
+            from nine_wire_catalogue_families import extend_nine_catalogue_families
+            from nine_wire_catalogue_inclusions import NineWireCatalogueInclusions
 
-            binary = compile_mixed_screen(mixed_catalogue_directory)
-            mixed_catalogues = MixedCatalogueScreen(binary, [*atlas, *mergers.values()], fourth_catalogues)
+            nine_inclusions = NineWireCatalogueInclusions(cut_bank.search, counter, templates, atlas)
+            placed_nine, nine_family_count = extend_nine_catalogue_families(image, layers, None, templates, atlas)
+            if fourth_catalogues is not None or placed_nine is not None:
+                binary = compile_mixed_screen(mixed_catalogue_directory)
+                fifth_atlas = [*atlas, *mergers.values()]
+                if fourth_catalogues is not None:
+                    mixed_catalogues = MixedCatalogueScreen(binary, fifth_atlas, fourth_catalogues)
+                if placed_nine is not None:
+                    print(f'{nine_family_count:,} checked nine-wire catalogue preimages at cut three.', flush=True)
+                    nine_preimages = MixedCatalogueScreen(binary, fifth_atlas, placed_nine)
+                    nine_preimages.reference_ids.update((ref, -ref - 1) for ref in placed_nine.rows if ref < 0)
     check = partial(replay_fixed_fourths, prefix, third, counter, choice_screen, templates, atlas, mergers,
                     sixth_catalogues, cut_bank, early_cuts, image, states, report=not partitioned,
-                    fourth_catalogues=fourth_catalogues, mixed_catalogues=mixed_catalogues)
+                    fourth_catalogues=fourth_catalogues, mixed_catalogues=mixed_catalogues,
+                    nine_inclusions=nine_inclusions, nine_preimages=nine_preimages)
     if not partitioned:
         print(f'{count:,} fourth candidates and {len(fourths):,} projected survivors '
               f'in {monotonic() - start:.1f}s.', flush=True)
@@ -1906,6 +1947,16 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
             earlier, current = initial_tail_contexts(context)
             prior_contexts += (context, earlier)
             context = current
+    if nine_inclusions is not None:
+        from nine_wire_catalogue_inclusions import nine_wire_inclusion_tail_context
+
+        prior_contexts += (context,)
+        context = nine_wire_inclusion_tail_context(context)
+    if nine_family_count:
+        from nine_wire_catalogue_families import nine_wire_family_tail_context
+
+        prior_contexts += (context,)
+        context = nine_wire_family_tail_context(context)
     directory = checkpoint_dir / 'fourth-tails'
     directory.mkdir(parents=True, exist_ok=True)
     work = [(index, batch) for index, batch in fourths if batch]
