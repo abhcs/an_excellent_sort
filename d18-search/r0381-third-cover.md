@@ -2109,6 +2109,23 @@ python3 d18-search/r0004_size_five_scopes.py \
   --narrow-replay-cache /tmp/d18-narrow-replays
 ```
 
+### The size-five frontier of n18-r0105
+
+Maximality leaves 1,224 of 3,000 labelled thirds. All 156
+symmetry representatives pass the idle signed slices. The
+replacement and augmentation rules leave 154 thirds.
+The shared cut-two D(17) scopes and projected catalogue join
+exclude all 3,132,713 fourth candidates across these thirds.
+The census audit matches each completed replay to its
+representative. This gives **402 of 411** starts that can skip
+size five.
+
+```sh
+python3 d18-search/r0004_size_five_scopes.py --case n18-r0105 --carry-cut-two \
+  --scoped-checkpoints /tmp/d18-r0105-scoped \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
 ### The size-six frontier of n18-r0004
 
 The static idle tests and local replacements leave 832,968
@@ -2134,7 +2151,7 @@ thirds.
 ```sh
 python3 d18-search/dense_third_census.py --earlier-six-frontier \
   --wide --shared-second --case n18-r0004
-python3 d18-search/r0004_size_five_scopes.py --size 6 --carry-cut-two \
+python3 d18-search/r0004_size_five_scopes.py --size 6 --carry-cut-two --occupancy-join \
   --scoped-checkpoints /tmp/d18-r0004-scoped \
   --narrow-replay-cache /tmp/d18-narrow-replays --indices 0 2
 ```

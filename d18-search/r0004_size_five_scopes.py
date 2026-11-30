@@ -98,7 +98,62 @@ def completed_fourths(command, request, directory, *, workers):
     return [*rows, f'c {sum(saved[index][0] for index in order)}']
 
 
-def replay_third(task, *, prefix, archived, ordinary, scoped, screen, bank, transport, finish):
+def occupancy_checkpoint_command(legacy, command, request, directory):
+    """Carry checked legacy partitions into an equivalent occupancy replay."""
+    from fcntl import LOCK_EX, LOCK_NB, LOCK_SH, flock
+
+    old_path = fourth_cover.fourth_checkpoint_path(legacy, request, directory)
+    if not old_path.is_file():
+        return command
+    with old_path.open('rb') as original:
+        try:
+            flock(original, LOCK_SH | LOCK_NB)
+        except BlockingIOError:
+            return legacy
+        old = fourth_cover.read_fourth_partitions(original, repair=False)
+        if not old:
+            return command
+        plan = fourth_cover.fourth_partition_plan(legacy, request)
+        if old.keys() - set(plan):
+            raise ValueError('The legacy fourth journal includes an unplanned partition')
+        if len(plan) == len(old):
+            return legacy
+        if fourth_cover.fourth_partition_plan(command, request) != plan:
+            raise ValueError('The occupancy replay changed the fourth partition plan')
+        new_path = fourth_cover.fourth_checkpoint_path(command, request, directory)
+        with new_path.open('a+b') as upgraded:
+            flock(upgraded, LOCK_EX | LOCK_NB)
+            upgraded.seek(0)
+            new = fourth_cover.read_fourth_partitions(upgraded)
+            if new.keys() - set(plan) or any(new[index] != old[index] for index in new.keys() & old.keys()):
+                raise ValueError('The legacy and occupancy fourth journals disagree')
+            imported = old.keys() - new.keys()
+            for index in plan:
+                if index in imported:
+                    upgraded.write((json.dumps((index, *old[index])) + '\n').encode())
+    if imported:
+        print(f'Carried {len(imported):,} verified fourth partitions from {old_path.name}.', flush=True)
+    return command
+
+
+def occupancy_screen(screen, legacy_mate, directory):
+    mate = directory / 'signed_mate_occupancy_screen'
+    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{mate.name}.cpp'), '-o', str(mate)], check=True)
+    checkpointed = fourth_cover.checkpointed_fourths
+
+    def resume(command, request, checkpoints, *, workers):
+        legacy = [str(legacy_mate), *command[1:]]
+        command = occupancy_checkpoint_command(legacy, command, request, checkpoints)
+        return checkpointed(command, request, checkpoints, workers=workers)
+
+    def replay(third, families, **options):
+        with patch.object(fourth_cover, 'checkpointed_fourths', resume):
+            return screen(third, families, mate_screen=mate, **options)
+
+    return replay
+
+
+def replay_third(task, *, prefix, archived, ordinary, scoped, screen, fresh_screen, bank, transport, finish):
     index, third = task
     layers = (*prefix, third)
     families = ()
@@ -123,7 +178,7 @@ def replay_third(task, *, prefix, archived, ordinary, scoped, screen, bank, tran
         if transport is not None:
             source = 'D17 transported scopes'
             early = SimpleNamespace(fourth_scopes=partial(transport.fourth_scopes, third))
-        count, projected, fourths = screen(third, families, checkpoint_dir=scoped, early_cut_bank=early)
+        count, projected, fourths = fresh_screen(third, families, checkpoint_dir=scoped, early_cut_bank=early)
     remaining, fifths = finish(third, fourths)
     return (index, third, source, count, projected, len(fourths), remaining, fifths)
 
@@ -164,6 +219,8 @@ def main():
     parser.add_argument('--narrow-replay-cache', type=Path)
     parser.add_argument('--carry-cut-two', action='store_true',
                         help='reuse signed D(17) placements from the common two-layer image')
+    parser.add_argument('--occupancy-join', action='store_true',
+                        help='combine incident-edge restrictions in new fourth-matching journals')
     parser.add_argument('--indices', type=int, nargs=2, metavar=('FIRST', 'LAST'),
                         help='Replay this inclusive interval of zero-based representatives')
     parser.add_argument('--jobs', type=int, default=2)
@@ -224,10 +281,11 @@ def main():
                          fourth_rewrite_order='lexicographic' if args.size == 5 else 'mask',
                          fourth_symmetries=True, fixed_views=True,
                          catalogue_join=True)
+        fresh_screen = occupancy_screen(screen, mate, directory) if args.occupancy_join else screen
         finish = prepare_finish(prefix, counter, choice, templates, atlas, mergers, bank, sixth_catalogues)
         run = partial(replay_third, prefix=prefix, archived=fourth_preimage_archive(),
                       ordinary=args.ordinary_checkpoints, scoped=args.scoped_checkpoints, screen=screen,
-                      bank=bank, transport=transport, finish=finish)
+                      fresh_screen=fresh_screen, bank=bank, transport=transport, finish=finish)
         tasks = [(index, thirds[index]) for index in range(first, last + 1)]
         with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context('fork'),
                                  initializer=prepare_worker, initargs=(run,)) as pool:

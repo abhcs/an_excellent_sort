@@ -439,8 +439,32 @@ use the inherited scopes without rerunning those saved requests.
 In a complete native replay of representative 69, the new request
 checks 314,415 fourths against 438,746 with the direct scopes.
 Both requests leave 125 projected fourths and exclude the same
-19 fifths. On `n18-r0105`, the first four size-five thirds close
-at the projected join after 78,914 fourth candidates.
+19 fifths. On `n18-r0105`, the transported scopes and projected
+join now close all 154 size-five thirds. The join excludes all
+3,132,713 fourth candidates in the complete replay.
+[Complete census](r0381-third-cover.md#the-size-five-frontier-of-n18-r0105)
+
+### Grouping fifth-catalogue rows by occupied wires
+
+Selecting a fifth comparison uses its two endpoints. In a view
+that records the comparison, keep the rows containing it.
+Those rows already avoid all competing incident edges because
+each row is a matching. In every other view, remove all rows
+that use either endpoint. An endpoint bitmask therefore applies
+all incident-edge bans to that view in one update.
+
+The resulting join agrees with exhaustive matching enumeration
+and the existing join on 3,000 restricted instances. Replaying
+four saved size-six partitions of `n18-r0004` verifies the same
+58,933 fourth candidates and the same ordered projected survivors.
+Total user CPU time falls from 21.38 to 13.58 seconds.
+
+The optimized executable has its own checkpoint identity.
+Before reusing a partial legacy journal, the driver checks that
+both executables use the same ordered partition plan for the
+exact request. It copies only completed partitions and checks
+any overlapping records for equality. A control carried 132
+completed partitions and found the same records on restart.
 
 ### What the smaller proofs require of the D(18) search
 
