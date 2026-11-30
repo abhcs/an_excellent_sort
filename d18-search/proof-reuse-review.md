@@ -812,6 +812,38 @@ threshold in the merger cut-three image.
 python3 d18-search/d17_fifth_family_replay.py --verify-fourth-families --cross-target-example
 ```
 
+#### Grouping eleven-wire fibers across starts
+
+The complete fiber scans of `11858` and `8033` contain 4,315 and
+2,377 distinct packed images at the D(17) size threshold. Only
+two images agree in their local wire order. Checked relabellings
+and complements take 1,345 of the `8033` images to 143 of the
+`11858` images. Each mapped fiber supplies a candidate placement
+for the same narrow proof.
+
+On those 143 images, the search checks 5,377 single-comparison
+projections that occur on an open fourth in either target. For
+each hard child, choose a preimage of every word it needs and
+check the reduced support once. Lift the support back through
+the map for each target. A separate pass checks single comparisons
+in the 384 largest fibers of each target. The union adds 130
+useful supports, including 26 used on both targets. Every retained
+placement also passes an independent full-width check on a fourth
+that it excludes.
+
+| Fixed third | Projected fourths in the audit | Added placements | Additional exclusions |
+| --- | ---: | ---: | ---: |
+| `11858` | 447,467 | 82 | 2,444 |
+| `8033` | 195,507 | 205 | 1,695 |
+
+The projected-matching census uses two bitsets for each physical
+scope. One records fourths with any comparison in the scope and
+the other records those with at least two. Their difference
+counts the fourths with exactly one comparison. Each candidate
+projection then needs just its own comparison mask. The archive
+retains the checked narrow proof and the signed placements so
+the replay needs no search to rediscover them.
+
 ## Where to spend further proof work
 
 Measure reuse before broadening a replay. The cut-four family test
@@ -1494,6 +1526,44 @@ reference. The full-source rules excluded no further fourths
 after the 432 one-comparison rules. A separate probe selecting the
 smallest and greatest preimage of each hard output also supplied
 no additional coverage in this orbit.
+
+The completed replay closes all 244,058 fourths. It reuses 441
+suffix proofs and checks the remaining 38. Together the suffixes
+exclude all 2,954 fifths. This settles the seven-layer merger and
+transfers to all 496 internal thirds across the five starts whose
+two-layer images contain this chain product. The fixed-prefix lookup
+checks the resulting equivalence or full binary image inclusion.
+[Final merger replay and transfers](r0381-third-cover.md#closing-the-last-merger-orbit)
+
+The bounded full-width map search tried the chain product against
+12,322 standalone cut-three targets. Its sole hit was the existing
+internal merger target. The corresponding cut-two pilot found five
+placements across the 411 starts. All five are the previously
+identified internal-block cases. The search used budgets of 500
+and 1,000 refinement steps per proposed map, respectively.
+
+### Reusing the merger at cut two
+
+Take one of the verified cut-two placements of the chain product.
+Restrict the next two layers to this product. In the third layer,
+mark both output wires of each comparison whose order varies on
+the product. The remaining comparisons in that layer act by fixed
+routes, disjoint from the marked tracks. The fourth must use an
+effective comparison incident to a marked track. Otherwise its
+effective comparisons can be relabelled through the fixed routes
+and put in the same layer as the effective third comparisons.
+The resulting one layer and the six layers after the fourth would
+give a seven-layer merger. The same argument excludes the whole
+third if it acts by fixed routing on the product.
+
+The three-wire path transfer also applies on any fixed cut-three
+image where the two local paths agree pointwise. For a control on
+`11858`, the alternate fourth can be excluded by the existing
+D(17) scopes or preimage archive. Of 12,024 sampled nonperfect
+residual fourths, 11,291 allowed at least one such alternate under
+a condition on the fifth. In a replay of 96 selected fourths,
+four of the 5,366 generated fifths met a condition. A full-width
+check confirmed equal cut-five images in all four transfers.
 
 A joint replay of the exact cut-four nine-wire and blind
 ten-wire domains closes 34 of 131 sampled fourths before
