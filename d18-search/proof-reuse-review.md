@@ -263,6 +263,9 @@ The same projected join excludes all 7,655,241 fourths for
 The same projected join excludes all 42,064,429 fourths for
 `n18-r0036`, bringing the count to 397 of 411.
 [The n18-r0036 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0036)
+The same projected join excludes all 9,166,407 fourths for
+`n18-r0027`, bringing the count to 398 of 411.
+[The n18-r0027 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0027)
 
 ### What the smaller proofs require of the D(18) search
 
