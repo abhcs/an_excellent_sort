@@ -844,6 +844,12 @@ projection then needs just its own comparison mask. The archive
 retains the checked narrow proof and the signed placements so
 the replay needs no search to rediscover them.
 
+At the receipt audit of `11858`, 188 of 379 partitions had full
+suffix proofs, covering 5,445,042 fourth candidates and 6,590,023
+generated fifths. The enlarged archive excludes 124,541 projected
+fourths in the entire native ledger. Of those, 94,173 were in
+batches still awaiting a complete suffix proof.
+
 ## Where to spend further proof work
 
 Measure reuse before broadening a replay. The cut-four family test
@@ -1555,6 +1561,17 @@ and put in the same layer as the effective third comparisons.
 The resulting one layer and the six layers after the fourth would
 give a seven-layer merger. The same argument excludes the whole
 third if it acts by fixed routing on the product.
+
+The marking rule can be iterated. Mark all tracks at cut two.
+At each subsequent layer, mark the outputs of effective comparisons
+with at least one previously marked input. A track is marked
+exactly when it ends a comparison dependency path that uses every
+layer since the cut. If a layer has no marked output, the effective
+prefix can be scheduled by dependency height in one fewer layer.
+The unchanged suffix would then complete the forbidden merger.
+On 347 fixed-third targets with a cut-two merger placement, the
+resulting fourth scope has no single-sentinel scope contained in it.
+The other signed count and catalogue tests can still imply it.
 
 The three-wire path transfer also applies on any fixed cut-three
 image where the two local paths agree pointwise. For a control on
