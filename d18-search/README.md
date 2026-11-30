@@ -135,8 +135,9 @@ The [signed replays of `n18-r0198`, `n18-r0153` and `n18-r0148`](r0381-third-cov
 raise it to 385 starts.
 The [replays of `n18-r0031` and `n18-r0073`](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0031-and-n18-r0073)
 raise it to 387 starts. The [replays of `n18-r0311` and `n18-r0025`](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0311-and-n18-r0025)
-raise it to **389 starts**. The size-five census reports the
-22 starts that still include size five.
+raise it to 389 starts. The [size-five proofs for `n18-r0000` and `n18-r0155`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0000)
+raise it to **391 starts**, leaving 20 at size five.
+The same replay shortens the existing `n18-r0048` proof.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.

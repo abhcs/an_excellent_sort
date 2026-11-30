@@ -1859,6 +1859,49 @@ reference once and applies it to all three fourths.
 This closes that third in the size-five replay.
 [Stored preimage proof](results/r0381-d17-fourth-preimages.json)
 
+### The size-five frontier of n18-r0000
+
+Of 64,752 labelled thirds, 21,600 are maximal and give
+44 symmetry classes. The signed idle test retains all
+44. Local replacements and paired augmentation leave
+35. The checked replay enumerates 24,786,166 fourths.
+The projected join leaves 812, and additional cut-four
+fibers leave 274.
+
+The cut-four D(17) bank excludes 123 of the 274, including
+113 by archived support placements. Of those placements,
+33 apply 16 distinct narrow supports to seven thirds and
+exclude 110 fourths. Twenty-eight placements need no
+effective comparison. Five need one. Six of the narrow
+supports apply to more than one third.
+
+The remaining 151 fourths give 1,659 fifths. The checked
+nine-wire cut-five exclusions cover every one. A support
+already checked on one fourth is available on another
+when all of its input words occur in the new cut-four
+image. Transferring those supports reduces fresh support
+checks from 233 to 77 on this replay.
+
+### The size-five frontiers of n18-r0155 and n18-r0048
+
+For `n18-r0155`, maximality leaves 732 of 3,000 labelled
+thirds, in 61 symmetry classes. All 61 enter the signed
+fourth replay, which rejects 2,604,649 candidates. For
+`n18-r0048`, maximality leaves 1,320 of 1,464 labelled
+thirds, in 24 classes. Idle slices leave 22. The
+replacements and paired augmentation leave eight,
+whose 4,658 fourths all fail the projected join.
+This shortens the earlier `n18-r0048` proof, which screened
+24,880 fourths across 14 thirds. The new exclusions for
+`n18-r0155` and `n18-r0000` bring the size-five count
+to 391 of 411.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0000 \
+  --rich-size-five n18-r0155 --rich-size-five n18-r0048 \
+  --fourth-checkpoints /tmp/d18-size-five-replays
+```
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,

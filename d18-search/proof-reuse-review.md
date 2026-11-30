@@ -94,14 +94,14 @@ fourth candidates. The default replay for this case
 now uses those tests.
 [Odd-component omission bound](r0381-third-cover.md#an-odd-component-obstruction-in-one-signed-view)
 
-The receipt audit verifies 360 of the 379 `11858`
+The receipt audit verifies 365 of the 379 `11858`
 partitions through the suffix. The closed partitions
-account for 16,001,814 fourth candidates, 350,464 projected
-survivors and 17,298,690 excluded fifths. The same audit
-checks 62 completed chunks in partitions still open.
-These chunks account for another 31,744 projected fourths
-and 5,720,775 excluded fifths. The fixed third `8033`
-has 189 native partitions and 90 verified through the
+account for 16,614,297 fourth candidates, 393,278 projected
+survivors and 21,402,201 excluded fifths. The same audit
+checks 38 completed chunks in partitions still open.
+These chunks account for another 19,456 projected fourths
+and 4,880,988 excluded fifths. The fixed third `8033`
+has 192 native partitions and 90 verified through the
 suffix, out of 442.
 
 ### Local matching proofs inside the omission test
@@ -194,6 +194,33 @@ fourths survive the cut-four views, and one archived
 input support excludes them by the same effective
 comparison.
 [Size-five and shared projection replays](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0311-and-n18-r0025)
+
+### Checking one support across multiple fourths
+
+The cut-five exclusion depends on the input support and
+the comparisons on its unordered pairs. Once a support
+gives a checked D(17) refutation, any cut-four image
+containing the support inherits the same restriction.
+Comparisons outside the unordered pairs act by fixed
+routing on the support. The replay keeps its 128 most
+recent supports and checks inclusion before applying any
+of their restrictions to a new cut-four image.
+
+The paired `n18-r0000` replay excludes the same 1,659
+fifths across 151 fourths with either cache setting.
+Sharing supports excludes 1,121 fifths with a support
+from a different fourth and reduces fresh checks from
+233 to 77. The two runs took 12.92 and 12.50 seconds,
+respectively. At cut four, naming the preimage wires in
+the order of the checked D(17) reference lets 16 narrow
+proofs serve 33 placements across seven thirds. All 110
+fourth exclusions from these placements were checked
+against the actual fourth matchings.
+
+The signed replays close size five for `n18-r0000` and
+`n18-r0155`, bringing the count to 391 of 411. The
+`n18-r0048` replay shortens an existing size-five proof.
+[Size-five replays](r0381-third-cover.md#the-size-five-frontier-of-n18-r0000)
 
 ### What the smaller proofs require of the D(18) search
 

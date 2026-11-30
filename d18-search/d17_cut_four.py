@@ -1,7 +1,7 @@
 """Use checked D(17) signed-image exclusions at cuts four and five."""
 
 from array import array
-from collections import Counter, OrderedDict, defaultdict
+from collections import Counter, OrderedDict, defaultdict, deque
 from contextlib import closing
 from functools import cached_property, lru_cache, partial
 import gzip
@@ -256,6 +256,7 @@ class D17CutBank(SignedImageBank):
         self.last_hard_slices = None
         self.last_fourth_families = None
         self.replayed_preimages = {}
+        self.recent_fifth_supports = deque(maxlen=WITNESS_CACHE_SIZE)
 
     @property
     def five_layer_templates(self):
@@ -669,11 +670,12 @@ def checked_fifth_pattern(source, fifth, mapped):
 
 
 class FifthCutFamilies:
-    """A checked input support refutes sibling fifths with the same effective comparisons."""
+    """Reuse a checked support wherever it lies inside the cut-four image."""
 
-    def __init__(self, image):
+    def __init__(self, image, earlier):
         self.image = image
-        self.patterns = set()
+        self.earlier = earlier
+        self.patterns = {pattern for source, pattern in earlier if source <= image}
 
     def covers(self, fifth):
         if not self.patterns:
@@ -699,7 +701,9 @@ class FifthCutFamilies:
             if word is None:
                 raise ValueError('No input word produces a checked D(17) witness word')
             source.append(word)
+        source = frozenset(source)
         pattern = checked_fifth_pattern(source, fifth, mapped)
         if pattern is None:
             raise ValueError('The selected support failed its D(17) fifth projection check')
         self.patterns.add(pattern)
+        self.earlier.append((source, pattern))
