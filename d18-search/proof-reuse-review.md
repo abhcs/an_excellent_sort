@@ -767,12 +767,17 @@ One cut-three slice on `11858` has free wires
 `0 1 2 3 4 6 9 11 13 14 16`. Wire `12` is fixed to zero
 and the other fixed wires are set to one. Fourths whose
 effective projection on the slice is `0–2 6–9 13–14`
-transport reference `106`. The projection occurs on 230
+transport reference `106` in wire order
+`0 1 13 11 14 16 6 9 2 4 3`. The projection occurs on 230
 fourths of the open-partition snapshot after the earlier
 fourth-family exclusions. Of 96 sampled fourths in that
 family, 80 reached the new catalogue check with fifths
 remaining. The nine-row bound excluded all 5,958 of those
-fifths after the existing catalogue and scope checks.
+fifths after the existing catalogue and scope checks. A full
+replay of the same projection in a later snapshot checked
+214 fourths. The nine-row bound excluded all 11,817 fifths
+remaining across 176 of them. The earlier checks handled
+the other 38 fourths.
 
 Taking one preimage per reference word gives 288-word
 supports. One such support needs only `13–14` as its
