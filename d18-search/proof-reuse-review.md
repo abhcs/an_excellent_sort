@@ -746,6 +746,46 @@ learning fell from 1.66 to 0.07 seconds for `11858` and from
 2.79 to 0.16 seconds for `8033`. The verifier uses the
 pointwise support for subsequent fifths of the same fourth.
 
+#### Two smaller catalogues from the original D(17) references
+
+The original D(17) archive supplies necessary next-matching
+catalogues with nine rows for reference `106` and one row for
+`115`. The focused check reconstructs the 73,904 fourth-image
+classes, then follows the checked dependencies of the 3,205
+classes involving these references. It replays 100 narrow
+templates and 102 fifth-matching intersections. The four
+classes whose paths lack either kind of exclusion in this
+check contribute all their requested rows.
+[Catalogue bounds](../thin-layers/results/d17-initial-positive-catalogues.json)
+
+```sh
+python3 thin-layers/hand/d17_initial_catalogues.py \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
+One cut-three slice on `11858` has free wires
+`0 1 2 3 4 6 9 11 13 14 16`. Wire `12` is fixed to zero
+and the other fixed wires are set to one. Fourths whose
+effective projection on the slice is `0–2 6–9 13–14`
+transport reference `106`. The projection occurs on 230
+fourths of the open-partition snapshot after the earlier
+fourth-family exclusions. Of 96 sampled fourths in that
+family, 80 reached the new catalogue check with fifths
+remaining. The nine-row bound excluded all 5,958 of those
+fifths after the existing catalogue and scope checks.
+
+Taking one preimage per reference word gives 288-word
+supports. One such support needs only `13–14` as its
+effective fourth comparison. Its other unordered pairs
+must be absent from the fourth. On a separate 72-fourth
+sample from two such supports, 50 fourths reached the new
+catalogue with a total of 2,060 fifths. All 2,060 failed.
+
+The next fixed-third replays on `8033` closed partitions
+9817 and 7628, covering 2,496 projected fourths and 17,097
+generated fifths. Eight fifths in 9817 were excluded by the
+sixth-layer rank test.
+
 ### Checking for a required fifth comparison before the tail
 
 The nine-wire five-layer archive also supplies requirements at cut
