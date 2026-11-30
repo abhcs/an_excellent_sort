@@ -3,13 +3,14 @@
 
 import argparse
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from functools import cache, lru_cache, partial
 import gzip
 from hashlib import sha256
 from io import StringIO
 from itertools import combinations, islice
 import json
+from multiprocessing import get_all_start_methods, get_context
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -1620,6 +1621,48 @@ def replay_tail_receipt(directory, context, fourths, check):
         return after_views, counts, reused
 
 
+def replay_tail_chunks(fourths, directory, context, check):
+    if len(fourths) <= 2 * BATCH_SIZE:
+        return check(fourths)
+    after_views = 0
+    totals = [0, 0, 0, 0]
+    for start in range(0, len(fourths), 2 * BATCH_SIZE):
+        batch = fourths[start:start + 2 * BATCH_SIZE]
+        size, counts, _ = replay_tail_receipt(directory, context, batch, check)
+        after_views += size
+        totals = [old + new for old, new in zip(totals, counts, strict=True)]
+    return after_views, totals
+
+
+def prepare_tail_partition_worker(directory, context, check):
+    global tail_partition_replay
+    tail_partition_replay = partial(replay_tail_receipt, directory, context,
+                                    check=partial(replay_tail_chunks, directory=directory,
+                                                  context=context, check=check))
+
+
+def check_tail_partition(partition):
+    index, fourths = partition
+    return index, len(fourths), *tail_partition_replay(fourths)
+
+
+def replay_tail_partitions(directory, context, fourths, check, *, workers):
+    workers = min(workers, len(fourths))
+    if workers <= 1 or 'fork' not in get_all_start_methods():
+        replay = partial(replay_tail_receipt, directory, context,
+                         check=partial(replay_tail_chunks, directory=directory,
+                                       context=context, check=check))
+        for index, batch in fourths:
+            yield index, len(batch), *replay(batch)
+        return
+    with ProcessPoolExecutor(max_workers=workers, mp_context=get_context('fork'),
+                             initializer=prepare_tail_partition_worker,
+                             initargs=(directory, context, check)) as pool:
+        futures = [pool.submit(check_tail_partition, partition) for partition in fourths]
+        for future in as_completed(futures):
+            yield future.result()
+
+
 def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas, mergers,
                          sixth_catalogues, cut_bank, early_cuts, image, states, fourths, *, report):
     saved_fibers = {}
@@ -1685,22 +1728,21 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
                                  early_cuts, proof_sha256)
     directory = checkpoint_dir / 'fourth-tails'
     directory.mkdir(parents=True, exist_ok=True)
+    work = [(index, batch) for index, batch in fourths if batch]
     if snapshot:
-        fourths.sort(key=lambda part: len(part[1]))
+        work.sort(key=lambda part: len(part[1]))
     projected = after_views = reused = checked = 0
     totals = [0, 0, 0, 0]
-    for index, batch in fourths:
-        if not batch:
-            continue
-        size, counts, saved = replay_tail_receipt(directory, context, batch, check)
-        projected += len(batch)
+    for index, num_fourths, size, counts, saved in replay_tail_partitions(
+            directory, context, work, check, workers=checkpoint_workers):
+        projected += num_fourths
         after_views += size
         totals = [old + new for old, new in zip(totals, counts, strict=True)]
         if saved:
             reused += 1
         else:
             checked += 1
-            print(f'Closed fourth partition {index} with {len(batch):,} projected fourths, '
+            print(f'Closed fourth partition {index} with {num_fourths:,} projected fourths, '
                   f'{size:,} after cut-four views and {counts[0]:,} fifths.', flush=True)
     print(f'{count:,} fourth candidates in {len(fourths):,} completed partitions. '
           f'{projected:,} projected survivors, {after_views:,} after cut-four views. '
@@ -1777,7 +1819,7 @@ def main():
     parser.add_argument('--fourth-snapshot', action='store_true',
                         help='prove the tails of already saved fourth partitions while the native search runs')
     parser.add_argument('--jobs', type=int, default=4,
-                        help='number of narrow replay workers and checkpointed fourth-search workers')
+                        help='number of narrow replay and checkpointed fourth and suffix workers')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
