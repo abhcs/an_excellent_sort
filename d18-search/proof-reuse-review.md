@@ -703,6 +703,12 @@ the starts. The raw fixed-third replay uses the early join
 when it has an archive of checked catalogue placements for
 that third.
 
+The cross-start replay closed `8033` partitions 9822, 9816
+and 9813. The early mixed join then helped close partition
+8794. Together the four partitions cover 3,194 projected
+fourths and exclude all 31,346 fifths generated in their
+suffix replays.
+
 ### Checking for a required fifth comparison before the tail
 
 The nine-wire five-layer archive also supplies requirements at cut
