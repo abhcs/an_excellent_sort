@@ -572,22 +572,28 @@ def main():
         from d17_initial_catalogue_transfers import extend_initial_catalogues, initial_preimage_starts
         from d17_cut_four import archive_state
         from nine_wire_catalogue_families import extend_nine_catalogue_families, nine_family_starts
+        from nine_wire_catalogue_transfers import nine_transfers, transported_nine_records
 
         local = read_catalogue_families(CATALOGUE_PROOF, archive_state(CATALOGUE_PROOF))
         supports, placements = catalogue_preimage_starts()
         initial_supports, initial_placements = initial_preimage_starts()
         nine_placements = nine_family_starts()
+        _, nine_destinations = nine_transfers()
         with TemporaryDirectory(prefix='d18-catalogue-preimages-') as temporary:
             token = compile_token(Path(temporary), replay_cache=args.narrow_replay_cache)
             templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
-            starts = local.keys() | placements.keys() | initial_placements.keys() | nine_placements.keys()
+            starts = local.keys() | placements.keys() | initial_placements.keys()
+            starts |= nine_placements.keys() | nine_destinations.keys()
             for layers in sorted(starts):
                 image = fastcore.outputs(WIDTH, layers)
                 families, new = extend_catalogue_families(image, layers, catalogue_families(image, layers))
                 families, initial = extend_initial_catalogues(image, layers, families)
-                _, nine = extend_nine_catalogue_families(image, layers, families, templates, atlas)
+                transferred = transported_nine_records(layers)
+                _, nine = extend_nine_catalogue_families(image, layers, families, templates, atlas,
+                                                       transferred=transferred)
                 print(f'{len(local.get(layers, ()))} local, {new} transferred and {initial} initial '
-                      f'D(17) catalogue placements, and {nine} nine-wire preimages checked for third {layers[-1]}.')
+                      f'D(17) catalogue placements, and {nine} nine-wire preimages '
+                      f'({len(transferred)} transferred) checked for third {layers[-1]}.')
         print(f'{len(supports) + len(initial_supports)} narrow preimage proofs checked.')
     if args.verify_fourth_families or args.cross_target_example:
         with TemporaryDirectory(prefix='d18-fourth-families-') as temporary:

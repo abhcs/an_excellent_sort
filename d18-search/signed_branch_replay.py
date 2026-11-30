@@ -1613,6 +1613,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
     from d17_initial_catalogues import CATALOGUES as INITIAL_CATALOGUES
     from d17_residual_replay import ALTERNATE_CATALOGUES
     from nine_wire_catalogue_families import PROOF as NINE_CATALOGUE_FAMILY_PROOF
+    from nine_wire_catalogue_transfers import PROOF as NINE_CATALOGUE_TRANSFER_PROOF
 
     proof_inputs = (
         Path(__file__), HERE / 'r0381_obligation_cover.py', HERE / 'r0381_third_cover.py',
@@ -1634,6 +1635,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         HAND / 'd17_initial_catalogues.py', INITIAL_CATALOGUES,
         HERE / 'd17_mixed_catalogues.py', HERE / 'nine_wire_catalogue_inclusions.py',
         HERE / 'nine_wire_catalogue_families.py', NINE_CATALOGUE_FAMILY_PROOF,
+        HERE / 'nine_wire_catalogue_transfers.py', NINE_CATALOGUE_TRANSFER_PROOF,
     )
     identity = sha256(f'fixed-third-v1 18 7 {proof_sha256}'.encode())
     for path in proof_inputs:
@@ -1899,6 +1901,7 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
     nine_inclusions = None
     nine_preimages = None
     nine_family_count = 0
+    nine_transfer_count = 0
     preimage_count = 0
     initial_count = 0
     if cut_bank is not None and early_cuts:
@@ -1919,16 +1922,22 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
             from d17_mixed_catalogues import MixedCatalogueScreen, compile_mixed_screen
             from nine_wire_catalogue_families import extend_nine_catalogue_families
             from nine_wire_catalogue_inclusions import NineWireCatalogueInclusions
+            from nine_wire_catalogue_transfers import transported_nine_records
 
             nine_inclusions = NineWireCatalogueInclusions(cut_bank.search, counter, templates, atlas)
-            placed_nine, nine_family_count = extend_nine_catalogue_families(image, layers, None, templates, atlas)
+            transferred = transported_nine_records(layers)
+            placed_nine, nine_family_count = extend_nine_catalogue_families(
+                image, layers, None, templates, atlas, transferred=transferred,
+            )
+            nine_transfer_count = len(transferred)
             if fourth_catalogues is not None or placed_nine is not None:
                 binary = compile_mixed_screen(mixed_catalogue_directory)
                 fifth_atlas = [*atlas, *mergers.values()]
                 if fourth_catalogues is not None:
                     mixed_catalogues = MixedCatalogueScreen(binary, fifth_atlas, fourth_catalogues)
                 if placed_nine is not None:
-                    print(f'{nine_family_count:,} checked nine-wire catalogue preimages at cut three.', flush=True)
+                    print(f'{nine_family_count:,} checked nine-wire catalogue preimages at cut three, '
+                          f'{nine_transfer_count:,} transferred.', flush=True)
                     nine_preimages = MixedCatalogueScreen(binary, fifth_atlas, placed_nine)
                     nine_preimages.reference_ids.update((ref, -ref - 1) for ref in placed_nine.rows if ref < 0)
     check = partial(replay_fixed_fourths, prefix, third, counter, choice_screen, templates, atlas, mergers,
@@ -1975,6 +1984,11 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
 
         prior_contexts += (context,)
         context = nine_wire_family_tail_context(context)
+    if nine_transfer_count:
+        from nine_wire_catalogue_transfers import nine_wire_transfer_tail_context
+
+        prior_contexts += (context,)
+        context = nine_wire_transfer_tail_context(context)
     directory = checkpoint_dir / 'fourth-tails'
     directory.mkdir(parents=True, exist_ok=True)
     work = [(index, batch) for index, batch in fourths if batch]

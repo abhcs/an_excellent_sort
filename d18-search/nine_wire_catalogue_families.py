@@ -4,7 +4,6 @@ from functools import lru_cache
 import gzip
 from hashlib import sha256
 import json
-from pathlib import Path
 
 from d17_catalogue_families import FourthCatalogueFamilies, NARROW as MIXED_WIDTH
 from d17_cut_four import archive_state, checked_fifth_pattern, unordered_pairs
@@ -15,6 +14,8 @@ from signed_fourth_cover import BITS, edges_in
 
 
 PROOF = HERE / 'results' / 'r0381-nine-wire-catalogue-preimages.json.gz'
+# Original checker from 6b59bdb. Its complete receipts also certify the current replay's partitions.
+ORIGINAL_VERIFIER = bytes.fromhex('4e572bb44a10b19faa92262ae43464b5f84fecf4d39845bdf913b92d88168d7d')
 
 
 @lru_cache(maxsize=2)
@@ -60,8 +61,9 @@ def checked_family_rule(image, raw, references):
     return scope, pattern, swaps, -(ref + 1), order + pad
 
 
-def extend_nine_catalogue_families(image, layers, families, templates, atlas):
-    if not (records := nine_family_starts().get(layers_key(layers))):
+def extend_nine_catalogue_families(image, layers, families, templates, atlas, *, transferred=()):
+    records = (*nine_family_starts().get(layers_key(layers), ()), *transferred)
+    if not records:
         return families, 0
     wanted = {row[2] for row in records}
     if any(type(ref) is not int or not 0 <= ref < len(templates) for ref in wanted):
@@ -91,6 +93,6 @@ def extend_nine_catalogue_families(image, layers, families, templates, atlas):
 def nine_wire_family_tail_context(prior):
     context = prior.copy()
     context.update(b'd18-nine-wire-catalogue-preimages-v1')
-    for path in (Path(__file__), PROOF):
-        context.update(sha256(path.read_bytes()).digest())
+    context.update(ORIGINAL_VERIFIER)
+    context.update(sha256(PROOF.read_bytes()).digest())
     return context

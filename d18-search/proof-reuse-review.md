@@ -895,6 +895,46 @@ and 57 fourths after the cut-four join. They generated 6,856 and
 control was excluded. Earlier complete partition receipts
 remain eligible for reuse.
 
+#### Placing the same preimages on other fixed thirds
+
+Delete the constant wires of a checked cut-three preimage
+and store the remaining words in their local coordinates.
+A signed inclusion of those words in a different cut-three
+image transports the preimage. The effective matching travels
+with its wires. If the new wire order and sign reverse an
+effective comparator, swap the two output tracks of that
+comparator in the catalogue placement. The replay checks the
+placed words in the new cut-three image and checks the
+catalogue reference after applying the effective matching.
+
+The transfer archive identifies earlier supports by their
+original start and rule. Each new placement adds a wire map
+and sign pattern. Among the remaining fourths after the
+earlier exclusions, 64 placements from `8033` cover 90,009
+`11858` fourths outside its original nine-wire preimage cover.
+The reverse transfer covers 144,740 further `8033` fourths.
+One support from the same archive also applies to all four
+remaining fourths of the seven-comparison `n18-r0116` branch
+whose previous proof generated 24 fifths.
+[Transfer archive](results/r0381-nine-wire-catalogue-transfers.json.gz)
+
+The paired controls sampled 128 fourths from the new cover
+on each target. Both versions replayed every generated fifth.
+The earlier fourth-tail receipts also passed a restart check
+through the fixed-third entry point.
+
+| Fixed third | Fourths after cut-four views, before and after transfer | Fifths generated, before and after transfer | Full replay, before and after transfer |
+| --- | ---: | ---: | ---: |
+| `11858` | 50 to 40 | 1,779 to 1,453 | 28.93 s to 26.33 s |
+| `8033` | 65 to 60 | 1,529 to 1,513 | 28.06 s to 27.92 s |
+
+A separate `11858` control tested the archived views on their
+own. The 5,435 fourths with a placement gave 4,930 distinct
+joins after restricting the allowed fifth edges to the union
+of their view scopes. All those joins had a common matching.
+The main replay combines the transported views with the
+other cut-four views to obtain the exclusions above.
+
 ### Checking for a required fifth comparison before the tail
 
 The nine-wire five-layer archive also supplies requirements at cut
