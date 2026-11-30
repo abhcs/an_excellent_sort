@@ -11,6 +11,7 @@ from itertools import combinations, product
 import json
 from multiprocessing import get_all_start_methods, get_context
 from operator import and_
+import os
 from pathlib import Path
 from random import Random
 import subprocess
@@ -26,6 +27,7 @@ from r0381_sparse_thirds import (
 from r0381_third_cover import FULL, augmentable_pairs
 from half_blind_fifth import shared_orbit_catalogues
 from d17_fifth_intersection import nonredundant_mask
+from diamond_block_replay import PrefixReplayCache, compile_token
 from two_run_connectivity import possible_next_connection
 
 
@@ -450,6 +452,7 @@ def verify_rank_samples():
 
 def replay_catalogues(token, records, depth, jobs, *, selection=None):
     """Check exact catalogue rows, with optional reuse of earlier atlas representatives."""
+    full_records = records
     if selection is not None:
         selection = tuple(selection)
         if (depth != 2 or not selection or any(type(i) is not int for i in selection)
@@ -458,6 +461,74 @@ def replay_catalogues(token, records, depth, jobs, *, selection=None):
             raise ValueError('Expected increasing indices in the two-layer catalogue')
         records = records[:selection[-1] + 1]
     templates = [checked_prefix(9, layers, depth=depth) for layers, _ in records]
+    if not isinstance(token, PrefixReplayCache) or not templates:
+        return check_catalogue_rows(token, records, templates, depth, jobs, selection)
+
+    # The row lists already live in the proof. Remember that the whole
+    # catalogue was checked so a restart can skip grouping its child images.
+    from fcntl import LOCK_EX, flock
+
+    directory = token.directory / 'checked-catalogues'
+    directory.mkdir(exist_ok=True)
+    identity = token.digest.copy()
+    identity.update(catalogue_checker_digest(depth))
+    options = sorted((name, value) for name, value in os.environ.items() if name.startswith('TOK_'))
+
+    def receipt_path(rows, indices):
+        key = identity.copy()
+        key.update(json.dumps((depth, indices, rows, options)).encode())
+        return directory / (key.hexdigest() + '.receipt')
+
+    def restore_catalogues():
+        indices = range(len(records)) if selection is None else selection
+        chosen = [templates[i] for i in indices]
+        atlas = [(nonredundant_mask(9, fastcore.outputs(9, templates[i])), records[i][1])
+                 for i in indices]
+        print(f'{len(atlas):,} checked nine-wire catalogues reused.', flush=True)
+        return chosen, atlas
+
+    if selection is not None:
+        try:
+            if receipt_path(full_records, None).read_bytes() == b'checked\n':
+                return restore_catalogues()
+        except FileNotFoundError:
+            pass
+
+    path = receipt_path(records, selection)
+    with path.open('a+b') as receipt:
+        flock(receipt, LOCK_EX)
+        receipt.seek(0)
+        if receipt.read() == b'checked\n':
+            return restore_catalogues()
+        result = check_catalogue_rows(token, records, templates, depth, jobs, selection)
+        receipt.truncate(0)
+        receipt.write(b'checked\n')
+        return result
+
+
+@cache
+def catalogue_checker_digest(depth):
+    sources = [
+        Path(__file__), HERE / 'r0381_sparse_thirds.py', HAND / 'diamond_block_replay.py',
+        HAND / 'component_clauses.py', HAND / 'd17_fifth_intersection.py', HAND / 'diamond_classes.py',
+        HAND / 'diamond_slice_replay.py', HAND / 'prefix_compression.py', HAND / 'late_layer_rules.py',
+        HAND.parent / 'fastcore.py', HAND.parent / 'fastcore.c',
+    ]
+    if depth == 2:
+        from d17_cut_four import ALTERNATE_CUTS, CUTS, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY
+
+        sources += [
+            HERE / 'half_blind_fifth.py', HERE / 'nine_wire_two_layer.py', HERE / 'd17_cut_four.py',
+            HAND / 'd17_residual_replay.py', CUTS, EXTRA_CUTS, ALTERNATE_CUTS, FOURTH_COMPATIBILITY,
+            EXCEPTIONAL_COVER,
+        ]
+    digest = sha256(b'd18-checked-nine-wire-catalogue-v1')
+    for path in sources:
+        digest.update(sha256(path.read_bytes()).digest())
+    return digest.digest()
+
+
+def check_catalogue_rows(token, records, templates, depth, jobs, selection):
     if depth == 2 and templates:
         from d17_cut_four import archived_five_layer_templates
 
@@ -497,16 +568,6 @@ def verify_singleton_sixth(token, prefix, image):
     print(f'The singleton catalogue has {len(views)} placements in the sample. '
           'Two of them force different mates for wire 12.', flush=True)
     return templates, atlas
-
-
-def compile_token(directory, *, replay_cache=None):
-    token = directory / 'tokcore2'
-    subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
-    if replay_cache is not None:
-        from diamond_block_replay import PrefixReplayCache
-
-        return PrefixReplayCache(token, replay_cache)
-    return token
 
 
 def compile_fiber_counter(directory, *, name='nine-real-fibers'):

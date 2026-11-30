@@ -20,6 +20,52 @@ suffix also needs the relevant cap on the wider restriction.
 
 ## Audit of reuse across searches
 
+### Reusing checked catalogues across starts and restarts
+
+The two-layer starts partition the top-level proof. The reusable
+subproblems are narrower images indexed by remaining depth and
+suffix constraints. Two starts can use the same narrow answer
+when their signed placements check. A closed narrow image rules
+out every image that contains it under those conditions. A
+catalogue restricts the next matching even when the narrow image
+has a sorter. The overlap between these catalogues is the
+recurrence used to close the exceptional width-14 D(17) family.
+
+The five D(17) cut archives contain 1,470 native template
+refutation records for 779 distinct requests. Identical requests
+give identical saved proof counts. The D(17) verifier now
+compiles its token replay once and shares the query results across
+its checks. The `--narrow-replay-cache` directory can also be the
+`narrow-replays` subdirectory of a D(18) checkpoint directory.
+The key covers the executable and exact native request and
+settings. Each caller still checks the returned proof counts. A
+test of three archived refutations took 18.38 seconds on a fresh
+cache and 0.002 seconds through the separately compiled D(18)
+backend. An interrupted receipt caused just one replay.
+
+The D(18) verifier previously rebuilt the nine-wire image
+classes and fetched every narrow receipt whenever it loaded the
+same atlas. With checkpointing, it now records an exact
+catalogue check after verifying every row. This receipt covers
+the row list, checker inputs, native executable and replay
+options. The row data remains in the proof archive. A control
+with pre-existing native receipts verified all 112 catalogues
+and 129,464 rows in 41.03 seconds. Loading the same checked rows
+on restart took 0.028 seconds. The full receipt supplied a
+five-catalogue subset in 0.011 seconds. A changed row list missed
+the receipt and failed verification. Both two-layer and
+three-layer catalogue controls reproduced their archived rows.
+
+The remaining cost is finding reusable signed placements and
+using them early enough to replace expensive work. Repeating an
+open fixed third in a different process cannot share an
+unpublished narrow result. A wider stage should record the
+checked narrow proof and its placements separately, so the
+same proof can be tested on another start before scheduling
+another wide search. The 11,107 single-source targets make
+this step more consequential than grouping only whole
+cut-three images.
+
 The D(13) descent indexed its shared residuals before scheduling
 token searches. D(17) also reused allowed next matchings, so a narrow
 problem could contribute a constraint even when it admitted a
@@ -481,6 +527,46 @@ three scopes. A projection survives its slice if it belongs to
 `d17_frontier` for the reference. The witness is a contradiction
 between the three projections and the earlier nine-wire views.
 [Deadline and landing-transversal rules](../thin-layers/late-layer-rules.md) · [Reference prefixes](../thin-layers/results/d17-residual-covers.json.gz)
+
+The extra 52 references and four alternatives retain nonempty
+fourth-matching catalogues in the saved D(17) coverage. The archive
+class digests reconstruct 307,682 and 10,591 distinct fourth images,
+respectively. They supply restrictions on the fifth at D(18) cut
+four. A direct six-layer refutation requires a separate proof.
+
+Two later controls sampled 56 signed-reference hits each on
+`11858` and `8033`. The eleven-wire frontier screen ran only
+where the existing shared-track and cut-four scope rules had left
+at least six fifths. On `11858` it reduced 1,548 fifths to 956
+across 28 fourths and closed one fourth. On `8033` it reduced
+1,127 fifths to 1,046 across 21 fourths. These loops regenerated
+the frontier from the deadline and landing-transversal rules.
+Combined discovery and validation
+still cost more than the routine cut-five bank in the earlier
+paired control, so a full scan at each fourth remains a pilot.
+
+The `11858` fourth `0–2 1–3 4–12 5–8 6–14 7–13 10–17 11–16`
+has a replay using 15 nine-wire views. They leave 101 fifths.
+D(17) references 349 and 584 restrict these to 62 and then zero.
+The verifier checks both signed placements in the cut-four image
+and regenerates the two frontiers from the D(17) rules.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --eleven-wire-catalogue-example \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
+The four alternative D(17) catalogues gave a stronger result in
+a selected control. The D(17) verifier replayed the 275 narrow
+templates and 59 fifth intersections and checked 850 strict links.
+The remaining 2,076 image classes give the allowed catalogue
+rows. On eight eligible `8033` fourths with an already identified
+alternative reference, the catalogues combined with the
+frontier rules reduced 65 fifths to eight and closed five
+fourths. The archive rows account for 55 of the 57 exclusions.
+On two eligible `11858` fourths they reduced 56 fifths to 37 and
+closed one fourth. These counts measure reuse conditional on a
+known signed placement.
 
 ### Checking for a required fifth comparison before the tail
 

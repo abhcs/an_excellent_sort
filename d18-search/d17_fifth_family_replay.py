@@ -15,11 +15,13 @@ from d17_cut_four import (
     D17CutBank, archived_five_layer_templates, checked_fifth_pattern, double_release_archive, fibers, fourth_family_archive,
     fourth_preimage_archive, unordered_pairs,
 )
-from d17_fifth_intersection import checked_prefix, matching_masks
-from d17_fourth_compatibility import extensions, lift
+from d17_fifth_intersection import checked_prefix, matching_masks, nonredundant_mask
+from d17_fourth_compatibility import checked_slice, extensions, lift
+from d17_residual_replay import ARCHIVE, width11_references
 from diamond_classes import mapped_image
 from diamond_slice_replay import check_layers
 from half_blind_fifth import first_has_completion
+from late_layer_rules import d17_frontier, selected_matchings
 from nine_wire_merge_atlas import merge_catalogue
 from r0381_block_merger import compile_fiber_counter, compile_token, replay_catalogues
 from r0381_obligation_cover import map_image
@@ -294,6 +296,67 @@ def replay_atlas_scope_example(prefix, counter, screen, token, records, jobs):
         print(f'Target {target}. A shared refuted atlas child and {len(selected)} catalogue views exclude the fourth.')
 
 
+def replay_eleven_wire_catalogue_example(prefix, counter, screen, token, records, jobs):
+    """Check one D(18) fourth using two D(17) next-matching frontiers."""
+    *prefix, third = paired_idle_prefix(prefix)
+    fourth = ((0, 2), (1, 3), (4, 12), (5, 8), (6, 14), (7, 13), (10, 17), (11, 16))
+    ordinary = (
+        (4, (12, 2, 16, 14, 9, 7, 5, 11, 3)),
+        (17, (3, 5, 11, 12, 13, 14, 10, 16, 17)),
+        (17, (3, 5, 15, 2, 10, 16, 13, 14, 7)),
+        (17, (10, 13, 16, 14, 3, 5, 2, 11, 0)),
+        (17, (15, 12, 8, 14, 10, 16, 13, 5, 7)),
+        (20, (7, 11, 16, 14, 9, 0, 1, 2, 3)),
+        (20, (11, 13, 7, 12, 9, 8, 14, 5, 6)),
+        (20, (14, 5, 8, 12, 9, 7, 11, 13, 16)),
+        (21, (1, 0, 14, 2, 3, 7, 11, 13, 16)),
+        (21, (2, 1, 14, 5, 3, 7, 11, 13, 16)),
+        (34, (14, 1, 5, 7, 16, 2, 13, 3, 15)),
+    )
+    paired = (
+        (2, 12, 3, 5, 6, 14, 7, 11, 9),
+        (2, 12, 3, 5, 11, 16, 14, 10, 13),
+        (2, 12, 3, 5, 11, 16, 14, 13, 10),
+        (2, 13, 3, 5, 9, 10, 11, 16, 14),
+    )
+    selection = tuple(sorted({ref for ref, _ in ordinary}))
+    templates, atlas = replay_catalogues(token, records, 2, jobs, selection=selection)
+    indices = {ref: i for i, ref in enumerate(selection)}
+    pair_refs = {pairs: len(atlas) + i for i, pairs in enumerate((3, 4))}
+    atlas = [*atlas, *(merge_catalogue(token, pairs, jobs)[:2] for pairs in pair_refs)]
+    prepared = prepare_fifth_problems(prefix, [(third, fourth)], counter, image_lookup(templates, allow_missing=True),
+                                      pair_refs, rich_slices=True, fixed_sixth_products=None, saved_fibers=None)
+    _, _, image, _, _, views, active = next(prepared)
+    selected_views = {(indices[ref], order) for ref, order in ordinary}
+    selected_views.update((pair_refs[4], order) for order in paired)
+    if not selected_views <= views:
+        raise ValueError('The eleven-wire example is missing a checked nine-wire view')
+    live, = enumerate_shifted_fifths_batch(screen, atlas, [(selected_views, active)])
+    counts = [len(live)]
+    with gzip.open(ARCHIVE, 'rt') as stream:
+        references = width11_references(json.load(stream)['width11_extra']['refs'])
+    proofs = (
+        (349, 163840, False, (3, 5, 12, 8, 9, 7, 10, 13, 11, 14, 16)),
+        (584, 164096, True, (5, 12, 3, 2, 16, 14, 11, 13, 10, 9, 7)),
+    )
+    bits = edge_bits(11)
+    masks = [sum(BITS[edge] for edge in layer) for layer in live]
+    for ref, fixed, dual, order in proofs:
+        narrow = references[ref]
+        selected = sorted(order)
+        checked_slice(image, [(11, narrow)], 0, sum(1 << v for v in selected), fixed, dual,
+                      [selected.index(v) for v in order], 11, ambient=WIDTH)
+        _, allowed = d17_frontier((11, narrow, True))
+        rows = (sum(bits[edge] for edge in layer) for layer in selected_matchings(11, allowed))
+        scope, lifted = lift(nonredundant_mask(11, fastcore.outputs(11, narrow)), rows, order, ambient=WIDTH)
+        domain = {mask for mask, _ in lifted}
+        masks = [mask for mask in masks if (mask & scope) in domain]
+        counts.append(len(masks))
+    if counts != [101, 62, 0]:
+        raise ValueError(f'The eleven-wire fifth-matching census changed to {counts}')
+    print('Target 11858. Two D(17) matching frontiers reduce 101 wide fifths to 62 and then zero.')
+
+
 def replay_transported_fiber_example(prefix, counter, screen, token, records, jobs, bank):
     """Use an atlas placement at cut three to find a full D(17) fiber at cut four."""
     *prefix, third = paired_idle_prefix(prefix)
@@ -482,6 +545,8 @@ def main():
                         help='verify the seven-view fourth exclusion from refined cut-four fibers')
     parser.add_argument('--atlas-scope-example', action='store_true',
                         help='verify two fourth exclusions using one refuted atlas child')
+    parser.add_argument('--eleven-wire-catalogue-example', action='store_true',
+                        help='verify a fourth exclusion using two eleven-wire D(17) matching frontiers')
     parser.add_argument('--transported-fiber-example', action='store_true',
                         help='verify a fourth exclusion with a transported atlas placement and D(17) cuts')
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
@@ -513,7 +578,8 @@ def main():
                     print(f'{patterns:,} fourth projections checked on {len(families)} signed fibers for third {layers[-1]}.')
     other_example = any((args.cross_fourth_example, args.ten_wire_example,
                          args.verify_fourth_families, args.cross_target_example))
-    catalogue_example = args.refined_catalogue_example or args.atlas_scope_example or args.transported_fiber_example
+    catalogue_example = any((args.refined_catalogue_example, args.atlas_scope_example,
+                             args.eleven_wire_catalogue_example, args.transported_fiber_example))
     if other_example and not catalogue_example:
         return
     with TemporaryDirectory(prefix='d18-fifth-families-') as temporary:
@@ -527,6 +593,9 @@ def main():
                                              proof['templates'], args.jobs, D17CutBank(directory))
         if args.atlas_scope_example:
             replay_atlas_scope_example(prefixes['n18-r0381'], counter, screen, token, proof['templates'], args.jobs)
+        if args.eleven_wire_catalogue_example:
+            replay_eleven_wire_catalogue_example(prefixes['n18-r0381'], counter, screen, token,
+                                                proof['templates'], args.jobs)
         if args.transported_fiber_example:
             replay_transported_fiber_example(prefixes['n18-r0381'], counter, screen, token,
                                              proof['templates'], args.jobs, D17CutBank(directory))

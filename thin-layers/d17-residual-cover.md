@@ -271,6 +271,11 @@ python3 hand/d17_residual_replay.py --descent-cover --fourth-compatibility --rep
 python3 hand/d17_component_replay.py --width 12 --verify --jobs 8 --checkpoint results/d17-component-width12.jsonl
 ```
 
+The first command shares a native token backend across the cut archives.
+Pass `--narrow-replay-cache DIR` to reuse completed native queries
+across runs. Use the D(18) checkpoint directory's `narrow-replays`
+subdirectory to share identical queries with the D(18) verifier.
+
 [Earlier independent replay of the diamond starts](diamond-transfer.md#reproducing-the-checks)
 
 [Transfer witnesses](results/d17-residual-covers.json.gz) ·

@@ -4,6 +4,7 @@
 import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from functools import cache, lru_cache
 import gzip
 from hashlib import sha256
@@ -139,6 +140,24 @@ class PrefixReplayCache:
             receipt.truncate(0)
             receipt.write((json.dumps(result) + '\n').encode())
             return result
+
+
+def compile_token(directory, *, replay_cache=None):
+    binary = directory / 'tokcore2'
+    subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(binary)], check=True)
+    return binary if replay_cache is None else PrefixReplayCache(binary, replay_cache)
+
+
+@contextmanager
+def token_backend(binary=None, *, replay_cache=None):
+    """Share exact suffix queries for one proof, with optional restart reuse."""
+    if binary is not None:
+        yield binary
+        return
+    with TemporaryDirectory() as temp:
+        directory = Path(temp)
+        cache = directory / 'narrow-replays' if replay_cache is None else replay_cache
+        yield compile_token(directory, replay_cache=cache)
 
 
 def replay_query(binary, request, env):

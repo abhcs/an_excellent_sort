@@ -8,13 +8,12 @@ import json
 from pathlib import Path
 import subprocess
 from sys import executable
-from tempfile import TemporaryDirectory
 
 from component_clauses import fourth_clauses
 from d17_component_replay import collect_frontier, replay_case, replay_cases
 from d17_fifth_intersection import checked_prefix, edge_bits, verify_intersection
 from d17_fourth_compatibility import checked_slice, verify_compatibility
-from diamond_block_replay import run_prefix
+from diamond_block_replay import run_prefix, token_backend
 from diamond_classes import check_map, fastcore, group_images, mapped_image
 from diamond_slice_discover import check_signed
 from diamond_slice_replay import check_layers, check_premise, digest, propagate
@@ -121,15 +120,13 @@ def verify_base11():
     print(f'{sum(counts.values()):,} width-11 base prefixes closed by the fourth-layer rules', flush=True)
 
 
-def verify_nine_wire_premises(jobs):
+def verify_nine_wire_premises(jobs, *, binary=None):
     def children(prefix, cap):
         image = fastcore.outputs(9, prefix)
         symmetries, _ = fastcore.automorphisms(image, 9, maxg=500)
         return [(), *fastcore.canonical_layers(9, fastcore.nonredundant(9, image), cap, symmetries)]
 
-    with TemporaryDirectory() as temp:
-        binary = Path(temp) / 'tokcore2'
-        subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(binary)], check=True)
+    with token_backend(binary) as binary:
         for depth, cap, slots in ((7, 3, 2), (8, 2, 3)):
             first = [(2 * i, 2 * i + 1) for i in range(cap)]
             prefixes = [(first, second) for second in children((first,), cap)]
@@ -190,13 +187,13 @@ def verify_exceptional_cover(width, records, solved):
           flush=True)
 
 
-def verify_width12_cuts(prefixes, proof, jobs):
+def verify_width12_cuts(prefixes, proof, jobs, *, binary=None):
     frontier = list(collect_frontier(12, prefixes, jobs))
     _, grouped, _ = group_images(frontier, prefixes, 12)
     if digest([row for row, _ in grouped]) != proof['class_digest']:
         raise ValueError('The width-12 fourth classes differ from the cut archive')
     templates = proof['templates']
-    verify_replayed_templates(templates, [9] * len(templates), proof['replayed_templates'])
+    verify_replayed_templates(templates, [9] * len(templates), proof['replayed_templates'], binary=binary)
     seen = set()
     for case, template, real, fixed, dual, permutation in proof['binary']:
         if case in seen or not 0 <= case < len(grouped) or not 0 <= template < len(templates):
@@ -372,7 +369,7 @@ def verify_cut_premise(width, layers, depth):
     raise ValueError(f'No depth-{depth} cut premise applies to the width-{width} template {layers}')
 
 
-def verify_replayed_templates(templates, depths, records):
+def verify_replayed_templates(templates, depths, records, *, binary=None):
     expected = {}
     for template, *counts in records:
         if (type(template) is not int or not 0 <= template < len(templates) or template in expected
@@ -384,9 +381,7 @@ def verify_replayed_templates(templates, depths, records):
     if not expected:
         return
 
-    with TemporaryDirectory() as temp:
-        binary = Path(temp) / 'tokcore2'
-        subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(binary)], check=True)
+    with token_backend(binary) as binary:
 
         def replay(template):
             width, layers = templates[template]
@@ -404,16 +399,14 @@ def verify_replayed_templates(templates, depths, records):
     print(f'{len(expected):,} narrow templates refuted by suffix replay', flush=True)
 
 
-def verify_fifth_intersections(prefixes, classes, images, records):
+def verify_fifth_intersections(prefixes, classes, images, records, *, binary=None):
     rows = {}
     for case, start, witnesses, tails in records:
         if not 0 <= case < len(images) or case in rows or not witnesses:
             raise ValueError(f'Invalid fifth-matching intersection for class {case}')
         rows[case] = start, witnesses, tails
     if rows:
-        with TemporaryDirectory() as temp:
-            binary = Path(temp) / 'tokcore2'
-            subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(binary)], check=True)
+        with token_backend(binary) as binary:
 
             def replay(case):
                 representative, fourth = classes[case]['representative']
@@ -447,7 +440,7 @@ def verify_sorters(prefixes, classes, covered, records):
     return references
 
 
-def verify_fourth_cuts(prefixes, candidates, path, replay_jobs=0, *, catalogues=None):
+def verify_fourth_cuts(prefixes, candidates, path, replay_jobs=0, *, catalogues=None, binary=None):
     frontiers = [{'representative': rep, 'fourths': list(selected_matchings(11, mask))}
                  for rep, mask in candidates.items() if mask]
     _, grouped, _ = group_images(frontiers, prefixes, 11)
@@ -464,7 +457,7 @@ def verify_fourth_cuts(prefixes, candidates, path, replay_jobs=0, *, catalogues=
     for (width, layers), depth in zip(templates, depths):
         if depth != 9:
             verify_cut_premise(width, layers, depth)
-    verify_replayed_templates(templates, depths, library.get('replayed_templates', ()))
+    verify_replayed_templates(templates, depths, library.get('replayed_templates', ()), binary=binary)
     seen = set()
     cut_counts = Counter()
     for case, template, real, fixed, dual, permutation in library['binary']:
@@ -481,7 +474,8 @@ def verify_fourth_cuts(prefixes, candidates, path, replay_jobs=0, *, catalogues=
     print(f'{excluded:,} fourth matchings excluded by those classes', flush=True)
     for (depth, width), count in sorted(cut_counts.items()):
         print(f'  {width} wires, depth {depth}: {count:,}', flush=True)
-    seen.update(verify_fifth_intersections(prefixes, classes, images, library.get('fifth_intersections', ())))
+    seen.update(verify_fifth_intersections(prefixes, classes, images, library.get('fifth_intersections', ()),
+                                           binary=binary))
 
     reverse = defaultdict(list)
     linked = set()
@@ -500,9 +494,7 @@ def verify_fourth_cuts(prefixes, candidates, path, replay_jobs=0, *, catalogues=
                     or any(type(count) is not int or count < 0 for count in counts)):
                 raise ValueError(f'Invalid width-11 replay record for class {case}')
             expected[case] = counts
-        with TemporaryDirectory() as temp:
-            binary = Path(temp) / 'tokcore2'
-            subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(binary)], check=True)
+        with token_backend(binary) as binary:
 
             def replay(case):
                 return replay_case(binary, 11, prefixes, classes, case, projected=True)
@@ -545,12 +537,22 @@ def main():
                         help='check the second-layer, base and exceptional image covers for the descent')
     parser.add_argument('--replay', type=int, metavar='JOBS', default=0,
                         help='also verify the saved suffix refutations with this many workers')
+    parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
+                        help='share completed native suffix queries with the D(18) verifiers')
     args = parser.parse_args()
     if args.replay < 0:
         parser.error('Expected a nonnegative replay worker count')
     if args.fourth_compatibility:
         args.replay = args.replay or 4
         args.extra_cuts = args.alternate_cuts = True
+    if args.cuts or args.extra_cuts or args.alternate_cuts or args.descent_cover or args.replay:
+        with token_backend(replay_cache=args.narrow_replay_cache) as binary:
+            verify_archive(args, binary)
+    else:
+        verify_archive(args, None)
+
+
+def verify_archive(args, binary):
     catalogues = {} if args.fourth_compatibility else None
     closed14 = set()
     with gzip.open(args.archive, 'rt') as stream:
@@ -558,13 +560,13 @@ def main():
     width13 = json.loads((HAND / 'exconly_13_4.json').read_text())['reps']
     if args.descent_cover:
         verify_second_layer_covers()
-        verify_nine_wire_premises(args.replay or 4)
+        verify_nine_wire_premises(args.replay or 4, binary=binary)
         verify_base11()
         verify_upper17()
         width12 = json.loads((HAND / 'exconly_12_3.json').read_text())['reps']
         with gzip.open(EXCEPTIONAL_COVER, 'rt') as stream:
             exceptional_cover = json.load(stream)
-        verify_width12_cuts(width12, exceptional_cover['width12_cuts'], args.replay or 4)
+        verify_width12_cuts(width12, exceptional_cover['width12_cuts'], args.replay or 4, binary=binary)
         verify_exceptional_cover(12, exceptional_cover['12'], width12)
         verify_exceptional_cover(13, exceptional_cover['13'], width13)
     refs = verify_width13(data['width13'], width13)
@@ -611,7 +613,7 @@ def main():
         print(f'{sum(map(bool, candidates.values())):,} width-11 cases survive with '
               f'{sum(mask.bit_count() for mask in candidates.values()):,} fourth matchings', flush=True)
         if args.cuts or args.replay:
-            closed, _ = verify_fourth_cuts(width11, candidates, CUTS, args.replay, catalogues=catalogues)
+            closed, _ = verify_fourth_cuts(width11, candidates, CUTS, args.replay, catalogues=catalogues, binary=binary)
             closed12 = {parent for parent, case, *_ in data['width11']['links'] if case in closed}
             closed13 = {parent for parent, case, *_ in data['width13']['links'] if case in closed12} | direct13
             closed13.update(parent for parent, case, *_ in alternatives13 if case in closed)
@@ -625,7 +627,7 @@ def main():
         candidates = {rep: d17_frontier((11, prefix, True))[1] for rep, prefix in extra.items()}
         print(f'{sum(mask.bit_count() for mask in candidates.values()):,} fourth matchings '
               f'for the {len(extra):,} extra width-11 references', flush=True)
-        closed, positive = verify_fourth_cuts(extra, candidates, EXTRA_CUTS, args.replay, catalogues=catalogues)
+        closed, positive = verify_fourth_cuts(extra, candidates, EXTRA_CUTS, args.replay, catalogues=catalogues, binary=binary)
         count14 = sum(case in closed for _, case, *_ in data['wide11_slices'])
         print(f'The extra reference family closes {count14:,} width-14 parents', flush=True)
         if positive:
@@ -650,12 +652,12 @@ def main():
         candidates = {rep: d17_frontier((11, prefix, True))[1] for rep, prefix in alternative_refs.items()}
         print(f'{sum(mask.bit_count() for mask in candidates.values()):,} fourth matchings '
               f'for the {len(alternative_refs):,} new alternative references', flush=True)
-        verify_fourth_cuts(alternative_refs, candidates, ALTERNATE_CUTS, args.replay, catalogues=catalogues)
+        verify_fourth_cuts(alternative_refs, candidates, ALTERNATE_CUTS, args.replay, catalogues=catalogues, binary=binary)
     if args.fourth_compatibility:
         with gzip.open(FOURTH_COMPATIBILITY, 'rt') as stream:
             proof = json.load(stream)
         templates = proof['templates']
-        verify_replayed_templates(templates, [9] * len(templates), proof['replayed_templates'])
+        verify_replayed_templates(templates, [9] * len(templates), proof['replayed_templates'], binary=binary)
         closed14.update(verify_compatibility(width14, width11 | extra | alternative_refs, catalogues,
                                              templates, proof['parents']))
         if closed14 != width14.keys():
