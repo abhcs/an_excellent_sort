@@ -3,7 +3,7 @@
 from functools import lru_cache
 from itertools import combinations
 
-from d17_cut_two_transport import CutTwoTransport
+from d17_cut_two_transport import CutTwoTransport, additional_fourth_scopes
 from signed_fourth_cover import BITS, edges_in, packed_signed_fibers
 
 
@@ -85,12 +85,8 @@ class CutTwoProjection:
             scope = self.bank.mapped_scope(ref, order) & available
             placements.setdefault(scope, (match, routed, high))
 
-        extra = []
-        for scope in sorted(placements, key=lambda value: (value.bit_count(), value)):
-            if any(prior & scope == prior for prior in known) or any(
-                    prior & scope == prior for prior in extra):
-                continue
+        extra = additional_fourth_scopes(known, placements)
+        for scope in extra:
             self.bank.checked_map(*placements[scope], image)
-            extra.append(scope)
         print(f'{len(extra):,} additional D(17) scopes from effective third projections.', flush=True)
         return sorted([*known, *extra], key=lambda scope: (scope.bit_count(), scope))

@@ -3568,3 +3568,22 @@ Keep the search on `n18-r0381` until there is a standalone exclusion
 that can be reproduced and costed. The 364 cases that skip size five
 are a reduction of the two-layer cover. A closed third and an ordered
 transfer also have separate proof obligations.
+
+### Filtering implied fourth requirements
+
+Each D(17) scope requires the fourth matching to use an edge in its
+mask. A scope is implied by any required subset. The transport and
+effective-third projection replays index the candidate masks by edge,
+then intersect the bitsets of masks that omit each outside edge. This
+finds subsets in one filter and preserves the previous scope order.
+If a proposed subset is itself discarded, its own required subset
+also implies the larger mask.
+
+The old and new filters returned the same ordered scopes on the
+recorded controls. For size-six thirds 8 and 11 of `n18-r0005`,
+projected-scope filtering fell from roughly 0.30–0.33 seconds to
+0.044–0.047 seconds. On three size-five thirds of `n18-r0101`,
+it fell from 1.79–2.31 seconds to 0.13–0.15 seconds. These timings
+cover scope filtering. The normal replay of third 8 reused all
+295 saved fourth-search partitions and reproduced its one remaining
+fourth and all 25 checked fifth exclusions.

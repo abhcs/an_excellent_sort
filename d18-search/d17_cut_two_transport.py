@@ -5,7 +5,43 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from signed_fourth_cover import BITS
+from signed_fourth_cover import BITS, edges_in
+
+
+def additional_fourth_scopes(known, proposed):
+    """Return the proposed masks that have no subset among the other requirements."""
+    known = set(known)
+    proposed = set(proposed) - known
+    if not proposed or 0 in known:
+        return []
+    ordered = sorted(known | proposed, key=lambda scope: (scope.bit_count(), scope))
+    byte_count = (len(ordered) + 7) // 8
+    containing = [bytearray(byte_count) for _ in BITS]
+    for index, scope in enumerate(ordered):
+        byte, bit = divmod(index, 8)
+        for edge in edges_in(scope):
+            containing[edge][byte] |= 1 << bit
+
+    # A scope can only have a proper subset earlier in this order.
+    # Filtering out every earlier scope that uses an outside edge answers
+    # the subset test for all earlier scopes with one bitset.
+    columns = [(1 << edge, int.from_bytes(rows, 'little'))
+               for edge, rows in enumerate(containing) if any(rows)]
+    filters = [(edge, ~rows) for edge, rows in
+               sorted(columns, key=lambda column: column[1].bit_count(), reverse=True)]
+    extra = []
+    for index, scope in enumerate(ordered):
+        if scope not in proposed:
+            continue
+        subsets = (1 << index) - 1
+        for edge, keep in filters:
+            if not scope & edge:
+                subsets &= keep
+                if not subsets:
+                    break
+        if not subsets:
+            extra.append(scope)
+    return extra
 
 
 def cut_two_placements(bank, counter, image, directory, *, fibers=None):
@@ -79,13 +115,9 @@ class CutTwoTransport:
             inherited.setdefault(scope & available, witness)
         # Keep a subset-minimal collection of new requirements. Check each
         # retained placement against the actual cut-three image.
-        extra = []
-        for scope, (ref, fixed, dual, order) in sorted(
-                inherited.items(), key=lambda entry: (entry[0].bit_count(), entry[0])):
-            if any(known & scope == known for known in direct) or any(
-                    known & scope == known for known in extra):
-                continue
+        extra = additional_fourth_scopes(direct, inherited)
+        for scope in extra:
+            ref, fixed, dual, order = inherited[scope]
             self.bank.checked_map((ref, dual, tuple(range(self.bank.width))), order, fixed, image)
-            extra.append(scope)
         print(f'{len(extra):,} additional D(17) scopes carried from cut two.', flush=True)
         return sorted([*direct, *extra], key=lambda scope: (scope.bit_count(), scope))
