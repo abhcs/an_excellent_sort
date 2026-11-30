@@ -101,10 +101,12 @@ fourth candidates, 447,467 projected survivors and
 contained in four distinct size-eight source thirds,
 so the completed suffix proof closes all four.
 [Completed proof and four signed transfers](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
-The fixed third `8033` has 204 native partitions and 110
-verified through the suffix, out of 442. The latest eight
-suffix closures account for 11,234 projected fourths and
-54,399 excluded fifths.
+The fixed third `8033` has 208 native partitions and 116
+verified through the suffix, out of 442. Six more suffix
+partitions closed with the combined nine- and eleven-wire
+catalogues. They account for 11,452 projected fourths and
+105,820 excluded fifths. The audit matches each suffix
+receipt to its exact batch in the native journal.
 
 Applying any fourth matching to a fixed image with no
 seven-layer completion gives an image with no six-layer
@@ -365,6 +367,39 @@ same 1,857 fifths.
 The combined join has its own suffix receipt context.
 The verifier continues to accept complete receipts
 from the earlier join under their original context.
+
+#### Testing which views belong in the early join
+
+The exact fifth-edge graph can be checked on the cut-three
+words. At either endpoint of a proposed fifth, substitute the
+bit at that wire if the fourth leaves it idle, or the AND or OR
+of the two fourth inputs if it is compared. A fifth edge is
+nonredundant exactly when some word gives one at its lower
+endpoint and zero at its upper endpoint. The existing layer-shift
+rule also requires at least one endpoint used by the fourth.
+The resulting edge table agrees with constructing the cut-four
+image directly on 256 projected `8033` fourths and 1,120
+controls spanning matching sizes zero through nine.
+
+On 452 `8033` fourths with eleven-wire placements, the exact
+graph reduces the sum of the allowed fifth edges from 68,754
+to 52,197. Both joins reject the same 249 fourths. In a separate
+64-fourth replay, both reject the same 33 fourths early, leave
+16 after the cut-four views and exclude all 185 generated fifths.
+
+The same early join can use transported nine-wire views even
+when no eleven-wire placement applies. It excludes 241 of
+1,278 such `8033` fourths before forming their wide images.
+The required-mate test alone excludes none of the 241. On a
+held-out set of 64, enabling this join excludes 19 earlier.
+Both runs leave 20 after the cut-four views and exclude the
+same 61 fifths. Total replay time rises from 14.06 to 15.51
+seconds. In a 512-fourth sample the full nine-wire join
+excludes 103 in 24.05 seconds. Capping the request at 24
+or 64 views, including at least one transported view, finds
+21 in 3.47 seconds or 60 in 9.23 seconds. The 64-view
+screen needs to save about 0.15 seconds per early exclusion
+to recover its cost.
 
 For a separate cut-five control, choose one preimage
 of each hard output word from the cut-four image.
