@@ -123,6 +123,9 @@ The rich signed replays for `n18-r0329`, `n18-r0007`, `n18-r0039`,
 `n18-r0012`, and `n18-r0013` exclude the remaining size-five thirds
 in all five cases, raising that count to 377 and leaving 34 starts
 whose search still includes size five.
+[The alternating-path replacement and the rich signed replay](r0381-third-cover.md#one-replacement-on-an-alternating-path)
+also close size five for `n18-r0254` and `n18-r0011`.
+The count is now 379 starts at six comparisons or more.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.

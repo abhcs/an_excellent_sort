@@ -1620,6 +1620,51 @@ lets **16 starts** skip both size five and size six.
 python3 d18-search/dense_third_census.py --count-replacements
 ```
 
+#### One replacement on an alternating path
+
+Label six tracks in path order. The first layer compares
+`0–1 2–3 4–5`. The second compares `1–2 3–4` and leaves
+track 0 idle. Each listed comparison sends its minimum to
+the earlier track. A third comparison `0–t` can be replaced
+by `0–4 1–t` when tracks 1 and 4 are idle, both new
+comparisons are nonredundant, and the two comparisons
+against `t` send their minima to tracks 0 and 1, respectively.
+The output map exchanges tracks 0 and 1.
+
+To see the inclusion, write the three sorted first-layer
+pairs as $(a,A)$, $(b,B)$ and $(c,C)$. Write
+$u=\min(A,b)$, $v=\max(A,b)$, $w=\min(B,c)$ and
+$z=\max(B,c)$. The second layer leaves $(a,u,v,w,z)$
+on tracks 0 through 4. It can also leave
+$(u,\min(a,z),v,w,\max(a,z))$ with the same values
+elsewhere. Choose the sorted first-layer pairs
+$(u,v)$, $(\min(a,z),\max(a,z))$ and $(w,C)$.
+They are ordered because $u\le v$ and $w\le c\le C$.
+The second layer gives the claimed result since $a\le A\le v$
+and $w\le z$. The first-layer output on track 5 is still
+$C$, so any second-layer comparison on track 5 keeps
+its inputs. Applying the original `0–t` to this other
+cut-two state gives the replacement output with tracks 0
+and 1 exchanged. The other third comparisons are disjoint
+from that exchange and the four replacement tracks.
+
+In `n18-r0254`, all 17 size-five representatives left by
+the earlier reductions have tracks 1 and 4 idle and use
+`0–t` with $t\in\{9,13,17\}$. The same path proves each
+replacement. The replay checks the relevant fiber inclusion
+and finds no remaining third to send to the fourth search.
+
+In `n18-r0011`, three of the four remaining size-five
+representatives admit one-to-two replacements. The earlier
+signed views and fifth-matching join close all 29,754 fourth
+candidates of the last representative.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0254
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0011 \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,

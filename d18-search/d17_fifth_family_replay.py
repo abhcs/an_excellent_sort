@@ -36,6 +36,7 @@ from signed_fourth_cover import BITS
 PROOF = HERE / 'results' / 'r0381-d17-fifth-families.json'
 FIFTH_SUPPORT_TRANSFERS = HERE / 'results' / 'r0381-d17-fifth-support-transfers.json.gz'
 FIFTH_SUPPORT_PREIMAGES = HERE / 'results' / 'r0381-d17-fifth-support-preimages.json.gz'
+FIFTH_SUPPORT_PREIMAGE_PLACEMENTS = HERE / 'results' / 'r0381-d17-fifth-support-preimage-placements.json.gz'
 NARROW = 9
 NARROW_BITS = edge_bits(NARROW)
 WIDE_EDGES = tuple(edge_bits(WIDTH))
@@ -188,6 +189,25 @@ def fifth_preimage_views(fourth, rules, supports, selected):
                                sum(NARROW_BITS[e] for e in forbidden_matching), wires)
 
 
+def read_fifth_support_preimages():
+    from nine_wire_catalogue_transfers import compact_preimage, transport_preimage
+
+    with gzip.open(FIFTH_SUPPORT_PREIMAGES, 'rt') as stream:
+        starts = json.load(stream)
+    yield from starts
+    with gzip.open(FIFTH_SUPPORT_PREIMAGE_PLACEMENTS, 'rt') as stream:
+        destinations = json.load(stream)
+    for layers, placements, examples in destinations:
+        rules = []
+        for origin, index, fixed, dual, order in placements:
+            if (type(origin) is not int or not 0 <= origin < len(starts)
+                    or type(index) is not int or not 0 <= index < len(starts[origin][1])):
+                raise ValueError('Unknown source of a portable fifth preimage')
+            preimage = compact_preimage(starts[origin][1][index])
+            rules.append(transport_preimage(preimage, fixed, dual, tuple(order)))
+        yield layers, rules, examples
+
+
 def replay_fifth_support_preimages(records, jobs, replay_cache):
     """Verify cut-three placements and join their exclusions with the earlier catalogues."""
     from nine_wire_catalogue_families import checked_family_rule, nine_family_starts
@@ -198,8 +218,7 @@ def replay_fifth_support_preimages(records, jobs, replay_cache):
 
     with gzip.open(FIFTH_SUPPORT_TRANSFERS, 'rt') as stream:
         supports = check_fifth_supports(json.load(stream)['supports'])
-    with gzip.open(FIFTH_SUPPORT_PREIMAGES, 'rt') as stream:
-        starts = json.load(stream)
+    starts = list(read_fifth_support_preimages())
     selection = tuple(sorted({ref for _, _, examples in starts for _, views, _ in examples for ref, _ in views}))
     references = {i: source for i, (source, _, _, _) in enumerate(supports)}
     with TemporaryDirectory(prefix='d18-portable-fifths-') as temporary:

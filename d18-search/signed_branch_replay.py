@@ -50,6 +50,8 @@ SIZE_FIVE_PROJECTED = {
     'n18-r0173': ((1_932, 832, 26, 4), 7_655_950),
 }
 RICH_SIZE_FIVE_COUNTS = {
+    'n18-r0011': ((2_082, 1_104, 18, 4), (29_754,), (0, 0)),
+    'n18-r0254': ((47, 17, 17, 17), (), (0, 0)),
     'n18-r0007': ((9_504, 4_896, 18, 18),
                   (147_376, 86_699, 112_380, 232_872, 49_852, 96_187, 147_702, 65_122, 148_945,
                    152_486, 50_451, 79_901, 166_499, 74_743, 60_364, 118_878, 25_952), (0, 0)),
@@ -583,8 +585,7 @@ def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, hea
     return count, len(fourths), residual
 
 
-def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
-                          mergers, jobs):
+def rich_size_five_thirds(case, prefix):
     census, pending = size_five_frontier(prefix)
     image = fastcore.outputs(WIDTH, prefix)
     replace = third_replacement(prefix, image)
@@ -596,11 +597,21 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
         thirds = [third for third in thirds if expand(third) is None]
     print(f'{case}. Size-five census {census}. {len(thirds)} thirds survive replacements '
           'and paired augmentations.', flush=True)
-    rules = {}
     if expected is not None:
         expected_census, expected_counts, expected_survivors = expected
-        if census != expected_census or len(thirds) != len(expected_counts):
+        if (census != expected_census or len(thirds) != len(expected_counts)
+                or (not thirds and expected_survivors != (0, 0))):
             raise ValueError(f'The rich size-five census changed for {case}')
+    return thirds
+
+
+def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
+                          mergers, jobs, *, thirds=None):
+    if thirds is None:
+        thirds = rich_size_five_thirds(case, prefix)
+    expected = RICH_SIZE_FIVE_COUNTS.get(case)
+    rules = {}
+    if expected is not None:
         rules = dict(retain_fourth=True, sparse_eleven=True, fourth_rewrite_order='lexicographic',
                      fourth_symmetries=True, fixed_views=True)
     check = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
@@ -615,6 +626,7 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
             residual.extend((third, fourth) for fourth in opened)
             counts.append((count, kept))
     if expected is not None:
+        _, expected_counts, expected_survivors = expected
         totals = tuple(count for count, _ in counts)
         survivors = sum(kept for _, kept in counts), len(residual)
         if totals != expected_counts or survivors != expected_survivors:
@@ -2082,6 +2094,8 @@ def main():
                         help='also use the cut-three D(17) requirements when replaying named lemmas')
     parser.add_argument('--fourth-checkpoints', type=Path, metavar='DIR',
                         help='save and reuse narrow replays, fourth-search partitions and their suffix proofs')
+    parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
+                        help='reuse completed narrow proof checks from this directory')
     parser.add_argument('--fourth-snapshot', action='store_true',
                         help='prove the tails of already saved fourth partitions while the native search runs')
     parser.add_argument('--jobs', type=int, default=4,
@@ -2175,11 +2189,18 @@ def main():
         fixed_requests.append(((name,), prefixes[case], third, expected))
     if args.r0381_fixed_transfer:
         r0381_fixed_transfer(prefixes)
-    if args.rich_size_five and args.rich_size_five not in prefixes:
-        parser.error('unknown two-layer case')
+    if args.rich_size_five:
+        if args.rich_size_five not in prefixes:
+            parser.error('unknown two-layer case')
+        rich_thirds = rich_size_five_thirds(args.rich_size_five, prefixes[args.rich_size_five])
+        if not rich_thirds:
+            print(f'{args.rich_size_five}. The size-five third representatives are excluded.', flush=True)
+            return
     with TemporaryDirectory(prefix='d18-signed-branch-') as temporary:
         directory = Path(temporary)
-        replay_cache = None if args.fourth_checkpoints is None else args.fourth_checkpoints / 'narrow-replays'
+        replay_cache = args.narrow_replay_cache
+        if replay_cache is None and args.fourth_checkpoints is not None:
+            replay_cache = args.fourth_checkpoints / 'narrow-replays'
         token = compile_token(directory, replay_cache=replay_cache)
         binaries = [compile_fiber_counter(directory, name='nine_real_fibers'),
                     directory / 'signed_mate_screen', directory / 'matching_atlas_screen']
@@ -2333,7 +2354,7 @@ def main():
             case = args.rich_size_five
             prefix = prefixes[case]
             residual = replay_rich_size_five(case, prefix, *binaries, header, templates, atlas,
-                                              mergers, args.jobs)
+                                              mergers, args.jobs, thirds=rich_thirds)
             if residual:
                 records = proof['sixth_templates']
                 options = dict(expected=None)

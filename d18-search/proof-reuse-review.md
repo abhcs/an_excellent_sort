@@ -943,6 +943,49 @@ increased from 3.39 to 8.38 seconds and from 5.43 to 11.70
 seconds. The seven selected proofs use the standalone replay.
 The broad pre-screen remains outside the routine search.
 
+##### Moving the same preimage to another fixed third
+
+Delete the nine fixed coordinates of a cut-three
+preimage with nine varying tracks. Keep its effective fourth
+matching and the signed projection where the portable fifth
+support lands. A signed inclusion of this compact preimage
+into a new cut-three image transports both. There is one
+output exchange for each effective fourth comparison whose
+orientation reverses. The existing preimage checker verifies
+the resulting cut-three placement and the resulting cut-four
+support.
+
+A placement scan used 171 distinct compact preimages from
+the two fixed thirds. On each target it checked at most
+35,000 candidate signed fibers. It found an applicable
+projection on every sampled fourth in the three targets below.
+To choose what to replay, ask the earlier catalogue join
+for one surviving fifth. If a portable projection excludes
+it, add that projection and repeat. A surviving fifth that
+matches none of the available projections ends the attempt.
+
+| Fixed third | Fourths tested | Additional fourths closed | Catalogue views in the saved proofs |
+| --- | ---: | ---: | ---: |
+| `11858` | 128 | 1 | 12 |
+| `8033` | 128 | 4 | 9–18 |
+| `58912` in `n18-r0169` | 160 | 3 | 7–8 |
+
+The solver made 436 witness queries across the 416 fourths.
+Each of the eight closures uses one transported support.
+The independent verifier replays the signed wire maps, uses
+the ordinary positive catalogue complement for that support,
+and checks the empty join. The placement archive refers to the
+original preimages by index.
+[Cross-third placement archive](results/r0381-d17-fifth-support-preimage-placements.json.gz)
+
+The scan also supplied placements on all 540 tested fifth-size
+fourths of `n18-r0254` and `n18-r0059`. The earlier
+catalogues already close those samples. The placement count
+therefore contributes no extra exclusions on those samples.
+For `n18-r0254`, the
+[alternating-path replacement](r0381-third-cover.md#one-replacement-on-an-alternating-path)
+settles the entire size-five census before the fourth search.
+
 Four further `11858` partitions closed using the existing
 catalogues, signed slices and suffix replay. Partition `17265`
 contributed 60,747 excluded fifths. The audit then found
@@ -956,6 +999,12 @@ generated fifths. The subsequent audit, including the continuing
 suffix worker, found 335 of 379 partitions closed for `11858`.
 The `8033` audit had 90 complete suffix proofs and 173 native
 partitions.
+
+The next replay closed four more `11858` partitions and
+excluded all 46,847 fifths they generated. With the continuing
+suffix worker, the audit reached 341 of 379 closed partitions
+for `11858`. The corresponding counts for `8033` were 90
+complete suffix proofs and 175 native partitions.
 
 | Paired control | Fifths generated | Fresh signed witness checks with full fibers | Fresh signed witness checks with pointwise support |
 | --- | ---: | ---: | ---: |
