@@ -2334,10 +2334,16 @@ allowing every ambient comparison.
 
 | Core | Varying wires | Binary states | Signed views | Pruning sweeps |
 | ---: | ---: | ---: | ---: | ---: |
-| 0 | 16 | 621 | 11 | 2 |
-| 1 | 17 | 827 | 58 | 2 |
-| 2 | 18 | 962 | 72 | 3 |
-| 3 | 16 | 676 | 13 | 2 |
+| 0 | 15 | 578 | 9 | 1 |
+| 1 | 16 | 753 | 36 | 2 |
+| 2 | 18 | 914 | 67 | 3 |
+| 3 | 16 | 635 | 11 | 2 |
+
+In core 0, wires 0, 1 and 3 are fixed low. In the archived
+view order, the eighth catalogue is the first to empty.
+The row counts in the first eight catalogues at that point
+are `29, 35, 12, 14, 11, 8, 7, 0`. The ninth catalogue
+contributes to the pruning of the third catalogue.
 
 The checker verifies that a core embeds in each of eight cut-four
 images of the shared target. Four are the projected survivors
