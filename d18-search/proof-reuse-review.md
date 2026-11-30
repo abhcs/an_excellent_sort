@@ -1130,6 +1130,11 @@ fourths in those two partitions before the suffix checks.
 Partition 1947 also closes on `11858`. The combined proof now
 covers 166 of the 379 partitions, including 4,223,192 fourths
 and 3,198,197 excluded fifths.
+The continuing replay closes 1959, 1958, 1961 and 1963.
+It reaches 170 of 379 partitions with 4,564,674 fourths
+and 4,528,723 excluded fifths.
+Partitions 1962 and 1964 bring the completed cover to
+172 partitions, 4,706,926 fourths and 4,986,592 excluded fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -1379,6 +1384,39 @@ The bidirectional replay reaches 120,832 fourths and 369
 projected survivors. It reuses all 284 earlier suffix proofs
 and checks 85 new ones. All 2,539 generated fifths are
 excluded, including 222 by three-wire path transfer.
+
+The first 128 D(17) preimage rules cover 56,318 fourths of
+the `1–4` orbit, including 23,079 outside the saved native
+batches at the audit. The first snapshot with these rules
+closes 137,216 fourths. Its 326 projected survivors use 304
+earlier suffix proofs and 22 new ones. All 2,579 generated
+fifths are excluded.
+
+The exhaustive single-comparison pass adds 77,382 disjoint
+exclusions, including 27,222 outside the native batches saved
+at that audit. A preset batch still reads any full native
+receipt first. If only a subset needs a native check, the
+receipt stores those native flags at their original positions.
+An unchecked position still requires a verified preimage rule
+on each replay. A control adds and withdraws rules and reuses
+the saved native flags, checking only the exposed position.
+[Merger preimage rule](r0381-third-cover.md#one-comparison-d17-transfers-for-the-last-orbit)
+
+The expanded-archive snapshot combines the original native
+receipts with independently screened batches from the far end
+of the fourth list. It closes 165,888 of the 244,058 fourths,
+reusing 326 suffix proofs and checking 45 new ones. All
+2,701 generated fifths are excluded.
+
+A joint replay of the exact cut-four nine-wire and blind
+ten-wire domains closes 34 of 131 sampled fourths before
+enumerating their fifths. Cycle rules close another three,
+and the three-wire paths close another two. Five of the
+mixed contradictions use only four views and require no
+ambient edge bans. The transfer pilot preserved selected
+views by checking preimages of each signed narrow image.
+It recovered 27 covered fourths beyond the first 128-rule
+preimage archive, all in already screened batches.
 
 An earlier application of the isolated three-wire path implication
 gave no new exclusions in the 594-view merger join. The control

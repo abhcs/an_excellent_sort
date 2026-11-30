@@ -432,13 +432,13 @@ def fix_projected_wire(image, wire, sign):
     return frozenset((word & low) | ((word >> 1) & ~low) for word in image if (word >> wire & 1) == sign)
 
 
+def fourth_family_excludes(fourth, families):
+    mask = sum(BITS[edge] for edge in fourth)
+    return any((mask & scope) in forbidden for scope, forbidden in families)
+
+
 def screen_fourth_families(fourths, families):
-    remaining = []
-    for fourth in fourths:
-        mask = sum(BITS[edge] for edge in fourth)
-        if not any((mask & scope) in forbidden for scope, forbidden in families):
-            remaining.append(fourth)
-    return remaining
+    return [fourth for fourth in fourths if not fourth_family_excludes(fourth, families)]
 
 
 def shared_track_fifths(fourth, fifths, hard_slices):

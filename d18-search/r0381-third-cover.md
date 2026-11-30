@@ -3419,6 +3419,35 @@ after the earlier cycle and path checks. Every replacement
 reproduces the complete cut-five image. The search for larger
 isolated supports gives the same exclusions on this control.
 
+### One-comparison D(17) transfers for the last orbit
+
+Each of these transfers starts with an eleven-wire signed
+support in the cut-three chain product. Comparing one pair on
+the support gives a child containing an already refuted D(17)
+image with six layers remaining. Every fourth matching with
+that same effective projection inherits the refutation. Other
+comparisons on the support are ordered or move fixed values,
+so the resulting child can be relabelled into the same signed
+restriction. [Stored preimage proofs](results/r0381-d17-fourth-preimages.json)
+
+The first pass recovers supports from fourths already excluded
+by the D(17) archive. Moving these supports to other signed
+fibers gives 128 rules covering 56,318 of the 244,058 fourth
+candidates. The largest single rule uses `0–9` on a 288-state
+support mapping to D(17) reference 89, and covers 1,484 fourths.
+The 128 rules are independently checked on full-width fourth
+matchings satisfying their projections.
+
+The 1,224 signed eleven-wire fibers at the archive threshold
+have only 22 distinct narrow images. Checking every effective
+single comparison on those images and trimming to preimages
+gives another 304 rules. Together the 432 rules exclude
+133,700 fourth candidates before the native join. In the same
+22 images, all 16,056 projections with two disjoint effective
+comparisons give fewer than 288 output words. Further disjoint
+comparisons cannot enlarge those images, so those projections
+cannot contain a reference from this eleven-wire archive.
+
 ## Transfer to four other two-layer starts
 
 The perfect first layer makes every interaction component even.

@@ -145,12 +145,12 @@ def check_batch(batch):
     return survivors, fourths
 
 
-def prepare_native(screen, states, header, omissions=True, checkpoint_dir=None, snapshot=False):
+def prepare_native(screen, states, header, omissions=True, checkpoint_dir=None, snapshot=False, fourth_families=None):
     from signed_fourth_cover import prepare_fourth_list
 
     global native_check
     native_check = prepare_fourth_list(screen, header, states, omissions=omissions,
-                                       checkpoint_dir=checkpoint_dir, snapshot=snapshot)
+                                       checkpoint_dir=checkpoint_dir, snapshot=snapshot, fourth_families=fourth_families)
 
 
 def check_native_batch(batch):
@@ -887,6 +887,7 @@ def main():
         directory = Path(temporary)
         idle_counter = compile_fiber_counter(directory) if args.idle_pair is not None else None
         d17_search = None
+        fourth_families = None
         if use_d17_cut_bank:
             from d17_cut_four import D17CutBank
             from diamond_slice_discover import compile_search
@@ -910,6 +911,10 @@ def main():
             from d17_fourth_compatibility import edges_in
 
             pair = tuple(edges_in(idle))
+            if pair == (1, 4) and use_d17_cut_bank:
+                fourth_families = bank.checked_fourth_families(frozenset(image), (*prefix, THIRD))
+                print(f'{sum(len(patterns) for _, patterns in fourth_families):,} verified D(17) preimage '
+                      'projections precede the fourth-matching join.', flush=True)
             additions = fourth_augmentation_rules(image, jobs[0].allowed, (), targets={pair})
             if additions:
                 triggers = [sum(bits[edge] for edge in comparisons) for _, comparisons in additions]
@@ -961,7 +966,7 @@ def main():
             omissions = not (idle_scope or args.size_seven)
             checkpoints = None if args.fourth_checkpoints is None else args.fourth_checkpoints / 'preset-fourths'
             setup = (native, states, projection_input(templates, atlas, require_complete=True), omissions,
-                     checkpoints, args.fourth_snapshot)
+                     checkpoints, args.fourth_snapshot, fourth_families)
         batches = ((i, fourths[i:i + batch_size]) for i in range(0, len(fourths), batch_size))
         totals = [0] * len(stages)
         shared_fifths = []
