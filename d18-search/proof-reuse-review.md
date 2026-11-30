@@ -113,6 +113,9 @@ closed partitions account for 5,238,545 fourth candidates,
 127,621 projected fourths and 1,126,491 excluded fifths.
 The next eight receipts bring the total to 148 of 442
 closed partitions, with 226 native screens complete.
+The following batch of eight brings the total to 156 of
+442. Its audit matches the closed partitions to 159,943
+projected fourths and 1,341,285 excluded fifths.
 
 Applying any fourth matching to a fixed image with no
 seven-layer completion gives an image with no six-layer
@@ -335,6 +338,33 @@ The same projected join excludes all 9,716,412 fourths for
 The same join excludes all 28,985,421 fourths for
 `n18-r0003`, bringing the count to 400 of 411.
 [The n18-r0003 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0003)
+
+For `n18-r0004`, the first checked trial with D(17)
+one-hit scopes at cut three closes the three final
+representatives of the 136-third census.
+The projected join excludes their 238,059, 96,157 and
+151,131 fourth candidates. On the first third, a paired
+control reduces the fourth count from 2,113,714 to
+618,592, with zero projected survivors in both runs.
+The scope replay and ordinary replay work on disjoint
+parts of the remaining census.
+
+Two ordinary replays left five and ten fourths after
+the cut-four views. D(17) reference 30 excludes all five
+in the first third. Reference 27 excludes five in the
+second, and the cut-five bank excludes all 82 fifths
+from its other five fourths. The two direct references
+each occur after seven fourth comparisons on a support
+with three free low wires fixed at zero. The remaining
+free wire has the largest label. Any comparison among
+those four wires preserves the support, so each reference
+excludes all ten extensions of its seven-comparison core.
+The combined scope and ordinary audit covers 41 of the
+136 distinct thirds, including both of these replays.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --r0004-fourth-families
+```
 
 ### What the smaller proofs require of the D(18) search
 
@@ -2724,6 +2754,50 @@ A three-partition control on `8033` finds zero hits.
 
 ```sh
 python3 d18-search/four_view_omissions.py --exchanged-tracks \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
+#### Joining exchanged-track rows before the wide replay
+
+Fix a row's comparisons on the shared eight tracks.
+The two ninth tracks use different mates among the
+remaining common tracks, unless a row permits a ninth
+track to stay idle. Grouping the catalogue by the common
+comparisons therefore determines the compatible unions.
+Across the 112 nine-wire catalogues, 21 track positions
+always have a mate and have at most one possible mate for
+each common row. The simpler compulsory-neighbor test
+recognizes 17 of these positions.
+
+Reference 2 at narrow position 8 admits 90 rows and 81
+common patterns. Nine patterns allow two distinct mates.
+Their 18 combined rows all contain narrow comparison
+`4–5`. On three checked fourths of `11858`, that
+comparison would use two fourth-idle wires, so it can be
+shifted into the fourth. These fourths therefore leave
+the normalized search before the wide catalogue join.
+
+The joined catalogue can also tabulate the fourth-layer
+usage masks that permit a fifth. Each joined row is a
+matching. Choose one endpoint of each of its comparisons,
+then mark those masks and their supersets. This gives the
+exact table for the fourth-idle rule on the ten projected
+tracks. If a partial fourth fixes the narrow comparison
+pattern, apply the table to all tracks that could still
+be used by the fourth. A failed test excludes every
+extension of the partial fourth.
+
+On the same four `11858` partitions, the table excludes
+2,975 of 26,974 fourths, adding 31 to the simpler test.
+Using it on partial fourths cuts 474 subtrees and avoids
+reporting 283 of those candidates. Both variants preserve
+all 20 ordered survivors. The three sampled partitions
+of `7574` lose ten subtrees and keep the same reported
+fourth counts and ordered survivors. A search for three
+exchanged tracks found zero placements in 68 fixed thirds.
+
+```sh
+python3 d18-search/four_view_omissions.py --exchanged-row-join \
   --narrow-replay-cache /tmp/d18-narrow-replays
 ```
 

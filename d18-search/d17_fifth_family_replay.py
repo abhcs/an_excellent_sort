@@ -22,7 +22,7 @@ from d17_residual_replay import ARCHIVE, width11_references
 from diamond_classes import mapped_image
 from diamond_slice_replay import check_layers
 from half_blind_fifth import first_has_completion
-from late_layer_rules import d17_frontier, selected_matchings
+from late_layer_rules import d17_frontier, matchings, selected_matchings
 from nine_wire_merge_atlas import merge_catalogue
 from r0381_block_merger import compile_fiber_counter, compile_token, replay_catalogues
 from r0381_obligation_cover import map_image
@@ -816,6 +816,38 @@ def replay_cross_target_example(prefix, bank):
     print('The 8033 fourth inherits the 312-state D(17) exclusion from preimages on 11858.')
 
 
+def replay_r0004_fourth_families(prefix):
+    families = (
+        (((0, 3), (1, 10), (5, 14), (7, 15), (8, 11)),
+         ((2, 7), (3, 16), (4, 8), (6, 11), (9, 10), (12, 14), (15, 17)),
+         30, False, (9, 8, 7, 10, 6, 11, 14, 15, 16, 13, 17), 320),
+        (((0, 3), (1, 5), (7, 11), (8, 15), (10, 14)),
+         ((2, 8), (3, 12), (4, 7), (5, 16), (6, 15), (9, 14), (11, 13)),
+         27, True, (13, 11, 12, 17, 7, 15, 8, 16, 2, 14, 6), 340),
+    )
+    with TemporaryDirectory(prefix='d18-r0004-fourth-families-') as temporary:
+        bank = D17CutBank(temporary)
+        for third, partial, ref, dual, order, size in families:
+            free = set(range(WIDTH)) - {wire for edge in matching(partial) for wire in edge}
+            if len(free) != 4 or free & set(order) != {max(free)}:
+                raise ValueError('The family lacks one high real wire among its four free wires')
+            zeros = sum(1 << wire for wire in free if wire < max(free))
+            image = fastcore.outputs(WIDTH, [*prefix, matching(third)])
+            preimages = {word for word in image if not word & zeros}
+            output = set(fastcore.apply_layer(WIDTH, preimages, partial))
+            refuted = set(mapped_image(bank.images[ref], order, dual))
+            if len(refuted) != size or not refuted <= output:
+                raise ValueError(f'The fourth family lost its D(17) reference {ref}')
+            # The three free low wires are fixed at zero. Every free completion
+            # preserves these words and leaves the only free real wire in place.
+            completions = list(matchings(sorted(free)))
+            if len(completions) != 10 or any(
+                    set(fastcore.apply_layer(WIDTH, refuted, completion)) != refuted
+                    for completion in completions):
+                raise ValueError('A free comparison changes the shared refutation')
+            print(f'D(17) reference {ref} excludes all ten fourths extending {partial}.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=4)
@@ -825,6 +857,8 @@ def main():
                         help='verify a nine-wire D(17) exclusion formed by a fifth on ten real wires')
     parser.add_argument('--verify-fourth-families', action='store_true',
                         help='verify the archived D(17) exclusions for families of fourth matchings')
+    parser.add_argument('--r0004-fourth-families', action='store_true',
+                        help='verify two fourth families on the n18-r0004 size-five frontier')
     parser.add_argument('--verify-catalogue-families', action='store_true',
                         help='check the transported D(17) catalogue placements at cut three')
     parser.add_argument('--cross-target-example', action='store_true',
@@ -854,6 +888,9 @@ def main():
     if sha256(cover).hexdigest() != proof['cover_sha256']:
         raise ValueError('The two-layer cover changed')
     prefixes = {row['case_id']: row['layers'] for row in map(json.loads, cover.splitlines())}
+    if args.r0004_fourth_families:
+        replay_r0004_fourth_families(prefixes['n18-r0004'])
+        return
     if args.cross_fourth_example:
         replay_cross_fourth_example(prefixes['n18-r0381'])
     if args.ten_wire_example:

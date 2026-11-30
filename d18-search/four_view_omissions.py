@@ -16,7 +16,7 @@ from r0381_sparse_thirds import (
     CERTIFICATE, COVER, HERE, WIDTH, edge_bits, edges_in, fastcore, mapped_image, mate_constraints,
 )
 from r0381_third_cover import cube
-from d17_fourth_compatibility import lift
+from d17_fourth_compatibility import join, lift
 from late_layer_rules import matchings
 from signed_branch_replay import fixed_third_layers, read_fixed_third
 from two_layer_cover import type_step
@@ -101,6 +101,14 @@ EXCHANGED_FOURTHS = (
      40, (4, 5, 8, 16, 12, 6, 9, 13)),
     (((0, 6), (1, 9), (2, 13), (3, 17), (5, 10), (7, 12), (8, 16)),
      52, (6, 13, 8, 4, 5, 16, 12, 9)),
+)
+EXCHANGED_ROW_FOURTHS = (
+    (((1, 14), (2, 6), (3, 12), (4, 9), (8, 17), (10, 11), (15, 16)),
+     (6, 13, 4, 15, 5, 7, 8, 9), (10, 14)),
+    (((0, 14), (1, 8), (2, 6), (3, 13), (5, 9), (10, 16), (11, 12), (15, 17)),
+     (6, 13, 5, 10, 4, 7, 8, 9), (12, 14)),
+    (((0, 8), (1, 14), (2, 6), (3, 13), (5, 9), (10, 16), (11, 12), (15, 17)),
+     (6, 13, 5, 10, 4, 7, 8, 9), (12, 14)),
 )
 
 
@@ -297,6 +305,73 @@ def verify_exchanged_tracks(proof, replay_cache):
     print(f'Two catalogue copies exclude all {total} checked completions of the two partial fourths.')
 
 
+def exchanged_track_catalogue(scope, rows, track):
+    """Join two nine-wire copies with one distinct track and eight shared wires."""
+    first = tuple(range(9))
+    second = (*first[:track], 9, *first[track + 1:])
+    views = [lift(scope, rows, order, ambient=10) for order in (first, second)]
+    joined_scope, joined_rows = join(views, sum(edge_bits(10).values()))
+    return joined_scope, tuple(sorted(mask for mask, _ in joined_rows))
+
+
+def fourth_active_track_masks(rows):
+    """Ten-track usage masks under which some joined fifth row can occur."""
+    edges = tuple(edge_bits(10))
+    allowed = [False] * (1 << 10)
+    for row in rows:
+        covers = {0}
+        for edge in edges_in(row):
+            covers = {mask | 1 << wire for mask in covers for wire in edges[edge]}
+        for mask in covers:
+            allowed[mask] = True
+    for wire in range(10):
+        bit = 1 << wire
+        for mask in range(bit, len(allowed)):
+            if mask & bit and allowed[mask ^ bit]:
+                allowed[mask] = True
+    return allowed
+
+
+def verify_exchanged_row_join(proof, replay_cache):
+    prefix, third = read_fixed_third(HERE / 'results' / 'r0381-11858-fixed-third.json')
+    image = fastcore.outputs(WIDTH, [*prefix, third])
+    references = (2,)
+    with TemporaryDirectory(prefix='d18-exchanged-rows-') as temporary:
+        token = compile_token(Path(temporary), replay_cache=replay_cache)
+        templates, atlas = replay_catalogues(token, proof['templates'], 2, 1, selection=references)
+
+    scope, rows = atlas[0]
+    if len(rows) != 90 or all(row & edge_bits(9)[4, 5] for row in rows):
+        raise ValueError('The original catalogue row domains changed')
+    joined_scope, joined_rows = exchanged_track_catalogue(scope, rows, track=8)
+    forced = edge_bits(10)[4, 5]
+    if len(joined_rows) != 18 or any(not row & forced for row in joined_rows):
+        raise ValueError('The two exchanged-track copies have a different common requirement')
+    track_masks = fourth_active_track_masks(joined_rows)
+    local_edges = tuple(edge_bits(10))
+    endpoints = [tuple((1 << a) | (1 << b) for a, b in (local_edges[i] for i in edges_in(row)))
+                 for row in joined_rows]
+    if any(accepted != any(all(usage & edge for edge in row) for row in endpoints)
+           for usage, accepted in enumerate(track_masks)):
+        raise ValueError('The fourth-track table disagrees with direct row filtering')
+
+    for fourth, common_order, tracks in EXCHANGED_ROW_FOURTHS:
+        records = [(*view, references[0], (*common_order, track))
+                   for view, track in zip(EXCHANGED_VIEWS, tracks, strict=True)]
+        check_views(image, templates, fourth, records, references)
+        used = {wire for edge in fourth for wire in edge}
+        if {common_order[4], common_order[5]} & used:
+            raise ValueError('The forced fifth comparison can no longer shift into the fourth')
+        order = (*common_order, *tracks)
+        usage = sum(1 << slot for slot, wire in enumerate(order) if wire in used)
+        _, lifted = lift(joined_scope, joined_rows, order, ambient=WIDTH)
+        allowed = sum(bit for edge, bit in edge_bits(WIDTH).items() if set(edge) & used)
+        if track_masks[usage] or any(mask & ~allowed == 0 for mask, _ in lifted):
+            raise ValueError('An exchanged-track row survives the fourth-idle rule')
+    print(f'The joined catalogue has 18 rows, all forcing the same edge. '
+          f'That edge excludes {len(EXCHANGED_ROW_FOURTHS)} normalized fourths.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     proof_mode = parser.add_mutually_exclusive_group()
@@ -309,12 +384,16 @@ def main():
                             help='verify the common mate obstruction and its signed transfers')
     proof_mode.add_argument('--exchanged-tracks', action='store_true',
                             help='check two fourth families with exchanged compulsory tracks')
+    proof_mode.add_argument('--exchanged-row-join', action='store_true',
+                            help='check a comparison forced by joining two exchanged-track copies')
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
                         help='reuse completed narrow catalogue proofs from this directory')
     args = parser.parse_args()
-    if args.exchanged_tracks:
+    if args.exchanged_tracks or args.exchanged_row_join:
         with gzip.open(CERTIFICATE, 'rt') as stream:
-            verify_exchanged_tracks(json.load(stream), args.narrow_replay_cache)
+            proof = json.load(stream)
+        verify = verify_exchanged_tracks if args.exchanged_tracks else verify_exchanged_row_join
+        verify(proof, args.narrow_replay_cache)
         return
     if args.partial_fourth or args.partial_fourth_transfers:
         with gzip.open(CERTIFICATE, 'rt') as stream:
