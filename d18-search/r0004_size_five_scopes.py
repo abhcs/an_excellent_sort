@@ -215,6 +215,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case', default=CASE)
     parser.add_argument('--size', type=int, choices=(5, 6), default=5)
+    parser.add_argument('--transfer-size-six', action='store_true',
+                        help='transfer size-six thirds to size seven by checked six-wire replacements')
     parser.add_argument('--scoped-checkpoints', type=Path, required=True)
     parser.add_argument('--ordinary-checkpoints', type=Path)
     parser.add_argument('--narrow-replay-cache', type=Path)
@@ -230,6 +232,8 @@ def main():
     args = parser.parse_args()
     if args.jobs < 1 or (args.indices and not 0 <= args.indices[0] <= args.indices[1]):
         parser.error('Expected a nonnegative interval and a positive job count')
+    if args.transfer_size_six and args.size != 6:
+        parser.error('--transfer-size-six applies to size-six thirds')
 
     cover = COVER.read_bytes()
     proof = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
@@ -255,6 +259,19 @@ def main():
             parser.error(f'The representative indices must be less than {len(thirds):,}')
         if not thirds:
             print(f'{args.case} has no size-{args.size} thirds after the structural rules.', flush=True)
+            return
+        selected = thirds[first:last + 1]
+        transfers = {}
+        if args.transfer_size_six:
+            from six_wire_third_enlargements import six_wire_enlargements
+
+            transfers = six_wire_enlargements(prefix, selected)
+            for index, (larger, order) in sorted(transfers.items()):
+                print(json.dumps(dict(index=first + index, third=selected[index], larger_third=larger,
+                                      output_permutation=order)), flush=True)
+            print(f'{len(transfers):,} requested size-six thirds transfer to size seven.', flush=True)
+        tasks = [(first + index, third) for index, third in enumerate(selected) if index not in transfers]
+        if not tasks:
             return
 
         counter = compile_fiber_counter(directory, name='nine_real_fibers')
@@ -296,13 +313,13 @@ def main():
                       ordinary=args.ordinary_checkpoints, scoped=args.scoped_checkpoints, screen=screen,
                       fresh_screen=fresh_screen, bank=bank, transport=transport, finish=finish,
                       scope_source='D17 projected scopes' if args.project_cut_two else 'D17 transported scopes')
-        tasks = [(index, thirds[index]) for index in range(first, last + 1)]
         with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context('fork'),
                                  initializer=prepare_worker, initargs=(run,)) as pool:
             futures = [pool.submit(check_third, task) for task in tasks]
             for future in as_completed(futures):
                 print(json.dumps(future.result()), flush=True)
-    print(f'{args.case} excludes all {last - first + 1} requested size-{args.size} thirds.', flush=True)
+    count_label = 'replayed' if transfers else 'requested'
+    print(f'{args.case} excludes all {len(tasks)} {count_label} size-{args.size} thirds.', flush=True)
 
 
 if __name__ == '__main__':

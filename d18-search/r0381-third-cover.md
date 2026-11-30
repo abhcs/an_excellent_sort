@@ -2179,12 +2179,20 @@ order for symmetry representatives and the fourth-conditioned
 rewrites. The cut-two D(17) placements are shared across its
 thirds.
 
-The ordered replay closes size-six representatives 0, 2, and 3.
+The ordered replay closes size-six representatives 0 through 3.
 The D(17) cut-four bank excludes all 58 fourths sent to it for
 representative 0. It leaves one fourth for representative 2 and
-nine of 21 for representative 3. The D(17) cut-five bank excludes
-both fifths of representative 2 and all 46 of representative 3.
-Forty of these exclusions use previously checked projections.
+nine of 21 for representative 3. For representative 1, the signed
+views and the cut-four bank leave 118 of the 981 projected fourths.
+The D(17) cut-five bank excludes all 968 fifths for representative 1,
+both fifths of representative 2, and all 46 of representative 3.
+In 880 of these exclusions the bank reuses an already checked projection.
+
+With effective cut-two projections enabled, the ordered replay also
+closes representative 4. The fourth screen leaves 405 projected
+survivors, of which 85 remain after the signed views and the D(17)
+cut-four bank. The cut-five bank excludes all 752 fifths and reuses
+checked projections for 686 of them.
 
 ```sh
 python3 d18-search/dense_third_census.py --earlier-six-frontier \
@@ -2192,6 +2200,62 @@ python3 d18-search/dense_third_census.py --earlier-six-frontier \
 python3 d18-search/r0004_size_five_scopes.py --size 6 --carry-cut-two --occupancy-join \
   --scoped-checkpoints /tmp/d18-r0004-scoped \
   --narrow-replay-cache /tmp/d18-narrow-replays --indices 0 3
+```
+
+### Reusing six-wire enlargements at size six
+
+A six-wire replacement uses two third comparisons and two idle
+wires. For every assignment of the exterior wires at cut two,
+apply the old and new matchings to the conditional six-wire
+image. One output permutation on the support puts the new image
+inside the old one in every fiber. The exterior third comparisons
+are disjoint from the support, so applying them preserves this
+inclusion. The new third has seven comparisons, and any
+seven-layer suffix that sorts the old image transfers to the
+new one.
+
+Two of the replacements have a direct proof from the shape of
+the conditional fibers. Label the support `a,b,c,d,e,f`, with
+each triple satisfying its first two coordinates below its third.
+Suppose a fiber is a product of a down-set in the first triple's
+poset image and an up-set in the second triple's image. The three
+comparisons `a–d b–e c–f` send the triples to their coordinatewise
+minimum and maximum. Both still satisfy the triple inequalities.
+The minimum stays in the down-set and the maximum stays in the
+up-set. In these outputs, `a <= d` and `b <= e <= f`, so the old
+matching `a–d b–f` fixes every output. This proves the required
+inclusion in each fiber. If the second triple's up-set is also
+invariant under swapping `d` and `e`, that swap gives the same
+inclusion for the old matching `a–f b–d`. The fiber conditions
+hold for 716 transfers of `n18-r0004` and 382 transfers of
+`n18-r0105`.
+
+The verifier tests eight stored local replacements on each
+eligible support. It indexes the third matchings by which edges
+they contain and which wires they leave idle. A checked support
+therefore transfers every matching that contains the two old
+edges and leaves the two other support wires idle.
+
+| Start | Normalized size-six thirds | Thirds transferred to size seven | Distinct destination thirds |
+| --- | ---: | ---: | ---: |
+| `n18-r0004` | 50,424 | 959 | 525 |
+| `n18-r0105` | 60,063 | 691 | 450 |
+
+The first six replacements reproduce all 959 witnesses found in
+the exhaustive search for `n18-r0004`. Of those, 931 are additional
+to the 1,807 earlier-start transfers. The same replacements transfer
+545 thirds in `n18-r0105`. The exhaustive local search finds two
+more replacements there, which account for the other 146 transfers.
+The audit checks each source-to-destination inclusion on the full
+binary image. The destinations remain obligations at size seven.
+
+The replay reports the destination and output permutation
+for each transferred third and omits its fourth search. The
+original size-six indices are preserved.
+
+```sh
+python3 d18-search/r0004_size_five_scopes.py --size 6 --transfer-size-six \
+  --scoped-checkpoints /tmp/d18-r0004-scoped --indices 938 938
 ```
 
 ### The six-comparison frontier of n18-r0169 in the ordered cover
