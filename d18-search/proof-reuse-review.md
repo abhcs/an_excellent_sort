@@ -101,10 +101,10 @@ fourth candidates, 447,467 projected survivors and
 contained in four distinct size-eight source thirds,
 so the completed suffix proof closes all four.
 [Completed proof and four signed transfers](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
-The fixed third `8033` has 213 native partitions and 132
+The fixed third `8033` has 218 native partitions and 136
 verified through the suffix, out of 442. Four more
 suffix partitions closed with the combined nine- and eleven-wire
-catalogues, covering 8,456 projected fourths and 49,388
+catalogues, covering 10,612 projected fourths and 95,848
 excluded fifths. The audit matches each suffix receipt
 to its exact batch in the native journal.
 
@@ -706,10 +706,11 @@ A bounded signed-inclusion search finds checked maps into
 the support and the output permutation induced by any reversed
 comparators for both fourth matchings. Requiring nonredundant
 fixed comparisons finds eligible maps for 13 of the targets.
-The full fourth with the optional comparison passes the original
-count bounds and the D(17) hit scopes for `ordered-4210` and
-`ordered-5344`. The transferred proof excludes it before the
-catalogue join.
+The search can also require the fourth with the optional comparison
+to pass the original count bounds and the D(17) hit scopes and
+to be canonical under cut-three wire symmetry. It finds such
+maps for `ordered-4210`, `ordered-5344` and `ordered-24097`.
+The transferred proof excludes these fourths before the catalogue join.
 
 ```sh
 python3 d18-search/four_view_omissions.py --partial-fourth-transfers
