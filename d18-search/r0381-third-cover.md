@@ -2519,6 +2519,16 @@ the cut-four views and has no possible fifth.
 | 2930 | `0–16 1–15 2–8 3–13 5–10 6–12` | Identity | 3,453 |
 | 2959 | `0–16 1–13 2–8 3–15 5–10 6–12` | Swap 13 and 14 | 3,443 |
 
+The [eighth fixed size-seven target](results/r0105-eighth-shared-size-seven-third.json)
+has 2,869 cut-three outputs. Its 470 checked partitions cover
+7,282,867 fourth candidates, all excluded by the projected
+join.
+
+| Size-six representative | Third | Target output map | Source image size |
+| ---: | --- | --- | ---: |
+| 5223 | `0–12 1–15 2–8 3–13 5–11 6–16` | Identity | 3,526 |
+| 5238 | `0–12 1–13 2–8 3–15 5–11 6–16` | Swap 13 and 14 | 3,511 |
+
 ```sh
 python3 d18-search/signed_branch_replay.py \
   --fixed-third d18-search/results/r0105-shared-size-seven-third.json \
@@ -2528,6 +2538,7 @@ python3 d18-search/signed_branch_replay.py \
   --fixed-third d18-search/results/r0105-fifth-shared-size-seven-third.json \
   --fixed-third d18-search/results/r0105-sixth-shared-size-seven-third.json \
   --fixed-third d18-search/results/r0105-seventh-shared-size-seven-third.json \
+  --fixed-third d18-search/results/r0105-eighth-shared-size-seven-third.json \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 python3 d18-search/r0105_cut_four_catalogue_cores.py --second-target
 python3 d18-search/r0105_cut_four_catalogue_cores.py --second-target --count-transferred-families

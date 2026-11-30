@@ -159,8 +159,8 @@ raises it to 404 starts. The [replay for `n18-r0099`](r0381-third-cover.md#the-s
 raises it to **405 starts**, leaving six at size five.
 [Six-wire enlargements](r0381-third-cover.md#reusing-six-wire-enlargements-at-size-six)
 transfer size-six thirds of `n18-r0004` and `n18-r0105` to
-size-seven proof obligations. Seven [shared suffix proofs](r0381-third-cover.md#a-size-seven-proof-shared-by-size-six-thirds-of-n18-r0105)
-close fourteen size-six thirds of `n18-r0105`.
+size-seven proof obligations. Eight [shared suffix proofs](r0381-third-cover.md#a-size-seven-proof-shared-by-size-six-thirds-of-n18-r0105)
+close sixteen size-six thirds of `n18-r0105`.
 [Signed preimages of thirteen-wire two-layer images](r0381-third-cover.md#reusing-the-full-d13-bound-at-cut-four)
 provide a second proof of fourth-matching exclusions in `n18-r0047`.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
