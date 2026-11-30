@@ -561,7 +561,35 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
     return int(count), matchings
 
 
-def check_fourth_list(screen, header, views, fourths, *, omissions=True):
+def run_fourth_list(command, request, count):
+    result = subprocess.run(command, input=request, text=True, capture_output=True, check=True)
+    rows = [tuple(map(int, line.split())) for line in result.stdout.splitlines()]
+    if len(rows) != count or any(i != j or flag not in (0, 1) for i, (j, flag) in enumerate(rows)):
+        raise ValueError('Invalid compiled fourth-matching flags')
+    return [bool(flag) for _, flag in rows]
+
+
+def checkpointed_fourth_list(command, request, count, directory):
+    from fcntl import LOCK_EX, flock
+
+    directory.mkdir(parents=True, exist_ok=True)
+    path = fourth_checkpoint_path(command, request, directory)
+    with path.open('a+b') as receipt:
+        flock(receipt, LOCK_EX)
+        receipt.seek(0)
+        saved = receipt.read()
+        if saved.endswith(b'\n'):
+            flags = json.loads(saved)
+            if not isinstance(flags, list) or len(flags) != count or any(type(flag) is not bool for flag in flags):
+                raise ValueError('Invalid cached fourth-matching flags')
+            return flags
+        flags = run_fourth_list(command, request, count)
+        receipt.truncate(0)
+        receipt.write((json.dumps(flags) + '\n').encode())
+        return flags
+
+
+def check_fourth_list(screen, header, views, fourths, *, omissions=True, checkpoint_dir=None):
     """Check preset matchings with the same projected join as scoped enumeration."""
     indices = {edge: i for i, edge in enumerate(BITS)}
     request = projection_request(header, views, indices)
@@ -569,12 +597,11 @@ def check_fourth_list(screen, header, views, fourths, *, omissions=True):
     for fourth in fourths:
         print(len(fourth), *(indices[edge] for edge in fourth), file=request)
     mode = '--check-list' if omissions else '--check-list-join'
-    result = subprocess.run([str(screen), mode], input=request.getvalue(),
-                            text=True, capture_output=True, check=True)
-    rows = [tuple(map(int, line.split())) for line in result.stdout.splitlines()]
-    if len(rows) != len(fourths) or any(i != j or flag not in (0, 1) for i, (j, flag) in enumerate(rows)):
-        raise ValueError('Invalid compiled fourth-matching flags')
-    return [bool(flag) for _, flag in rows]
+    command = [str(screen), mode]
+    data = request.getvalue()
+    if checkpoint_dir is not None:
+        return checkpointed_fourth_list(command, data, len(fourths), checkpoint_dir)
+    return run_fourth_list(command, data, len(fourths))
 
 
 def peak_matchable(active, views):

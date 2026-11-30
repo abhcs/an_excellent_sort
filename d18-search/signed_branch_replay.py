@@ -696,7 +696,7 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
 
     total = isolated = rank_excluded = bank_excluded = family_excluded = shared_track_excluded = 0
     pending = []
-    ten_excluded = 0
+    ten_excluded = scope_excluded = 0
     prepared = prepare_fifth_problems(prefix, residual, counter, locate_fifths, refs, rich_slices=rich_slices,
                                       fixed_sixth_products=fixed_sixth_products, saved_fibers=saved_fibers)
     for problem, fifths, mixed_excluded in fifth_candidates(counter, screen, fifth_atlas, prepared, ten_atlas):
@@ -706,6 +706,10 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
         if shared_track_slices:
             remaining = shared_track_fifths(fourth, fifths, shared_track_slices)
             shared_track_excluded += len(fifths) - len(remaining)
+            fifths = remaining
+        if cut_five_bank is not None:
+            remaining = cut_five_bank.screen_fifths(counter, output, fifths)
+            scope_excluded += len(fifths) - len(remaining)
             fifths = remaining
         families = None if cut_five_bank is None else FifthCutFamilies(output)
         for fifth in fifths:
@@ -759,7 +763,7 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
                 continue
         raise ValueError(f'Retained fourth and fifth {(fourth, fifth)}')
     joined = len(pending) - sum(opened)
-    final = joined + bank_excluded + shared_track_excluded
+    final = joined + bank_excluded + shared_track_excluded + scope_excluded
     counts = ((total, isolated, rank_excluded, final) if rank_tail else (total, isolated, final))
     if expected is not None and counts != expected:
         raise ValueError('The sixth-layer replay census changed')
@@ -771,6 +775,8 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
               f'and the catalogue join excludes {joined}.', flush=True)
         if shared_track_excluded:
             print(f'The D(17) shared-track rule excludes {shared_track_excluded} fifth matchings.', flush=True)
+        if scope_excluded:
+            print(f'The D(17) cut-four slices exclude {scope_excluded} fifth matchings.', flush=True)
         if bank_excluded:
             print(f'The D(17) cut-five bank excludes {bank_excluded} further fifth matchings, '
                   f'{family_excluded} through previously checked projections.', flush=True)

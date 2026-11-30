@@ -103,8 +103,13 @@ suffix also needs the relevant cap on the wider restriction.
   results. Both runs checked the same row lists against the archive.
   The cached merger controls reproduced the singleton obstruction
   and the mixed-view row counts `126, 18, 6, 0`. The shared cache
-  covers the narrow replays. The running merger's wide fourths and
-  suffixes still use separate checkpoint journals.
+  covers the narrow replays. The merger's `--fourth-checkpoints`
+  option also saves the native wide batches. A receipt identifies the
+  executable, serialized signed views, catalogue and ordered fourths.
+  A control with 18 fourths and four projected survivors reused a
+  receipt with a separately copied executable, checked a truncated
+  receipt again and treated a changed row order as a fresh request.
+  Two concurrent requests for the same batch ran the native check once.
 - **The idle-pair merger replay could skip the D(17) cut bank.**
   It now uses those signed cuts by default. The recorded
   pre-bank censuses can still be reproduced with
@@ -166,8 +171,8 @@ saved partitions and reproduced the result in 18.16 seconds.
 ```sh
 python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-35340 \
   --fourth-checkpoints /tmp/d18-fourth-checkpoints --jobs 4
-python3 d18-search/r0381_block_merger.py --idle-pair 0 4 \
-  --narrow-replay-cache /tmp/d18-fourth-checkpoints/narrow-replays --jobs 4
+python3 d18-search/r0381_block_merger.py --idle-pair 2 4 \
+  --fourth-checkpoints /tmp/d18-fourth-checkpoints --jobs 4
 ```
 
 ## A hard slice must reuse a real track across the fourth and fifth
@@ -253,6 +258,53 @@ three scopes. A projection survives its slice if it belongs to
 `d17_frontier` for the reference. The witness is a contradiction
 between the three projections and the earlier nine-wire views.
 [Deadline and landing-transversal rules](../thin-layers/late-layer-rules.md) · [Reference prefixes](../thin-layers/results/d17-residual-covers.json.gz)
+
+### Checking for a required fifth comparison before the tail
+
+The nine-wire five-layer archive also supplies requirements at cut
+four. Suppose a signed slice contains one of its refuted images.
+If the fifth uses no comparator between two unordered real tracks
+of that image, the entire layer acts as a fixed routing on the
+restricted inputs. A comparison with a fixed value just moves or
+retains the real track. A comparison on an ordered pair either
+keeps or swaps its tracks deterministically. The five remaining
+layers would then sort the archived image after this routing,
+contradicting its five-layer refutation.
+
+In a sample from partition `1980` of target `11858`, checking
+up to 256 embedded images per fourth reduced 5,086 fifth
+matchings left by the shared-track rule to 2,368. The two largest
+fifth lists fell from 1,530 and 3,224 to 587 and 1,553. On those
+lists and a smaller control with 151 fifths, the scope test and
+nine-wire archive replay together took 10.92 seconds. The controls
+without the scope test took 13.66 and 14.04 seconds, and every
+fifth closed in each run. The 151-fifth list was slower with the
+scope test. The fixed-third replay checks the earlier requirement
+on lists with at least 1,024 fifths and retains its existing tests
+for the fifths that survive.
+The production replay and the control closed the same 5,625 fifths
+in the original 36-fourth sample and the same 2,389 in a disjoint
+36-fourth sample from the same partition. The additional
+requirements excluded 2,614 and 862 fifths before their individual
+checks. The fifth and sixth checks took 16.2 and 11.0 seconds,
+compared with 19.8 and 13.1 seconds for the two controls.
+Saved suffix proofs may still be reused since their exclusions
+remain valid.
+
+For the fourth `0–12 1–6 2–3 4–5 7–16 9–14 10–17 11–13`,
+three placements of the same reference, `3005` in the original
+D(17) cut archive, remove 934 of 1,530 fifths. The reference
+prefix is `1–2 5–6 / 0–2 3–6 / 0–1 3–4 / 1–8 3–5 4–6`.
+Each row lists the physical wires in reference order. The reference
+is used as written and the remaining fixed wires are zero.
+
+| Real wire order | Fixed ones | Fifths remaining |
+| --- | --- | ---: |
+| `7 9 10 12 6 11 4 8 14` | `5 13 15 16 17` | 664 |
+| `6 7 8 12 11 14 13 5 10` | `15 16 17` | 626 |
+| `11 14 13 12 6 10 4 8 15` | `5 16 17` | 596 |
+
+[Original D(17) cut archive](../thin-layers/d17-residual-cover.md#replay)
 
 ## Where to spend further proof work
 
@@ -704,6 +756,12 @@ Keeping three comparisons on an eight-wire support also gave
 no transfer into a closed idle orbit in the bounded pilot.
 It tested 32,044, 53,412 and 46,120 replacements, respectively,
 using supports made of contiguous pieces from at most three runs.
+Computing effective fifth comparisons from exact cut-four merger
+columns gave the same wide edge sets as the direct image checker.
+Using those sets earlier in the projected join gave identical results
+on 384 fourths in each open idle orbit and on 160 projected survivors
+of `0–4`. The measured times were mixed, so the production
+join keeps its existing mate graph.
 
 For the merger's idle pair `(0,4)`, the 1,168 D(17) cut-three
 scopes leave 123,628 fourths. A saved snapshot covers 75,264

@@ -3,9 +3,9 @@
 from array import array
 from collections import OrderedDict, defaultdict
 from contextlib import closing
-from functools import lru_cache
+from functools import cached_property, lru_cache
 import gzip
-from itertools import product
+from itertools import islice, product
 import json
 
 from r0381_sparse_thirds import HAND, WIDTH, edges_in, fastcore
@@ -25,6 +25,8 @@ WITNESS_CACHE_SIZE = 128
 FIBER_CACHE_SIZE = 16_384
 FIVE_LAYER_MINIMA = {9: 84, 10: 110, 11: 120}
 SUPPLEMENTAL_MINIMA = {**FIVE_LAYER_MINIMA, 10: 105}
+FIFTH_SCOPE_MINIMUM = 1_024
+FIFTH_SCOPE_WITNESSES = 256
 FULL_WIDE = (1 << WIDTH) - 1
 EDGE_WIRES = {edge: (1 << edge[0]) | (1 << edge[1]) for edge in BITS}
 
@@ -50,6 +52,15 @@ class SignedImageBank:
         self.match_fiber = match_fiber
         self.mapped_witnesses = OrderedDict()
         self.reused = 0
+
+    @cached_property
+    def unordered(self):
+        return {ref: set(fastcore.nonredundant(self.width, image)) &
+                set(fastcore.nonredundant(self.width, {word ^ self.full for word in image}))
+                for ref, image in self.images.items()}
+
+    def mapped_scope(self, ref, order):
+        return sum(BITS[tuple(sorted((order[a], order[b])))] for a, b in self.unordered[ref])
 
     def discover(self, counter, image, *, stream=False):
         with closing(packed_signed_fibers(counter, image, self.width, self.option, stream=stream)) as fibers:
@@ -137,11 +148,6 @@ class D17CutBank(SignedImageBank):
         super().__init__(self.search, images, NARROW, '--d17-eleven-wire-bank', 288)
         self.five_layer_banks = {}
         self.supplemental_banks = {}
-        self.unordered = {
-            ref: set(fastcore.nonredundant(NARROW, image)) &
-                 set(fastcore.nonredundant(NARROW, {word ^ FULL_NARROW for word in image}))
-            for ref, image in images.items()
-        }
         self.last_hard_slices = None
 
     @property
@@ -152,18 +158,42 @@ class D17CutBank(SignedImageBank):
     def supplemental_templates(self):
         return archived_five_layer_templates(supplemental=True)
 
+    def five_layer_bank(self, width):
+        if width not in self.five_layer_banks:
+            images = {ref: fastcore.outputs(width, prefix)
+                      for ref, prefix in self.five_layer_templates[width].items()}
+            self.five_layer_banks[width] = SignedImageBank(
+                self.search, images, width, f'--d17-cut5-{width}', FIVE_LAYER_MINIMA[width],
+            )
+        return self.five_layer_banks[width]
+
     def fifth_witness(self, counter, image, *, widths=tuple(FIVE_LAYER_MINIMA)):
         for width in widths:
-            if width not in self.five_layer_banks:
-                images = {ref: fastcore.outputs(width, prefix)
-                          for ref, prefix in self.five_layer_templates[width].items()}
-                self.five_layer_banks[width] = SignedImageBank(
-                    self.search, images, width, f'--d17-cut5-{width}', FIVE_LAYER_MINIMA[width],
-                )
-            bank = self.five_layer_banks[width]
-            if (witness := bank.witness(counter, image, stream=width == 9)) is not None:
+            if (witness := self.five_layer_bank(width).witness(counter, image, stream=width == 9)) is not None:
                 return witness
         return None
+
+    def screen_fifths(self, counter, image, fifths):
+        """A hard nine-wire slice must receive an effective fifth comparison."""
+        if len(fifths) < FIFTH_SCOPE_MINIMUM:
+            return fifths
+        bank = self.five_layer_bank(9)
+        masks = [sum(BITS[edge] for edge in fifth) for fifth in fifths]
+        live = list(zip(fifths, masks, strict=True))
+        active = 0
+        for mask in masks:
+            active |= mask
+        checked = set()
+        with closing(bank.discover(counter, image, stream=True)) as witnesses:
+            for (ref, _, _, order), _ in islice(witnesses, FIFTH_SCOPE_WITNESSES):
+                scope = bank.mapped_scope(ref, order) & active
+                if scope in checked:
+                    continue
+                checked.add(scope)
+                live = [(fifth, mask) for fifth, mask in live if mask & scope]
+                if not live:
+                    break
+        return [fifth for fifth, _ in live]
 
     def fifth_tail_witness(self, counter, image, *, nine_checked=False):
         """Try the remaining original banks, then the other checked D(17) archives."""
@@ -188,7 +218,7 @@ class D17CutBank(SignedImageBank):
         slices = set()
         for (ref, high, _, order), _ in self.discover(counter, image):
             real = sum(1 << v for v in order)
-            unordered = sum(BITS[tuple(sorted((order[a], order[b])))] for a, b in self.unordered[ref])
+            unordered = self.mapped_scope(ref, order)
             slices.add((real, high, unordered))
         ordered = tuple(sorted(slices, key=lambda row: (row[2].bit_count(), row)))
         self.last_hard_slices = key, ordered

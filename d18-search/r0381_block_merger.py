@@ -141,17 +141,18 @@ def check_batch(batch):
     return survivors, fourths
 
 
-def prepare_native(screen, states, header, omissions=True):
+def prepare_native(screen, states, header, omissions=True, checkpoint_dir=None):
     global native_state
-    native_state = screen, states, header, omissions
+    native_state = screen, states, header, omissions, checkpoint_dir
 
 
 def check_native_batch(batch):
     from signed_fourth_cover import check_fourth_list
 
     _, fourths = batch
-    screen, states, header, omissions = native_state
-    flags = check_fourth_list(screen, header, states, fourths, omissions=omissions)
+    screen, states, header, omissions, checkpoint_dir = native_state
+    flags = check_fourth_list(screen, header, states, fourths, omissions=omissions,
+                              checkpoint_dir=checkpoint_dir)
     remaining = [fourth for fourth, flag in zip(fourths, flags, strict=True) if flag]
     return [len(remaining)], remaining
 
@@ -620,6 +621,8 @@ def main():
                         help='use the archived D(17) signed cuts for --idle-pair (default: enabled)')
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
                         help='reuse completed narrow proofs from this directory')
+    parser.add_argument('--fourth-checkpoints', type=Path, metavar='DIR',
+                        help='save and reuse narrow proofs and completed native fourth-matching batches')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -633,6 +636,12 @@ def main():
     if args.d17_cut_bank is not None and args.idle_pair is None:
         parser.error('--d17-cut-bank and --no-d17-cut-bank apply to --idle-pair')
     idle_scope = args.idle_final_pair or args.idle_pair is not None
+    native_projected = args.native_projected or idle_scope or args.size_seven
+    if args.fourth_checkpoints is not None and not native_projected:
+        parser.error('--fourth-checkpoints requires a native projected fourth-matching replay')
+    replay_cache = args.narrow_replay_cache
+    if replay_cache is None and args.fourth_checkpoints is not None:
+        replay_cache = args.fourth_checkpoints / 'narrow-replays'
     four_wire_only = args.size_seven or (args.idle_pair is not None and not args.first_replacements)
     use_d17_cut_bank = args.idle_pair is not None and args.d17_cut_bank is not False
     if args.rank_sample:
@@ -655,14 +664,14 @@ def main():
         return
     if args.singleton_sample:
         with TemporaryDirectory(prefix='d18-block-singleton-') as temporary:
-            verify_singleton_sixth(compile_token(Path(temporary), replay_cache=args.narrow_replay_cache),
+            verify_singleton_sixth(compile_token(Path(temporary), replay_cache=replay_cache),
                                    prefix, image)
         return
     if args.mixed_sample:
         from merger_ten_views import verify_mixed_sample
 
         with TemporaryDirectory(prefix='d18-block-mixed-') as temporary:
-            verify_mixed_sample(compile_token(Path(temporary), replay_cache=args.narrow_replay_cache),
+            verify_mixed_sample(compile_token(Path(temporary), replay_cache=replay_cache),
                                 proof['templates'], BLOCKS, image,
                                 pair_slices(prefix, image), jobs=args.jobs)
         return
@@ -805,7 +814,7 @@ def main():
                     print(f'The idle-pair orbit of {tuple(sorted(args.idle_pair))} is excluded.', flush=True)
                     return
                 fourths = retained
-        token = compile_token(directory, replay_cache=args.narrow_replay_cache)
+        token = compile_token(directory, replay_cache=replay_cache)
         screen = directory / 'matching-atlas-screen'
         subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'),
                         '-o', str(screen)], check=True)
@@ -817,7 +826,7 @@ def main():
         worker = check_batch
         initialize = prepare
         setup = directory, screen, states, templates, atlas
-        if args.native_projected or idle_scope or args.size_seven:
+        if native_projected:
             from signed_fourth_cover import projection_input
 
             native = directory / 'signed-mate-screen'
@@ -828,7 +837,8 @@ def main():
             worker = check_native_batch
             initialize = prepare_native
             omissions = not (idle_scope or args.size_seven)
-            setup = native, states, projection_input(templates, atlas, require_complete=True), omissions
+            checkpoints = None if args.fourth_checkpoints is None else args.fourth_checkpoints / 'preset-fourths'
+            setup = native, states, projection_input(templates, atlas, require_complete=True), omissions, checkpoints
         batches = ((i, fourths[i:i + batch_size]) for i in range(0, len(fourths), batch_size))
         totals = [0] * len(stages)
         shared_fifths = []
