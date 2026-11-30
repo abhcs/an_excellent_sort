@@ -9,7 +9,7 @@ from itertools import islice, product
 import json
 from operator import getitem
 
-from r0381_obligation_cover import layers_key
+from r0381_obligation_cover import layers_key, map_image
 from r0381_sparse_thirds import HAND, HERE, WIDTH, edges_in, fastcore
 from d17_fifth_intersection import checked_prefix
 from d17_residual_replay import (
@@ -35,12 +35,16 @@ FIFTH_TEN_WIRE_FIBERS = 8
 FIFTH_TEN_WIRE_MINIMUM = 150
 EDGE_WIRES = {edge: (1 << edge[0]) | (1 << edge[1]) for edge in BITS}
 FOURTH_FAMILY_PROOF = HERE / 'results' / 'r0381-d17-fourth-families.json'
+FOURTH_PREIMAGE_PROOF = HERE / 'results' / 'r0381-d17-fourth-preimages.json'
+
+
+def archive_state(path):
+    state = path.stat()
+    return state.st_ino, state.st_size, state.st_mtime_ns, state.st_ctime_ns
 
 
 def fourth_family_archive():
-    path = FOURTH_FAMILY_PROOF
-    state = path.stat()
-    return read_fourth_family_archive(path, (state.st_ino, state.st_size, state.st_mtime_ns, state.st_ctime_ns))
+    return read_fourth_family_archive(FOURTH_FAMILY_PROOF, archive_state(FOURTH_FAMILY_PROOF))
 
 
 @lru_cache(maxsize=1)
@@ -56,6 +60,33 @@ def read_fourth_family_archive(path, _file_state):
 
 def archived_fourth_families():
     return {layers: direct for layers, (direct, _) in fourth_family_archive().items()}
+
+
+def fourth_preimage_archive():
+    return read_fourth_preimage_archive(FOURTH_PREIMAGE_PROOF, archive_state(FOURTH_PREIMAGE_PROOF))
+
+
+@lru_cache(maxsize=1)
+def read_fourth_preimage_archive(path, _file_state):
+    archive = json.loads(path.read_text())
+    proofs = [(int(packed, 16), tuple(map(tuple, matching)), (ref, dual, tuple(order)))
+              for packed, matching, (ref, dual, order) in archive['proofs']]
+    placements = {}
+    used = set()
+    for record in archive['starts']:
+        layers = layers_key(record['layers'])
+        if len(layers) != 3 or layers in placements:
+            raise ValueError('Invalid three-layer start in the fourth preimage archive')
+        rules = []
+        for ref, fixed, dual, order in record['placements']:
+            if type(ref) is not int or not 0 <= ref < len(proofs):
+                raise ValueError('Invalid support reference in the fourth preimage archive')
+            rules.append((proofs[ref], fixed, dual, tuple(order)))
+            used.add(ref)
+        placements[layers] = tuple(rules)
+    if len(used) != len(proofs):
+        raise ValueError('The fourth preimage archive has unused supports')
+    return placements
 
 
 @lru_cache(maxsize=3)
@@ -210,6 +241,7 @@ class D17CutBank(SignedImageBank):
         self.supplemental_banks = {}
         self.last_hard_slices = None
         self.last_fourth_families = None
+        self.replayed_preimages = {}
 
     @property
     def five_layer_templates(self):
@@ -313,9 +345,8 @@ class D17CutBank(SignedImageBank):
         return remaining
 
     def checked_fourth_families(self, image, layers):
-        archive = fourth_family_archive()
         key = layers_key(layers), image
-        records = archive.get(key[0], ((), ()))
+        records = (fourth_family_archive().get(key[0], ((), ())), fourth_preimage_archive().get(key[0], ()))
         verified = set()
         if self.last_fourth_families is not None:
             old_records, old_key, old_result, old_verified = self.last_fourth_families
@@ -323,15 +354,47 @@ class D17CutBank(SignedImageBank):
                 if old_records == records:
                     return old_result
                 verified = old_verified.copy()
-        direct, widened = records
+        (direct, widened), preimages = records
         result = []
         for width, groups in ((self.width, direct), (self.width + 1, widened)):
             for real, fixed, scope, forbidden in groups:
                 cuts = forbidden if width > self.width else [(pattern, None, None) for pattern in forbidden]
                 result.append(self.check_fourth_family(image, width, real, fixed, scope, cuts, verified))
+        placed = defaultdict(set)
+        for support, fixed, dual, order in preimages:
+            scope, pattern = self.check_fourth_preimage(image, support, fixed, dual, order)
+            placed[scope].add(pattern)
+        result.extend((scope, frozenset(patterns)) for scope, patterns in placed.items())
         result = tuple(result)
         self.last_fourth_families = records, key, result, verified
         return result
+
+    def check_fourth_preimage(self, image, support, fixed, dual, order):
+        """Replay the narrow exclusion and lift its effective comparisons to a checked cut-three slice."""
+        if support not in self.replayed_preimages:
+            packed, matching, witness = support
+            ref, complementary, _ = witness
+            if (not 0 < packed.bit_length() <= 1 << self.width or packed < 0
+                    or type(ref) is not int or ref not in self.images or type(complementary) is not bool):
+                raise ValueError('Invalid D(17) refutation in a fourth preimage support')
+            words = frozenset(edges_in(packed))
+            unordered = unordered_pairs(self.width, words)
+            if (len({wire for edge in matching for wire in edge}) != 2 * len(matching)
+                    or not set(matching) <= unordered):
+                raise ValueError('Invalid effective matching on a fourth preimage support')
+            child = fastcore.apply_layer(self.width, words, matching)
+            self.checked_map(witness, range(self.width), 0, child)
+            self.replayed_preimages[support] = words, unordered, matching
+        words, unordered, matching = self.replayed_preimages[support]
+        if (type(dual) is not bool or not 0 <= fixed < 1 << WIDTH or len(order) != self.width
+                or len(set(order)) != self.width or any(not 0 <= v < WIDTH or fixed >> v & 1 for v in order)):
+            raise ValueError('Invalid signed placement of a fourth preimage support')
+        flip = self.full if dual else 0
+        mapped = map_image((word ^ flip for word in words), order, False)
+        if any((fixed | word) not in image for word in mapped):
+            raise ValueError('A fourth preimage support is absent from the target signed image')
+        translated = {(a, b): BITS[tuple(sorted((order[a], order[b])))] for a, b in unordered}
+        return sum(translated.values()), sum(translated[edge] for edge in matching)
 
     def check_fourth_family(self, image, width, real, fixed, scope, cuts, verified):
         if (not 0 <= real < 1 << WIDTH or real.bit_count() != width

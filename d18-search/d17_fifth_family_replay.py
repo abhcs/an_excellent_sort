@@ -12,8 +12,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from d17_cut_four import (
-    D17CutBank, archived_five_layer_templates, archived_fourth_families, checked_fifth_pattern, fibers,
-    unordered_pairs,
+    D17CutBank, archived_five_layer_templates, checked_fifth_pattern, fibers, fourth_family_archive,
+    fourth_preimage_archive, unordered_pairs,
 )
 from d17_fifth_intersection import matching_masks
 from diamond_slice_replay import check_layers
@@ -267,7 +267,7 @@ def main():
             if args.cross_target_example:
                 replay_cross_target_example(prefixes['n18-r0381'], bank)
             if args.verify_fourth_families:
-                for raw in archived_fourth_families():
+                for raw in sorted(fourth_family_archive().keys() | fourth_preimage_archive().keys()):
                     layers = tuple(matching(layer) for layer in raw)
                     families = bank.checked_fourth_families(fastcore.outputs(WIDTH, layers), layers)
                     patterns = sum(len(forbidden) for _, forbidden in families)

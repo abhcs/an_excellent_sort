@@ -658,6 +658,46 @@ audit, 104,063 covered fourths still awaited replay. On the
 50-partition native snapshot of `8033`, the archive covers
 8,000 of 131,998 projected fourths.
 
+#### Storing the preimage proof once
+
+The [preimage archive](results/r0381-d17-fourth-preimages.json)
+stores an eleven-wire support, its effective fourth comparisons and
+an explicit map from a refuted D(17) image into its child. A target
+placement stores the support reference, fixed bits, free-wire map
+and complement. Replay checks the narrow exclusion once per support,
+then checks inclusion at each target placement. The fourth must agree
+with the transferred pattern only on pairs unordered on the support.
+Other comparisons leave the values ordered or move them by a fixed
+permutation. This applies even when those pairs are unordered on the
+full target fiber.
+
+The archive contains 116 support proofs and 265 placements.
+Fifteen supports have checked placements on both `11858` and
+`8033`. The pilot found 4,358 fourth exclusions on `11858` and
+821 on an `8033` snapshot of 156,601 projected fourths. Both
+counts are additional to the earlier archive. On a later snapshot
+of 157,322 projected fourths on `8033`, the same proofs exclude
+825. Each placement was also tested on one of the full fourth
+matchings it excludes. Applying the full fourth and removing the
+fixed outputs reproduced the checked narrow child up to signed
+relabelling in all 265 tests.
+
+The source supports come from choosing preimages of each word
+in a D(17) refutation. Besides the smallest and largest preimages,
+one pilot retained choices satisfying extra wire inequalities
+whenever each hard output still had an available preimage. This
+helps make some effective scopes smaller. The new `8033` exclusions
+include 150 from supports found by that choice.
+
+The same 116 supports yielded no additional fourth exclusion
+in the 244,058-candidate `1–4` merger orbit. That control
+checked all 1,224 signed eleven-wire fibers above the scanner
+threshold in the merger cut-three image.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --verify-fourth-families --cross-target-example
+```
+
 ## Where to spend further proof work
 
 Measure reuse before broadening a replay. The cut-four family test
@@ -1040,6 +1080,14 @@ Partition 1874 brings the completed cover to 156 partitions,
 The same run closes partitions 1926, 1916, 1928 and 1914.
 The completed cover reaches 160 of 379 partitions, covering
 3,887,054 fourths and 2,758,787 excluded fifths.
+It then closes partition 1957. A replay using the preimage
+archive closes 1978, 17255, 19673 and 15877. The preimage rules
+exclude 76 additional fourths in those four partitions. The
+`11858` cover reaches 165 of 379 partitions, 4,137,840 fourths
+and 2,840,403 excluded fifths. On `8033`, the same replay closes
+partitions 4444 and 4374, covering 31,674 fourths and all 974
+generated fifths. The preimage rules exclude 12 more projected
+fourths in those two partitions before the suffix checks.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
