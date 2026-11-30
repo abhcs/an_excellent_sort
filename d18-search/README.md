@@ -83,7 +83,7 @@ branches. The ordered frontier has 49 size-eight and 123 size-nine branches.
 records the destination prefix for each transferred third. Its image
 cover groups the 13,894 source thirds into 12,318 proof targets
 and checks inclusion witnesses for strict reductions.
-Seventeen fixed lemmas exclude nineteen source thirds with their layers fixed.
+Eighteen fixed lemmas exclude twenty source thirds with their layers fixed.
 [Eleven-wire exclusions from the D(17) proof](r0381-third-cover.md#reusing-eleven-wire-exclusions-from-d17-at-cut-four)
 remove 782 of 1,564 fourths before the fifth replay in the first five
 cases. [Requiring an effective fourth on each hard slice](r0381-third-cover.md#requiring-an-effective-fourth-comparison-on-a-hard-eleven-wire-slice)
@@ -158,7 +158,8 @@ exclude all 151,832 perfect first-matching orbits. The
 covers all 1,045,451 orbits after the four-wire
 replacements. The projected fifth test leaves 11 first matchings,
 and four signed sixth-layer catalogues exclude all 62 of their
-fifth matchings. Only maximal first matchings of size eight remain.
+fifth matchings. The size-eight replay covers the remaining
+maximal first matchings.
 [Local run replacements](r0381-third-cover.md#local-replacements-in-the-remaining-merger-matchings)
 leave 1,348,717 size-eight orbits before signed replay.
 [Uncrossing a four-wire cycle](r0381-third-cover.md#uncrossing-a-cycle-across-the-first-two-merger-matchings)
@@ -187,12 +188,13 @@ the D(17) scopes and signed cuts, mixed matching join and
 merger suffix tests cover the entire orbit.
 The [idle pair 0 and 4](r0381-third-cover.md#the-idle-pair-0-and-4)
 closes after replaying all 771 projected fourths and their suffixes.
-Eleven of the 13 size-eight idle-set orbits are now excluded.
 The [eight-wire replacements](r0381-third-cover.md#replacing-three-comparisons-on-eight-wires)
 transfer 672 first matchings in the `0–4`, `1–4`, and `2–4` orbits to the
-closed perfect case.
-The six-crossing lower bound also applies to internal third
-matchings in four other two-layer cases.
+closed perfect case. The [last idle-pair replay](r0381-third-cover.md#closing-the-last-merger-orbit)
+completes all 13 size-eight orbits. The seven-layer merger
+exclusion applies to all 496 internal third matchings in the
+five two-layer cases that share this sorted-block image, including
+the 471 that pass the sentinel tests.
 The [four-view omission argument](r0381-third-cover.md#four-signed-views-with-different-comparison-minima)
 excludes a branch of `n18-r0047` by combining signed views
 that require different numbers of fifth-layer comparisons.

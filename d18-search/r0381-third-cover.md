@@ -397,7 +397,7 @@ distinct cut-three images up to permutation and duality.
 The paired additions increase the strict links from 660 to
 704 and add outgoing links from four more images, for a
 total of 527. The resulting cover assigns the 13,894 source thirds to 12,318
-proof targets. Seventeen fixed lemmas already exclude nineteen
+proof targets. Eighteen fixed lemmas already exclude twenty
 source thirds. One of those sources has a smaller open
 target as well as a route to a checked lemma.
 
@@ -2804,8 +2804,6 @@ of the 369 choices.
 python3 d18-search/r0381_block_merger.py --perfect-sample
 ```
 
-The complete seven-layer merger question remains open.
-
 ### Augmenting the first merger matching
 
 In the chain product, a comparison between different runs
@@ -3051,8 +3049,8 @@ The projected fifth test leaves 11 first matchings. Their
 fifth matchings have 62 possibilities in total. Sixth-layer
 catalogues 0, 8, 14 and 78 suffice to exclude all 62. In each
 case, two views give disjoint mate sets for a wire that one
-of the views requires to participate. Thus size eight is the
-only remaining size of a maximal first matching in this merger.
+of the views requires to participate. This reduces the merger
+to the maximal size-eight matchings covered below.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --size-seven
@@ -3351,8 +3349,8 @@ exclude 25. The other 254 fourths give 2,844 fifth matchings.
 Cycle replacements exclude 475, isolated three-wire path
 transfers exclude 532, ten-wire constraints exclude 784,
 and sixth-layer mate contradictions exclude 1,053.
-This closes the `2–4` orbit. The `1–4` orbit is the
-remaining size-eight merger idle-set case.
+This closes the `2–4` orbit. The replay below covers
+the remaining `1–4` idle-set case.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --idle-pair 2 4 \
@@ -3448,6 +3446,40 @@ comparisons give fewer than 288 output words. Further disjoint
 comparisons cannot enlarge those images, so those projections
 cannot contain a reference from this eleven-wire archive.
 
+### Closing the last merger orbit
+
+For idle pair `1–4`, the four-wire census gives
+263,268 first-matching orbits. The 1,152 D(17) cut-three scopes
+leave 245,724. Conditional augmentation and eight-wire transfers
+reduce the count to 244,058. The 432 preimage projections exclude
+133,700 of these candidates using the smaller D(17) proof.
+Combining the preimages with the 594 signed nine-wire views leaves
+479 fourths. Checked suffix receipts cover 441 of them and the final
+replay checks the other 38.
+
+The remaining direct D(17) signed inclusions exclude 26 fourths,
+the mixed views exclude 164, and the cut-four views exclude 15.
+The other 274 fourths give 2,954 fifth matchings.
+
+| Suffix proof | Fifth matchings excluded |
+| --- | ---: |
+| Four-wire cycle replacement | 573 |
+| Three-wire transfer to a proved idle orbit | 232 |
+| Ten-wire constraints | 1,127 |
+| Sixth-layer mate contradiction | 1,022 |
+| **Total** | **2,954** |
+
+```sh
+python3 d18-search/r0381_block_merger.py --idle-pair 1 4 \
+  --fourth-checkpoints /tmp/d18-fourth-checkpoints --jobs 2
+```
+
+This completes the seven-layer merger exclusion for
+$C_4^4\times C_2$. Maximal size-eight matchings have 133 possible
+labelled idle pairs in the 13 proved symmetry orbits. The other
+20 idle pairs admit augmentation. The earlier first-matching
+proofs cover sizes at most six, size seven and size nine.
+
 ## Transfer to four other two-layer starts
 
 The perfect first layer makes every interaction component even.
@@ -3470,9 +3502,12 @@ merger layer therefore applies to any such third matching.
 Counts are for labelled matchings, including the empty matching
 before the single-sentinel test. Each case also has a specific
 internal third matching whose image is exactly the chain product.
-A seven-layer merger would give a depth-ten sorter from any of
-these five starts. Excluding that merger would close all their
-internal third matchings.
+Its seven-layer refutation excludes all 496 internal thirds of
+these five starts, including the 471 that pass the single-sentinel
+test. The raw fixed-third checker uses the proved merger whenever
+the cut-three image is equivalent, or the three layers all act
+inside the same sorted runs. It checks the image map or inclusion
+on the whole binary image.
 
 ```sh
 python3 d18-search/block_merger_transfer.py

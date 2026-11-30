@@ -14,6 +14,7 @@ from r0381_third_cover import COVER, FULL, IDENTITY, WIDTH, augmentable_after_la
 HALF_WIDTH = WIDTH // 2
 LOW_MASK = (1 << HALF_WIDTH) - 1
 SUFFIX_LAYERS = 7
+MERGER_LEMMA = 'n18-r0381-block-merger'
 
 
 def layers_key(layers):
@@ -204,9 +205,12 @@ def cover_obligations(inventory, prefix, lemmas):
 
 
 def fixed_lemma_prefixes(prefixes):
+    from r0381_block_merger import THIRD
     from signed_branch_replay import FIXED_THIRD_LEMMAS
 
-    return {(*prefixes[case], third): name for name, (case, third, _) in FIXED_THIRD_LEMMAS.items()}
+    fixed = {(*prefixes[case], third): name for name, (case, third, _) in FIXED_THIRD_LEMMAS.items()}
+    fixed[(*prefixes['n18-r0381'], THIRD)] = MERGER_LEMMA
+    return fixed
 
 
 def fixed_lemma_buckets(keys):
@@ -219,12 +223,25 @@ def fixed_lemma_buckets(keys):
 def fixed_matches(keys, lemmas, *, buckets=None):
     if buckets is None:
         buckets = fixed_lemma_buckets(image_keys(lemmas))
+    merger = next((layers for layers, name in lemmas.items() if name == MERGER_LEMMA), None)
+    if merger is not None:
+        from r0381_block_merger import BLOCKS, chain_product
+
+        blocks = {wire: i for i, block in enumerate(BLOCKS) for wire in block}
+        product = chain_product()
+        if third_image(merger) != product:
+            raise ValueError('The fixed merger lemma must have the exact chain-product image')
     matches = {}
     for layers, key in keys.items():
         candidates = buckets.get(key)
         if candidates and (match := find_equivalent(third_image(layers), candidates)):
             lemma, (order, dual) = match
             matches[layers] = dict(lemma=lemmas[lemma], output_permutation=order, complement=dual)
+        elif merger is not None and all(blocks[a] == blocks[b] for layer in layers for a, b in layer):
+            # The already sorted words are fixed by every comparison inside their runs.
+            if not product <= third_image(layers):
+                raise ValueError('The chain product is missing from an internal prefix image')
+            matches[layers] = dict(lemma=MERGER_LEMMA, output_permutation=IDENTITY, complement=False)
     return matches
 
 

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Find the D(18) cover cases that share the sorted-block merger obligation."""
 
-from itertools import product
+from itertools import combinations, product
 import json
 
-from r0381_block_merger import BLOCKS, chain_product
-from r0381_third_cover import COVER, WIDTH, fastcore, single_sentinel_scopes
+from r0381_block_merger import BLOCKS, CLOSED_MERGER_IDLES, THIRD, chain_product
+from r0381_sparse_thirds import fourth_group, generators, validate_generators
+from r0381_third_cover import COVER, WIDTH, augmentable_pairs, fastcore, single_sentinel_scopes, symmetry_group
 from d17_fifth_intersection import edge_bits
 from late_layer_rules import matchings
 
@@ -53,7 +54,29 @@ def review(row, blocks):
     return total, viable, tuple(sorted(merged))
 
 
+def verify_idle_cover():
+    """Check that the proved merger orbits cover every maximal size-eight idle pair."""
+    _, root = symmetry_group()
+    group = fourth_group(THIRD, root)
+    image = chain_product()
+    validate_generators(image, generators(group), group)
+    augmentable = augmentable_pairs(image, set(fastcore.nonredundant(WIDTH, image)))
+    maximal = set(combinations(range(WIDTH), 2)) - augmentable
+    representatives = (*CLOSED_MERGER_IDLES, (2, 4), (1, 4))
+    covered = set()
+    for a, b in representatives:
+        orbit = {tuple(sorted((order[a], order[b]))) for order, _ in group}
+        if covered & orbit or not orbit <= maximal:
+            raise ValueError('A proved idle orbit overlaps another or contains an augmentable pair')
+        covered.update(orbit)
+    if covered != maximal or (len(representatives), len(covered), len(augmentable)) != (13, 133, 20):
+        raise ValueError('The proved idle orbits do not cover the size-eight merger')
+    print('The 13 proved size-eight orbits cover all 133 nonaugmentable idle pairs.')
+
+
 def main():
+    verify_idle_cover()
+    totals = [0, 0]
     for row in map(json.loads, COVER.read_text().splitlines()):
         prefix = row['layers']
         if {v for edge in prefix[0] for v in edge} != set(range(WIDTH)):
@@ -64,7 +87,12 @@ def main():
         if tuple(blocks) != BLOCKS:
             raise ValueError('The small-component census changed')
         total, viable, third = review(row, blocks)
+        totals[0] += total
+        totals[1] += viable
         print(row['case_id'], total, viable, third)
+    if totals != [496, 471]:
+        raise ValueError('The internal-third merger census changed')
+    print('The seven-layer merger exclusion applies to all 496 internal thirds, including 471 passing sentinel tests.')
 
 
 if __name__ == '__main__':
