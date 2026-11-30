@@ -2323,6 +2323,34 @@ python3 d18-search/r0004_size_five_scopes.py --case n18-r0105 --size 6 \
   --scoped-checkpoints /tmp/d18-r0105-scoped --indices 648 648
 ```
 
+### Cut-four catalogue cores for the shared n18-r0105 target
+
+Each [core](results/r0105-cut-four-catalogue-cores.json) is a union
+of signed copies of verified nine-wire images. A common fifth
+matching must project to a row of each copy's catalogue. Pairwise
+row pruning deletes a row if it has no matching-compatible row
+in another catalogue. In each core it empties a catalogue while
+allowing every ambient comparison.
+
+| Core | Varying wires | Binary states | Signed views | Pruning sweeps |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 16 | 621 | 11 | 2 |
+| 1 | 17 | 827 | 58 | 2 |
+| 2 | 18 | 962 | 72 | 3 |
+| 3 | 16 | 676 | 13 | 2 |
+
+The checker verifies that a core embeds in each of eight cut-four
+images of the shared target. Four are the projected survivors
+from its fixed-third replay. Three more omit `1–2` from the
+respective fourths. The eighth exchanges wires 1 and 2 in the
+fourth that uses `1–3 2–6`. These inclusions transfer the
+catalogue contradictions to the variants.
+
+```sh
+python3 d18-search/r0105_cut_four_catalogue_cores.py \
+  --narrow-replay-cache /tmp/d18-fixed-thirds/narrow-replays
+```
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,
