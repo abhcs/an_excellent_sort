@@ -472,6 +472,12 @@ They exclude none of the 36 projected fourths of representative 3.
 The routing and bitset projection agree with direct comparison
 on 2,000 generated signed fibers. Use `--project-cut-two` on
 new requests to retain the existing journals for the baseline.
+With `--occupancy-join`, the replay first looks for complete
+baseline journals from either matching executable. It checks
+the partition plan against the exact request and sends the
+saved survivors to the suffix verifier. The control reused
+all four completed transported requests for representatives
+0 through 3, covering 12,097,209 fourth candidates.
 
 ### Grouping fifth-catalogue rows by occupied wires
 

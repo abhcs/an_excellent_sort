@@ -2157,6 +2157,27 @@ python3 d18-search/r0004_size_five_scopes.py --case n18-r0105 --carry-cut-two \
   --narrow-replay-cache /tmp/d18-narrow-replays
 ```
 
+### The size-five frontier of n18-r0005
+
+Maximality leaves 2,600 of 5,376 labelled thirds. All 167
+symmetry representatives pass the idle signed slices. The
+replacement and augmentation rules leave 156 thirds.
+
+The shared cut-two D(17) scopes and the projected catalogue
+join screen 31,069,218 fourth candidates across the complete
+census. The join leaves 394 fourths, the signed cut-four
+views leave 70, and the D(17) cut-four bank leaves 33.
+The D(17) cut-five bank excludes all 169 fifths of those
+33 fourths. The audit reconstructs the normalized census
+and matches all 156 complete replays to their thirds.
+This gives **403 of 411** starts that can skip size five.
+
+```sh
+python3 d18-search/r0004_size_five_scopes.py --case n18-r0005 --carry-cut-two --occupancy-join \
+  --scoped-checkpoints /tmp/d18-r0005-scoped \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
 ### The size-six frontier of n18-r0004
 
 The static idle tests and local replacements leave 832,968
@@ -2189,10 +2210,14 @@ both fifths of representative 2, and all 46 of representative 3.
 In 880 of these exclusions the bank reuses an already checked projection.
 
 With effective cut-two projections enabled, the ordered replay also
-closes representative 4. The fourth screen leaves 405 projected
-survivors, of which 85 remain after the signed views and the D(17)
-cut-four bank. The cut-five bank excludes all 752 fifths and reuses
-checked projections for 686 of them.
+closes representatives 4, 5, 6, and 8. The fourth screen for
+representative 4 leaves 405 projected survivors, of which 85
+remain after the signed views and the D(17) cut-four bank.
+The cut-five bank excludes all 752 fifths and reuses checked
+projections for 686 of them. For representative 5 the cut-four
+bank excludes all eight remaining fourths. For representative 6
+the cut-five bank excludes both remaining fifths. Representative 8
+has no projected survivors.
 
 ```sh
 python3 d18-search/dense_third_census.py --earlier-six-frontier \
@@ -2240,6 +2265,7 @@ edges and leaves the two other support wires idle.
 | --- | ---: | ---: | ---: |
 | `n18-r0004` | 50,424 | 959 | 525 |
 | `n18-r0105` | 60,063 | 691 | 450 |
+| `n18-r0040` | 694 | 17 | 17 |
 
 The first six replacements reproduce all 959 witnesses found in
 the exhaustive search for `n18-r0004`. Of those, 931 are additional
@@ -2336,6 +2362,8 @@ Trying the original and the last product realization transfers
 41 more thirds on eight wires and 12 on ten, leaving 426.
 Applying the shared second comparisons first transfers another
 24 to `n18-r0023`, leaving 402.
+The checked six-wire enlargements transfer seven of those 402
+to size seven, leaving 395 before the signed replays.
 
 For example, in the third
 `0–17 1–15 2–14 4–11 5–9 6–8`, replace the second comparisons

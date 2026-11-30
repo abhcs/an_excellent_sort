@@ -80,22 +80,25 @@ def checkpointed_six_frontier(case, directory):
     return name, labelled, orbits, maximal, thirds
 
 
-def completed_fourths(command, request, directory, *, workers):
-    """Read an exact prior request without running missing ordinary partitions."""
-    path = fourth_cover.fourth_checkpoint_path(command, request, directory)
-    if not path.is_file():
-        raise MissingOrdinaryJournal
-    with path.open('rb') as journal:
-        saved = fourth_cover.read_fourth_partitions(journal, repair=False)
-    if not saved:
-        raise MissingOrdinaryJournal
-    order = fourth_cover.fourth_partition_plan(command, request)
-    if saved.keys() - set(order):
-        raise ValueError('The ordinary checkpoint has a partition outside its plan')
-    if len(order) != len(saved):
-        raise MissingOrdinaryJournal
-    rows = [row for index in order for row in saved[index][1]]
-    return [*rows, f'c {sum(saved[index][0] for index in order)}']
+def completed_fourths(command, request, directory, *, workers, alternate=None):
+    """Read a complete prior request without running missing partitions."""
+    binaries = (command[0],) if alternate is None else (command[0], str(alternate))
+    for binary in binaries:
+        candidate = [binary, *command[1:]]
+        path = fourth_cover.fourth_checkpoint_path(candidate, request, directory)
+        if not path.is_file():
+            continue
+        with path.open('rb') as journal:
+            saved = fourth_cover.read_fourth_partitions(journal, repair=False)
+        if not saved:
+            continue
+        order = fourth_cover.fourth_partition_plan(candidate, request)
+        if saved.keys() - set(order):
+            raise ValueError('The fourth checkpoint has a partition outside its plan')
+        if len(order) == len(saved):
+            rows = [row for index in order for row in saved[index][1]]
+            return [*rows, f'c {sum(saved[index][0] for index in order)}']
+    raise MissingOrdinaryJournal
 
 
 def occupancy_checkpoint_command(legacy, command, request, directory):
@@ -150,11 +153,11 @@ def occupancy_screen(screen, legacy_mate, directory):
         with patch.object(fourth_cover, 'checkpointed_fourths', resume):
             return screen(third, families, mate_screen=mate, **options)
 
-    return replay
+    return replay, mate
 
 
 def replay_third(task, *, prefix, archived, ordinary, scoped, screen, fresh_screen, bank, transport, finish,
-                 scope_source='D17 transported scopes'):
+                 scope_source='D17 transported scopes', baseline_transport=None, alternate_mate=None):
     index, third = task
     layers = (*prefix, third)
     families = ()
@@ -164,11 +167,15 @@ def replay_third(task, *, prefix, archived, ordinary, scoped, screen, fresh_scre
     prior = [('ordinary', ordinary, None)]
     if transport is not None:
         prior.append(('D17 scopes', scoped, bank))
+    if baseline_transport is not None:
+        prior.append(('D17 transported scopes', scoped,
+                      SimpleNamespace(fourth_scopes=partial(baseline_transport.fourth_scopes, third))))
+    read_complete = partial(completed_fourths, alternate=alternate_mate)
     for source, directory, early in prior:
         if directory is None:
             continue
         try:
-            with patch.object(fourth_cover, 'checkpointed_fourths', completed_fourths):
+            with patch.object(fourth_cover, 'checkpointed_fourths', read_complete):
                 count, projected, fourths = screen(third, families, checkpoint_dir=directory,
                                                    early_cut_bank=early)
         except MissingOrdinaryJournal:
@@ -307,12 +314,16 @@ def main():
                          fourth_rewrite_order='lexicographic' if args.size == 5 else 'mask',
                          fourth_symmetries=True, fixed_views=True,
                          catalogue_join=True)
-        fresh_screen = occupancy_screen(screen, mate, directory) if args.occupancy_join else screen
+        fresh_screen, alternate_mate = screen, None
+        if args.occupancy_join:
+            fresh_screen, alternate_mate = occupancy_screen(screen, mate, directory)
         finish = prepare_finish(prefix, counter, choice, templates, atlas, mergers, bank, sixth_catalogues)
         run = partial(replay_third, prefix=prefix, archived=fourth_preimage_archive(),
                       ordinary=args.ordinary_checkpoints, scoped=args.scoped_checkpoints, screen=screen,
                       fresh_screen=fresh_screen, bank=bank, transport=transport, finish=finish,
-                      scope_source='D17 projected scopes' if args.project_cut_two else 'D17 transported scopes')
+                      scope_source='D17 projected scopes' if args.project_cut_two else 'D17 transported scopes',
+                      baseline_transport=transport.transport if args.project_cut_two else None,
+                      alternate_mate=alternate_mate)
         with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context('fork'),
                                  initializer=prepare_worker, initargs=(run,)) as pool:
             futures = [pool.submit(check_third, task) for task in tasks]

@@ -153,7 +153,8 @@ raises it to 398 starts. The [replay for `n18-r0022`](r0381-third-cover.md#the-s
 raises it to 399 starts. The [replay for `n18-r0003`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0003)
 raises it to 400 starts. The [replay for `n18-r0004`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0004)
 raises it to 401 starts. The [replay for `n18-r0105`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0105)
-raises it to **402 starts**, leaving nine at size five.
+raises it to 402 starts. The [replay for `n18-r0005`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0005)
+raises it to **403 starts**, leaving eight at size five.
 [Six-wire enlargements](r0381-third-cover.md#reusing-six-wire-enlargements-at-size-six)
 transfer size-six thirds of `n18-r0004` and `n18-r0105` to
 size-seven proof obligations.
