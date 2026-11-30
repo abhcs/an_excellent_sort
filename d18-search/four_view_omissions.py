@@ -11,12 +11,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from r0381_block_merger import compile_token, replay_catalogues
+from r0381_obligation_cover import map_image
 from r0381_sparse_thirds import (
     CERTIFICATE, COVER, HERE, WIDTH, edge_bits, edges_in, fastcore, mapped_image, mate_constraints,
 )
 from r0381_third_cover import cube
 from d17_fourth_compatibility import lift
-from signed_branch_replay import read_fixed_third
+from signed_branch_replay import fixed_third_layers, read_fixed_third
 from two_layer_cover import type_step
 from two_real_graph import components
 
@@ -78,6 +79,8 @@ TRIPLE_COMPONENTS = (
 )
 
 PARTIAL_FOURTH = ((0, 10), (1, 8), (2, 13), (3, 14), (4, 7), (5, 12), (6, 11), (9, 16))
+PARTIAL_COMPLETIONS = (PARTIAL_FOURTH, (*PARTIAL_FOURTH, (15, 17)))
+PARTIAL_TRANSFERS = HERE / 'results' / 'r0381-partial-fourth-transfers.json'
 PARTIAL_VIEWS = (
     ((4, 5, 7, 8, 10, 11, 13, 14, 16), (15, 17), ((7, 10), (13, 16)),
      ((10, 7, 16, 13, 12, 8, 11, 4, 14), (10, 7, 16, 13, 12, 8, 11, 4, 14))),
@@ -88,11 +91,15 @@ PARTIAL_VIEWS = (
 )
 
 
+def signed_pair_fiber(real, positive, pairs):
+    return {word for word in cube(real, sum(1 << v for v in positive))
+            if all((word >> a & 1) <= (word >> b & 1) for a, b in pairs)}
+
+
 def check_views(image, templates, fourth, records, references):
     projected = []
     for name, (real, positive, pairs, ref, dest) in enumerate(records, 1):
-        fiber = {word for word in cube(real, sum(1 << v for v in positive))
-                 if all((word >> a & 1) <= (word >> b & 1) for a, b in pairs)}
+        fiber = signed_pair_fiber(real, positive, pairs)
         if not fiber <= image:
             raise ValueError(f'View {name} is absent from the cut-three image')
         signs = tuple(0 if v in real else 1 if v in positive else -1 for v in range(WIDTH))
@@ -178,7 +185,7 @@ def verify_partial_fourth(proof, replay_cache):
     wire = 11
     incident = [(b if a == wire else a, bit) for (a, b), bit in edge_bits(WIDTH).items() if wire in (a, b)]
     domains = [set() for _ in PARTIAL_VIEWS]
-    for choice, fourth in enumerate((PARTIAL_FOURTH, (*PARTIAL_FOURTH, (15, 17)))):
+    for choice, fourth in enumerate(PARTIAL_COMPLETIONS):
         records = [(real, positive, pairs, references[0], orders[choice])
                    for real, positive, pairs, orders in PARTIAL_VIEWS]
         views = check_views(image, templates, fourth, records, references)
@@ -195,6 +202,39 @@ def verify_partial_fourth(proof, replay_cache):
           f'Their domains {mates} have empty intersection in both fourths.')
 
 
+def verify_partial_fourth_transfers():
+    sources = [signed_pair_fiber(real, positive, pairs) for real, positive, pairs, _ in PARTIAL_VIEWS]
+    children = [(fourth, [fastcore.apply_layer(WIDTH, source, fourth) for source in sources])
+                for fourth in PARTIAL_COMPLETIONS]
+    transfers = set()
+    active_completions = 0
+    for name, layers, order, dual in json.loads(PARTIAL_TRANSFERS.read_text()):
+        prefix, third = fixed_third_layers(layers)
+        order = tuple(order)
+        key = (*prefix, third, order, dual)
+        if (any(type(wire) is not int for wire in order) or sorted(order) != list(range(WIDTH))
+                or type(dual) is not bool or key in transfers):
+            raise ValueError(f'Invalid or repeated partial-fourth transfer for {name}')
+        image = fastcore.outputs(WIDTH, [*prefix, third])
+        active = set(fastcore.nonredundant(WIDTH, image))
+        placed = [map_image(source, order, dual) for source in sources]
+        if any(not source <= image for source in placed):
+            raise ValueError(f'Missing cut-three support for {name}')
+        for fourth, outputs in children:
+            mapped_fourth = tuple(sorted(tuple(sorted((order[a], order[b]))) for a, b in fourth))
+            active_completions += all(edge in active for edge in mapped_fourth)
+            route = list(order)
+            for a, b in fourth:
+                if (order[a] > order[b]) != dual:
+                    route[a], route[b] = route[b], route[a]
+            for source, output in zip(placed, outputs, strict=True):
+                if fastcore.apply_layer(WIDTH, source, mapped_fourth) != map_image(output, tuple(route), dual):
+                    raise ValueError(f'A routed fourth changes a catalogue view for {name}')
+        transfers.add(key)
+    print(f'Checked the three-view obstruction on both fourths in each of {len(transfers)} signed transfers.')
+    print(f'{active_completions} transferred fourths consist entirely of nonredundant comparisons.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     proof_mode = parser.add_mutually_exclusive_group()
@@ -203,12 +243,16 @@ def main():
                             help='verify the three-view proof for n18-r0198')
     proof_mode.add_argument('--partial-fourth', action='store_true',
                             help='verify the common mate obstruction for two 11858 fourths')
+    proof_mode.add_argument('--partial-fourth-transfers', action='store_true',
+                            help='verify the common mate obstruction and its signed transfers')
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
                         help='reuse completed narrow catalogue proofs from this directory')
     args = parser.parse_args()
-    if args.partial_fourth:
+    if args.partial_fourth or args.partial_fourth_transfers:
         with gzip.open(CERTIFICATE, 'rt') as stream:
             verify_partial_fourth(json.load(stream), args.narrow_replay_cache)
+        if args.partial_fourth_transfers:
+            verify_partial_fourth_transfers()
         return
     if args.three_view_capacity:
         case, third, fourth, records = CAPACITY_CASE, TRIPLE_THIRD, TRIPLE_FOURTH, TRIPLE_VIEWS

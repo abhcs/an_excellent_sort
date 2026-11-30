@@ -260,6 +260,9 @@ for `n18-r0136`, bringing the count to 395 of 411.
 The same projected join excludes all 7,655,241 fourths for
 `n18-r0024`, bringing the count to 396 of 411.
 [The n18-r0024 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0024)
+The same projected join excludes all 42,064,429 fourths for
+`n18-r0036`, bringing the count to 397 of 411.
+[The n18-r0036 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0036)
 
 ### What the smaller proofs require of the D(18) search
 
@@ -695,6 +698,21 @@ and recomputes the domains from the catalogue rows.
 
 ```sh
 python3 d18-search/four_view_omissions.py --partial-fourth
+```
+
+The union of the three cut-three supports has 648 words.
+A bounded signed-inclusion search finds checked maps into
+30 of 468 target images. For each map, the verifier checks
+the support and the output permutation induced by any reversed
+comparators for both fourth matchings. Requiring nonredundant
+fixed comparisons finds eligible maps for 13 of the targets.
+The full fourth with the optional comparison passes the original
+count bounds and the D(17) hit scopes for `ordered-4210` and
+`ordered-5344`. The transferred proof excludes it before the
+catalogue join.
+
+```sh
+python3 d18-search/four_view_omissions.py --partial-fourth-transfers
 ```
 
 In a native trial on `11858` partitions `1564` and `1980`,

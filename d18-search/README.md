@@ -145,7 +145,8 @@ raises the count to 392 starts. The [replay for `n18-r0029`](r0381-third-cover.m
 raises it to 393 starts. The [replay for `n18-r0065`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0065)
 raises it to 394 starts. The [replay for `n18-r0136`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0136)
 raises it to 395 starts. The [replay for `n18-r0024`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0024)
-raises it to **396 starts**, leaving 15 at size five.
+raises it to 396 starts. The [replay for `n18-r0036`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0036)
+raises it to **397 starts**, leaving 14 at size five.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.
