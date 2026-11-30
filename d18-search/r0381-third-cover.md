@@ -2264,6 +2264,7 @@ edges and leaves the two other support wires idle.
 | Start | Normalized size-six thirds | Thirds transferred to size seven | Distinct destination thirds |
 | --- | ---: | ---: | ---: |
 | `n18-r0004` | 50,424 | 959 | 525 |
+| `n18-r0005` | 49,614 | 460 | 266 |
 | `n18-r0105` | 60,063 | 691 | 450 |
 | `n18-r0040` | 694 | 17 | 17 |
 
