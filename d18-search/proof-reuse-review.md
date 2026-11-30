@@ -435,6 +435,8 @@ of those exclusions. Three native partitions have all of their
 projected fourths covered by these families and already had
 completed suffix receipts. In the receipt audit at 149 completed
 partitions, 58,460 of the covered fourths still awaited replay.
+The restart at 150 completed partitions verifies the same
+archive and finds 58,176 covered fourths still awaiting replay.
 The same census on the 125,276 fourths saved so far for target
 `8033` found 104 forbidden projections on nine fibers. They cover
 5,075 fourths.
@@ -1062,6 +1064,9 @@ and closes all 663 generated fifths.
 The following snapshot reaches 38,912 fourths and 101 projected
 survivors. It reuses 48 suffix proofs, checks 53 new ones, and
 closes all 852 generated fifths. Two use the path transfer.
+A later snapshot reaches 58,368 fourths and 118 projected
+survivors. It reuses 101 suffix proofs and checks 17 new ones.
+The suffix proof excludes all 887 generated fifths.
 
 An earlier application of the isolated three-wire path implication
 gave no new exclusions in the 594-view merger join. The control
