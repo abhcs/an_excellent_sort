@@ -3114,8 +3114,8 @@ with the final-pair exclusion, this closes three of the 13
 size-eight idle-set orbits.
 
 ```sh
-python3 d18-search/r0381_block_merger.py --idle-pair 1 2
-python3 d18-search/r0381_block_merger.py --idle-pair 0 3
+python3 d18-search/r0381_block_merger.py --idle-pair 1 2 --no-d17-cut-bank
+python3 d18-search/r0381_block_merger.py --idle-pair 0 3 --no-d17-cut-bank
 ```
 
 ### Eight-comparison first matchings with wire 16 and a quadruple wire idle
@@ -3131,9 +3131,9 @@ exclude two. This closes six of the 13 size-eight idle-set
 orbits.
 
 ```sh
-python3 d18-search/r0381_block_merger.py --idle-pair 0 16
-python3 d18-search/r0381_block_merger.py --idle-pair 1 16
-python3 d18-search/r0381_block_merger.py --idle-pair 2 16
+python3 d18-search/r0381_block_merger.py --idle-pair 0 16 --no-d17-cut-bank
+python3 d18-search/r0381_block_merger.py --idle-pair 1 16 --no-d17-cut-bank
+python3 d18-search/r0381_block_merger.py --idle-pair 2 16 --no-d17-cut-bank
 ```
 
 ### The idle pair 0 and 1

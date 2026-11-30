@@ -616,8 +616,8 @@ def main():
     parser.add_argument('--singleton-sixth', action='store_true', help='include the extra singleton sixth catalogue')
     parser.add_argument('--mixed-ten', action='store_true', help='apply blind ten-wire views after the fifth screen')
     parser.add_argument('--rank-tail', action='store_true', help='apply cut-four views and rank tests to remaining fifths')
-    parser.add_argument('--d17-cut-bank', action='store_true',
-                        help='use the archived D(17) signed cuts in the size-eight idle-pair replay')
+    parser.add_argument('--d17-cut-bank', action=argparse.BooleanOptionalAction,
+                        help='use the archived D(17) signed cuts for --idle-pair (default: enabled)')
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
                         help='reuse completed narrow proofs from this directory')
     parser.add_argument('--jobs', type=int, default=4)
@@ -630,10 +630,11 @@ def main():
         parser.error('--perfect-sample runs the complete replay on a sample')
     if args.idle_pair is not None and args.idle_pair[0] == args.idle_pair[1]:
         parser.error('--idle-pair requires distinct wires')
-    if args.d17_cut_bank and args.idle_pair is None:
-        parser.error('--d17-cut-bank applies to --idle-pair')
+    if args.d17_cut_bank is not None and args.idle_pair is None:
+        parser.error('--d17-cut-bank and --no-d17-cut-bank apply to --idle-pair')
     idle_scope = args.idle_final_pair or args.idle_pair is not None
     four_wire_only = args.size_seven or (args.idle_pair is not None and not args.first_replacements)
+    use_d17_cut_bank = args.idle_pair is not None and args.d17_cut_bank is not False
     if args.rank_sample:
         verify_rank_samples()
         return
@@ -755,7 +756,7 @@ def main():
         directory = Path(temporary)
         idle_counter = compile_fiber_counter(directory) if args.idle_pair is not None else None
         d17_search = None
-        if args.d17_cut_bank:
+        if use_d17_cut_bank:
             from d17_cut_four import D17CutBank
             from diamond_slice_discover import compile_search
 

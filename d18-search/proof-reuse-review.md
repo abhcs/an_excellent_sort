@@ -101,7 +101,14 @@ suffix also needs the relevant cap on the wider restriction.
   On this machine the grouped replay of all 112 catalogues took
   383.13 seconds with fresh queries and 35.40 seconds with the saved
   results. Both runs checked the same row lists against the archive.
-  The merger's singleton replay also accepts the shared cache.
+  The cached merger controls reproduced the singleton obstruction
+  and the mixed-view row counts `126, 18, 6, 0`. The shared cache
+  covers the narrow replays. The running merger's wide fourths and
+  suffixes still use separate checkpoint journals.
+- **The idle-pair merger replay could skip the D(17) cut bank.**
+  It now uses those signed cuts by default. The recorded
+  pre-bank censuses can still be reproduced with
+  `--no-d17-cut-bank`.
 - **Raw fixed-third requests skipped known strict inclusions.** They
   now check the two transfers to the shared `n18-r0169` lemma
   and try the one- and two-comparison augmentation rules against
@@ -159,7 +166,7 @@ saved partitions and reproduced the result in 18.16 seconds.
 ```sh
 python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-35340 \
   --fourth-checkpoints /tmp/d18-fourth-checkpoints --jobs 4
-python3 d18-search/r0381_block_merger.py --idle-pair 0 4 --d17-cut-bank \
+python3 d18-search/r0381_block_merger.py --idle-pair 0 4 \
   --narrow-replay-cache /tmp/d18-fourth-checkpoints/narrow-replays --jobs 4
 ```
 
@@ -577,6 +584,10 @@ Later snapshots brought the total to 77 closed partitions. These
 count 1,016,215 fourths, with 6,028 after the native screen and
 3,806 after cut-four views. The suffix checks exclude all
 60,533 generated fifths.
+A further snapshot brings the total to 93 of the 379 partitions. They cover
+1,483,917 fourths, including 8,908 projected survivors. The cut-four
+views leave 5,730, and all 113,078 fifths generated from the
+remaining fourths are excluded by the suffix checks.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -689,6 +700,10 @@ three open size-eight strata. An attempted transfer by replacing just
 two comparisons with two had no inclusion into a closed idle-set
 orbit in 65,548 tests for `0–4` and 70,380 tests each for
 `1–4` and `2–4`.
+Keeping three comparisons on an eight-wire support also gave
+no transfer into a closed idle orbit in the bounded pilot.
+It tested 32,044, 53,412 and 46,120 replacements, respectively,
+using supports made of contiguous pieces from at most three runs.
 
 For the merger's idle pair `(0,4)`, the 1,168 D(17) cut-three
 scopes leave 123,628 fourths. A saved snapshot covers 75,264
@@ -698,7 +713,10 @@ Across the snapshot, signed inclusion in the D(17) archive
 excludes 62 fourths, mixed nine- and ten-wire views exclude 33,
 and cut-four views exclude 23. The remaining fourths give
 2,590 fifths. The cycle, ten-wire and mate tests close all
-2,590. The orbit remains open while the remaining fourths are checked.
+2,590. A later snapshot covers 100,864 of the 123,628
+fourths. All 565 projected survivors close, including
+3,833 excluded fifths. The orbit remains open while the rest
+of the fourths are checked.
 
 Keep the search on `n18-r0381` until there is a standalone exclusion
 that can be reproduced and costed. The 364 cases that skip size five
