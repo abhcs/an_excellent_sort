@@ -156,7 +156,8 @@ raises it to 401 starts. The [replay for `n18-r0105`](r0381-third-cover.md#the-s
 raises it to 402 starts. The [replay for `n18-r0005`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0005)
 raises it to 403 starts. The [replay for `n18-r0140`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0140)
 raises it to 404 starts. The [replay for `n18-r0099`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0099)
-raises it to **405 starts**, leaving six at size five.
+raises it to 405 starts. The [replay for `n18-r0101`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0101)
+raises it to **406 starts**, leaving five at size five.
 [Six-wire enlargements](r0381-third-cover.md#reusing-six-wire-enlargements-at-size-six)
 transfer size-six thirds of `n18-r0004` and `n18-r0105` to
 size-seven proof obligations. Eight [shared suffix proofs](r0381-third-cover.md#a-size-seven-proof-shared-by-size-six-thirds-of-n18-r0105)
