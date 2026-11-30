@@ -98,11 +98,21 @@ The final receipt audit verifies all 379 `11858`
 partitions through the suffix. They account for 17,644,535
 fourth candidates, 447,467 projected survivors and
 28,589,904 excluded fifths. The cut-three image is
-contained in two distinct size-eight source thirds,
-so the completed suffix proof closes both.
-[Completed proof and two signed transfers](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
-The fixed third `8033` has 192 native partitions and 90
-verified through the suffix, out of 442.
+contained in four distinct size-eight source thirds,
+so the completed suffix proof closes all four.
+[Completed proof and four signed transfers](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
+The fixed third `8033` has 203 native partitions and 102
+verified through the suffix, out of 442. The latest twelve
+suffix closures account for 13,555 projected fourths and
+163,641 excluded fifths.
+
+Applying any fourth matching to a fixed image with no
+seven-layer completion gives an image with no six-layer
+completion. This lets the same proof supply descendant
+images without a new suffix search. A bank of 4,096 such
+images from `11858` and the closed merger gave no signed
+inclusion on 768 sampled `8033` fourths left by the
+previous projection families.
 
 ### Local matching proofs inside the omission test
 
@@ -234,6 +244,11 @@ The existing catalogue rules then close all 31,341,109
 fourth candidates for `n18-r0037`, bringing the count
 to 392 of 411.
 [The n18-r0037 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0037)
+The same rules close all 25,203,247 fourth candidates
+for `n18-r0029`, bringing the count to 393 of 411.
+Adding its census to the separate size-five table preserves
+the completed fixed-third receipts.
+[The n18-r0029 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0029)
 
 ### What the smaller proofs require of the D(18) search
 

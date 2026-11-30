@@ -85,7 +85,7 @@ cover groups the 13,894 source thirds into 12,318 proof targets
 and checks inclusion witnesses for strict reductions.
 Eighteen fixed lemmas exclude twenty source thirds with their layers fixed.
 The [completed suffix proof for target `11858`](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
-gives two more standalone exclusions by strict image inclusion.
+gives four more standalone exclusions by strict image inclusion.
 [Eleven-wire exclusions from the D(17) proof](r0381-third-cover.md#reusing-eleven-wire-exclusions-from-d17-at-cut-four)
 remove 782 of 1,564 fourths before the fifth replay in the first five
 cases. [Requiring an effective fourth on each hard slice](r0381-third-cover.md#requiring-an-effective-fourth-comparison-on-a-hard-eleven-wire-slice)
@@ -141,7 +141,8 @@ raise it to 389 starts. The [size-five proofs for `n18-r0000` and `n18-r0155`](r
 raise it to **391 starts**, leaving 20 at size five.
 The same replay shortens the existing `n18-r0048` proof.
 The [replay for `n18-r0037`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0037)
-raises the count to **392 starts**, leaving 19 at size five.
+raises the count to 392 starts. The [replay for `n18-r0029`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0029)
+raises it to **393 starts**, leaving 18 at size five.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.

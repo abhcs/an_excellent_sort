@@ -428,8 +428,8 @@ through intermediate images.
 Pass `--fourth-checkpoints DIR` to include completed
 fixed-third receipts from the same proof implementation.
 Rechecking the cover with the completed `11858` receipt
-raises the verified counts to 19 targets and 22 source
-thirds.
+and the archived strict inclusions verifies 20 targets
+and 24 source thirds.
 
 ### The completed suffix proof for target 11858
 
@@ -449,10 +449,19 @@ wires 0 through 12 and preserve the bit values.
 | --- | --- | ---: |
 | `0–1 2–4 3–5 6–8 7–10 11–14 12–17 15–16` | `15 13 14 17 16` | 3,059 |
 | `0–1 2–4 3–5 6–8 7–10 9–14 11–15 12–13` | `16 13 15 17 14` | 2,850 |
+| `0–1 2–4 3–5 6–8 7–10 9–14 11–17 12–16` | `13 16 17 15 14` | 2,989 |
+| `0–1 2–4 3–5 6–8 7–10 9–14 11–15 12–17` | `16 13 15 17 14` | 3,047 |
 
-Any seven-layer suffix sorting either source image
+Any seven-layer suffix sorting a listed source image
 would sort the embedded target image. The one target
-proof therefore excludes both fixed source thirds.
+proof therefore excludes all four fixed source thirds.
+For the third row the archive also verifies a map into
+its current 2,572-state proof target. The fourth row
+is routed directly to `11858` using its source image.
+The verifier checks the maps against the actual binary
+images and requires a completed proof of the 2,155-state
+target before using them.
+[Stored maps](results/r0381-fixed-image-inclusions.json)
 
 ```sh
 python3 d18-search/signed_branch_replay.py \
@@ -1957,6 +1966,20 @@ the count of starts that can skip size five to 392 of 411.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0037 \
+  --fourth-checkpoints /tmp/d18-size-five-replays
+```
+
+### The size-five frontier of n18-r0029
+
+Maximality leaves 888 of 5,376 labelled thirds, in 59
+symmetry classes. The idle signed slices retain all 59.
+Replacements and paired augmentation leave 52. The
+projected join rejects all 25,203,247 fourth candidates
+using the 112 checked nine-wire catalogues. The count
+of starts that can skip size five reaches 393 of 411.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0029 \
   --fourth-checkpoints /tmp/d18-size-five-replays
 ```
 

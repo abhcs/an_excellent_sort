@@ -16,6 +16,7 @@ HALF_WIDTH = WIDTH // 2
 LOW_MASK = (1 << HALF_WIDTH) - 1
 SUFFIX_LAYERS = 7
 MERGER_LEMMA = 'n18-r0381-block-merger'
+FIXED_IMAGE_INCLUSIONS = Path(__file__).with_name('results') / 'r0381-fixed-image-inclusions.json'
 
 
 def layers_key(layers):
@@ -201,7 +202,7 @@ def cover_obligations(inventory, prefix, lemmas):
                   proof_targets=len(targets))
     cover = dict(start=inventory['start'], width=WIDTH, remaining_layers=SUFFIX_LAYERS,
                  counts=counts, targets=list(targets), coverage=coverage)
-    record_fixed_lemmas(cover, fixed)
+    record_fixed_lemmas(cover, fixed, prefix, lemmas)
     return cover
 
 
@@ -221,6 +222,31 @@ def fixed_lemma_buckets(keys):
     return buckets
 
 
+@lru_cache(maxsize=1)
+def fixed_image_inclusions():
+    return json.loads(FIXED_IMAGE_INCLUSIONS.read_bytes())
+
+
+def fixed_inclusion_matches(requested, lemmas):
+    """Replay a recorded inclusion only when its smaller image has a checked suffix proof."""
+    matches = {}
+    for record in fixed_image_inclusions():
+        proof = layers_key(record['proof'])
+        if proof not in lemmas:
+            continue
+        image = third_image(proof)
+        for placement in record['placements']:
+            target = layers_key(placement['layers'])
+            if target not in requested:
+                continue
+            order, dual = tuple(placement['order']), placement['complement']
+            if (tuple(sorted(order)) != IDENTITY or type(dual) is not bool
+                    or not map_image(image, order, dual) < third_image(target)):
+                raise ValueError('A recorded fixed-third image inclusion failed direct replay')
+            matches[target] = proof, order, dual
+    return matches
+
+
 def fixed_matches(keys, lemmas, *, buckets=None):
     if buckets is None:
         buckets = fixed_lemma_buckets(image_keys(lemmas))
@@ -232,7 +258,8 @@ def fixed_matches(keys, lemmas, *, buckets=None):
         product = chain_product()
         if third_image(merger) != product:
             raise ValueError('The fixed merger lemma must have the exact chain-product image')
-    matches = {}
+    matches = {layers: dict(lemma=lemmas[proof], output_permutation=order, complement=dual)
+               for layers, (proof, order, dual) in fixed_inclusion_matches(keys, lemmas).items()}
     for layers, key in keys.items():
         candidates = buckets.get(key)
         if candidates and (match := find_equivalent(third_image(layers), candidates)):
@@ -256,8 +283,27 @@ def fixed_augmentation_matches(keys, lemmas, *, buckets=None):
     return {source: lemmas[min(targets)] for source, targets in links.items()}
 
 
-def record_fixed_lemmas(cover, matches):
-    targets = map(layers_key, cover['targets'])
+def record_fixed_lemmas(cover, matches, prefix, lemmas):
+    targets = [layers_key(raw) for raw in cover['targets']]
+    source_layers = [(*prefix, layers_key((row['third'],))[0]) for row in cover['coverage']]
+    direct = fixed_inclusion_matches(set(source_layers), lemmas)
+    if direct:
+        indices = {layers: i for i, layers in enumerate(targets)}
+        original_count = len(targets)
+        for source, row in zip(source_layers, cover['coverage'], strict=True):
+            index = row['target']
+            if type(index) is not int or not 0 <= index < original_count:
+                raise ValueError('A source third refers to an invalid proof target')
+            if targets[index] in matches or source not in direct:
+                continue
+            proof, order, dual = direct[source]
+            if proof not in indices:
+                indices[proof] = len(targets)
+                targets.append(proof)
+            row.update(target=indices[proof], output_permutation=order, complement=dual)
+            matches[proof] = dict(lemma=lemmas[proof], output_permutation=IDENTITY, complement=False)
+        cover['targets'] = targets
+        cover['counts']['proof_targets'] = len(targets)
     reused = {index: matches[layers] for index, layers in enumerate(targets) if layers in matches}
     cover['fixed_lemmas'] = reused
     cover['counts']['reused_targets'] = len(reused)
@@ -273,8 +319,8 @@ def reuse_fixed_lemmas(cover, prefixes, *, lemmas=None):
     keys = image_keys(targets)
     if lemmas is None:
         lemmas = fixed_lemma_prefixes(prefixes)
-    record_fixed_lemmas(cover, fixed_matches(keys, lemmas))
     prefix = prefixes[cover['start']]
+    record_fixed_lemmas(cover, fixed_matches(keys, lemmas), prefix, lemmas)
     settled = set()
     for row in cover['coverage']:
         index = row['target']
@@ -295,7 +341,7 @@ def main():
     parser.add_argument('inventory', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--reuse-fixed-lemmas', action='store_true',
-                        help='check named fixed lemmas against the targets of an existing image cover')
+                        help='check fixed proofs against the targets and source thirds of an existing image cover')
     parser.add_argument('--fourth-checkpoints', type=Path, metavar='DIR',
                         help='also use completed fixed-third receipts checked under this proof implementation')
     args = parser.parse_args()
