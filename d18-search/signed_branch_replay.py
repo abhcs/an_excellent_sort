@@ -1664,9 +1664,17 @@ def replay_tail_partitions(directory, context, fourths, check, *, workers):
 
 
 def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas, mergers,
-                         sixth_catalogues, cut_bank, early_cuts, image, states, fourths, *, report):
+                         sixth_catalogues, cut_bank, early_cuts, image, states, fourths, *, report,
+                         fourth_families=()):
     saved_fibers = {}
     start = monotonic()
+    if fourth_families:
+        from d17_cut_four import screen_fourth_families
+
+        survivors = screen_fourth_families(fourths, fourth_families)
+        if report:
+            print(f'Checked D(17) families exclude {len(fourths) - len(survivors):,} fourths.', flush=True)
+        fourths = survivors
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
                                  image_lookup(templates, allow_missing=True), image, states, fourths,
@@ -1716,8 +1724,13 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         early_cut_bank=cut_bank if early_cuts else None, checkpoint_dir=checkpoint_dir,
         checkpoint_workers=checkpoint_workers, partitioned=partitioned, snapshot=snapshot,
     )
+    families = () if cut_bank is None else cut_bank.checked_fourth_families(image, (*prefix, third))
+    if families:
+        projections = sum(len(forbidden) for _, forbidden in families)
+        print(f'{projections:,} checked D(17) fourth projections on {len(families)} signed fibers.', flush=True)
     check = partial(replay_fixed_fourths, prefix, third, counter, choice_screen, templates, atlas, mergers,
-                    sixth_catalogues, cut_bank, early_cuts, image, states, report=not partitioned)
+                    sixth_catalogues, cut_bank, early_cuts, image, states, report=not partitioned,
+                    fourth_families=families)
     if not partitioned:
         print(f'{count:,} fourth candidates and {len(fourths):,} projected survivors '
               f'in {monotonic() - start:.1f}s.', flush=True)

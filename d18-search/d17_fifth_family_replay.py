@@ -11,7 +11,9 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from d17_cut_four import D17CutBank, archived_five_layer_templates, checked_fifth_pattern, fibers
+from d17_cut_four import (
+    D17CutBank, archived_five_layer_templates, archived_fourth_families, checked_fifth_pattern, fibers,
+)
 from d17_fifth_intersection import matching_masks
 from diamond_slice_replay import check_layers
 from nine_wire_merge_atlas import merge_catalogue
@@ -196,6 +198,8 @@ def main():
                         help='verify the shared D(17) fifth projection for two fourth matchings')
     parser.add_argument('--ten-wire-example', action='store_true',
                         help='verify a nine-wire D(17) exclusion formed by a fifth on ten real wires')
+    parser.add_argument('--verify-fourth-families', action='store_true',
+                        help='verify the archived D(17) exclusions for families of fourth matchings')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
@@ -209,7 +213,15 @@ def main():
         replay_cross_fourth_example(prefixes['n18-r0381'])
     if args.ten_wire_example:
         replay_ten_wire_example(prefixes['n18-r0381'])
-    if args.cross_fourth_example or args.ten_wire_example:
+    if args.verify_fourth_families:
+        with TemporaryDirectory(prefix='d18-fourth-families-') as temporary:
+            bank = D17CutBank(temporary)
+            for raw in archived_fourth_families():
+                layers = tuple(matching(layer) for layer in raw)
+                families = bank.checked_fourth_families(fastcore.outputs(WIDTH, layers), layers)
+                patterns = sum(len(forbidden) for _, forbidden in families)
+                print(f'{patterns:,} fourth projections checked on {len(families)} signed fibers for third {layers[-1]}.')
+    if args.cross_fourth_example or args.ten_wire_example or args.verify_fourth_families:
         return
     with TemporaryDirectory(prefix='d18-fifth-families-') as temporary:
         directory = Path(temporary)

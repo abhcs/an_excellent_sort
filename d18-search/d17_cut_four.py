@@ -8,7 +8,8 @@ import gzip
 from itertools import islice, product
 import json
 
-from r0381_sparse_thirds import HAND, WIDTH, edges_in, fastcore
+from r0381_obligation_cover import layers_key
+from r0381_sparse_thirds import HAND, HERE, WIDTH, edges_in, fastcore
 from d17_fifth_intersection import checked_prefix
 from d17_residual_replay import (
     ALTERNATE_CUTS, ARCHIVE, CUTS, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY,
@@ -32,6 +33,18 @@ FIFTH_PROJECTION_MINIMUM = 100
 FIFTH_TEN_WIRE_FIBERS = 8
 FIFTH_TEN_WIRE_MINIMUM = 150
 EDGE_WIRES = {edge: (1 << edge[0]) | (1 << edge[1]) for edge in BITS}
+FOURTH_FAMILY_PROOF = HERE / 'results' / 'r0381-d17-fourth-families.json'
+
+
+@lru_cache(maxsize=1)
+def archived_fourth_families():
+    families = {}
+    for record in json.loads(FOURTH_FAMILY_PROOF.read_text()):
+        layers = layers_key(record['layers'])
+        if len(layers) != 3 or layers in families:
+            raise ValueError('Invalid three-layer start in the fourth family archive')
+        families[layers] = record['rules']
+    return families
 
 
 class SignedImageBank:
@@ -267,6 +280,40 @@ class D17CutBank(SignedImageBank):
             if self.witness(counter, child) is None:
                 remaining.append(fourth)
         return remaining
+
+    def checked_fourth_families(self, image, layers):
+        result = []
+        for real, fixed, scope, forbidden in archived_fourth_families().get(layers_key(layers), ()):
+            if (not 0 <= real < 1 << WIDTH or real.bit_count() != self.width
+                    or not 0 <= fixed < 1 << WIDTH or real & fixed or not forbidden):
+                raise ValueError('Invalid signed source for a fourth projection family')
+            wires = tuple(edges_in(real))
+            source = tuple(sum(1 << i for i, wire in enumerate(wires) if word >> wire & 1)
+                           for word in fibers(image, real).get(fixed, ()))
+            if not source:
+                raise ValueError('The archived fourth family has no signed source in this image')
+            edges = [(BITS[wires[a], wires[b]], (a, b))
+                     for a, b in sorted(unordered_pairs(self.width, source))]
+            if scope != sum(bit for bit, _ in edges):
+                raise ValueError('The fourth projection scope differs from the verified signed fiber')
+            for pattern in forbidden:
+                comparators = tuple(edge for bit, edge in edges if pattern & bit)
+                endpoints = {wire for edge in comparators for wire in edge}
+                if pattern < 0 or pattern & ~scope or len(endpoints) != 2 * len(comparators):
+                    raise ValueError('Invalid archived fourth projection')
+                if not self.excludes_image(fastcore.apply_layer(self.width, source, comparators)):
+                    raise ValueError('The archived fourth projection lacks a checked D(17) exclusion')
+            result.append((scope, frozenset(forbidden)))
+        return tuple(result)
+
+
+def screen_fourth_families(fourths, families):
+    remaining = []
+    for fourth in fourths:
+        mask = sum(BITS[edge] for edge in fourth)
+        if not any((mask & scope) in forbidden for scope, forbidden in families):
+            remaining.append(fourth)
+    return remaining
 
 
 def shared_track_fifths(fourth, fifths, hard_slices):

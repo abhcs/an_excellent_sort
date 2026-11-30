@@ -414,6 +414,59 @@ extensions of the already checked nine-wire fibers.
 The separate `8033` tail control took 3.85 seconds with
 that extension versus 11.73 seconds without it.
 
+### Checking a family of fourth matchings at once
+
+The same projection applies one layer earlier. Take a full
+eleven-wire signed fiber of the cut-three image and retain the
+fourth's comparisons between unordered real wires. Every fourth
+with that same projection gives the same eleven-wire child up
+to fixed routing. If the child contains a six-layer refutation
+from D(17), the whole family of fourths closes before the
+cut-four catalogue checks or any fifth enumeration.
+
+On target `11858`, an offline pass groups the projected survivors
+using the 16 largest full fibers found during the existing D(17)
+cut-three scan. It checks at most 2,048 projections per fiber,
+starting with those that occur most often and skipping repeats
+with fewer than four fourths. This yields
+425 exclusions on 14 fibers. Together they cover 65,368 of the
+447,467 saved fourths. The first four fibers account for 58,197
+of those exclusions. Three native partitions have all of their
+projected fourths covered by these families and already had
+completed suffix receipts. In the receipt audit at 149 completed
+partitions, 58,460 of the covered fourths still awaited replay.
+The same census on the 125,276 fourths saved so far for target
+`8033` found 104 forbidden projections on nine fibers. They cover
+5,075 fourths.
+
+The [archived families](results/r0381-d17-fourth-families.json)
+record each fixed prefix, the free wires and ones of its source
+fiber, the unordered comparison mask, and the forbidden
+projections. The replay reconstructs each source from the full
+cut-three image. It checks the stated scope and a D(17) inclusion
+for every forbidden projection before pruning matching families.
+Earlier native and suffix receipts remain valid.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --verify-fourth-families
+```
+
+In the initial small control on `11858`, eight full fibers
+exclude 15 of 105 fourths before the direct cut-four archive scan.
+The shared scan and the remaining direct checks took 25.12 seconds
+versus 27.24 seconds for the direct scan alone. On the separate
+`8033` control, the same cutoff excludes one of 89 and takes
+20.96 versus 20.12 seconds. Releasing a twelfth real wire supplied
+three and one additional local exclusions, respectively, after
+checking 32 eleven-wire fibers. The direct scan already finds
+these exclusions and the twelfth-wire search takes longer on
+both controls.
+
+A separate normal suffix control on 64 fourths of `11858`
+excludes seven before any cut-four checks. The ordinary
+cut-four views send 45 fourths to the direct bank instead of
+49. Both runs generate and exclude the same 3,455 fifths.
+
 ## Where to spend further proof work
 
 Measure reuse before broadening a replay. The cut-four family test
@@ -780,6 +833,9 @@ The restarted replay closed partitions 1649, 1652 and 1639.
 That brings the cover to 148 partitions, 3,136,783 fourths
 and 1,065,830 excluded fifths. Partition 1639 contributed
 327,477 fifths.
+The ten-wire replay then closed partitions 1651 and 1653.
+The completed cover reaches 150 partitions, 3,205,669
+fourths and 1,364,841 excluded fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
