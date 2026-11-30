@@ -3587,3 +3587,39 @@ it fell from 1.79–2.31 seconds to 0.13–0.15 seconds. These timings
 cover scope filtering. The normal replay of third 8 reused all
 295 saved fourth-search partitions and reproduced its one remaining
 fourth and all 25 checked fifth exclusions.
+
+### Releasing one wire before the fourth
+
+An eleven-wire obstruction after the fourth can come from a
+twelve-wire signed fiber before it. On that fiber, the fourth
+comparisons between unordered wires determine the projected image.
+Every other comparison gives fixed routing. Fix one output of
+the projected layer and check that the remaining eleven-wire image
+contains an archived D(17) exclusion with six layers left. The
+same check then excludes every fourth with that projection.
+
+Use an actual projected fourth to find the eleven-wire exclusion.
+For each of its fixed positions, allow that position to vary and
+trace the real wires back through the matching. Check the
+twelve-wire fiber, the exact effective matching, and the output
+restriction. This recovers families that could not be found by
+requiring an eleven-wire preimage with the same fixed positions
+throughout the layer.
+
+| Fixed third | Saved fourths | Used for discovery | Held-out fourths excluded by the one-wire archive |
+| --- | ---: | ---: | ---: |
+| `n18-r0005`, size-six representative 12 | 260 | 96 | 67 |
+| `n18-r0381`, representative 4038 | 1,256 | 96 | 50 |
+| `n18-r0381`, representative 23761 | 8,429 | 96 | 683 |
+
+For 23761 the counts cover a snapshot of the projected fourths.
+The archived rules apply before the cut-four views and fifth
+replay. Two-wire releases exclude another 29 held-out fourths
+in that snapshot. The current archive records the one-wire
+proofs in 61 signed source groups across the three thirds.
+[Checked fourth projection archive](results/r0381-d17-fourth-families.json)
+
+The normal size-six replay of `n18-r0005` representative 12
+reused all 238 native partitions. With the new families, 97
+fourths reach the cut-four D(17) bank, down from 170. The replay
+closes the same remaining 69 fourths and 846 fifths.

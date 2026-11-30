@@ -15,7 +15,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from augmentation_cover import compile_size_five_screen
-from d17_cut_four import D17CutBank, fourth_preimage_archive
+from d17_cut_four import D17CutBank, double_release_archive, fourth_family_archive, fourth_preimage_archive
 from d17_cut_two_transport import CutTwoTransport
 from d17_fifth_intersection import edge_bits
 from dense_third_census import six_frontier
@@ -348,7 +348,8 @@ def main():
         if args.occupancy_join:
             fresh_screen, alternate_mate = occupancy_screen(screen, mate, directory)
         finish = prepare_finish(prefix, counter, choice, templates, atlas, mergers, bank, sixth_catalogues)
-        run = partial(replay_third, prefix=prefix, archived=fourth_preimage_archive(),
+        archived = fourth_family_archive().keys() | fourth_preimage_archive().keys() | double_release_archive().keys()
+        run = partial(replay_third, prefix=prefix, archived=archived,
                       ordinary=args.ordinary_checkpoints, scoped=args.scoped_checkpoints, screen=screen,
                       fresh_screen=fresh_screen, bank=bank, transport=transport, finish=finish,
                       scope_source='D17 projected scopes' if args.project_cut_two else 'D17 transported scopes',
