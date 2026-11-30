@@ -101,10 +101,10 @@ fourth candidates, 447,467 projected survivors and
 contained in four distinct size-eight source thirds,
 so the completed suffix proof closes all four.
 [Completed proof and four signed transfers](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
-The fixed third `8033` has 213 native partitions and 128
+The fixed third `8033` has 213 native partitions and 132
 verified through the suffix, out of 442. Four more
 suffix partitions closed with the combined nine- and eleven-wire
-catalogues, covering 9,603 projected fourths and 81,053
+catalogues, covering 8,456 projected fourths and 49,388
 excluded fifths. The audit matches each suffix receipt
 to its exact batch in the native journal.
 
@@ -670,6 +670,38 @@ the production search keeps applying the archive before each join.
 | `11858`, four small partitions | 33,179 → 27,815 | 13.41 s → 12.50 s |
 | `11858`, partition 1564 | 60,346 → 55,788 | 22.76 s → 24.66 s |
 | `8033`, partition 4410 | 10,891 → 9,524 | 34.10 s → 33.16 s |
+
+### Joining mate requirements while the fourth can still change
+
+For a signed cut-three view, enumerate the possible projections
+of the unfinished fourth on its sensitive comparisons. For each
+projection, the checked catalogue gives possible fifth mates and
+compulsory wires. Take the union of the mate domains and the
+intersection of the compulsory wires over those projections.
+Every completion obeys these relaxed requirements. Intersect
+them across the different views. An empty mate domain for a
+compulsory wire excludes the partial fourth.
+
+For target `11858`, fix fourth comparisons
+`0–10 1–8 2–13 3–14 4–7 5–12 6–11 9–16` and leave
+`15–17` optional. Three signed views use the same 36-row
+nine-wire catalogue. Adding `15–17` swaps tracks 15 and 17
+in two views. In both choices, every view requires a mate
+for wire 11. Their respective unions of possible mates are
+`{7,8,10,12,14}`, `{7,8,10,12,16}` and
+`{4,13,14,15,16,17}`. The three sets have empty intersection.
+The verifier checks the signed placements for both fourths
+and recomputes the domains from the catalogue rows.
+
+```sh
+python3 d18-search/four_view_omissions.py --partial-fourth
+```
+
+In a native trial on `11858` partitions `1564` and `1980`,
+the partial test closes 1,389 subtrees and reduces the number
+of reported fourth candidates from 79,585 to 77,710. The
+ordered projected survivors are identical and the trial took
+78.30 seconds versus 89.34 seconds for the earlier test.
 
 ## Where the current search reuses smaller proofs
 

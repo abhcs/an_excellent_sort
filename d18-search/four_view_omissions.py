@@ -12,10 +12,11 @@ from tempfile import TemporaryDirectory
 
 from r0381_block_merger import compile_token, replay_catalogues
 from r0381_sparse_thirds import (
-    CERTIFICATE, COVER, WIDTH, edge_bits, edges_in, fastcore, mapped_image, mate_constraints,
+    CERTIFICATE, COVER, HERE, WIDTH, edge_bits, edges_in, fastcore, mapped_image, mate_constraints,
 )
 from r0381_third_cover import cube
 from d17_fourth_compatibility import lift
+from signed_branch_replay import read_fixed_third
 from two_layer_cover import type_step
 from two_real_graph import components
 
@@ -74,6 +75,16 @@ TRIPLE_COMPONENTS = (
     ((1, 3, 4, 6, 7, 8, 9, 10, 12, 15, 16),),
     ((3, 4, 7, 9, 10, 12, 16),),
     ((3, 4, 7, 9, 10, 12, 16),),
+)
+
+PARTIAL_FOURTH = ((0, 10), (1, 8), (2, 13), (3, 14), (4, 7), (5, 12), (6, 11), (9, 16))
+PARTIAL_VIEWS = (
+    ((4, 5, 7, 8, 10, 11, 13, 14, 16), (15, 17), ((7, 10), (13, 16)),
+     ((10, 7, 16, 13, 12, 8, 11, 4, 14), (10, 7, 16, 13, 12, 8, 11, 4, 14))),
+    ((4, 5, 7, 8, 10, 11, 14, 16, 17), (15,), ((7, 10), (14, 17)),
+     ((10, 7, 17, 14, 12, 8, 11, 4, 16), (10, 7, 15, 14, 12, 8, 11, 4, 16))),
+    ((0, 1, 2, 3, 7, 11, 14, 16, 17), (4, 5, 8, 10, 15), ((0, 1), (14, 17)),
+     ((17, 14, 1, 0, 13, 4, 11, 3, 16), (15, 14, 1, 0, 13, 4, 11, 3, 16))),
 )
 
 
@@ -154,15 +165,51 @@ def verify_matching_capacity(views, atlas, expected_parts):
           f'The {counted} size-four requirements need a total of {required}.')
 
 
+def verify_partial_fourth(proof, replay_cache):
+    prefix, third = read_fixed_third(HERE / 'results' / 'r0381-11858-fixed-third.json')
+    image = fastcore.outputs(WIDTH, [*prefix, third])
+    references = (3,)
+    with TemporaryDirectory(prefix='d18-partial-fourth-') as temporary:
+        token = compile_token(Path(temporary), replay_cache=replay_cache)
+        templates, atlas = replay_catalogues(token, proof['templates'], 2, 1, selection=references)
+    if len(atlas[0][1]) != 36:
+        raise ValueError('The partial-fourth catalogue changed')
+
+    wire = 11
+    incident = [(b if a == wire else a, bit) for (a, b), bit in edge_bits(WIDTH).items() if wire in (a, b)]
+    domains = [set() for _ in PARTIAL_VIEWS]
+    for choice, fourth in enumerate((PARTIAL_FOURTH, (*PARTIAL_FOURTH, (15, 17)))):
+        records = [(real, positive, pairs, references[0], orders[choice])
+                   for real, positive, pairs, orders in PARTIAL_VIEWS]
+        views = check_views(image, templates, fourth, records, references)
+        for domain, (ref, dest) in zip(domains, views, strict=True):
+            _, rows = lift(*atlas[ref], dest, ambient=WIDTH)
+            if not rows or any(not (used >> wire & 1) for _, used in rows):
+                raise ValueError('A projected view lost its compulsory mate on wire 11')
+            possible = reduce(or_, (mask for mask, _ in rows))
+            domain.update(other for other, bit in incident if possible & bit)
+    if set.intersection(*domains):
+        raise ValueError('The partial fourth admits a common fifth mate on wire 11')
+    mates = [sorted(domain) for domain in domains]
+    print(f'Target 11858. Three signed views require a mate for wire 11. '
+          f'Their domains {mates} have empty intersection in both fourths.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     proof_mode = parser.add_mutually_exclusive_group()
     proof_mode.add_argument('--two-view-capacity', action='store_true', help='verify the two-view proof for n18-r0198')
     proof_mode.add_argument('--three-view-capacity', action='store_true',
                             help='verify the three-view proof for n18-r0198')
+    proof_mode.add_argument('--partial-fourth', action='store_true',
+                            help='verify the common mate obstruction for two 11858 fourths')
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
                         help='reuse completed narrow catalogue proofs from this directory')
     args = parser.parse_args()
+    if args.partial_fourth:
+        with gzip.open(CERTIFICATE, 'rt') as stream:
+            verify_partial_fourth(json.load(stream), args.narrow_replay_cache)
+        return
     if args.three_view_capacity:
         case, third, fourth, records = CAPACITY_CASE, TRIPLE_THIRD, TRIPLE_FOURTH, TRIPLE_VIEWS
         expected_parts = TRIPLE_COMPONENTS
