@@ -6,7 +6,7 @@ from functools import reduce
 import gzip
 from hashlib import sha256
 import json
-from operator import or_
+from operator import and_, or_
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -17,6 +17,7 @@ from r0381_sparse_thirds import (
 )
 from r0381_third_cover import cube
 from d17_fourth_compatibility import lift
+from late_layer_rules import matchings
 from signed_branch_replay import fixed_third_layers, read_fixed_third
 from two_layer_cover import type_step
 from two_real_graph import components
@@ -88,6 +89,18 @@ PARTIAL_VIEWS = (
      ((10, 7, 17, 14, 12, 8, 11, 4, 16), (10, 7, 15, 14, 12, 8, 11, 4, 16))),
     ((0, 1, 2, 3, 7, 11, 14, 16, 17), (4, 5, 8, 10, 15), ((0, 1), (14, 17)),
      ((17, 14, 1, 0, 13, 4, 11, 3, 16), (15, 14, 1, 0, 13, 4, 11, 3, 16))),
+)
+
+EXCHANGED_TRACKS = (11, 14)
+EXCHANGED_VIEWS = (
+    ((4, 5, 6, 7, 8, 9, 11, 13, 16), (10, 15, 17), ((6, 8), (13, 16))),
+    ((4, 5, 6, 7, 8, 9, 13, 14, 16), (10, 11, 15, 17), ((6, 8), (13, 16))),
+)
+EXCHANGED_FOURTHS = (
+    (((0, 6), (1, 9), (2, 16), (3, 17), (5, 10), (7, 12), (8, 13)),
+     40, (4, 5, 8, 16, 12, 6, 9, 13)),
+    (((0, 6), (1, 9), (2, 13), (3, 17), (5, 10), (7, 12), (8, 16)),
+     52, (6, 13, 8, 4, 5, 16, 12, 9)),
 )
 
 
@@ -235,6 +248,55 @@ def verify_partial_fourth_transfers():
     print(f'{active_completions} transferred fourths consist entirely of nonredundant comparisons.')
 
 
+def verify_exchanged_tracks(proof, replay_cache):
+    prefix, third = read_fixed_third(HERE / 'results' / 'r0381-11858-fixed-third.json')
+    image = fastcore.outputs(WIDTH, [*prefix, third])
+    references = tuple(ref for _, ref, _ in EXCHANGED_FOURTHS)
+    with TemporaryDirectory(prefix='d18-exchanged-tracks-') as temporary:
+        token = compile_token(Path(temporary), replay_cache=replay_cache)
+        templates, atlas = replay_catalogues(token, proof['templates'], 2, 1, selection=references)
+
+    exchange = set(EXCHANGED_TRACKS)
+    common = set(EXCHANGED_VIEWS[0][0]) & set(EXCHANGED_VIEWS[1][0])
+    real, positive, pairs = EXCHANGED_VIEWS[0]
+    product = signed_pair_fiber((*real, EXCHANGED_TRACKS[1]), positive,
+                                (*pairs, EXCHANGED_TRACKS[::-1]))
+    if len(product) != 432 or product != set.union(*(signed_pair_fiber(*view) for view in EXCHANGED_VIEWS)):
+        raise ValueError('The two signed views do not cover the sorted-pair product')
+    total = 0
+    for partial, ref, common_order in EXCHANGED_FOURTHS:
+        free = set(range(WIDTH)) - {wire for edge in partial for wire in edge}
+        if not exchange <= free:
+            raise ValueError('A prescribed fourth comparison uses an exchanged track')
+        completions = 0
+        for rest in matchings(sorted(free)):
+            if any(set(edge) & exchange and set(edge) & common for edge in rest):
+                continue
+            fourth = tuple(sorted((*partial, *rest)))
+            tracks = EXCHANGED_TRACKS[::-1] if EXCHANGED_TRACKS in rest else EXCHANGED_TRACKS
+            records = [(*view, ref, (*common_order, track))
+                       for view, track in zip(EXCHANGED_VIEWS, tracks, strict=True)]
+            views = check_views(image, templates, fourth, records, references)
+            required, mates = [], []
+            for (index, order), track in zip(views, tracks, strict=True):
+                _, rows = lift(*atlas[index], order, ambient=WIDTH)
+                if not rows:
+                    raise ValueError('The exchanged-track catalogue is empty')
+                required.append(reduce(and_, (occupied for _, occupied in rows)))
+                possible = reduce(or_, (mask for mask, _ in rows))
+                mates.append({b if a == track else a for (a, b), bit in edge_bits(WIDTH).items()
+                              if track in (a, b) and possible & bit})
+            for i, track in enumerate(tracks):
+                if (not required[i] >> track & 1 or not mates[i] or not mates[i] <= set(common_order) or
+                        any(not required[1 - i] >> mate & 1 for mate in mates[i])):
+                    raise ValueError('An exchanged track can avoid the shared compulsory wires')
+            completions += 1
+        if completions != 6:
+            raise ValueError('The seven-comparison family has a different number of completions')
+        total += completions
+    print(f'Two catalogue copies exclude all {total} checked completions of the two partial fourths.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     proof_mode = parser.add_mutually_exclusive_group()
@@ -245,9 +307,15 @@ def main():
                             help='verify the common mate obstruction for two 11858 fourths')
     proof_mode.add_argument('--partial-fourth-transfers', action='store_true',
                             help='verify the common mate obstruction and its signed transfers')
+    proof_mode.add_argument('--exchanged-tracks', action='store_true',
+                            help='check two fourth families with exchanged compulsory tracks')
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
                         help='reuse completed narrow catalogue proofs from this directory')
     args = parser.parse_args()
+    if args.exchanged_tracks:
+        with gzip.open(CERTIFICATE, 'rt') as stream:
+            verify_exchanged_tracks(json.load(stream), args.narrow_replay_cache)
+        return
     if args.partial_fourth or args.partial_fourth_transfers:
         with gzip.open(CERTIFICATE, 'rt') as stream:
             verify_partial_fourth(json.load(stream), args.narrow_replay_cache)

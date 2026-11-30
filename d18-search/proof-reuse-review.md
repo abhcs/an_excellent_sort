@@ -111,6 +111,8 @@ The next four suffix receipts bring the audit to 140 of 442
 closed partitions, with 221 native screens complete. The
 closed partitions account for 5,238,545 fourth candidates,
 127,621 projected fourths and 1,126,491 excluded fifths.
+The next eight receipts bring the total to 148 of 442
+closed partitions, with 226 native screens complete.
 
 Applying any fourth matching to a fixed image with no
 seven-layer completion gives an image with no six-layer
@@ -171,6 +173,11 @@ already transfers all 421 normalized representatives to larger
 thirds. For a fixed-third exclusion, the recovered replay can
 cover fourths with no comparison between two third-idle wires.
 The additional branch requires at least one such comparison.
+The target with 2,618 cut-three words now closes as a fixed
+third. Both fourth classes have zero projected survivors.
+The standalone verifier reuses the 328 completed partitions
+in the first class before checking the other 313.
+[Standalone replay](r0381-third-cover.md#a-standalone-fixed-third-proof-for-n18-r0116)
 
 ### Local matching proofs inside the omission test
 
@@ -325,6 +332,9 @@ The same projected join excludes all 9,166,407 fourths for
 The same projected join excludes all 9,716,412 fourths for
 `n18-r0022`, bringing the count to 399 of 411.
 [The n18-r0022 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0022)
+The same join excludes all 28,985,421 fourths for
+`n18-r0003`, bringing the count to 400 of 411.
+[The n18-r0003 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0003)
 
 ### What the smaller proofs require of the D(18) search
 
@@ -2681,6 +2691,41 @@ are set to zero.
 | A | `0 3 14 8 13 12 9 15 5` | `6 10 16 17` |
 | B | `0 14 2 15 13 12 9 3 5` | `6 8 10 16 17` |
 | C | `9 3 14 8 13 12 6 15 5` | `10 16 17` |
+
+#### Two catalogue copies on an exchanged pair of tracks
+
+A ten-real signed product can have one sorted pair on
+`p,q` and eight other real tracks. Fix one endpoint of
+that pair to its appropriate extreme to obtain a nine-real
+view, then fix the other endpoint to obtain a second view.
+The two views share eight real tracks and differ only in the
+location of the ninth. The fourth preserves this structure
+whenever it keeps `p,q` separate from the common eight
+real tracks. A fourth comparison on `p,q` itself can swap
+the ninth track's positions in the two views simultaneously.
+Comparisons to shared fixed wires can also route a ninth track.
+
+Suppose both views use the same nine-wire catalogue in the
+same order on the common eight tracks. If the ninth track is
+compulsory and all its possible mates are compulsory on the
+common eight, the fourth is impossible. Any mate of one
+ninth track must compare inside the other view, where the
+first ninth track is absent. This handles both settings of
+the optional fourth comparison with the same proof.
+
+On `11858`, the two nine-real products together have 432
+words. Their ninth track is on wire 11 or 14. The checker
+replays references 40 and 52 and checks all twelve completions
+of two seven-comparison partial fourths. In a separate
+four-partition native control, this rule excludes 2,944 of
+26,974 fourth candidates before the projected join. The
+20 ordered survivors agree with the original journals.
+A three-partition control on `8033` finds zero hits.
+
+```sh
+python3 d18-search/four_view_omissions.py --exchanged-tracks \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
 
 #### Reusing the smallest incompatible sets of views
 

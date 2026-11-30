@@ -2067,6 +2067,20 @@ python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0022 \
   --fourth-checkpoints /tmp/d18-size-five-replays
 ```
 
+### The size-five frontier of n18-r0003
+
+Maximality leaves 20,520 of 30,480 labelled thirds, in 152
+symmetry classes. The idle signed slices leave 140.
+Replacement and paired augmentation leave 129 thirds.
+The checked nine-wire catalogues exclude all 28,985,421
+fourth candidates in the projected join. The count of
+starts that can skip size five reaches 400 of 411.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0003 \
+  --fourth-checkpoints /tmp/d18-size-five-replays
+```
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,
@@ -3124,6 +3138,30 @@ normalized size-six third branch.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --r0116-family-third
+```
+
+### A standalone fixed-third proof for n18-r0116
+
+Fix third `0–1 2–10 4–14 6–7 8–16 12–13`. Its image has
+2,618 words. A completion can be chosen to maximize the
+number of nonredundant fourth comparisons. Split its fourth
+by whether some comparison uses two third-idle wires.
+The first class adds a one-hit scope on the twelve legal
+edges between those wires. The second class omits those
+edges from the legal graph. Both classes use the same
+cut-three symmetry convention and apply the D(17) scope
+rules and signed nine-wire catalogues to their legal graphs.
+
+The first class has 328 partitions and 1,537,736 reported
+fourth candidates. The second has 313 partitions and
+866,935 candidates. The projected join excludes them all.
+The replay keeps the three original layers fixed throughout
+and can issue a reusable seven-layer exclusion for this image.
+
+```sh
+python3 d18-search/r0116_fixed_third.py \
+  --fourth-checkpoints /tmp/d18-r0116-fourths \
+  --narrow-replay-cache /tmp/d18-narrow-replays
 ```
 
 ### Pairwise row pruning and optional fifth comparisons
