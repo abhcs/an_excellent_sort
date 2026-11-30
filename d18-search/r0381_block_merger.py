@@ -509,10 +509,15 @@ def compile_token(directory, *, replay_cache=None):
     return token
 
 
-def compile_fiber_counter(directory):
-    counter = directory / 'nine-real-fibers'
-    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'nine_real_fibers.cpp'),
-                    '-o', str(counter)], check=True)
+def compile_fiber_counter(directory, *, name='nine-real-fibers'):
+    from signed_fourth_cover import fiber_visitor_path
+
+    counter = directory / name
+    source = HERE / 'nine_real_fibers.cpp'
+    compiler = ['c++', '-O3', '-std=c++17']
+    subprocess.run([*compiler, str(source), '-o', str(counter)], check=True)
+    subprocess.run([*compiler, '-shared', '-fPIC', '-DD18_FIBER_VISITOR', str(source),
+                    '-o', str(fiber_visitor_path(counter))], check=True)
     return counter
 
 

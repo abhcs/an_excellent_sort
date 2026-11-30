@@ -5,6 +5,7 @@ import argparse
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
+from ctypes import CDLL, CFUNCTYPE, POINTER, c_bool, c_int, c_uint, c_uint64, string_at
 from functools import cache, lru_cache, reduce
 import gzip
 from hashlib import sha256
@@ -15,6 +16,7 @@ from multiprocessing import get_all_start_methods, get_context
 from operator import or_
 from pathlib import Path
 import subprocess
+from sys import byteorder
 from tempfile import TemporaryDirectory, TemporaryFile
 from threading import Lock
 
@@ -146,6 +148,56 @@ def read_signed_fibers(lines, width):
         if len(words) != 1 << (width - 6) or real.bit_count() != width or real & high or count != fiber.bit_count():
             raise ValueError('Invalid packed signed fiber')
         yield real, high, fiber
+
+
+SIGNED_FIBER_CALLBACK = CFUNCTYPE(c_bool, c_uint, c_uint, POINTER(c_uint64))
+
+
+def fiber_visitor_path(counter):
+    path = Path(counter)
+    return path.with_name(f'{path.name}-visitor.so')
+
+
+@lru_cache(maxsize=16)
+def load_fiber_visitor(counter):
+    path = fiber_visitor_path(counter)
+    if not path.is_file():
+        return None
+    visitor = CDLL(str(path)).d18_visit_signed_fibers
+    visitor.argtypes = (POINTER(c_uint), c_uint, c_uint, c_uint, SIGNED_FIBER_CALLBACK)
+    visitor.restype = c_int
+    return visitor
+
+
+def first_native_signed_fiber(visitor, image, width, minimum, evaluate):
+    """Run the same ordered fiber scan and stop on the first accepted placement."""
+    if len(image) < minimum:
+        return None
+    words = 1 << (width - 6)
+    result = None
+    error = None
+
+    @SIGNED_FIBER_CALLBACK
+    def accept(real, high, packed):
+        nonlocal result, error
+        try:
+            if byteorder == 'little':
+                fiber = int.from_bytes(string_at(packed, 8 * words), 'little')
+            else:
+                fiber = sum(packed[i] << (64 * i) for i in range(words))
+            result = evaluate(real, high, fiber)
+            return result is None
+        except BaseException as exc:
+            error = exc
+            return False
+
+    states = (c_uint * len(image))(*image)
+    status = visitor(states, len(image), width, minimum, accept)
+    if error is not None:
+        raise error
+    if status:
+        raise ValueError('The native signed-fiber scan failed')
+    return result
 
 
 def packed_signed_fibers(counter, image, width, option, *, stream=False):

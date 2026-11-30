@@ -12,6 +12,17 @@ using Word = std::uint64_t;
 using Packed = std::vector<Word>;
 using Signatures = std::array<std::array<Packed, 2>, width>;
 
+#ifdef D18_FIBER_VISITOR
+using FiberCallback = bool(*)(unsigned, unsigned, const Word*);
+struct ScanInput {
+    const unsigned* states;
+    unsigned count;
+    FiberCallback visit;
+};
+struct StopScan {};
+thread_local const ScanInput* scan_input;
+#endif
+
 template<unsigned narrow>
 void emit(const std::vector<unsigned>& image, const Packed& fiber, unsigned real, unsigned high, unsigned count) {
     std::array<unsigned, narrow> wire_bits{};
@@ -30,9 +41,13 @@ void emit(const std::vector<unsigned>& image, const Packed& fiber, unsigned real
             projection[index / 64] |= Word{1} << (index % 64);
         }
     }
+#ifdef D18_FIBER_VISITOR
+    if (!scan_input->visit(real, high, projection.data())) throw StopScan{};
+#else
     std::cout << real << ' ' << high << ' ' << count;
     for (Word word : projection) std::cout << ' ' << word;
     std::cout << '\n';
+#endif
 }
 
 template<unsigned narrow>
@@ -63,8 +78,13 @@ void find_fibers(const std::vector<unsigned>& image, const Signatures& signature
 }
 template<unsigned narrow>
 int scan(unsigned minimum) {
+#ifdef D18_FIBER_VISITOR
+    const unsigned count = scan_input->count;
+    if (!count || count > full + 1) return 1;
+#else
     unsigned count;
     if (!(std::cin >> count) || !count || count > full + 1) return 1;
+#endif
     std::vector<unsigned> image(count);
     const auto length = (count + 63) / 64;
     Signatures signatures;
@@ -74,7 +94,12 @@ int scan(unsigned minimum) {
     for (auto& layer : work) layer.resize(length);
     for (unsigned i = 0; i < count; ++i) {
         unsigned& word = image[i];
+#ifdef D18_FIBER_VISITOR
+        word = scan_input->states[i];
+        if (word > full) return 1;
+#else
         if (!(std::cin >> word) || word > full) return 1;
+#endif
         const auto bit = Word{1} << (i % 64);
         work[0][i / 64] |= bit;
         for (unsigned wire = 0; wire < width; ++wire)
@@ -85,6 +110,27 @@ int scan(unsigned minimum) {
 }
 }
 
+#ifdef D18_FIBER_VISITOR
+extern "C" int d18_visit_signed_fibers(const unsigned* states, unsigned count, unsigned narrow,
+                                       unsigned minimum, FiberCallback visit) {
+    if (!states || !visit || !minimum) return 1;
+    const ScanInput request{states, count, visit};
+    const ScanInput* previous = scan_input;
+    scan_input = &request;
+    int status = 1;
+    try {
+        if (narrow == 9) status = scan<9>(minimum);
+        else if (narrow == 10) status = scan<10>(minimum);
+        else if (narrow == 11) status = scan<11>(minimum);
+    } catch (const StopScan&) {
+        status = 0;
+    } catch (...) {
+        status = 1;
+    }
+    scan_input = previous;
+    return status;
+}
+#else
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     const std::string_view option = argc == 2 ? argv[1] : "";
@@ -102,3 +148,4 @@ int main(int argc, char** argv) {
     if (option == "--d17-cut5-supplement-10") return scan<10>(105);
     return 1;
 }
+#endif

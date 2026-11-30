@@ -21,7 +21,7 @@ from dense_third_census import six_frontier
 from joint_third_augmentation import fourth_augmentation_rules, joint_third_augmentation
 from nine_wire_merge_atlas import merge_catalogue
 from r0381_block_merger import (
-    SINGLETON_MATCHING, SINGLETON_PREFIX, compile_token, rank_sixth_excludes, replay_catalogues,
+    SINGLETON_MATCHING, SINGLETON_PREFIX, compile_fiber_counter, compile_token, rank_sixth_excludes, replay_catalogues,
 )
 from r0381_sparse_thirds import (
     CERTIFICATE, COVER, HAND, HERE, WIDTH, cut_three_symmetry_orders, edge_bits, fastcore, image_lookup,
@@ -1561,7 +1561,9 @@ def fixed_third_layers(raw):
 
 def fixed_third_receipt_directory(directory, proof_sha256):
     """Share completed seven-layer exclusions under the same proof implementation."""
-    from d17_cut_four import ALTERNATE_CUTS, ARCHIVE, CUTS, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY
+    from d17_cut_four import (
+        ALTERNATE_CUTS, ARCHIVE, CUTS, DOUBLE_RELEASE_PROOF, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY,
+    )
 
     proof_inputs = (
         Path(__file__), HERE / 'r0381_obligation_cover.py', HERE / 'r0381_third_cover.py',
@@ -1576,7 +1578,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         HAND / 'd17_fifth_intersection.py', HAND / 'd17_fourth_compatibility.py', HAND / 'd17_residual_replay.py',
         HAND / 'diamond_slice_replay.py', HAND / 'diamond_classes.py', HAND / 'late_layer_rules.py',
         HAND.parent / 'fastcore.c', HAND.parent / 'fastcore.py',
-        ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS, EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY,
+        ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS, EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY, DOUBLE_RELEASE_PROOF,
     )
     identity = sha256(f'fixed-third-v1 18 7 {proof_sha256}'.encode())
     for path in proof_inputs:
@@ -1996,8 +1998,9 @@ def main():
         directory = Path(temporary)
         replay_cache = None if args.fourth_checkpoints is None else args.fourth_checkpoints / 'narrow-replays'
         token = compile_token(directory, replay_cache=replay_cache)
-        binaries = [directory / name for name in ('nine_real_fibers', 'signed_mate_screen', 'matching_atlas_screen')]
-        for path in binaries:
+        binaries = [compile_fiber_counter(directory, name='nine_real_fibers'),
+                    directory / 'signed_mate_screen', directory / 'matching_atlas_screen']
+        for path in binaries[1:]:
             subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{path.name}.cpp'),
                             '-o', str(path)], check=True)
         if args.fourth_augmentation_census:

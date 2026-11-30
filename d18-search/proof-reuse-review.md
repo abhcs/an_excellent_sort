@@ -146,6 +146,22 @@ generated fifths with identical counts. The replays took 19.39 and
 14.21 seconds, down from 25.32 and 20.93. A second index for
 fifth-family preimages took 19.61 and 15.18 seconds and was left out.
 
+The first-witness lookup now runs the existing signed-fiber
+traversal in process when its companion library is available.
+It stops on the same accepted placement, and the verifier
+still checks the mapped D(17) image against the full wide
+image. The command-line counter rebuilt byte-for-byte, so
+existing native journals and suffix receipts retain their
+identities. Exhaustive ordered-output comparisons passed
+for widths nine, ten and eleven on both cut-three images.
+
+In two 96-fourth suffix controls, the old and new paths
+returned the same ordered witnesses and closed the same
+2,157 and 935 fifths. End-to-end times went from 25.50 to
+21.80 seconds on `11858` and from 30.16 to 25.40 on `8033`.
+First-witness lookup time went from 10.08 to 4.57 seconds
+and from 10.02 to 4.03, respectively.
+
 A separate cut-four cache trial carried the full child image, its
 signed views and its active fifth edges into the suffix. On 96
 fourths of `11858`, it reduced full-width cut-three-to-four image
@@ -808,6 +824,41 @@ same cut-three image and checks any added projections before
 applying them. In a control, a continuing worker loaded a new
 widened family between two batches and excluded the newly
 covered fourth. Its original verification was reused.
+
+#### Releasing two fixed wires before the fourth
+
+Release two fixed wires of an eleven-wire cut-three fiber.
+Project the fourth on the thirteen-wire source and fix two
+outputs. If the remaining eleven-wire image contains a
+checked six-layer D(17) exclusion, the same effective
+projection excludes the whole fourth family. Comparisons
+outside the unordered scope only route wires, so the
+verifier applies the two signs at the routed output tracks.
+
+The first pending-partition control found five families on
+`11858` covering 225 fourths and three on `8033` covering
+107. For four families, recovering the checked eleven-wire
+image requires both values on every input wire somewhere
+in the preimage support.
+
+One 988-state source on `11858` has real wires
+`0,1,2,3,5,6,7,9,11,13,14,16,17` and ones at `4,8,10,15`.
+Retain `0–2 1–3 5–7 11–16` from the fourth. Fixing output
+0 to zero and output 7 to one gives 426 states, including
+the 360-state reference `167`. This family excludes 61
+fourths in the pending sample.
+
+The five proofs on `11858` also supplied trimmed supports.
+Three supports use eleven real wires and give two distinct
+placements in the existing preimage archive. Together with
+the five full-fiber families, the recorded rules exclude
+650 fourths from the pending snapshot beyond the previous
+archive. A separate twelve-wire trimmed support exposed
+22 more fourths in the pilot. The verifier replays all eight
+full-fiber families using the same command as the earlier
+fourth families. Independent checks lifted the hard images
+into the full-width output of 48 sampled fourths.
+[Double-release archive](results/r0381-d17-double-release.json)
 
 ### Transferring a fourth projection between starts
 

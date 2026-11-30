@@ -3,7 +3,7 @@
 from array import array
 from collections import Counter, OrderedDict, defaultdict
 from contextlib import closing
-from functools import cached_property, lru_cache
+from functools import cached_property, lru_cache, partial
 import gzip
 from itertools import combinations, islice, product
 import json
@@ -17,7 +17,7 @@ from d17_residual_replay import (
     verify_cut_premise, width11_references,
 )
 from diamond_slice_discover import Library, compile_search, opened_search
-from signed_fourth_cover import BITS, INCIDENT, packed_signed_fibers
+from signed_fourth_cover import BITS, INCIDENT, first_native_signed_fiber, load_fiber_visitor, packed_signed_fibers
 
 
 NARROW = 11
@@ -37,6 +37,7 @@ PACKED_TRACK_MINIMUM = 128
 EDGE_WIRES = {edge: (1 << edge[0]) | (1 << edge[1]) for edge in BITS}
 FOURTH_FAMILY_PROOF = HERE / 'results' / 'r0381-d17-fourth-families.json'
 FOURTH_PREIMAGE_PROOF = HERE / 'results' / 'r0381-d17-fourth-preimages.json'
+DOUBLE_RELEASE_PROOF = HERE / 'results' / 'r0381-d17-double-release.json'
 
 
 def archive_state(path):
@@ -48,7 +49,7 @@ def fourth_family_archive():
     return read_fourth_family_archive(FOURTH_FAMILY_PROOF, archive_state(FOURTH_FAMILY_PROOF))
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def read_fourth_family_archive(path, _file_state):
     families = {}
     for record in json.loads(path.read_text()):
@@ -61,6 +62,10 @@ def read_fourth_family_archive(path, _file_state):
 
 def archived_fourth_families():
     return {layers: direct for layers, (direct, _) in fourth_family_archive().items()}
+
+
+def double_release_archive():
+    return read_fourth_family_archive(DOUBLE_RELEASE_PROOF, archive_state(DOUBLE_RELEASE_PROOF))
 
 
 def fourth_preimage_archive():
@@ -150,17 +155,21 @@ class SignedImageBank:
             raise ValueError('A D(17) image fails its signed inclusion check')
         return (ref, fixed, dual, order), mapped
 
+    def match_signed_fiber(self, image, real, fixed, fiber):
+        match = self.match_fiber(fiber)
+        if match is None:
+            return None
+        return self.checked_map(match, tuple(edges_in(real)), fixed, image)
+
     def discover(self, counter, image, *, stream=False, include_fiber=False):
         with closing(packed_signed_fibers(counter, image, self.width, self.option, stream=stream)) as fibers:
             for real, fixed, fiber in fibers:
-                match = self.match_fiber(fiber)
+                match = self.match_signed_fiber(image, real, fixed, fiber)
                 if match is not None:
-                    wires = tuple(edges_in(real))
-                    witness, mapped = self.checked_map(match, wires, fixed, image)
                     if include_fiber:
-                        yield witness, mapped, (fiber, wires)
+                        yield *match, (fiber, tuple(edges_in(real)))
                     else:
-                        yield witness, mapped
+                        yield match
 
     def excludes_image(self, image):
         if len(image) < self.library.minimum:
@@ -177,8 +186,13 @@ class SignedImageBank:
                 self.mapped_witnesses.move_to_end(known)
                 self.reused += 1
                 return known
-        with closing(self.discover(counter, image, stream=stream)) as candidates:
-            first = next(candidates, None)
+        visitor = load_fiber_visitor(counter)
+        if visitor is None:
+            with closing(self.discover(counter, image, stream=stream)) as candidates:
+                first = next(candidates, None)
+        else:
+            first = first_native_signed_fiber(visitor, image, self.width, self.library.minimum,
+                                              partial(self.match_signed_fiber, image))
         if first is not None:
             known, mapped = first
             self.mapped_witnesses[known] = mapped
@@ -349,12 +363,15 @@ class D17CutBank(SignedImageBank):
         key = layers_key(layers), image
         direct_archive = fourth_family_archive()
         preimage_archive = fourth_preimage_archive()
+        double_archive = double_release_archive()
+        starts = direct_archive.keys() | preimage_archive.keys() | double_archive.keys()
         source = key[0]
-        if source not in direct_archive and source not in preimage_archive:
+        if source not in starts:
             # Different three-layer realizations can produce the same physical image.
-            source = next((archived for archived in sorted(direct_archive.keys() | preimage_archive.keys())
+            source = next((archived for archived in sorted(starts)
                            if third_image(archived) == image), source)
-        records = (direct_archive.get(source, ((), ())), preimage_archive.get(source, ()))
+        records = (direct_archive.get(source, ((), ())), preimage_archive.get(source, ()),
+                   double_archive.get(source, ((), ()))[0])
         verified = set()
         if self.last_fourth_families is not None:
             old_records, old_key, old_result, old_verified = self.last_fourth_families
@@ -362,11 +379,14 @@ class D17CutBank(SignedImageBank):
                 if old_records == records:
                     return old_result
                 verified = old_verified.copy()
-        (direct, widened), preimages = records
+        (direct, widened), preimages, double = records
         result = []
-        for width, groups in ((self.width, direct), (self.width + 1, widened)):
+        for width, groups in ((self.width, direct), (self.width + 1, widened), (self.width + 2, double)):
             for real, fixed, scope, forbidden in groups:
-                cuts = forbidden if width > self.width else [(pattern, None, None) for pattern in forbidden]
+                if width == self.width:
+                    cuts = [(pattern, ()) for pattern in forbidden]
+                else:
+                    cuts = [(row[0], tuple(zip(row[1::2], row[2::2], strict=True))) for row in forbidden]
                 result.append(self.check_fourth_family(image, width, real, fixed, scope, cuts, verified))
         placed = defaultdict(set)
         for support, fixed, dual, order in preimages:
@@ -416,23 +436,26 @@ class D17CutBank(SignedImageBank):
         edges = [(BITS[wires[a], wires[b]], (a, b)) for a, b in sorted(unordered_pairs(width, source))]
         if scope != sum(bit for bit, _ in edges):
             raise ValueError('The fourth projection scope differs from the verified signed fiber')
-        for pattern, output, sign in cuts:
-            proof = real, fixed, pattern, output, sign
+        for pattern, fixed_outputs in cuts:
+            proof = real, fixed, pattern, fixed_outputs
             if proof in verified:
                 continue
             comparators = tuple(edge for bit, edge in edges if pattern & bit)
             endpoints = {wire for edge in comparators for wire in edge}
             if pattern < 0 or pattern & ~scope or len(endpoints) != 2 * len(comparators):
                 raise ValueError('Invalid archived fourth projection')
+            positions = [output for output, _ in fixed_outputs]
+            if (len(positions) != width - self.width or positions != sorted(set(positions))
+                    or any(not 0 <= output < width or sign not in (0, 1) for output, sign in fixed_outputs)):
+                raise ValueError('Invalid fixed outputs on an archived fourth projection')
             child = fastcore.apply_layer(width, source, comparators)
-            if width > self.width:
-                if output is None or not 0 <= output < width or sign not in (0, 1):
-                    raise ValueError('Invalid fixed output on an archived fourth projection')
+            # Removing a higher output leaves the indices of the lower outputs intact.
+            for output, sign in reversed(fixed_outputs):
                 child = fix_projected_wire(child, output, sign)
             if not self.excludes_image(child):
                 raise ValueError('The archived fourth projection lacks a checked D(17) exclusion')
             verified.add(proof)
-        return scope, frozenset(pattern for pattern, _, _ in cuts)
+        return scope, frozenset(pattern for pattern, _ in cuts)
 
 
 def fix_projected_wire(image, wire, sign):

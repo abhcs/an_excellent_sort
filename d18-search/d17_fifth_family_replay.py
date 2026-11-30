@@ -12,7 +12,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from d17_cut_four import (
-    D17CutBank, archived_five_layer_templates, checked_fifth_pattern, fibers, fourth_family_archive,
+    D17CutBank, archived_five_layer_templates, checked_fifth_pattern, double_release_archive, fibers, fourth_family_archive,
     fourth_preimage_archive, unordered_pairs,
 )
 from d17_fifth_intersection import checked_prefix, matching_masks
@@ -505,7 +505,8 @@ def main():
             if args.cross_target_example:
                 replay_cross_target_example(prefixes['n18-r0381'], bank)
             if args.verify_fourth_families:
-                for raw in sorted(fourth_family_archive().keys() | fourth_preimage_archive().keys()):
+                starts = fourth_family_archive().keys() | fourth_preimage_archive().keys() | double_release_archive().keys()
+                for raw in sorted(starts):
                     layers = tuple(matching(layer) for layer in raw)
                     families = bank.checked_fourth_families(fastcore.outputs(WIDTH, layers), layers)
                     patterns = sum(len(forbidden) for _, forbidden in families)
