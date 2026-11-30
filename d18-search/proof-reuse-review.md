@@ -444,6 +444,35 @@ join now close all 154 size-five thirds. The join excludes all
 3,132,713 fourth candidates in the complete replay.
 [Complete census](r0381-third-cover.md#the-size-five-frontier-of-n18-r0105)
 
+### Projecting effective third comparisons on cut-two fibers
+
+Fix an eleven-wire signed fiber at cut two. A third comparison
+between two real wires is effective when both relative orders
+occur in the fiber. Every other comparison acts on the fiber by
+the identity or a fixed swap, including a comparison with a
+constant wire. The third is a matching, so these swaps are
+disjoint from the effective comparisons.
+
+First apply the effective comparisons to the packed narrow
+image, then transport the real wires and fixed values by the
+swaps. This gives the exact image of the fiber after the third.
+The replay caches the narrow images by packed parent and projected
+matching. It looks up an existing six-layer D(17) exclusion in
+each child and checks the transported inclusion against the
+actual cut-three image. Each retained inclusion requires the
+fourth to hit an unordered pair of the embedded obstruction.
+
+On the `n18-r0004` control the 47,356 placements share 8,316
+packed parent images. Across size-six representatives 0 and 3,
+the new scopes reduce the total entering the fifth catalogue
+join from 5,544,824 to 4,484,045. The scopes exclude 8 of 117
+projected fourths of representative 0 and 24 of 524 projected
+fourths in the sampled saved partitions of representative 1.
+They exclude none of the 36 projected fourths of representative 3.
+The routing and bitset projection agree with direct comparison
+on 2,000 generated signed fibers. Use `--project-cut-two` on
+new requests to retain the existing journals for the baseline.
+
 ### Grouping fifth-catalogue rows by occupied wires
 
 Selecting a fifth comparison uses its two endpoints. In a view

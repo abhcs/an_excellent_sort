@@ -153,7 +153,8 @@ def occupancy_screen(screen, legacy_mate, directory):
     return replay
 
 
-def replay_third(task, *, prefix, archived, ordinary, scoped, screen, fresh_screen, bank, transport, finish):
+def replay_third(task, *, prefix, archived, ordinary, scoped, screen, fresh_screen, bank, transport, finish,
+                 scope_source='D17 transported scopes'):
     index, third = task
     layers = (*prefix, third)
     families = ()
@@ -176,7 +177,7 @@ def replay_third(task, *, prefix, archived, ordinary, scoped, screen, fresh_scre
     else:
         source, early = 'D17 scopes', bank
         if transport is not None:
-            source = 'D17 transported scopes'
+            source = scope_source
             early = SimpleNamespace(fourth_scopes=partial(transport.fourth_scopes, third))
         count, projected, fourths = fresh_screen(third, families, checkpoint_dir=scoped, early_cut_bank=early)
     remaining, fifths = finish(third, fourths)
@@ -219,6 +220,8 @@ def main():
     parser.add_argument('--narrow-replay-cache', type=Path)
     parser.add_argument('--carry-cut-two', action='store_true',
                         help='reuse signed D(17) placements from the common two-layer image')
+    parser.add_argument('--project-cut-two', action='store_true',
+                        help='also project effective third comparisons on the common cut-two fibers')
     parser.add_argument('--occupancy-join', action='store_true',
                         help='combine incident-edge restrictions in new fourth-matching journals')
     parser.add_argument('--indices', type=int, nargs=2, metavar=('FIRST', 'LAST'),
@@ -265,9 +268,15 @@ def main():
         mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
         bank = D17CutBank(directory)
         transport = None
-        if args.carry_cut_two:
-            transport = CutTwoTransport(bank, counter, fastcore.outputs(WIDTH, prefix),
-                                        args.scoped_checkpoints / 'cut-two-placements')
+        if args.carry_cut_two or args.project_cut_two:
+            image = fastcore.outputs(WIDTH, prefix)
+            placements = args.scoped_checkpoints / 'cut-two-placements'
+            if args.project_cut_two:
+                from d17_cut_two_projection import CutTwoProjection
+
+                transport = CutTwoProjection(bank, counter, image, placements)
+            else:
+                transport = CutTwoTransport(bank, counter, image, placements)
 
         @cache
         def sixth_catalogues():
@@ -285,7 +294,8 @@ def main():
         finish = prepare_finish(prefix, counter, choice, templates, atlas, mergers, bank, sixth_catalogues)
         run = partial(replay_third, prefix=prefix, archived=fourth_preimage_archive(),
                       ordinary=args.ordinary_checkpoints, scoped=args.scoped_checkpoints, screen=screen,
-                      fresh_screen=fresh_screen, bank=bank, transport=transport, finish=finish)
+                      fresh_screen=fresh_screen, bank=bank, transport=transport, finish=finish,
+                      scope_source='D17 projected scopes' if args.project_cut_two else 'D17 transported scopes')
         tasks = [(index, thirds[index]) for index in range(first, last + 1)]
         with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context('fork'),
                                  initializer=prepare_worker, initargs=(run,)) as pool:

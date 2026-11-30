@@ -8,14 +8,18 @@ from tempfile import NamedTemporaryFile
 from signed_fourth_cover import BITS
 
 
-def cut_two_placements(bank, counter, image, directory):
+def cut_two_placements(bank, counter, image, directory, *, fibers=None):
     """Keep candidate maps for an exact cut-two image and D(17) bank."""
     data = (sorted(image), sorted((ref, sorted(words)) for ref, words in bank.images.items()))
     key = sha256(json.dumps(data).encode()).hexdigest()
     path = directory / (key + '.json')
     if path.is_file():
         return json.loads(path.read_bytes())
-    placements = [witness for witness, _ in bank.discover(counter, image)]
+    if fibers is None:
+        placements = [witness for witness, _ in bank.discover(counter, image)]
+    else:
+        placements = [match[0] for real, fixed, fiber in fibers
+                      if (match := bank.match_signed_fiber(image, real, fixed, fiber)) is not None]
     directory.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=directory, mode='w', delete=False) as stream:
         temporary = Path(stream.name)
@@ -28,11 +32,11 @@ def cut_two_placements(bank, counter, image, directory):
 
 
 class CutTwoTransport:
-    def __init__(self, bank, counter, image, directory):
+    def __init__(self, bank, counter, image, directory, *, fibers=None):
         self.bank = bank
         self.placements = [
             (ref, fixed, dual, tuple(order), bank.mapped_scope(ref, order))
-            for ref, fixed, dual, order in cut_two_placements(bank, counter, image, directory)
+            for ref, fixed, dual, order in cut_two_placements(bank, counter, image, directory, fibers=fibers)
         ]
         self.inversions = {}
         for ref, words in bank.images.items():

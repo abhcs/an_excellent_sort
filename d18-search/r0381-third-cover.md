@@ -476,6 +476,37 @@ The terminal audit reads the matching native and suffix
 receipts. The ordinary replay command can regenerate
 the proof with the current executables.
 
+### The completed suffix proof for target 7574
+
+The [fixed three-layer target](results/r0381-7574-fixed-third.json)
+has 2,361 binary outputs. The audit regenerates the exact
+fourth request and all 374 partition IDs. There are 10,711,008
+fourth candidates and 36,028 projected survivors. The checked
+cut-four views leave 11,749 fourths. The audit verifies the
+receipt for each of the 229 nonempty partitions, covering all
+247,977 fifth matchings.
+
+The image cover embeds this target in three source images of
+`n18-r0381`. The maps fix wires 0 through 11 and preserve the
+bit values. Each row lists the destinations of wires 12 through 17.
+
+| Third of the source | Destinations | Source image size |
+| --- | --- | ---: |
+| `0–1 2–4 3–5 6–8 9–12 10–17 13–16 14–15` | `12 13 16 14 15 17` | 2,826 |
+| `0–1 2–4 3–5 6–8 9–16 10–14 12–13 15–17` | `16 12 13 15 17 14` | 2,838 |
+| `0–1 2–4 3–5 6–8 9–16 10–14 12–13` | `16 12 13 17 15 14` | 3,210 |
+
+The cover checker verifies all three strict inclusions against
+the source images and uses the completed target receipt for
+each. Together with the earlier fixed proofs, this covers
+27 source thirds through 21 proved targets.
+
+```sh
+python3 d18-search/signed_branch_replay.py \
+  --fixed-third d18-search/results/r0381-7574-fixed-third.json \
+  --fourth-checkpoints /tmp/d18-r0381-fourths
+```
+
 ### Two standalone exclusions sharing a fixed prefix
 
 In `n18-r0169`, fix the third matching
@@ -2148,12 +2179,19 @@ order for symmetry representatives and the fourth-conditioned
 rewrites. The cut-two D(17) placements are shared across its
 thirds.
 
+The ordered replay closes size-six representatives 0, 2, and 3.
+The D(17) cut-four bank excludes all 58 fourths sent to it for
+representative 0. It leaves one fourth for representative 2 and
+nine of 21 for representative 3. The D(17) cut-five bank excludes
+both fifths of representative 2 and all 46 of representative 3.
+Forty of these exclusions use previously checked projections.
+
 ```sh
 python3 d18-search/dense_third_census.py --earlier-six-frontier \
   --wide --shared-second --case n18-r0004
 python3 d18-search/r0004_size_five_scopes.py --size 6 --carry-cut-two --occupancy-join \
   --scoped-checkpoints /tmp/d18-r0004-scoped \
-  --narrow-replay-cache /tmp/d18-narrow-replays --indices 0 2
+  --narrow-replay-cache /tmp/d18-narrow-replays --indices 0 3
 ```
 
 ### The six-comparison frontier of n18-r0169 in the ordered cover

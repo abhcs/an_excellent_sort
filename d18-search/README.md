@@ -86,6 +86,8 @@ and checks inclusion witnesses for strict reductions.
 Eighteen fixed lemmas exclude twenty source thirds with their layers fixed.
 The [completed suffix proof for target `11858`](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
 gives four more standalone exclusions by strict image inclusion.
+The [proof for target `7574`](r0381-third-cover.md#the-completed-suffix-proof-for-target-7574)
+covers three further source thirds by the same rule.
 [Eleven-wire exclusions from the D(17) proof](r0381-third-cover.md#reusing-eleven-wire-exclusions-from-d17-at-cut-four)
 remove 782 of 1,564 fourths before the fifth replay in the first five
 cases. [Requiring an effective fourth on each hard slice](r0381-third-cover.md#requiring-an-effective-fourth-comparison-on-a-hard-eleven-wire-slice)
