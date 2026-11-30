@@ -23,11 +23,14 @@ from r0381_block_merger import (
     SINGLETON_MATCHING, SINGLETON_PREFIX, compile_fiber_counter, compile_token,
     replay_catalogues,
 )
-from r0381_obligation_cover import layers_key
+from r0381_obligation_cover import fixed_lemma_buckets, fixed_matches, image_keys, layers_key
 from r0381_sparse_thirds import CERTIFICATE, COVER, HAND, HERE, WIDTH, fastcore
 from rich_size_five_census import SCOPED_SIZE_FIVE_COUNTS
 from nine_wire_merge_atlas import merge_catalogue
-from signed_branch_replay import replay_sixths, rich_size_five_thirds, screen_rich_third
+from signed_branch_replay import (
+    fixed_third_receipt_directory, load_fixed_third_receipts, replay_sixths, rich_size_five_thirds,
+    screen_rich_third,
+)
 import signed_fourth_cover as fourth_cover
 
 
@@ -218,6 +221,19 @@ def prepare_finish(prefix, counter, choice, templates, atlas, mergers, bank, six
     return finish
 
 
+def fixed_third_exclusions(prefix, thirds, checkpoints, proof_sha256):
+    directory = fixed_third_receipt_directory(checkpoints, proof_sha256)
+    keys, receipts = load_fixed_third_receipts(directory)
+    if not receipts:
+        return {}
+    sources = {(*prefix, third): index for index, third in enumerate(thirds)}
+    exclusions = {sources[layers]: receipts[layers] for layers in sources.keys() & receipts.keys()}
+    matches = fixed_matches(image_keys(sources.keys() - receipts.keys()), receipts,
+                            buckets=fixed_lemma_buckets(keys))
+    exclusions.update((sources[layers], match['lemma']) for layers, match in matches.items())
+    return exclusions
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--case', default=CASE)
@@ -226,6 +242,8 @@ def main():
                         help='transfer size-six thirds to size seven by checked six-wire replacements')
     parser.add_argument('--scoped-checkpoints', type=Path, required=True)
     parser.add_argument('--ordinary-checkpoints', type=Path)
+    parser.add_argument('--fixed-third-checkpoints', type=Path,
+                        help='reuse checked fixed-third suffix proofs and archived image inclusions')
     parser.add_argument('--narrow-replay-cache', type=Path)
     parser.add_argument('--carry-cut-two', action='store_true',
                         help='reuse signed D(17) placements from the common two-layer image')
@@ -243,7 +261,8 @@ def main():
         parser.error('--transfer-size-six applies to size-six thirds')
 
     cover = COVER.read_bytes()
-    proof = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
+    certificate = CERTIFICATE.read_bytes()
+    proof = json.loads(gzip.decompress(certificate))
     if sha256(cover).hexdigest() != proof['cover_sha256']:
         raise ValueError('The two-layer cover changed')
     case = next((row for row in map(json.loads, cover.splitlines()) if row['case_id'] == args.case), None)
@@ -268,16 +287,27 @@ def main():
             print(f'{args.case} has no size-{args.size} thirds after the structural rules.', flush=True)
             return
         selected = thirds[first:last + 1]
+        fixed = {}
+        if args.fixed_third_checkpoints is not None:
+            fixed = fixed_third_exclusions(prefix, selected, args.fixed_third_checkpoints,
+                                           sha256(certificate).hexdigest())
+            for index, lemma in sorted(fixed.items()):
+                print(json.dumps(dict(index=first + index, third=selected[index], fixed_proof=lemma)), flush=True)
+            print(f'{len(fixed):,} requested size-{args.size} thirds excluded by fixed proofs.', flush=True)
         transfers = {}
         if args.transfer_size_six:
             from six_wire_third_enlargements import six_wire_enlargements
 
-            transfers = six_wire_enlargements(prefix, selected)
+            pending = [index for index in range(len(selected)) if index not in fixed]
+            if pending:
+                moves = six_wire_enlargements(prefix, [selected[index] for index in pending])
+                transfers = {pending[index]: move for index, move in moves.items()}
             for index, (larger, order) in sorted(transfers.items()):
                 print(json.dumps(dict(index=first + index, third=selected[index], larger_third=larger,
                                       output_permutation=order)), flush=True)
             print(f'{len(transfers):,} requested size-six thirds transfer to size seven.', flush=True)
-        tasks = [(first + index, third) for index, third in enumerate(selected) if index not in transfers]
+        tasks = [(first + index, third) for index, third in enumerate(selected)
+                 if index not in transfers and index not in fixed]
         if not tasks:
             return
 
@@ -329,7 +359,7 @@ def main():
             futures = [pool.submit(check_third, task) for task in tasks]
             for future in as_completed(futures):
                 print(json.dumps(future.result()), flush=True)
-    count_label = 'replayed' if transfers else 'requested'
+    count_label = 'replayed' if transfers or fixed else 'requested'
     print(f'{args.case} excludes all {len(tasks)} {count_label} size-{args.size} thirds.', flush=True)
 
 

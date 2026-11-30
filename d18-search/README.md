@@ -157,7 +157,8 @@ raises it to 402 starts. The [replay for `n18-r0005`](r0381-third-cover.md#the-s
 raises it to **403 starts**, leaving eight at size five.
 [Six-wire enlargements](r0381-third-cover.md#reusing-six-wire-enlargements-at-size-six)
 transfer size-six thirds of `n18-r0004` and `n18-r0105` to
-size-seven proof obligations.
+size-seven proof obligations. The [first shared suffix proof](r0381-third-cover.md#a-size-seven-proof-shared-by-size-six-thirds-of-n18-r0105)
+closes two size-six thirds of `n18-r0105`.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.

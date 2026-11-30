@@ -2285,6 +2285,44 @@ python3 d18-search/r0004_size_five_scopes.py --size 6 --transfer-size-six \
   --scoped-checkpoints /tmp/d18-r0004-scoped --indices 938 938
 ```
 
+### A size-seven proof shared by size-six thirds of n18-r0105
+
+The [fixed size-seven target](results/r0105-shared-size-seven-third.json)
+has 2,763 cut-three binary outputs. Its 474 fourth-matching
+partitions cover 4,394,981 fourth candidates. The projected
+catalogue join leaves four fourths and the signed cut-four
+views exclude all four. The receipt audit reproduces the exact
+partition plan and checks the saved suffix proof of the one
+partition with projected survivors.
+
+The image of this target embeds in two size-six thirds of
+`n18-r0105`. The checker verifies the full image inclusions.
+One fixed-third proof therefore excludes both source thirds.
+
+| Size-six representative | Third | Target output map | Source image size |
+| ---: | --- | --- | ---: |
+| 648 | `0–16 1–15 2–12 3–13 5–10 6–8` | Identity | 3,376 |
+| 673 | `0–16 1–13 2–12 3–15 5–10 6–8` | Swap 13 and 14 | 3,380 |
+
+```sh
+python3 d18-search/signed_branch_replay.py \
+  --fixed-third d18-search/results/r0105-shared-size-seven-third.json \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+```
+
+The [archived maps](results/r0381-fixed-image-inclusions.json)
+let the ordered size-six replay use the completed fixed-third
+receipt before trying an enlargement or enumerating fourths.
+The receipt control closes representative 648 directly. With
+an empty receipt directory the same source still transfers to
+size seven.
+
+```sh
+python3 d18-search/r0004_size_five_scopes.py --case n18-r0105 --size 6 \
+  --fixed-third-checkpoints /tmp/d18-fixed-thirds \
+  --scoped-checkpoints /tmp/d18-r0105-scoped --indices 648 648
+```
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,
