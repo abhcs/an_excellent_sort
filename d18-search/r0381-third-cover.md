@@ -2109,6 +2109,36 @@ python3 d18-search/r0004_size_five_scopes.py \
   --narrow-replay-cache /tmp/d18-narrow-replays
 ```
 
+### The size-six frontier of n18-r0004
+
+The static idle tests and local replacements leave 832,968
+labelled six-comparison thirds in 54,181 symmetry classes.
+Actual-image augmentation leaves 50,802, and paired augmentation
+leaves 50,424. Whole-image equivalence identifies 42 redundant
+representatives in this census.
+
+In the ordered cover, the four- and six-wire replacements
+transfer 427 thirds to earlier two-layer starts. Eight-wire and
+ten-wire replacements transfer another 222 and 137, respectively.
+Applying shared second comparisons before the rewrite transfers
+1,021 more. In total, these rules assign 1,398 obligations to
+`n18-r0000`, 101 to `n18-r0001`, and 308 to `n18-r0003`.
+The destinations still require their own suffix proofs.
+
+The fourth replay caches the normalized census across batches.
+It orders size-six thirds by their edge masks, using the same
+order for symmetry representatives and the fourth-conditioned
+rewrites. The cut-two D(17) placements are shared across its
+thirds.
+
+```sh
+python3 d18-search/dense_third_census.py --earlier-six-frontier \
+  --wide --shared-second --case n18-r0004
+python3 d18-search/r0004_size_five_scopes.py --size 6 --carry-cut-two \
+  --scoped-checkpoints /tmp/d18-r0004-scoped \
+  --narrow-replay-cache /tmp/d18-narrow-replays --indices 0 2
+```
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,

@@ -10,7 +10,7 @@ import json
 from multiprocessing import get_context
 from pathlib import Path
 import subprocess
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -24,7 +24,7 @@ from r0381_block_merger import (
     replay_catalogues,
 )
 from r0381_obligation_cover import layers_key
-from r0381_sparse_thirds import CERTIFICATE, COVER, HERE, WIDTH, fastcore
+from r0381_sparse_thirds import CERTIFICATE, COVER, HAND, HERE, WIDTH, fastcore
 from rich_size_five_census import SCOPED_SIZE_FIVE_COUNTS
 from nine_wire_merge_atlas import merge_catalogue
 from signed_branch_replay import replay_sixths, rich_size_five_thirds, screen_rich_third
@@ -36,6 +36,48 @@ CASE = 'n18-r0004'
 
 class MissingOrdinaryJournal(Exception):
     pass
+
+
+def checkpointed_six_frontier(case, directory):
+    """Reuse the exact normalized third census across fourth replay batches."""
+    from fcntl import LOCK_EX, flock
+
+    inputs = (
+        HERE / 'dense_third_census.py', HERE / 'augmentation_cover.py',
+        HERE / 'r0381_third_cover.py', HERE / 'r0381_sparse_thirds.py',
+        HERE / 'two_layer_cover.py', HERE / 'two_layer_path_shift.py',
+        HERE / 'block_merger_transfer.py', HERE / 'joint_third_augmentation.py',
+        HAND / 'prefix_compression.py', HAND / 'late_layer_rules.py',
+        HAND / 'd17_fifth_intersection.py', HAND / 'd17_fourth_compatibility.py',
+        HAND.parent / 'fastcore.py', HAND.parent / 'fastcore.c',
+    )
+    key = sha256(json.dumps(case, sort_keys=True).encode())
+    for path in inputs:
+        key.update(sha256(path.read_bytes()).digest())
+    path = directory / 'six-frontiers' / (key.hexdigest() + '.json')
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.with_suffix('.lock').open('a+b') as lock:
+        flock(lock, LOCK_EX)
+        if not path.is_file():
+            result = six_frontier(case)
+            with NamedTemporaryFile(dir=path.parent, mode='w', delete=False) as stream:
+                try:
+                    json.dump(result, stream, separators=(',', ':'))
+                    stream.flush()
+                    Path(stream.name).replace(path)
+                finally:
+                    Path(stream.name).unlink(missing_ok=True)
+            return result
+        name, labelled, orbits, maximal, layers = json.loads(path.read_bytes())
+    thirds = [tuple(map(tuple, third)) for third in layers]
+    masks = [sum(fourth_cover.BITS[edge] for edge in third) for third in thirds]
+    if (name != case['case_id'] or not 0 <= len(thirds) <= maximal <= orbits <= labelled
+            or any(len(third) != 6 or len({v for edge in third for v in edge}) != 12
+                   for third in thirds)
+            or any(left >= right for left, right in zip(masks, masks[1:]))):
+        raise ValueError('Invalid saved size-six census')
+    print(f'Reusing the size-six census for {name}.', flush=True)
+    return name, labelled, orbits, maximal, thirds
 
 
 def completed_fourths(command, request, directory, *, workers):
@@ -145,7 +187,7 @@ def main():
             if expected is not None and len(thirds) != expected:
                 raise ValueError(f'The {args.case} size-five representative census changed')
         else:
-            _, labelled, orbits, maximal, thirds = six_frontier(case)
+            _, labelled, orbits, maximal, thirds = checkpointed_six_frontier(case, args.scoped_checkpoints)
             print(f'{args.case}. {labelled:,} size-six thirds in {orbits:,} orbits. '
                   f'{maximal:,} pass actual-image augmentation and {len(thirds):,} remain.', flush=True)
         first, last = args.indices or (0, len(thirds) - 1)
@@ -179,7 +221,8 @@ def main():
         screen = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate,
                          choice_screen=choice, header=header, templates=templates, atlas=atlas,
                          mergers=mergers, six_wire_paths=True, retain_fourth=True, sparse_eleven=True,
-                         fourth_rewrite_order='lexicographic', fourth_symmetries=True, fixed_views=True,
+                         fourth_rewrite_order='lexicographic' if args.size == 5 else 'mask',
+                         fourth_symmetries=True, fixed_views=True,
                          catalogue_join=True)
         finish = prepare_finish(prefix, counter, choice, templates, atlas, mergers, bank, sixth_catalogues)
         run = partial(replay_third, prefix=prefix, archived=fourth_preimage_archive(),
