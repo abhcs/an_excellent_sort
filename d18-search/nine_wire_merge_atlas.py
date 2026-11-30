@@ -7,8 +7,9 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
+from r0381_sparse_thirds import HAND, edge_bits, edges_in, fastcore, nonredundant_mask
+from d17_fifth_intersection import matching_masks
 from nine_wire_two_layer import pair_orbits
-from r0381_sparse_thirds import HAND, edge_bits, fastcore, nonredundant_mask
 from component_clauses import fourth_clauses
 from diamond_block_replay import run_prefix
 
@@ -22,6 +23,34 @@ THREE_PAIR_REPRESENTATIVES = (
     ((0, 2), (1, 4), (5, 6), (7, 8)),
     ((0, 2), (1, 5), (3, 6), (7, 8)),
 )
+
+
+def three_pair_rows(scope):
+    """Separate the degree and singleton conditions from the equal-end condition."""
+    bits = edge_bits(9)
+    edges = tuple(bits)
+    singleton_edges = bits[6, 7] | bits[6, 8] | bits[7, 8]
+    relaxed = []
+    exact = []
+    for row in matching_masks(9):
+        if row & ~scope or row.bit_count() != 4 or (row & singleton_edges).bit_count() != 1:
+            continue
+        comparisons = [edges[i] for i in edges_in(row)]
+        used = {v for edge in comparisons for v in edge}
+        if not {6, 7, 8} <= used:
+            continue
+        relaxed.append(row)
+        idle, = set(range(9)) - used
+        internal = [(a, b) for a, b in comparisons if b < 6]
+        pair_blocks = {v // 2 for edge in internal for v in edge}
+        # Two comparisons between the same blocks must preserve both ends.
+        # On a path through three blocks only the comparison at the idle end must.
+        equal_ends = internal if len(pair_blocks) == 2 else [
+            (a, b) for a, b in internal if idle // 2 in (a // 2, b // 2)
+        ]
+        if all((a ^ b) & 1 == 0 for a, b in equal_ends):
+            exact.append(row)
+    return sorted(relaxed), sorted(exact)
 
 
 def merge_catalogue(binary, pair_count, jobs):

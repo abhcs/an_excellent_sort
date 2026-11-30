@@ -939,6 +939,61 @@ from the two 128-fourth controls. It reached the same suffix
 counts in 29.09 and 32.80 seconds. Using the transferred views
 in the existing join took 26.33 and 27.92 seconds.
 
+#### The equal-end rule for two three-pair views
+
+In a nine-real image with three sorted pairs, every row of
+the verified next-matching catalogue has four comparisons.
+It uses all three singletons and compares two of them to each
+other. The other singleton compares to an end of a sorted
+pair. The two remaining comparisons connect distinct sorted
+pairs. They either connect the same two blocks in parallel
+or form a path through all three blocks.
+
+The three checked orbit representatives give a rule in terms
+of the lower and upper ends of each sorted pair.
+Parallel comparisons connect equal ends. On a path, the
+comparison to the block containing the idle wire connects
+equal ends. The other comparison can connect either end.
+The parallel case has 36 possibilities before the equal-end
+test and 18 afterward. The path has 144 before the test and 72
+afterward. The checker reproduces every one of the 90 verified
+catalogue rows. [Three-pair catalogue](nine_wire_merge_atlas.py)
+
+Two such views on ten wires have the following layout. Pairs
+are written in lower-to-upper order within their own view.
+
+| View | Sorted pairs | Singletons |
+| --- | --- | --- |
+| A | `0–1 5–4 7–8` | `3 6 9` |
+| B | `1–2 6–4 7–9` | `3 5 8` |
+
+The joint size and singleton conditions allow 29 projected
+fifth matchings. Each view's equal-end rule alone leaves eight.
+Applying both leaves zero, even with every ambient comparison
+available. Two fourths of `11858`, in native partitions 14335
+and 18493, have checked copies of this ten-wire layout. One
+obstruction excludes both. The specific layout occurred zero
+times in two 512-fourth held-out samples.
+
+```sh
+python3 d18-search/three_pair_overlap.py --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
+The more general experiment extracted unconditional empty joins
+from 64 of 112 sampled fourths on `11858` and 51 of 112 on
+`8033`. Transporting the selected joins with fixed effective
+projections and a common routing passed independent cut-four
+checks. The resulting families covered only 24 and 12 fourths,
+respectively, respectively, including the proof seeds. In these pilots the
+union of the unordered scopes of a join usually contained many
+more edges than the scope of an individual catalogue view.
+Keeping the output placement fixed and allowing alternate
+pointwise preimages covered 14 fourths across ten `11858`
+proof seeds. Each view had one usable fixed-value assignment
+in its seed image. Separately, the cut-four equivalence
+fingerprints were distinct in two 8,192-fourth samples per
+target, including samples drawn from adjacent journal partitions.
+
 ### Checking for a required fifth comparison before the tail
 
 The nine-wire five-layer archive also supplies requirements at cut
