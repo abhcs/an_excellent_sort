@@ -860,6 +860,14 @@ generated fifths. The enlarged archive excludes 124,541 projected
 fourths in the entire native ledger. Of those, 94,173 were in
 batches still awaiting a complete suffix proof.
 
+A later audit independently matched 192 suffix receipts on
+`11858` to its 379-partition native cover. They account for
+5,713,211 fourth candidates and 6,712,018 generated fifths.
+For `8033`, the snapshot verified 91 of its 442 native
+partitions and found 22 closed end to end. Those 22 account
+for 186,582 fourth candidates and 10,378 generated fifths.
+Eleven of the 22 have no projected survivors.
+
 ## Where to spend further proof work
 
 Measure reuse before broadening a replay. The cut-four family test
@@ -1623,6 +1631,17 @@ The control at layer five used the identity placement on 196
 fourths of `n18-r0381`. The projected tests generated 11,185
 fifths. The existing D(17) shared-track rule left 4,496, and
 all 4,496 satisfied the merger requirement at the fifth.
+
+The product also embeds after the saturated first layer by
+combining eight of its sorted pairs into four chains and keeping
+the last pair. This placement gives one layer of slack. At cut
+four the real dependencies through layers two to four must have
+height at least two, and at cut five they must have height at
+least three. The control tested one order for each of the 945
+pair groupings, then all 20,736 interleavings in the 16
+groupings with the fewest height-two tracks at cut three.
+Neither `11858` nor `8033` gained a fourth scope. On `11858`,
+the two cut-one controls also supplied no extra fifth exclusion.
 
 The three-wire path transfer also applies on any fixed cut-three
 image where the two local paths agree pointwise. For a control on
