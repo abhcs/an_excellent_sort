@@ -3292,6 +3292,41 @@ python3 d18-search/r0381_block_merger.py --idle-pair 0 4 \
   --fourth-checkpoints /tmp/d18-fourth-checkpoints --jobs 4
 ```
 
+### A three-wire path that changes the idle orbit
+
+Take three wires $a<b<c$ with $a$ and $b$ in the same sorted
+run and $c$ in a different run. Suppose the fourth compares
+`a–c` and leaves $b$ idle, and the fifth compares `b–c` and
+leaves $a$ idle. Since $x_a\le x_b$, these two comparisons
+sort the three inputs. The fourth `b–c` followed by the fifth
+`a–b` sorts them as well. Each of the two layer pairs acts
+on these wires independently of the other comparisons. The
+entire cut-five output is therefore the same on every input,
+and the fourth idles $a$ in place of $b$. The dual rule applies
+when $b$ and $c$ share the sorted run and the fifth uses
+`a–b` with $c$ idle.
+
+If the revised idle set belongs to an excluded orbit, the
+original fifth is impossible. The verifier uses this rule on
+the open orbits, with the earlier excluded orbits as its
+destinations. The rule also applies when the revised idle
+set can be augmented to the closed perfect case.
+
+For example, with fourth-idle wires `2–4`, the fourth
+`0–5 1–8 3–10 6–16 7–14 9–13 11–15 12–17`
+and the fifth `2–5 3–8 4–6 7–17 11–13 12–16`
+transfer to the closed orbit `0–4`. Replace `0–5` in
+the fourth by `2–5`, and `2–5` in the fifth by `0–2`.
+The same path changes `1–4` to `0–4` when the fourth
+uses `0–5` and the fifth uses `1–5` with wire 0 idle.
+
+In a snapshot of 69 projected `2–4` suffixes, the exact tests
+generate 192 fifth matchings. The earlier cycle rule excludes
+26, then the three-wire path transfers another 39 to `0–4`.
+The verifier checked equality of the complete cut-five images
+for each transfer. In the earlier proof, 37 of the 39 needed
+ten-wire tests and two needed sixth-layer mate tests.
+
 ## Transfer to four other two-layer starts
 
 The perfect first layer makes every interaction component even.

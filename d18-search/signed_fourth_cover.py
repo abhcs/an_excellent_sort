@@ -377,10 +377,14 @@ def read_fourth_worker(process, skipped, plan, save):
     return order, produced
 
 
-def fourth_checkpoint_path(command, request, directory):
+def fourth_checkpoint_digest(command, request):
     digest = sha256(Path(command[0]).read_bytes())
     digest.update(('\0'.join(command[1:]) + '\0' + request).encode())
-    return directory / (digest.hexdigest() + '.jsonl')
+    return digest
+
+
+def fourth_checkpoint_path(command, request, directory):
+    return directory / (fourth_checkpoint_digest(command, request).hexdigest() + '.jsonl')
 
 
 def checkpointed_fourth_partitions(command, request, directory, *, workers=1, snapshot=False):
@@ -569,19 +573,29 @@ def run_fourth_list(command, request, count):
     return [bool(flag) for _, flag in rows]
 
 
-def checkpointed_fourth_list(command, request, count, directory):
+def load_fourth_list(saved, count):
+    if not saved.endswith(b'\n'):
+        return None
+    flags = json.loads(saved)
+    if not isinstance(flags, list) or len(flags) != count or any(type(flag) is not bool for flag in flags):
+        raise ValueError('Invalid cached fourth-matching flags')
+    return flags
+
+
+def checkpointed_fourth_list(command, request, count, path, *, snapshot=False):
+    if snapshot:
+        try:
+            return load_fourth_list(path.read_bytes(), count)
+        except FileNotFoundError:
+            return None
+
     from fcntl import LOCK_EX, flock
 
-    directory.mkdir(parents=True, exist_ok=True)
-    path = fourth_checkpoint_path(command, request, directory)
     with path.open('a+b') as receipt:
         flock(receipt, LOCK_EX)
         receipt.seek(0)
-        saved = receipt.read()
-        if saved.endswith(b'\n'):
-            flags = json.loads(saved)
-            if not isinstance(flags, list) or len(flags) != count or any(type(flag) is not bool for flag in flags):
-                raise ValueError('Invalid cached fourth-matching flags')
+        flags = load_fourth_list(receipt.read(), count)
+        if flags is not None:
             return flags
         flags = run_fourth_list(command, request, count)
         receipt.truncate(0)
@@ -589,19 +603,40 @@ def checkpointed_fourth_list(command, request, count, directory):
         return flags
 
 
-def check_fourth_list(screen, header, views, fourths, *, omissions=True, checkpoint_dir=None):
-    """Check preset matchings with the same projected join as scoped enumeration."""
+def prepare_fourth_list(screen, header, views, *, omissions=True, checkpoint_dir=None, snapshot=False):
+    """Prepare a reusable signed-view request for preset matching batches."""
+    if snapshot and checkpoint_dir is None:
+        raise ValueError('A preset fourth snapshot requires a checkpoint directory')
     indices = {edge: i for i, edge in enumerate(BITS)}
-    request = projection_request(header, views, indices)
-    print(len(fourths), file=request)
-    for fourth in fourths:
-        print(len(fourth), *(indices[edge] for edge in fourth), file=request)
+    prefix = projection_request(header, views, indices).getvalue()
     mode = '--check-list' if omissions else '--check-list-join'
     command = [str(screen), mode]
-    data = request.getvalue()
+    context = None
     if checkpoint_dir is not None:
-        return checkpointed_fourth_list(command, data, len(fourths), checkpoint_dir)
-    return run_fourth_list(command, data, len(fourths))
+        if not snapshot:
+            checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        context = fourth_checkpoint_digest(command, prefix)
+
+    def check(fourths):
+        request = StringIO()
+        print(len(fourths), file=request)
+        for fourth in fourths:
+            print(len(fourth), *(indices[edge] for edge in fourth), file=request)
+        suffix = request.getvalue()
+        if context is None:
+            return run_fourth_list(command, prefix + suffix, len(fourths))
+        digest = context.copy()
+        digest.update(suffix.encode())
+        path = checkpoint_dir / (digest.hexdigest() + '.jsonl')
+        data = '' if snapshot else prefix + suffix
+        return checkpointed_fourth_list(command, data, len(fourths), path, snapshot=snapshot)
+
+    return check
+
+
+def check_fourth_list(screen, header, views, fourths, *, omissions=True, checkpoint_dir=None, snapshot=False):
+    return prepare_fourth_list(screen, header, views, omissions=omissions, checkpoint_dir=checkpoint_dir,
+                               snapshot=snapshot)(fourths)
 
 
 def peak_matchable(active, views):

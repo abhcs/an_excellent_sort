@@ -4,7 +4,7 @@
 import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
-from functools import reduce
+from functools import cache, reduce
 import gzip
 from hashlib import sha256
 from itertools import combinations, product
@@ -35,6 +35,10 @@ STAGE_SIZES = (32, 96, 594)
 SINGLETON_PREFIX = (((0, 1), (2, 3), (4, 5), (7, 8)), ((0, 3), (5, 6)), ((1, 2), (4, 7)))
 SINGLETON_MATCHING = ((0, 1), (2, 3), (5, 7), (6, 8))
 EIGHT_WIRE_TRANSFERS = HERE / 'results' / 'r0381-merger-eight-wire-transfers.json'
+CLOSED_MERGER_IDLES = ((0, 1), (0, 2), (0, 3), (0, 4), (1, 2), (1, 5), (2, 5),
+                       (0, 16), (1, 16), (2, 16), (16, 17))
+MERGER_FOURTH_CHECKS = ('d17_fourth', 'mixed', 'cut_four')
+MERGER_FIFTH_CHECKS = ('cycle', 'path', 'ten', 'mates', 'rank', 'd17_fifth')
 
 
 def chain_product():
@@ -141,18 +145,19 @@ def check_batch(batch):
     return survivors, fourths
 
 
-def prepare_native(screen, states, header, omissions=True, checkpoint_dir=None):
-    global native_state
-    native_state = screen, states, header, omissions, checkpoint_dir
+def prepare_native(screen, states, header, omissions=True, checkpoint_dir=None, snapshot=False):
+    from signed_fourth_cover import prepare_fourth_list
+
+    global native_check
+    native_check = prepare_fourth_list(screen, header, states, omissions=omissions,
+                                       checkpoint_dir=checkpoint_dir, snapshot=snapshot)
 
 
 def check_native_batch(batch):
-    from signed_fourth_cover import check_fourth_list
-
     _, fourths = batch
-    screen, states, header, omissions, checkpoint_dir = native_state
-    flags = check_fourth_list(screen, header, states, fourths, omissions=omissions,
-                              checkpoint_dir=checkpoint_dir)
+    flags = native_check(fourths)
+    if flags is None:
+        return None
     remaining = [fourth for fourth, flag in zip(fourths, flags, strict=True) if flag]
     return [len(remaining)], remaining
 
@@ -183,6 +188,36 @@ def merger_cycle_conflicts(image, fourth):
         revised = tuple(sorted([*unchanged, (a, c), (b, d)]))
         if len(fastcore.apply_layer(WIDTH, image, revised)) <= size:
             conflicts.append(frozenset(((a, b), (c, d))))
+    return conflicts
+
+
+@cache
+def merger_proved_idles():
+    _, root = symmetry_group()
+    closed = {frozenset((order[a], order[b])) for order, _ in fourth_group(THIRD, root)
+              for a, b in CLOSED_MERGER_IDLES}
+    augmentable = {frozenset((A[0], B[-1])) for A in BLOCKS for B in BLOCKS if A != B}
+    return frozenset(closed | augmentable)
+
+
+def merger_path_conflicts(fourth):
+    """An isolated sorting path can move a fourth-idle wire into a proved orbit."""
+    idle = frozenset(range(WIDTH)) - {wire for edge in fourth for wire in edge}
+    proved = merger_proved_idles()
+    if len(idle) != 2 or idle in proved:
+        return ()
+    conflicts = []
+    for a, c in fourth:
+        if a // 4 == c // 4:
+            continue
+        for b in idle:
+            if not a < b < c:
+                continue
+            other, = idle - {b}
+            if a // 4 == b // 4 and frozenset((a, other)) in proved:
+                conflicts.append(((b, c), a))
+            if b // 4 == c // 4 and frozenset((c, other)) in proved:
+                conflicts.append(((a, b), c))
     return conflicts
 
 
@@ -491,7 +526,7 @@ def verify_idle_final_pair_tail(counter, screen, image, fourth, states, locate, 
 
 
 def prepare_idle_pair_tail(screen, counter, image, states, templates, atlas, mergers, ten_atlas,
-                           sixth_templates, sixth_atlas, d17_search=None):
+                           sixth_templates, sixth_atlas, d17_search=None, receipts=None):
     global idle_pair_tail
     bank = None
     if d17_search is not None:
@@ -501,6 +536,8 @@ def prepare_idle_pair_tail(screen, counter, image, states, templates, atlas, mer
     idle_pair_tail = (screen, counter, image, states, image_lookup(templates), atlas, mergers, ten_atlas,
                       image_lookup(sixth_templates, allow_missing=True), sixth_atlas, mate_constraints(sixth_atlas),
                       bank)
+    global idle_pair_receipts
+    idle_pair_receipts = receipts
 
 
 def check_idle_pair_tail(fourth):
@@ -530,6 +567,7 @@ def check_idle_pair_tail(fourth):
         return Counter(cut_four=1), []
     counts = Counter(fifths=len(fifths))
     conflicts = merger_cycle_conflicts(image, fourth)
+    paths = merger_path_conflicts(fourth)
     ten_domains = []
     for dest in {dest for dest, _ in blind_ten_views(BLOCKS, fourth)}:
         scope, rows = lift(*ten_atlas, dest, ambient=WIDTH)
@@ -541,6 +579,9 @@ def check_idle_pair_tail(fourth):
     for fifth in fifths:
         if any(pair.issubset(fifth) for pair in conflicts):
             counts['cycle'] += 1
+            continue
+        if any(edge in fifth and all(idle not in comparison for comparison in fifth) for edge, idle in paths):
+            counts['path'] += 1
             continue
         mask = sum(bits[e] for e in fifth)
         if any(mask & scope not in rows for scope, rows in ten_domains):
@@ -562,8 +603,58 @@ def check_idle_pair_tail(fourth):
     return counts, remaining
 
 
+def merger_tail_context(screen, counter, image, states, templates, atlas, mergers, ten_atlas,
+                        sixth_templates, sixth_atlas, d17_search):
+    inputs = [screen, counter]
+    if d17_search is not None:
+        from d17_cut_four import ALTERNATE_CUTS, ARCHIVE, CUTS, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY
+
+        inputs += [HAND / 'diamond_slice_search.c', ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS,
+                   EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY]
+    views = [(signs, sorted(pairs), dest, sorted(effects.items())) for signs, pairs, dest, effects in states]
+    data = ('d18-merger-idle-tail-v1', sorted(image), views, templates, atlas, mergers, ten_atlas,
+            sixth_templates, sixth_atlas, [sha256(Path(path).read_bytes()).hexdigest() for path in inputs])
+    return sha256(json.dumps(data).encode()).hexdigest()
+
+
+def checked_merger_tail_counts(counts):
+    if not isinstance(counts, dict) or counts.keys() - {*MERGER_FOURTH_CHECKS, *MERGER_FIFTH_CHECKS, 'fifths'}:
+        raise ValueError('Invalid merger suffix proof counts')
+    if any(type(count) is not int or count < 0 for count in counts.values()):
+        raise ValueError('Invalid merger suffix proof counts')
+    counts = Counter(counts)
+    fourths = sum(counts[key] for key in MERGER_FOURTH_CHECKS)
+    if (fourths + bool(counts['fifths']) != 1
+            or counts['fifths'] != sum(counts[key] for key in MERGER_FIFTH_CHECKS)):
+        raise ValueError('Invalid merger suffix proof counts')
+    return counts
+
+
+def replay_merger_tail(fourth):
+    if idle_pair_receipts is None:
+        counts, remaining = check_idle_pair_tail(fourth)
+        return counts, remaining, False
+    from fcntl import LOCK_EX, flock
+
+    directory, context = idle_pair_receipts
+    digest = sha256(json.dumps((context, fourth)).encode()).hexdigest()
+    path = directory / (digest + '.jsonl')
+    with path.open('a+b') as receipt:
+        flock(receipt, LOCK_EX)
+        receipt.seek(0)
+        saved = receipt.read()
+        if saved.endswith(b'\n'):
+            return checked_merger_tail_counts(json.loads(saved)), [], True
+        counts, remaining = check_idle_pair_tail(fourth)
+        if not remaining:
+            counts = checked_merger_tail_counts(counts)
+            receipt.truncate(0)
+            receipt.write((json.dumps(counts) + '\n').encode())
+        return counts, remaining, False
+
+
 def replay_idle_pair_tail(token, screen, counter, image, states, templates, atlas, proof, fourths, jobs, method,
-                          *, d17_search=None):
+                          *, d17_search=None, checkpoints=None):
     from nine_wire_merge_atlas import merge_catalogue
     from ten_wire_pair_catalogue import five_pair_catalogue
 
@@ -574,21 +665,31 @@ def replay_idle_pair_tail(token, screen, counter, image, states, templates, atla
                                                      3, jobs)
     setup = (screen, counter, image, states, templates, atlas, mergers, ten_atlas,
              sixth_templates, sixth_atlas, d17_search)
+    receipts = None
+    if checkpoints is not None:
+        directory = checkpoints / 'merger-tails'
+        directory.mkdir(parents=True, exist_ok=True)
+        receipts = directory, merger_tail_context(*setup)
     counts = Counter()
+    reused = 0
     with ProcessPoolExecutor(max_workers=jobs, mp_context=get_context(method), initializer=prepare_idle_pair_tail,
-                             initargs=setup) as pool:
-        for fourth, (result, remaining) in zip(fourths, pool.map(check_idle_pair_tail, fourths), strict=True):
+                             initargs=(*setup, receipts)) as pool:
+        for fourth, (result, remaining, saved) in zip(fourths, pool.map(replay_merger_tail, fourths), strict=True):
             if remaining:
                 raise ValueError(f'A first matching {fourth} retains the fifth matching {remaining[0]}')
             counts.update(result)
-    if counts['fifths'] != sum(counts[key] for key in ('cycle', 'ten', 'mates', 'rank', 'd17_fifth')):
+            reused += saved
+    if counts['fifths'] != sum(counts[key] for key in MERGER_FIFTH_CHECKS):
         raise ValueError('The size-eight suffix replay failed to account for a fifth matching')
+    if receipts is not None:
+        print(f'Checked {len(fourths) - reused:,} suffix proofs and reused {reused:,}.', flush=True)
     print(f'{counts["mixed"]:,} first matchings fail the mixed screen and '
           f'{counts["cut_four"]:,} fail the cut-four signed screen.', flush=True)
     if d17_search is not None:
         print(f'The D(17) archive excludes {counts["d17_fourth"]:,} first matchings and '
               f'{counts["d17_fifth"]:,} fifth matchings.', flush=True)
     print(f'{counts["fifths"]:,} fifth matchings. Cycle replacements exclude {counts["cycle"]:,}, '
+          f'path transfers exclude {counts["path"]:,}, '
           f'ten-wire views exclude {counts["ten"]:,}, mate tests exclude {counts["mates"]:,}, '
           f'and rank tests exclude {counts["rank"]:,}.', flush=True)
 
@@ -622,7 +723,9 @@ def main():
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
                         help='reuse completed narrow proofs from this directory')
     parser.add_argument('--fourth-checkpoints', type=Path, metavar='DIR',
-                        help='save and reuse narrow proofs and completed native fourth-matching batches')
+                        help='save and reuse narrow proofs, native fourth-matching batches and idle-pair suffixes')
+    parser.add_argument('--fourth-snapshot', action='store_true',
+                        help='check suffixes from already saved fourth-matching batches of an idle pair')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -639,6 +742,8 @@ def main():
     native_projected = args.native_projected or idle_scope or args.size_seven
     if args.fourth_checkpoints is not None and not native_projected:
         parser.error('--fourth-checkpoints requires a native projected fourth-matching replay')
+    if args.fourth_snapshot and (args.fourth_checkpoints is None or args.idle_pair is None or args.count_only):
+        parser.error('--fourth-snapshot requires --idle-pair and --fourth-checkpoints for a suffix replay')
     replay_cache = args.narrow_replay_cache
     if replay_cache is None and args.fourth_checkpoints is not None:
         replay_cache = args.fourth_checkpoints / 'narrow-replays'
@@ -838,20 +943,29 @@ def main():
             initialize = prepare_native
             omissions = not (idle_scope or args.size_seven)
             checkpoints = None if args.fourth_checkpoints is None else args.fourth_checkpoints / 'preset-fourths'
-            setup = native, states, projection_input(templates, atlas, require_complete=True), omissions, checkpoints
+            setup = (native, states, projection_input(templates, atlas, require_complete=True), omissions,
+                     checkpoints, args.fourth_snapshot)
         batches = ((i, fourths[i:i + batch_size]) for i in range(0, len(fourths), batch_size))
         totals = [0] * len(stages)
         shared_fifths = []
+        checked = 0
         method = 'fork' if 'fork' in get_all_start_methods() else 'spawn'
         with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context(method), initializer=initialize,
                                  initargs=setup) as pool:
-            for number, (counts, live) in enumerate(pool.map(worker, batches), start=1):
+            for number, result in enumerate(pool.map(worker, batches)):
+                if result is None:
+                    continue
+                counts, live = result
+                checked += min(batch_size, len(fourths) - number * batch_size)
                 totals = [a + b for a, b in zip(totals, counts, strict=True)]
                 shared_fifths.extend(live)
-                if number * batch_size % 4096 == 0:
-                    print(f'Checked {min(number * batch_size, len(fourths)):,} first matchings. '
+                if not args.fourth_snapshot and (number + 1) * batch_size % 4096 == 0:
+                    print(f'Checked {checked:,} first matchings. '
                           f'{len(shared_fifths):,} have a common next matching', flush=True)
-        kind = 'sampled first matchings' if args.perfect_sample else 'first-matching orbits'
+        if args.fourth_snapshot:
+            print(f'Loaded projected checks for {checked:,} of {len(fourths):,} first matchings.', flush=True)
+        kind = ('first matchings in the snapshot' if args.fourth_snapshot else
+                'sampled first matchings' if args.perfect_sample else 'first-matching orbits')
         for size, remaining in zip(stages, totals, strict=True):
             print(f'{remaining:,} {kind} have a common next matching across {size} slices', flush=True)
         if args.idle_final_pair and (len(fourths), len(shared_fifths)) != (8_223, 16):
@@ -859,8 +973,10 @@ def main():
         if args.idle_pair is not None:
             if shared_fifths:
                 replay_idle_pair_tail(token, screen, idle_counter, image, states, templates, atlas, proof,
-                                      shared_fifths, args.jobs, method, d17_search=d17_search)
-            print(f'The idle-pair orbit of {tuple(sorted(args.idle_pair))} is excluded.', flush=True)
+                                      shared_fifths, args.jobs, method, d17_search=d17_search,
+                                      checkpoints=args.fourth_checkpoints)
+            if checked == len(fourths):
+                print(f'The idle-pair orbit of {tuple(sorted(args.idle_pair))} is excluded.', flush=True)
             return
         if args.size_seven:
             if (len(fourths), len(shared_fifths)) != (1_045_451, 11):
