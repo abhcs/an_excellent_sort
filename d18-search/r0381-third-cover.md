@@ -1685,10 +1685,23 @@ three already checked nine-wire catalogues, numbered 0,
 placements of catalogue 8 force wire 9 to pair with wire 2
 and wire 13, respectively.
 
-The `n18-r0010` fourth census was recovered from a complete
-earlier run. Regenerating the size-five frontier matched all
-28 saved thirds in order. A separate replay checked the 24
-fifths using the three-catalogue proof.
+A fresh native replay reproduced all 28 `n18-r0010`
+fourth counts, the two projected survivors and the
+24-fifth proof.
+
+Both fourths can instead be closed at cut four by the same
+preimage of D(17) eleven-wire reference 17. The archived
+315-word support at cut three varies on wires
+`1,2,4,5,6,7,10,11,12,15,16` and fixes wires
+`3,9,14,17` high. Its other wires are low. Among the
+48 unordered pairs of this support, each fourth uses only
+`6–12`. Applying that comparison to the support gives a
+relabelled copy of reference 17. All other fourth comparisons
+act by fixed routing on the support, so the same signed
+exclusion applies to both. The verifier uses this projection
+before looking for other cut-four inclusions or enumerating
+fifth matchings.
+[Stored preimage proof](results/r0381-d17-fourth-preimages.json)
 
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0010 \
@@ -1703,6 +1716,45 @@ The earlier `n18-r0011` and `n18-r0254` signed
 proofs already contributed to the total. Counting each start
 once, these three additional proofs bring the total that can
 begin at size six to 380 of 411.
+
+### The size-five frontiers of n18-r0156 and n18-r0110
+
+The size-five census gives 1,680 labelled thirds after the
+initial tests. Maximality leaves 576, in 26 symmetry classes.
+All 26 pass the idle signed slices, the one-to-two replacement
+and paired augmentation. The existing six-wire replacement
+removes seven representatives. In each witness, the two old
+comparisons and two new comparisons form an alternating
+four-cycle, and the third new comparison joins the two idle
+wires. The replay checks the relabelled image of the new
+matching against the entire original cut-three image.
+
+For example, on wires `3,10,11,12,13,15`, replace
+`3–10 11–13` with `3–11 10–13 12–15`. Swapping
+output wires 10 and 11 puts the new image inside the old
+one. The other three third comparisons stay in place.
+
+The same rules cover `n18-r0110`. Its 3,368 labelled thirds
+leave 352 maximal thirds in 44 symmetry classes. The idle
+signed slices leave all 44. The one-to-two replacement and
+paired augmentation leave 24. The six-wire replacement
+removes two more.
+
+| Start | Thirds reaching the signed join | Fourth candidates | Projected survivors |
+| --- | ---: | ---: | ---: |
+| `n18-r0156` | 19 | 805,514 | 0 |
+| `n18-r0110` | 22 | 982,618 | 0 |
+
+The existing signed nine-wire catalogue join closes size
+five for both starts. This gives 382 of the 411 starts a
+lower bound of six on the third matching size in the
+ordered search.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0156 \
+  --rich-size-five n18-r0110 \
+  --fourth-checkpoints /tmp/d18-size-five-replays
+```
 
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 

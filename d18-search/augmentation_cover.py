@@ -238,6 +238,13 @@ def screen_idle_slices(screen, image, candidates):
     return [layer for layer, keep in zip(candidates, flags, strict=True) if keep]
 
 
+def compile_size_five_screen(directory):
+    screen = directory / 'size-five-screen'
+    source = Path(__file__).with_name('size_five_screen.cpp')
+    subprocess.run(['c++', '-O3', '-std=c++17', str(source), '-o', str(screen)], check=True)
+    return screen
+
+
 def open_size_five_cases(reductions):
     from signed_branch_replay import RICH_SIZE_FIVE_COUNTS
 
@@ -405,10 +412,7 @@ def main():
         replay(args, None)
         return
     with TemporaryDirectory(prefix='d18-size-five-') as temporary:
-        screen = Path(temporary) / 'size-five-screen'
-        source = Path(__file__).with_name('size_five_screen.cpp')
-        subprocess.run(['c++', '-O3', '-std=c++17', str(source), '-o', str(screen)], check=True)
-        replay(args, screen)
+        replay(args, compile_size_five_screen(Path(temporary)))
 
 
 if __name__ == '__main__':

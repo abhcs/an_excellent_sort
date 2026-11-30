@@ -20,6 +20,56 @@ suffix also needs the relevant cap on the wider restriction.
 
 ## Audit of reuse across searches
 
+### Reuse in the size-five verifier
+
+The global census already had a compiled implementation of maximality
+and the idle signed slices. The individual rich replay repeated those
+steps in Python. The two implementations returned the same ordered
+frontier on the controls below. The rich replay now uses the same
+compiled screen as the global census, with the direct implementation
+available for checks.
+
+| Start | Maximal third orbits | After idle slices | Direct | Compiled |
+| --- | ---: | ---: | ---: | ---: |
+| `n18-r0156` | 26 | 26 | 29.39 s | 2.91 s |
+| `n18-r0110` | 44 | 44 | 56.50 s | 4.70 s |
+| `n18-r0010` | 37 | 37 | 123.19 s | 8.18 s |
+| `n18-r0038` | 38 | 38 | 36.93 s | 3.05 s |
+
+The screen compiled once in 2.08 seconds. A single command can
+take several `--rich-size-five` arguments and share this
+screen, the native replay binaries and the checked catalogues.
+The full signed fourth rules now apply to new cases as well as
+recorded ones. If a new case has surviving fourths, it checks
+the D(17) cut-four and cut-five banks and only loads sixth
+catalogues when the cut-five bank leaves a candidate.
+
+An exhaustive early D(17) scope scan was tested on the first two
+remaining `n18-r0110` thirds. It reduced the candidate counts
+from 21,918 to 5,254 and from 60,186 to 18,225. The rich signed
+join already yielded zero survivors on both. Elapsed time rose
+from 24.96 to 53.19 seconds and from 23.33 to 25.97 seconds
+in these controls. The size-five replay uses the D(17) bank
+after the signed join, whose input at that point consists of
+the residual fourths and fifths. On the two surviving
+`n18-r0010` fourths, one archived projection to D(17)
+reference 17 closes both at cut four. The replay saves
+the 24 previously necessary fifth checks, the sixth
+catalogue setup and the search for a new signed placement.
+[The shared cut-four projection](r0381-third-cover.md#three-further-size-five-frontiers)
+
+In a bounded transfer control on `n18-r0039`, this same
+support had 302 checked placements across 9,264 eligible
+fibers. None matched the effective fourth projection of
+the five open candidates. Their earlier sixth mate proof
+still applies. Count projection hits on open matchings
+when assessing a support's coverage.
+
+The existing six-wire rule and signed catalogue join close
+`n18-r0156` and `n18-r0110`. These two size-five proofs
+leave 29 such frontiers among the 411 starts.
+[Replays and replacement witness](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0156-and-n18-r0110)
+
 ### What the smaller proofs require of the D(18) search
 
 The two-layer starts partition the theorem. The shared subproblems

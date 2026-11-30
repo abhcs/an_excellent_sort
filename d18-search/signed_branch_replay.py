@@ -8,7 +8,7 @@ from functools import cache, lru_cache, partial
 import gzip
 from hashlib import sha256
 from io import StringIO
-from itertools import combinations, islice
+from itertools import combinations, groupby, islice
 import json
 from multiprocessing import get_all_start_methods, get_context
 from pathlib import Path
@@ -16,7 +16,10 @@ import subprocess
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import monotonic
 
-from augmentation_cover import idle_signed_slice, maximal_thirds, maximum_idle_size, size_five_counts, third_representatives
+from augmentation_cover import (
+    compile_size_five_screen, idle_signed_slice, maximal_thirds, maximum_idle_size, screen_idle_slices,
+    screen_maximal_thirds, size_five_counts, third_representatives,
+)
 from dense_third_census import six_frontier
 from joint_third_augmentation import fourth_augmentation_rules, joint_third_augmentation
 from nine_wire_merge_atlas import merge_catalogue
@@ -73,9 +76,17 @@ RICH_SIZE_FIVE_COUNTS = {
     'n18-r0039': ((3_976, 180, 25, 25),
                   (563_805, 179_248, 774_604, 118_188, 226_648, 198_399, 202_874, 176_486, 554_540,
                    269_024, 371_398, 74_653, 370_228, 275_015, 45_544, 444_834, 319_182), (5, 5)),
+    'n18-r0110': ((3_368, 352, 44, 44),
+                  (21_918, 60_186, 25_689, 90_789, 52_063, 61_074, 34_275, 116_072, 29_467, 18_514,
+                   20_781, 72_496, 124_309, 12_735, 13_277, 14_931, 23_261, 44_138, 29_097, 31_880,
+                   36_159, 49_507), (0, 0)),
+    'n18-r0156': ((1_680, 576, 26, 26),
+                  (33_625, 17_913, 67_485, 56_509, 34_927, 49_613, 45_914, 28_770, 61_613,
+                   67_968, 48_983, 59_705, 38_593, 24_562, 49_843, 31_914, 20_716, 39_839, 27_022), (0, 0)),
     'n18-r0329': ((570, 108, 11, 11), (772, 238, 2_381, 4_760, 582, 136, 238, 147, 44, 1_413, 7_507),
                   (0, 0)),
 }
+RICH_SIZE_FIVE_SIX_WIRE = {'n18-r0110', 'n18-r0156'}
 R0039_SIXTH_PRODUCTS = (
     ((2, 3, 5, 6, 9, 11, 12, 15, 16), (7, 14, 17), ((2, 3), (9, 11))),
     ((2, 5, 6, 9, 10, 11, 12, 15, 16), (3, 7, 14, 17), ((9, 11),)),
@@ -510,17 +521,21 @@ def replay_size_five_third(third, *, prefix, counter, mate_screen, choice_screen
     return (count, mates, len(fourths), *counts), opened
 
 
-def size_five_frontier(prefix):
+def size_five_frontier(prefix, *, screen=None):
     image = fastcore.outputs(WIDTH, prefix)
     active = set(fastcore.nonredundant(WIDTH, image))
     _, masks = size_five_counts(prefix, active, augmentable_pairs(image, active), None)
-    maximal = list(maximal_thirds(image, active, masks))
+    maximal = (list(maximal_thirds(image, active, masks)) if screen is None
+               else screen_maximal_thirds(screen, image, active, masks))
     orbits = list(third_representatives(image, maximal))
-    pending = []
-    for third in orbits:
-        used = sum(1 << v for edge in third for v in edge)
-        if idle_signed_slice(fastcore.apply_layer(WIDTH, image, third), used) is None:
-            pending.append(third)
+    if screen is None:
+        pending = []
+        for third in orbits:
+            used = sum(1 << v for edge in third for v in edge)
+            if idle_signed_slice(fastcore.apply_layer(WIDTH, image, third), used) is None:
+                pending.append(third)
+    else:
+        pending = screen_idle_slices(screen, image, orbits)
     return (len(masks), len(maximal), len(orbits), len(pending)), pending
 
 
@@ -596,14 +611,14 @@ def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, hea
     return count, len(fourths), residual
 
 
-def rich_size_five_thirds(case, prefix):
-    census, pending = size_five_frontier(prefix)
+def rich_size_five_thirds(case, prefix, *, screen=None):
+    census, pending = size_five_frontier(prefix, screen=screen)
     image = fastcore.outputs(WIDTH, prefix)
     replace = third_replacement(prefix, image)
     augment = joint_third_augmentation(image)
     thirds = [third for third in pending if replace(third) is None and augment(third) is None]
     expected = RICH_SIZE_FIVE_COUNTS.get(case)
-    if expected is None:
+    if expected is None or case in RICH_SIZE_FIVE_SIX_WIRE:
         expand = six_wire_third_replacement(prefix, image)
         thirds = [third for third in thirds if expand(third) is None]
     print(f'{case}. Size-five census {census}. {len(thirds)} thirds survive replacements '
@@ -621,13 +636,11 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
     if thirds is None:
         thirds = rich_size_five_thirds(case, prefix)
     expected = RICH_SIZE_FIVE_COUNTS.get(case)
-    rules = {}
-    if expected is not None:
-        rules = dict(retain_fourth=True, sparse_eleven=True, fourth_rewrite_order='lexicographic',
-                     fourth_symmetries=True, fixed_views=True)
     check = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
                     choice_screen=choice_screen, header=header, templates=templates, atlas=atlas,
-                    mergers=mergers, six_wire_paths=True, checkpoint_dir=checkpoint_dir, **rules)
+                    mergers=mergers, six_wire_paths=True, retain_fourth=True, sparse_eleven=True,
+                    fourth_rewrite_order='lexicographic', fourth_symmetries=True, fixed_views=True,
+                    checkpoint_dir=checkpoint_dir)
     residual = []
     counts = []
     with ProcessPoolExecutor(max_workers=jobs) as pool:
@@ -645,6 +658,60 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
         if not residual:
             print(f'{case}. All {sum(expected_counts):,} fourth candidates are excluded.', flush=True)
     return residual
+
+
+def replay_rich_size_five_cases(cases, prefixes, counter, mate_screen, choice_screen, header, templates, atlas,
+                                mergers, token, proof, directory, jobs, checkpoint_dir):
+    @cache
+    def d17_bank():
+        from d17_cut_four import D17CutBank
+
+        return D17CutBank(directory)
+
+    @cache
+    def sixth_catalogues():
+        singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
+        records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
+        return replay_catalogues(token, records, 3, jobs)
+
+    for case, thirds in cases.items():
+        prefix = prefixes[case]
+        residual = replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, header, templates,
+                                          atlas, mergers, jobs, thirds=thirds, checkpoint_dir=checkpoint_dir)
+        if residual and case != 'n18-r0039':
+            from d17_cut_four import screen_fourth_families
+
+            bank = d17_bank()
+            archived = 0
+            remaining = []
+            for third, group in groupby(residual, key=lambda pair: pair[0]):
+                image = fastcore.outputs(WIDTH, [*prefix, third])
+                fourths = [fourth for _, fourth in group]
+                families = bank.checked_fourth_families(image, (*prefix, third))
+                unproved = screen_fourth_families(fourths, families) if families else fourths
+                archived += len(fourths) - len(unproved)
+                if unproved:
+                    remaining.extend((third, fourth) for fourth in bank.screen(counter, image, unproved))
+            reused = f', including {archived:,} by archived projections' if archived else ''
+            print(f'{case}. The D(17) bank excludes {len(residual) - len(remaining):,} cut-four images'
+                  f'{reused}.', flush=True)
+            if case == 'n18-r0010' and archived != 2:
+                raise ValueError('The shared cut-four projection for n18-r0010 did not replay')
+            if remaining:
+                replay_sixths(prefix, remaining, counter, choice_screen, templates, atlas, mergers, None, None,
+                              rich_slices=True, expected=None, pairwise_mates=True, rank_tail=True,
+                              cut_five_bank=bank, sixth_catalogues=sixth_catalogues)
+        elif residual:
+            records = proof['sixth_templates']
+            singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
+            records = [records[10], records[82], (SINGLETON_PREFIX, [singleton])]
+            products = tuple((tuple(0 if v in real else 1 if v in positive else -1 for v in range(WIDTH)),
+                              pairs) for real, positive, pairs in R0039_SIXTH_PRODUCTS)
+            sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
+            replay_sixths(prefix, residual, counter, choice_screen, templates, atlas, mergers,
+                          sixth_templates, sixth_atlas, rich_slices=True, expected=(22, 22, 0),
+                          pairwise_mates=True, fixed_sixth_products=products)
+        print(f'{case}. The size-five third representatives are excluded.', flush=True)
 
 
 def enumerate_shifted_fifths(screen, atlas, views, active):
@@ -2047,8 +2114,8 @@ def main():
                            help='replay all size-five third representatives of n18-r0047')
     selection.add_argument('--size-five', choices=tuple(SIZE_FIVE_PROJECTED), action='append',
                            help='replay a reduced case with the compiled projected join')
-    selection.add_argument('--rich-size-five', metavar='CASE',
-                           help='replay a case with three- and four-pair signed views at cut three')
+    selection.add_argument('--rich-size-five', metavar='CASE', action='append',
+                           help='replay a case with rich signed views at cut three, may be repeated')
     selection.add_argument('--rich-seven', choices=tuple(RICH_SEVEN_EXAMPLES),
                            help='replay seven-comparison examples with the richer signed slices')
     selection.add_argument('--fixed-third', type=Path, metavar='PREFIX', action='append',
@@ -2199,15 +2266,22 @@ def main():
         fixed_requests.append(((name,), prefixes[case], third, expected))
     if args.r0381_fixed_transfer:
         r0381_fixed_transfer(prefixes)
-    if args.rich_size_five:
-        if args.rich_size_five not in prefixes:
-            parser.error('unknown two-layer case')
-        rich_thirds = rich_size_five_thirds(args.rich_size_five, prefixes[args.rich_size_five])
-        if not rich_thirds:
-            print(f'{args.rich_size_five}. The size-five third representatives are excluded.', flush=True)
-            return
+    rich_cases = dict.fromkeys(args.rich_size_five or ())
+    if unknown := rich_cases.keys() - prefixes.keys():
+        parser.error(f'unknown two-layer case: {", ".join(sorted(unknown))}')
     with TemporaryDirectory(prefix='d18-signed-branch-') as temporary:
         directory = Path(temporary)
+        if rich_cases:
+            size_five_screen = compile_size_five_screen(directory)
+            for case in list(rich_cases):
+                thirds = rich_size_five_thirds(case, prefixes[case], screen=size_five_screen)
+                if thirds:
+                    rich_cases[case] = thirds
+                else:
+                    print(f'{case}. The size-five third representatives are excluded.', flush=True)
+                    del rich_cases[case]
+            if not rich_cases:
+                return
         replay_cache = args.narrow_replay_cache
         if replay_cache is None and args.fourth_checkpoints is not None:
             replay_cache = args.fourth_checkpoints / 'narrow-replays'
@@ -2361,27 +2435,8 @@ def main():
                                   token, proof, args.jobs)
             return
         if args.rich_size_five:
-            case = args.rich_size_five
-            prefix = prefixes[case]
-            residual = replay_rich_size_five(case, prefix, *binaries, header, templates, atlas,
-                                              mergers, args.jobs, thirds=rich_thirds,
-                                              checkpoint_dir=args.fourth_checkpoints)
-            if residual:
-                records = proof['sixth_templates']
-                options = dict(expected=None)
-                if case == 'n18-r0010':
-                    records = [records[i] for i in (0, 8, 45)]
-                    options = dict(expected=(24, 24, 0), pairwise_mates=True)
-                elif case == 'n18-r0039':
-                    singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
-                    records = [records[10], records[82], (SINGLETON_PREFIX, [singleton])]
-                    products = tuple((tuple(0 if v in real else 1 if v in positive else -1 for v in range(WIDTH)),
-                                      pairs) for real, positive, pairs in R0039_SIXTH_PRODUCTS)
-                    options = dict(expected=(22, 22, 0), pairwise_mates=True, fixed_sixth_products=products)
-                sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, args.jobs)
-                replay_sixths(prefix, residual, binaries[0], binaries[2], templates, atlas, mergers,
-                              sixth_templates, sixth_atlas, rich_slices=True, **options)
-            print(f'{case}. The size-five third representatives are excluded.', flush=True)
+            replay_rich_size_five_cases(rich_cases, prefixes, *binaries, header, templates, atlas, mergers,
+                                        token, proof, directory, args.jobs, args.fourth_checkpoints)
             return
         if args.r0002_mate_third:
             from n0002_signed_mates import read_record, read_sixths
