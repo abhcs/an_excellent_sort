@@ -246,9 +246,10 @@ def compile_size_five_screen(directory):
 
 
 def open_size_five_cases(reductions):
-    from signed_branch_replay import RICH_SIZE_FIVE_COUNTS
+    from rich_size_five_census import RICH_SIZE_FIVE_COUNTS, SCOPED_SIZE_FIVE_COUNTS
 
-    proved = SIGNED_SIZE_FIVE_EXCLUSIONS | set(RICH_SIZE_FIVE_COUNTS) | {'n18-r0002'}
+    proved = (SIGNED_SIZE_FIVE_EXCLUSIONS | RICH_SIZE_FIVE_COUNTS.keys()
+              | SCOPED_SIZE_FIVE_COUNTS.keys() | {'n18-r0002'})
     return sorted((remaining, case) for case, _, remaining in reductions if remaining and case not in proved)
 
 

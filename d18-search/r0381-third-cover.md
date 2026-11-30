@@ -2081,6 +2081,34 @@ python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0003 \
   --fourth-checkpoints /tmp/d18-size-five-replays
 ```
 
+### The size-five frontier of n18-r0004
+
+Maximality leaves 2,240 of 5,376 labelled thirds. All 144
+symmetry representatives pass the idle signed slices. The
+replacement and augmentation rules leave 136 thirds, and
+the signed replay closes all 136.
+
+| Fourth-layer request | Thirds | Fourth candidates | Projected fourths | Fifths excluded |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary | 36 | 36,580,105 | 83 | 141 |
+| Early D(17) scopes | 100 | 23,690,827 | 383 | 31 |
+
+The fourth checks leave 27 fourths across the two groups.
+The checked D(17) cut-five projections exclude all 172 of
+their fifth matchings. Several cut-four projections share
+one proof across pairs of fourths differing at `0–1`.
+The audit matches every completed replay to its third in
+the full normalized census. This gives **401 of 411** starts
+that can skip size five.
+[Shared D(17) projections](proof-reuse-review.md#reuse-in-the-size-five-verifier)
+
+```sh
+python3 d18-search/r0004_size_five_scopes.py \
+  --ordinary-checkpoints /tmp/d18-size-five-replays \
+  --scoped-checkpoints /tmp/d18-r0004-scoped \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,

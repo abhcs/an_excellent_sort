@@ -399,8 +399,10 @@ four placements cover pairs of fourths that differ only by
 the comparison `0–1`. Rechecking the four placements uses two
 new narrow supports and the previously checked reference 30.
 
-The combined audit covers 125 of the 136 distinct thirds.
-The driver can reuse both checkpoint directories.
+The combined audit closes all 136 distinct thirds and raises
+the number of starts that can skip size five to 401 of 411.
+It uses both checkpoint directories.
+[Complete census](r0381-third-cover.md#the-size-five-frontier-of-n18-r0004) ·
 [Archived placements](results/r0381-d17-fourth-preimages.json)
 
 ```sh
@@ -410,6 +412,35 @@ python3 d18-search/r0004_size_five_scopes.py \
   --scoped-checkpoints /tmp/d18-r0004-scoped \
   --narrow-replay-cache /tmp/d18-narrow-replays
 ```
+
+### Carrying a D(17) slice from cut two to cut three
+
+Find a signed copy of a refuted eleven-wire image at cut two.
+If a third matching misses its unordered pairs, every comparator
+on the copy is the identity or a fixed swap. The third therefore
+carries the whole copy to cut three by a wire permutation,
+including its fixed wires. The cut-three copy still needs more
+than six layers. Its reordered unordered pairs must contain a
+fourth comparison.
+
+The replay finds the cut-two placements once per parent binary
+image and D(17) bank. It stores these candidate maps and checks
+each retained fourth scope against the actual cut-three image.
+The `n18-r0004` cut-two scan produced 18,896 candidate maps.
+On fixed representatives 0, 69, 70, and 133 through 135, the
+inherited scopes exclude a further 539,544 of 1,962,762 fourths
+that pass the directly discovered scopes. The per-third routing
+step takes 0.03 to 0.04 seconds before placement checks. These
+counts are measured before the projected join.
+
+The `--carry-cut-two` replay first reads any complete compatible
+ordinary or directly scoped journal. New fourth requests can then
+use the inherited scopes without rerunning those saved requests.
+In a complete native replay of representative 69, the new request
+checks 314,415 fourths against 438,746 with the direct scopes.
+Both requests leave 125 projected fourths and exclude the same
+19 fifths. On `n18-r0105`, the first four size-five thirds close
+at the projected join after 78,914 fourth candidates.
 
 ### What the smaller proofs require of the D(18) search
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay the n18-r0004 size-five thirds with checked early D(17) scopes."""
+"""Replay normalized third matchings with checked early D(17) scopes."""
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor, as_completed
@@ -11,24 +11,27 @@ from multiprocessing import get_context
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from augmentation_cover import compile_size_five_screen
 from d17_cut_four import D17CutBank, fourth_preimage_archive
+from d17_cut_two_transport import CutTwoTransport
 from d17_fifth_intersection import edge_bits
+from dense_third_census import six_frontier
 from r0381_block_merger import (
     SINGLETON_MATCHING, SINGLETON_PREFIX, compile_fiber_counter, compile_token,
     replay_catalogues,
 )
 from r0381_obligation_cover import layers_key
 from r0381_sparse_thirds import CERTIFICATE, COVER, HERE, WIDTH, fastcore
+from rich_size_five_census import SCOPED_SIZE_FIVE_COUNTS
 from nine_wire_merge_atlas import merge_catalogue
 from signed_branch_replay import replay_sixths, rich_size_five_thirds, screen_rich_third
 import signed_fourth_cover as fourth_cover
 
 
 CASE = 'n18-r0004'
-CENSUS_SIZE = 136
 
 
 class MissingOrdinaryJournal(Exception):
@@ -53,22 +56,32 @@ def completed_fourths(command, request, directory, *, workers):
     return [*rows, f'c {sum(saved[index][0] for index in order)}']
 
 
-def replay_third(task, *, prefix, archived, ordinary, scoped, screen, bank, finish):
+def replay_third(task, *, prefix, archived, ordinary, scoped, screen, bank, transport, finish):
     index, third = task
     layers = (*prefix, third)
     families = ()
     if layers in archived:
         image = fastcore.outputs(WIDTH, layers)
         families = bank.checked_fourth_families(image, layers)
-    source = 'ordinary'
-    try:
-        if ordinary is None:
-            raise MissingOrdinaryJournal
-        with patch.object(fourth_cover, 'checkpointed_fourths', completed_fourths):
-            count, projected, fourths = screen(third, families, checkpoint_dir=ordinary)
-    except MissingOrdinaryJournal:
-        source = 'D17 scopes'
-        count, projected, fourths = screen(third, families, checkpoint_dir=scoped, early_cut_bank=bank)
+    prior = [('ordinary', ordinary, None)]
+    if transport is not None:
+        prior.append(('D17 scopes', scoped, bank))
+    for source, directory, early in prior:
+        if directory is None:
+            continue
+        try:
+            with patch.object(fourth_cover, 'checkpointed_fourths', completed_fourths):
+                count, projected, fourths = screen(third, families, checkpoint_dir=directory,
+                                                   early_cut_bank=early)
+        except MissingOrdinaryJournal:
+            continue
+        break
+    else:
+        source, early = 'D17 scopes', bank
+        if transport is not None:
+            source = 'D17 transported scopes'
+            early = SimpleNamespace(fourth_scopes=partial(transport.fourth_scopes, third))
+        count, projected, fourths = screen(third, families, checkpoint_dir=scoped, early_cut_bank=early)
     remaining, fifths = finish(third, fourths)
     return (index, third, source, count, projected, len(fourths), remaining, fifths)
 
@@ -102,25 +115,46 @@ def prepare_finish(prefix, counter, choice, templates, atlas, mergers, bank, six
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--case', default=CASE)
+    parser.add_argument('--size', type=int, choices=(5, 6), default=5)
     parser.add_argument('--scoped-checkpoints', type=Path, required=True)
     parser.add_argument('--ordinary-checkpoints', type=Path)
     parser.add_argument('--narrow-replay-cache', type=Path)
+    parser.add_argument('--carry-cut-two', action='store_true',
+                        help='reuse signed D(17) placements from the common two-layer image')
     parser.add_argument('--indices', type=int, nargs=2, metavar=('FIRST', 'LAST'),
                         help='Replay this inclusive interval of zero-based representatives')
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
-    first, last = args.indices or (0, CENSUS_SIZE - 1)
-    if not 0 <= first <= last < CENSUS_SIZE or args.jobs < 1:
-        parser.error('Expected an interval in 0 through 135 and a positive job count')
+    if args.jobs < 1 or (args.indices and not 0 <= args.indices[0] <= args.indices[1]):
+        parser.error('Expected a nonnegative interval and a positive job count')
 
     cover = COVER.read_bytes()
     proof = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     if sha256(cover).hexdigest() != proof['cover_sha256']:
         raise ValueError('The two-layer cover changed')
-    prefix = layers_key(next(row['layers'] for row in map(json.loads, cover.splitlines())
-                             if row['case_id'] == CASE))
-    with TemporaryDirectory(prefix='d18-r0004-size-five-') as tmp:
+    case = next((row for row in map(json.loads, cover.splitlines()) if row['case_id'] == args.case), None)
+    if case is None:
+        parser.error(f'Unknown two-layer case {args.case}')
+    prefix = layers_key(case['layers'])
+    with TemporaryDirectory(prefix=f'{args.case}-size-{args.size}-') as tmp:
         directory = Path(tmp)
+        if args.size == 5:
+            thirds = rich_size_five_thirds(args.case, prefix, screen=compile_size_five_screen(directory))
+            expected = SCOPED_SIZE_FIVE_COUNTS.get(args.case)
+            if expected is not None and len(thirds) != expected:
+                raise ValueError(f'The {args.case} size-five representative census changed')
+        else:
+            _, labelled, orbits, maximal, thirds = six_frontier(case)
+            print(f'{args.case}. {labelled:,} size-six thirds in {orbits:,} orbits. '
+                  f'{maximal:,} pass actual-image augmentation and {len(thirds):,} remain.', flush=True)
+        first, last = args.indices or (0, len(thirds) - 1)
+        if args.indices and last >= len(thirds):
+            parser.error(f'The representative indices must be less than {len(thirds):,}')
+        if not thirds:
+            print(f'{args.case} has no size-{args.size} thirds after the structural rules.', flush=True)
+            return
+
         counter = compile_fiber_counter(directory, name='nine_real_fibers')
         mate, choice = (directory / name for name in ('signed_mate_screen', 'matching_atlas_screen'))
         for binary in (mate, choice):
@@ -130,10 +164,11 @@ def main():
         templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
         header = fourth_cover.projection_input(templates, atlas, require_complete=True)
         mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
-        thirds = rich_size_five_thirds(CASE, prefix, screen=compile_size_five_screen(directory))
-        if len(thirds) != CENSUS_SIZE:
-            raise ValueError('The r0004 size-five representative census changed')
         bank = D17CutBank(directory)
+        transport = None
+        if args.carry_cut_two:
+            transport = CutTwoTransport(bank, counter, fastcore.outputs(WIDTH, prefix),
+                                        args.scoped_checkpoints / 'cut-two-placements')
 
         @cache
         def sixth_catalogues():
@@ -149,14 +184,14 @@ def main():
         finish = prepare_finish(prefix, counter, choice, templates, atlas, mergers, bank, sixth_catalogues)
         run = partial(replay_third, prefix=prefix, archived=fourth_preimage_archive(),
                       ordinary=args.ordinary_checkpoints, scoped=args.scoped_checkpoints, screen=screen,
-                      bank=bank, finish=finish)
+                      bank=bank, transport=transport, finish=finish)
         tasks = [(index, thirds[index]) for index in range(first, last + 1)]
         with ProcessPoolExecutor(max_workers=args.jobs, mp_context=get_context('fork'),
                                  initializer=prepare_worker, initargs=(run,)) as pool:
             futures = [pool.submit(check_third, task) for task in tasks]
             for future in as_completed(futures):
                 print(json.dumps(future.result()), flush=True)
-    print(f'{CASE} excludes all {last - first + 1} requested thirds.', flush=True)
+    print(f'{args.case} excludes all {last - first + 1} requested size-{args.size} thirds.', flush=True)
 
 
 if __name__ == '__main__':

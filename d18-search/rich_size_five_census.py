@@ -1,5 +1,9 @@
 """Verified fourth-matching censuses for size-five third-layer frontiers."""
 
+# Complete exclusions replayed by r0004_size_five_scopes.py. The fourth
+# enumeration can use different checked requests for different thirds.
+SCOPED_SIZE_FIVE_COUNTS = {'n18-r0004': 136}
+
 RICH_SIZE_FIVE_COUNTS = {
     'n18-r0000': ((64_752, 21_600, 44, 44),
                   (2_738_937, 1_119_274, 901_523, 878_693, 1_711_446, 693_338, 911_611, 118_290,
