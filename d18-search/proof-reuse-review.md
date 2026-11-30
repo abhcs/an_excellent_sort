@@ -645,7 +645,27 @@ and closed 28 fourths. The `11858` sample dropped from 3,093
 fifths to 957 and closed 16 of 41 fourths. A greedy selection
 on a later `8033` snapshot retained 64 placements that cover
 22,454 of the 36,587 additional fourths reached there.
-The cross-start transfer was tested as a separate pilot.
+
+The fixed-third replay now checks nine narrow preimages and
+their 708 signed placements across the two fixed thirds. It
+checks each narrow inclusion once and normalizes its ordered
+comparisons before routing the effective comparisons through
+each placement. A separate control applied each placed
+effective matching to the signed support and checked the
+resulting inclusion directly. The archive retains all checked
+placements in 6.3 KB and the replay keeps the earlier
+baseline and local-catalogue receipts eligible for reuse.
+[Preimage archive](results/r0381-d17-catalogue-preimages.json.gz)
+
+On 80 new fourths per start selected for transferred views,
+the full suffix counts agreed. On `8033` 1,613 of the
+3,148 fifths left after local rules were excluded before
+cut-five replay. The run took 42.09 seconds compared with
+52.39 seconds for the local catalogue control. On `11858`
+the transferred views excluded 1,923 of 2,838 fifths. The
+paired times were 36.52 and 43.36 seconds. Each replay used
+a fresh cut bank, and the order of the two methods was
+reversed between the starts.
 
 ### Checking for a required fifth comparison before the tail
 

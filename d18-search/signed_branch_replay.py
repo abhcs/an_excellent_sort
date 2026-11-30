@@ -1571,6 +1571,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         ALTERNATE_CUTS, ARCHIVE, CUTS, DOUBLE_RELEASE_PROOF, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY,
     )
     from d17_catalogue_families import PROOF as CATALOGUE_FAMILY_PROOF
+    from d17_catalogue_preimages import PROOF as CATALOGUE_PREIMAGE_PROOF
     from d17_residual_replay import ALTERNATE_CATALOGUES
 
     proof_inputs = (
@@ -1588,6 +1589,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         HAND.parent / 'fastcore.c', HAND.parent / 'fastcore.py',
         ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS, EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY, DOUBLE_RELEASE_PROOF,
         HERE / 'd17_catalogue_families.py', CATALOGUE_FAMILY_PROOF, ALTERNATE_CATALOGUES,
+        HERE / 'd17_catalogue_preimages.py', CATALOGUE_PREIMAGE_PROOF,
     )
     identity = sha256(f'fixed-third-v1 18 7 {proof_sha256}'.encode())
     for path in proof_inputs:
@@ -1677,11 +1679,11 @@ def checked_tail_counts(after_views, counts, fourth_count):
     return after_views, counts
 
 
-def replay_tail_receipt(directory, context, fourths, check, *, prior_context=None):
+def replay_tail_receipt(directory, context, fourths, check, *, prior_contexts=()):
     from fcntl import LOCK_EX, flock
 
     data = json.dumps(fourths).encode()
-    if prior_context is not None:
+    for prior_context in prior_contexts:
         prior = prior_context.copy()
         prior.update(data)
         path = directory / (prior.hexdigest() + '.jsonl')
@@ -1712,24 +1714,24 @@ def replay_tail_receipt(directory, context, fourths, check, *, prior_context=Non
         return after_views, counts, reused
 
 
-def replay_tail_chunks(fourths, directory, context, check, *, prior_context=None):
+def replay_tail_chunks(fourths, directory, context, check, *, prior_contexts=()):
     if len(fourths) <= 2 * BATCH_SIZE:
         return check(fourths)
     after_views = 0
     totals = [0, 0, 0, 0]
     for start in range(0, len(fourths), 2 * BATCH_SIZE):
         batch = fourths[start:start + 2 * BATCH_SIZE]
-        size, counts, _ = replay_tail_receipt(directory, context, batch, check, prior_context=prior_context)
+        size, counts, _ = replay_tail_receipt(directory, context, batch, check, prior_contexts=prior_contexts)
         after_views += size
         totals = [old + new for old, new in zip(totals, counts, strict=True)]
     return after_views, totals
 
 
-def prepare_tail_partition_worker(directory, context, check, prior_context):
+def prepare_tail_partition_worker(directory, context, check, prior_contexts):
     global tail_partition_replay
-    tail_partition_replay = partial(replay_tail_receipt, directory, context, prior_context=prior_context,
+    tail_partition_replay = partial(replay_tail_receipt, directory, context, prior_contexts=prior_contexts,
                                     check=partial(replay_tail_chunks, directory=directory,
-                                                  context=context, check=check, prior_context=prior_context))
+                                                  context=context, check=check, prior_contexts=prior_contexts))
 
 
 def check_tail_partition(partition):
@@ -1737,18 +1739,18 @@ def check_tail_partition(partition):
     return index, len(fourths), *tail_partition_replay(fourths)
 
 
-def replay_tail_partitions(directory, context, fourths, check, *, workers, prior_context=None):
+def replay_tail_partitions(directory, context, fourths, check, *, workers, prior_contexts=()):
     workers = min(workers, len(fourths))
     if workers <= 1 or 'fork' not in get_all_start_methods():
-        replay = partial(replay_tail_receipt, directory, context, prior_context=prior_context,
+        replay = partial(replay_tail_receipt, directory, context, prior_contexts=prior_contexts,
                          check=partial(replay_tail_chunks, directory=directory,
-                                       context=context, check=check, prior_context=prior_context))
+                                       context=context, check=check, prior_contexts=prior_contexts))
         for index, batch in fourths:
             yield index, len(batch), *replay(batch)
         return
     with ProcessPoolExecutor(max_workers=workers, mp_context=get_context('fork'),
                              initializer=prepare_tail_partition_worker,
-                             initargs=(directory, context, check, prior_context)) as pool:
+                             initargs=(directory, context, check, prior_contexts)) as pool:
         futures = [pool.submit(check_tail_partition, partition) for partition in fourths]
         for future in as_completed(futures):
             yield future.result()
@@ -1827,10 +1829,17 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         projections = sum(len(forbidden) for _, forbidden in families)
         print(f'{projections:,} checked D(17) fourth projections on {len(families)} signed fibers.', flush=True)
     fourth_catalogues = None
+    preimage_count = 0
     if cut_bank is not None and early_cuts:
         from d17_catalogue_families import catalogue_families
+        from d17_catalogue_preimages import extend_catalogue_families
 
-        fourth_catalogues = catalogue_families(image, (*prefix, third))
+        layers = (*prefix, third)
+        fourth_catalogues, preimage_count = extend_catalogue_families(
+            image, layers, catalogue_families(image, layers),
+        )
+        if preimage_count:
+            print(f'{preimage_count:,} checked placements of D(17) catalogue preimages.', flush=True)
     check = partial(replay_fixed_fourths, prefix, third, counter, choice_screen, templates, atlas, mergers,
                     sixth_catalogues, cut_bank, early_cuts, image, states, report=not partitioned,
                     fourth_catalogues=fourth_catalogues)
@@ -1842,11 +1851,17 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
 
     context = fixed_tail_context(prefix, third, counter, choice_screen, templates, atlas, mergers, cut_bank,
                                  early_cuts, proof_sha256)
-    prior_context = None
+    prior_contexts = ()
     if fourth_catalogues is not None:
         from d17_catalogue_families import catalogue_tail_context
 
-        prior_context, context = context, catalogue_tail_context(context)
+        prior_contexts = (context,)
+        context = catalogue_tail_context(context)
+        if preimage_count:
+            from d17_catalogue_preimages import preimage_tail_context
+
+            prior_contexts += (context,)
+            context = preimage_tail_context(context)
     directory = checkpoint_dir / 'fourth-tails'
     directory.mkdir(parents=True, exist_ok=True)
     work = [(index, batch) for index, batch in fourths if batch]
@@ -1855,7 +1870,7 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
     projected = after_views = reused = checked = 0
     totals = [0, 0, 0, 0]
     for index, num_fourths, size, counts, saved in replay_tail_partitions(
-            directory, context, work, check, workers=checkpoint_workers, prior_context=prior_context):
+            directory, context, work, check, workers=checkpoint_workers, prior_contexts=prior_contexts):
         projected += num_fourths
         after_views += size
         totals = [old + new for old, new in zip(totals, counts, strict=True)]

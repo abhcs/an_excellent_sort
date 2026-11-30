@@ -567,12 +567,18 @@ def main():
     if args.ten_wire_example:
         replay_ten_wire_example(prefixes['n18-r0381'])
     if args.verify_catalogue_families:
-        from d17_catalogue_families import PROOF as CATALOGUE_PROOF, FourthCatalogueFamilies, read_catalogue_families
+        from d17_catalogue_families import PROOF as CATALOGUE_PROOF, catalogue_families, read_catalogue_families
+        from d17_catalogue_preimages import catalogue_preimage_starts, extend_catalogue_families
         from d17_cut_four import archive_state
 
-        for layers, rows in read_catalogue_families(CATALOGUE_PROOF, archive_state(CATALOGUE_PROOF)).items():
-            FourthCatalogueFamilies(fastcore.outputs(WIDTH, layers), rows)
-            print(f'{len(rows)} transported D(17) catalogue placements checked for third {layers[-1]}.')
+        local = read_catalogue_families(CATALOGUE_PROOF, archive_state(CATALOGUE_PROOF))
+        supports, placements = catalogue_preimage_starts()
+        for layers in sorted(local.keys() | placements.keys()):
+            image = fastcore.outputs(WIDTH, layers)
+            _, new = extend_catalogue_families(image, layers, catalogue_families(image, layers))
+            print(f'{len(local.get(layers, ()))} local and {new} transferred '
+                  f'D(17) catalogue placements checked for third {layers[-1]}.')
+        print(f'{len(supports)} narrow preimage proofs checked.')
     if args.verify_fourth_families or args.cross_target_example:
         with TemporaryDirectory(prefix='d18-fourth-families-') as temporary:
             bank = D17CutBank(temporary)
