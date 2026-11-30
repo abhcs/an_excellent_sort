@@ -49,6 +49,32 @@ CAPACITY_VIEWS = (
     ((1, 5, 6, 9, 11, 12, 13, 14, 15), (8, 16, 17), ((5, 13), (9, 11)),
      2, (7, 9, 6, 8, 3, 12, 13, 14, 15)),
 )
+CAPACITY_COMPONENTS = (
+    ((1, 4, 13), (3, 7, 8, 12, 14, 16)),
+    ((3, 7, 8, 12, 14, 16),),
+)
+
+TRIPLE_THIRD = ((0, 10), (2, 12), (3, 8), (7, 14), (13, 16))
+TRIPLE_FOURTH = ((0, 9), (1, 3), (2, 13), (4, 7), (5, 10), (6, 12), (8, 11), (15, 16))
+TRIPLE_VIEWS = (
+    ((1, 3, 4, 5, 6, 7, 9, 15, 16), (8, 11, 14, 17), (),
+     2, (1, 4, 15, 7, 10, 12, 3, 16, 9)),
+    ((1, 4, 5, 7, 8, 9, 12, 15, 16), (11, 14, 17), ((1, 8),),
+     2, (3, 4, 15, 7, 10, 9, 8, 16, 12)),
+    ((1, 4, 5, 6, 7, 9, 12, 15, 16), (8, 11, 14, 17), (),
+     2, (4, 6, 15, 12, 3, 10, 7, 16, 9)),
+    ((1, 5, 6, 7, 8, 9, 12, 16, 17), (11, 14), ((1, 8), (16, 17)),
+     2, (3, 16, 6, 17, 10, 7, 8, 12, 9)),
+    ((1, 4, 5, 6, 7, 9, 11, 16, 17), (8, 14), ((9, 11), (16, 17)),
+     2, (9, 16, 4, 17, 3, 10, 8, 7, 12)),
+    ((1, 4, 5, 6, 9, 11, 12, 16, 17), (7, 8, 14), ((9, 11), (16, 17)),
+     2, (9, 16, 6, 17, 3, 4, 8, 12, 10)),
+)
+TRIPLE_COMPONENTS = (
+    ((1, 3, 4, 6, 7, 8, 9, 10, 12, 15, 16),),
+    ((3, 4, 7, 9, 10, 12, 16),),
+    ((3, 4, 7, 9, 10, 12, 16),),
+)
 
 
 def check_views(image, templates, fourth, records, references):
@@ -100,40 +126,52 @@ def verify_joint_omissions(views, atlas):
           'the three compulsory wires in C, and the redundant pair in D.')
 
 
-def verify_two_view_capacity(views, atlas):
+def verify_matching_capacity(views, atlas, expected_parts):
     constraints = mate_constraints(atlas)(views, include_bans=True)
     if constraints is None:
         raise ValueError('The capacity example closes by mates alone')
     _, banned = constraints
-    graphs = []
+    counted = len(expected_parts)
+    levels = [0] * counted
     required = 0
-    for ref, dest in views[:2]:
+    for ref, dest in views[:counted]:
         _, choices = lift(*atlas[ref], dest, ambient=WIDTH)
         required += min(edges.bit_count() for edges, _ in choices)
-        graphs.append(reduce(or_, (edges for edges, _ in choices)) & ~banned)
+        graph = reduce(or_, (edges for edges, _ in choices)) & ~banned
+        for index in range(counted - 1, 0, -1):
+            levels[index] |= levels[index - 1] & graph
+        levels[0] |= graph
 
-    first, second = graphs
     ambient_edges = tuple(edge_bits(WIDTH))
     parts = []
-    for graph in (first | second, first & second):
+    for graph in levels:
         graph_edges = (ambient_edges[i] for i in edges_in(graph))
         parts.append(tuple(tuple(part) for part in components(WIDTH, graph_edges) if len(part) > 1))
-    expected_parts = [((1, 4, 13), (3, 7, 8, 12, 14, 16)), ((3, 7, 8, 12, 14, 16),)]
     bounds = [sum(len(part) // 2 for part in group) for group in parts]
-    if parts != expected_parts or required != 8 or sum(bounds) >= required:
-        raise ValueError(f'The two-view capacity proof changed: {parts}, {required}')
-    print('Three checked signed views give a union capacity of 4 and a shared capacity of 3. '
-          'The two size-four requirements need a total of 8.')
+    if tuple(parts) != expected_parts or required != 4 * counted or sum(bounds) >= required:
+        raise ValueError(f'The capacity proof changed: {parts}, {required}')
+    print(f'{len(views)} checked signed views give component capacities {bounds}. '
+          f'The {counted} size-four requirements need a total of {required}.')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--two-view-capacity', action='store_true', help='verify the capacity proof for n18-r0198')
+    proof_mode = parser.add_mutually_exclusive_group()
+    proof_mode.add_argument('--two-view-capacity', action='store_true', help='verify the two-view proof for n18-r0198')
+    proof_mode.add_argument('--three-view-capacity', action='store_true',
+                            help='verify the three-view proof for n18-r0198')
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
                         help='reuse completed narrow catalogue proofs from this directory')
     args = parser.parse_args()
-    case, third, fourth, records = ((CAPACITY_CASE, CAPACITY_THIRD, CAPACITY_FOURTH, CAPACITY_VIEWS)
-                                    if args.two_view_capacity else (CASE, THIRD, FOURTH, VIEWS))
+    if args.three_view_capacity:
+        case, third, fourth, records = CAPACITY_CASE, TRIPLE_THIRD, TRIPLE_FOURTH, TRIPLE_VIEWS
+        expected_parts = TRIPLE_COMPONENTS
+    elif args.two_view_capacity:
+        case, third, fourth, records = CAPACITY_CASE, CAPACITY_THIRD, CAPACITY_FOURTH, CAPACITY_VIEWS
+        expected_parts = CAPACITY_COMPONENTS
+    else:
+        case, third, fourth, records = CASE, THIRD, FOURTH, VIEWS
+        expected_parts = ()
     references = tuple(sorted({ref for _, _, _, ref, _ in records}))
     with gzip.open(CERTIFICATE, 'rt') as stream:
         proof = json.load(stream)
@@ -146,8 +184,8 @@ def main():
         token = compile_token(Path(temporary), replay_cache=args.narrow_replay_cache)
         templates, atlas = replay_catalogues(token, proof['templates'], 2, 3, selection=references)
     views = check_views(image, templates, fourth, records, references)
-    if args.two_view_capacity:
-        verify_two_view_capacity(views, atlas)
+    if expected_parts:
+        verify_matching_capacity(views, atlas, expected_parts)
     else:
         verify_joint_omissions(views, atlas)
 

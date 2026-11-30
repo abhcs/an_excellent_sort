@@ -94,14 +94,14 @@ fourth candidates. The default replay for this case
 now uses those tests.
 [Odd-component omission bound](r0381-third-cover.md#an-odd-component-obstruction-in-one-signed-view)
 
-The receipt audit verifies 358 of the 379 `11858`
+The receipt audit verifies 360 of the 379 `11858`
 partitions through the suffix. The closed partitions
-account for 15,802,394 fourth candidates, 338,146 projected
-survivors and 15,276,983 excluded fifths. The same audit
-checks 52 completed chunks in partitions still open.
-These chunks account for another 26,624 projected fourths
-and 5,066,652 excluded fifths. The fixed third `8033`
-has 185 native partitions and 90 verified through the
+account for 16,001,814 fourth candidates, 350,464 projected
+survivors and 17,298,690 excluded fifths. The same audit
+checks 62 completed chunks in partitions still open.
+These chunks account for another 31,744 projected fourths
+and 5,720,775 excluded fifths. The fixed third `8033`
+has 189 native partitions and 90 verified through the
 suffix, out of 442.
 
 ### Local matching proofs inside the omission test
@@ -128,7 +128,7 @@ answers. Paired native timings were mixed, and all controls
 returned the same projected survivors.
 
 The two-view union and intersection bound also handles
-290 of the 383 `n18-r0198` cases left by the single-view
+296 of the 383 `n18-r0198` cases left by the single-view
 odd-component bound. It handles all 475 such cases on the
 two `n18-r0156` thirds. In an `n18-r0031` control, applying
 the two-view bound to slices already fixed by a partial
@@ -137,11 +137,63 @@ from 97,028 to 91,701. The paired native runs took 6.74
 and 7.02 seconds and returned identical projected survivors.
 [Capacity proof with three checked views](r0381-third-cover.md#a-matching-capacity-bound-for-two-signed-views)
 
+Counting edges that appear in at least one, two or three
+views closes all 87 `n18-r0198` cases left by the two-view
+component bound in the four-third control. An instrumented
+replay of all 24 thirds closes all 267,511 fourths using
+the shifted mates and the component bounds for one, two,
+and three views. The last bound closes 147 fourths. A
+separate derivation on the four-third control closes 11 by
+deleting one vertex in the pair bound and the other 76
+by maximizing the total two-view weight. The weighted
+recurrence also closes all 146 cases left by the component
+bounds on three `n18-r0148` thirds. On 96 cut-four join
+requests each for `11858` and `8033`, the one- and two-view
+component bounds give no early exclusions. The exact joins
+exclude 45 and 38 fourths, respectively.
+[Three counted views using one catalogue](r0381-third-cover.md#counting-comparisons-in-three-signed-views)
+
 The signed replays close every size-five representative
 of `n18-r0031` and `n18-r0073`. Their 19,481,810 fourth
 candidates all fail the projected screen. The global
 size-five count reaches 387 of 411.
 [The two size-five replays](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0031-and-n18-r0073)
+
+### Checking retained-fourth additions by their missing outputs
+
+Let $C_f$ be the cut-three image closed under swapping
+the endpoints of the first retained fourth comparison $f$.
+For an idle comparison proposed in layer three, collect
+its escaped outputs outside $C_f$. A disjoint second
+comparison $g$ repairs the proposal exactly when swapping
+$g$ sends every missing output into $C_f$. One missing
+output therefore gives a necessary test for $g$. The
+replay caches the second comparisons that repair that
+output and checks the whole missing set for each candidate
+that survives. The witness order and native requests
+stay the same.
+
+A timing profile on two `n18-r0311` thirds put 12.16
+and 13.12 seconds of the rich replay in the old retained
+addition check. On twelve paired controls the production
+check returned identical single and double witnesses.
+The eight five-comparison controls used 3.50–3.94
+seconds of CPU time with the old check and 0.56–0.68
+seconds with the new check. On four eight-comparison
+controls the corresponding ranges were 0.84–0.97 and
+0.04–0.07 seconds. The existing `n18-r0379` retained-addition
+replay checks the full images and reproduces its
+candidate counts.
+
+The existing signed rules close all 395,072 fourth
+candidates for `n18-r0311` and all 4,234,776 for
+`n18-r0025`, taking the size-five count to 389 of 411.
+On one `n18-r0000` third, the retained-addition
+change reuses all 114 native checkpoint partitions. Three
+fourths survive the cut-four views, and one archived
+input support excludes them by the same effective
+comparison.
+[Size-five and shared projection replays](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0311-and-n18-r0025)
 
 ### What the smaller proofs require of the D(18) search
 

@@ -807,24 +807,54 @@ def retained_fourth_additions(image, third, legal, conflicts):
     if not escaping:
         return {}, {}
 
-    def swap_closure(words, edge):
-        a, b = edge
+    moves = []
+    singles = {}
+    for a, b in sorted(legal):
+        edge = a, b
+        up = ones[a] & ~ones[b]
+        down = ones[b] & ~ones[a]
         distance = (1 << b) - (1 << a)
-        return words | ((words & ones[a] & ~ones[b]) << distance) | ((words & ones[b] & ~ones[a]) >> distance)
+        closure = states | ((states & up) << distance) | ((states & down) >> distance)
+        added = next((e for e, words in escaping.items() if not words & ~closure), None)
+        if added is None:
+            moves.append((edge, (1 << a) | (1 << b), up, down, distance, closure))
+        else:
+            singles[edge] = added
 
-    def addition(closure):
-        outside = ~closure
-        return next((edge for edge, words in escaping.items() if not words & outside), None)
-
-    closures = {f: swap_closure(states, f) for f in sorted(legal)}
-    singles = {f: e for f, words in closures.items() if (e := addition(words)) is not None}
     doubles = {}
-    for f, g in combinations((f for f in closures if f not in singles), 2):
-        if (f, g) in conflicts or set(f).intersection(g):
-            continue
-        if (e := addition(swap_closure(closures[f], g))) is not None:
-            doubles[f, g] = e
-    return singles, doubles
+    for i, (first, used, _, _, _, closure) in enumerate(moves[:-1]):
+        outside = ~closure
+        bitmap = closure.to_bytes(1 << (WIDTH - 3), 'little')
+        choices = [(edge, endpoints, up, down, distance)
+                   for edge, endpoints, up, down, distance, _ in moves[i + 1:]
+                   if not used & endpoints and (first, edge) not in conflicts]
+        repairs = {}
+        found = set()
+        for added, words in escaping.items():
+            # A first comparison with a missing word cannot already be a single witness.
+            # The second swap must send that word into the first swap closure.
+            missing = words & outside
+            witness = (missing & -missing).bit_length() - 1
+            if witness not in repairs:
+                candidates = []
+                for edge, endpoints, up, down, distance in choices:
+                    if (witness & endpoints) in (0, endpoints):
+                        continue
+                    restored = witness ^ endpoints
+                    if bitmap[restored >> 3] >> (restored & 7) & 1:
+                        candidates.append((edge, up, down, distance))
+                repairs[witness] = candidates
+            for edge, up, down, distance in repairs[witness]:
+                if edge in found:
+                    continue
+                rising, falling = missing & up, missing & down
+                if (rising | falling) != missing:
+                    continue
+                restored = (rising << distance) | (falling >> distance)
+                if not restored & outside:
+                    doubles[first, edge] = added
+                    found.add(edge)
+    return singles, dict(sorted(doubles.items()))
 
 
 def main():

@@ -1817,6 +1817,48 @@ python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0031 \
   --fourth-checkpoints /tmp/d18-size-five-replays
 ```
 
+### The size-five frontiers of n18-r0311 and n18-r0025
+
+Maximality leaves 423 of the 645 labelled thirds, in 63
+symmetry classes. The idle slices and one-to-two replacements
+leave all 63 classes. Paired augmentation leaves 45,
+and a six-wire replacement eliminates one more. The
+projected fifth test rejects all 395,072 fourth candidates
+of the remaining 44 thirds.
+
+For `n18-r0025`, maximality leaves 2,208 of 5,064 labelled
+thirds, in 52 symmetry classes. The signed idle test
+leaves all 52 classes. The replacements and paired
+augmentations leave 51. The projected fifth test rejects
+all 4,234,776 fourth candidates and reuses all 112
+checked nine-wire catalogues. These two replays give
+389 of the 411 starts a lower bound of six on the third
+matching size in the ordered search.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0311 \
+  --rich-size-five n18-r0025 \
+  --fourth-checkpoints /tmp/d18-size-five-replays
+```
+
+### A shared fourth obstruction in n18-r0000
+
+For the third `0–6 1–7 2–11 3–15 10–14`, the native
+replay counts 1,711,446 fourth candidates. The projected
+screen leaves eleven, and the cut-four fibers leave three.
+All three admit the same preimage of the complemented
+D(17) reference 53.
+
+The checked support has 336 words on the real wires
+`4,5,7,8,9,11,12,13,15,16,17` and fixes the other
+wires low. Each of the three fourths uses just `12–15`
+among the 48 unordered pairs of the support. The other
+comparisons act by fixed routing there. The proof archive
+checks the single effective comparison against the D(17)
+reference once and applies it to all three fourths.
+This closes that third in the size-five replay.
+[Stored preimage proof](results/r0381-d17-fourth-preimages.json)
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,
@@ -2725,6 +2767,45 @@ catalogues.
 ```sh
 python3 d18-search/four_view_omissions.py --two-view-capacity
 ```
+
+#### Counting comparisons in three signed views
+
+For a collection of signed views, let $H_j$ contain the
+effective comparisons permitted in at least $j$ views.
+Every fifth matching has a sum of projected sizes equal
+to $\sum_j |F\cap H_j|$. Bound each term by the component
+capacity of $H_j$. A sum below the catalogue minima
+excludes the current fourth.
+
+On the second `n18-r0198` third, one example has fourth
+`0–9 1–3 2–13 4–7 5–10 6–12 8–11 15–16`.
+Three placements of catalogue 2 require four comparisons
+each. Three more placements of the same catalogue impose
+the mate restrictions. The nontrivial components of
+$H_1$, $H_2$ and $H_3$ have sizes 11, 7 and 7, respectively.
+Their total capacity is $5+3+3=11$, below the required 12.
+The verifier checks the six signed slices and reuses the
+single catalogue proof.
+
+```sh
+python3 d18-search/four_view_omissions.py --three-view-capacity
+```
+
+An instrumented replay of all 24 size-five thirds of
+`n18-r0198` applies these bounds after the shifted mate
+test. Each third reproduces its archived fourth count.
+
+| First exclusion | Fourths |
+| --- | ---: |
+| Shifted mate graph | 264,096 |
+| One view, with up to two wires deleted | 2,924 |
+| Two views | 344 |
+| Three views | 147 |
+| Surviving fourths | 0 |
+
+This gives a size-five proof using component capacities
+and the checked nine-wire catalogues. The production
+size-five replay uses the joint omission test.
 
 #### Replay totals
 
