@@ -257,6 +257,9 @@ for `n18-r0065`, bringing the count to 394 of 411.
 The same 112 nine-wire catalogues exclude all 2,615,553 fourths
 for `n18-r0136`, bringing the count to 395 of 411.
 [The n18-r0136 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0136)
+The same projected join excludes all 7,655,241 fourths for
+`n18-r0024`, bringing the count to 396 of 411.
+[The n18-r0024 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0024)
 
 ### What the smaller proofs require of the D(18) search
 
