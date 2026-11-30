@@ -3337,6 +3337,28 @@ python3 d18-search/r0381_block_merger.py --idle-pair 0 4 \
   --fourth-checkpoints /tmp/d18-fourth-checkpoints --jobs 4
 ```
 
+### The idle pair 2 and 4
+
+The four-wire census leaves 244,124 first matchings. The
+1,140 D(17) cut-three scopes leave 229,116. Conditional
+augmentation transfers 1,378 to the closed perfect case,
+and eight-wire transfers exclude 288 more. The 594 signed
+nine-wire views leave 541 of the remaining 227,450 fourths.
+
+The D(17) archive excludes 119 fourths by signed inclusion.
+Mixed nine- and ten-wire views exclude 143, and cut-four views
+exclude 25. The other 254 fourths give 2,844 fifth matchings.
+Cycle replacements exclude 475, isolated three-wire path
+transfers exclude 532, ten-wire constraints exclude 784,
+and sixth-layer mate contradictions exclude 1,053.
+This closes the `2–4` orbit. The `1–4` orbit is the
+remaining size-eight merger idle-set case.
+
+```sh
+python3 d18-search/r0381_block_merger.py --idle-pair 2 4 \
+  --fourth-checkpoints /tmp/d18-fourth-checkpoints --jobs 2
+```
+
 ### A three-wire path that changes the idle orbit
 
 Take three wires $a<b<c$ with $a$ and $b$ in the same sorted

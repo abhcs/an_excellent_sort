@@ -965,6 +965,8 @@ The enlarged archive replay then closes partitions 1656 and
 and 1,937,675 excluded fifths.
 The reloadable replay closes partition 1872. The 155 completed
 partitions cover 3,433,109 fourths and 2,073,085 excluded fifths.
+Partition 1874 brings the completed cover to 156 partitions,
+3,507,142 fourths and 2,236,242 excluded fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -1186,6 +1188,11 @@ path transfer.
 A later snapshot reaches 196,608 fourths. It reuses 373 suffix
 proofs and checks 30 new ones. The suffix proof excludes all
 1,024 generated fifths.
+The completed native cover has 227,450 fourths and 541 projected
+survivors. The final suffix replay reuses all 403 previous
+proofs and checks 138 new ones. It closes the
+[entire idle orbit](r0381-third-cover.md#the-idle-pair-2-and-4),
+including all 2,844 generated fifths.
 The `1–4` replay uses the same
 checkpoint directory and has 244,058 fourth candidates after
 the existing reductions. Its first suffix snapshot covers 16,384
