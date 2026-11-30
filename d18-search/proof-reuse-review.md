@@ -252,6 +252,9 @@ the completed fixed-third receipts.
 The same projected join excludes all 401,828 fourths
 for `n18-r0065`, bringing the count to 394 of 411.
 [The n18-r0065 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0065)
+The same 112 nine-wire catalogues exclude all 2,615,553 fourths
+for `n18-r0136`, bringing the count to 395 of 411.
+[The n18-r0136 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0136)
 
 ### What the smaller proofs require of the D(18) search
 
