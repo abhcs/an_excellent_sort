@@ -79,7 +79,7 @@ RICH_SEVEN_EXAMPLES = {
         (((1, 9), (2, 7), (3, 6), (5, 8), (10, 17), (11, 16), (14, 15)), 67_234, 6),
     ),
 }
-RICH_SEVEN_SIXTH_REFS = {'n18-r0116': (15, 129), 'n18-r0169': (8, 78)}
+RICH_SEVEN_SIXTH_REFS = {'n18-r0169': (8, 78)}
 FIXED_THIRD_LEMMAS = {
     'n18-r0169-shared-transfer': (
         'n18-r0169', ((0, 4), (1, 5), (2, 8), (6, 9), (10, 12), (11, 13), (14, 15), (16, 17)),
@@ -826,13 +826,31 @@ def replay_rich_seven(case, prefix, counter, mate_screen, choice_screen, header,
         print(f'{case} third {third}. {count:,} fourth candidates and {len(opened)} projected survivors.',
               flush=True)
         residual.extend((third, fourth) for fourth in opened)
-    if residual:
-        mergers = {k: merge_catalogue(token, k, jobs)[:2] for k in (3, 4)}
-        records = [proof['sixth_templates'][ref] for ref in RICH_SEVEN_SIXTH_REFS[case]]
-        sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
-        replay_sixths(prefix, residual, counter, choice_screen, templates, atlas, mergers,
-                      sixth_templates, sixth_atlas, rich_slices=bool(options), pairwise_mates=bool(options),
-                      expected=(14, 14, 0) if options else (24, 24, 0))
+    if not residual:
+        return
+    mergers = {k: merge_catalogue(token, k, jobs)[:2] for k in (3, 4)}
+    if case == 'n18-r0116':
+        from d17_cut_four import D17CutBank
+        from nine_wire_catalogue_inclusions import NineWireCatalogueInclusions
+
+        bank = D17CutBank(Path(counter).parent)
+        inclusions = NineWireCatalogueInclusions(bank.search, counter, templates, atlas)
+        fifth_atlas = [*atlas, *mergers.values()]
+        refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
+        locate = image_lookup(templates, allow_missing=True)
+        for third in dict.fromkeys(third for third, _ in residual):
+            fourths = [fourth for source, fourth in residual if source == third]
+            image, _, _, states = cut_three(prefix, third, counter, rich_slices=True)
+            _, opened = finish_fourths(counter, choice_screen, fifth_atlas, refs, locate, image, states,
+                                       fourths, nine_inclusions=inclusions)
+            if opened:
+                raise ValueError(f'{case}: signed catalogue inclusions retain fourth {opened[0]}')
+        print(f'{case}. Signed nine-wire inclusions close all {len(residual)} projected fourths.', flush=True)
+        return
+    records = [proof['sixth_templates'][ref] for ref in RICH_SEVEN_SIXTH_REFS[case]]
+    sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
+    replay_sixths(prefix, residual, counter, choice_screen, templates, atlas, mergers,
+                  sixth_templates, sixth_atlas, rich_slices=True, pairwise_mates=True, expected=(14, 14, 0))
 
 
 def verify_r0002_path_count(prefix, third, counter, mate_screen, header):

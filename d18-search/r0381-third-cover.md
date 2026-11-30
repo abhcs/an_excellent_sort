@@ -2138,6 +2138,12 @@ compare inside its real support, which contains neither wire
 11 nor wire 12. The same two signed cut-three products yield
 the two views after routing through each fourth and fifth.
 
+The current replay closes the same four fourths one layer earlier.
+It checks signed inclusions of nine-wire catalogue images in their
+cut-four outputs. The transported rows have no common fifth
+matching with the earlier signed views, so the replay generates
+zero fifths for the branch.
+
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-seven n18-r0116
 ```
