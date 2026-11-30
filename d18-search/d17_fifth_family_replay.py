@@ -13,8 +13,8 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from d17_cut_four import (
-    D17CutBank, archived_five_layer_templates, checked_fifth_pattern, double_release_archive, fibers, fourth_family_archive,
-    fourth_preimage_archive, unordered_pairs,
+    D17CutBank, archived_five_layer_templates, checked_fifth_pattern, double_release_archive, edges_incident_to,
+    edges_within, fibers, fourth_family_archive, fourth_preimage_archive, shared_track_positions, unordered_pairs,
 )
 from d17_fifth_intersection import checked_prefix, matching_masks, nonredundant_mask
 from d17_fourth_compatibility import checked_slice, extensions, lift
@@ -28,7 +28,7 @@ from r0381_block_merger import compile_fiber_counter, compile_token, replay_cata
 from r0381_obligation_cover import map_image
 from r0381_sparse_thirds import CERTIFICATE, COVER, HERE, WIDTH, edge_bits, edges_in, fastcore, image_lookup
 from signed_branch_replay import (
-    FIXED_THIRD_LEMMAS, enumerate_shifted_fifths_batch, prepare_fifth_problems, sorted_pair_views,
+    FIXED_THIRD_LEMMAS, enumerate_shifted_fifths_batch, prepare_fifth_problems, shifted_edges, sorted_pair_views,
 )
 from signed_fourth_cover import BITS
 
@@ -420,6 +420,62 @@ def replay_refined_catalogue_example(prefix, counter, screen, token, records, jo
     print('Target 11858. Seven views, including two refined fibers, exclude the fourth.')
 
 
+def effective_shared_track_edges(bank, image, fourth, reference, fixed, dual, order):
+    """Check the edges that can reuse a real track effectively on this hard slice."""
+    if (len(order) != bank.width or len(set(order)) != bank.width or not 0 <= fixed < 1 << WIDTH
+            or any(not 0 <= wire < WIDTH or fixed >> wire & 1 for wire in order) or type(dual) is not bool):
+        raise ValueError('Invalid signed placement of a hard shared-track reference')
+    wires = sorted(order)
+    _, placed = bank.checked_map((reference, dual, tuple(wires.index(v) for v in order)), wires, fixed, image)
+    real = sum(1 << wire for wire in order)
+    ((routed, marked),) = shared_track_positions(fourth, [(real, fixed, bank.mapped_scope(reference, order))])
+    output = fastcore.apply_layer(WIDTH, placed, fourth)
+    eligible = edges_within(routed) & edges_incident_to(marked)
+    return {edge for edge in unordered_pairs(WIDTH, output) if BITS[edge] & eligible}
+
+
+def replay_effective_track_example(prefix, screen, token, records, jobs, bank):
+    """Check the catalogue and shared-track proof for one 11858 fourth."""
+    placements = (
+        (4, (2, 13, 7, 5, 11, 12, 14, 16, 17), 33024, False),
+        (4, (14, 17, 7, 13, 11, 12, 5, 16, 8), 32768, False),
+        (None, (2, 13, 6, 5, 7, 16, 14, 17, 11), 37120, False),
+        (58, (1, 6, 14, 4, 7, 5, 2, 11, 16), 176384, False),
+        (20, (2, 5, 8, 11, 14, 7, 4, 12, 16), 172032, False),
+        (20, (2, 11, 0, 5, 14, 16, 12, 4, 7), 172288, True),
+        (20, (4, 7, 16, 6, 14, 0, 1, 11, 2), 176416, False),
+        (20, (5, 6, 3, 14, 11, 13, 7, 2, 4), 233728, True),
+        (20, (11, 14, 9, 5, 6, 16, 13, 7, 4), 168192, True),
+        (20, (11, 14, 15, 12, 16, 2, 5, 13, 8), 131072, False),
+        (20, (11, 16, 15, 12, 17, 2, 5, 13, 8), 0, False),
+        (20, (13, 16, 4, 11, 14, 8, 12, 5, 6), 163840, True),
+        (20, (14, 16, 17, 11, 13, 6, 5, 12, 8), 32768, False),
+        (15, (16, 12, 11, 8, 13, 14, 7, 4, 5), 163840, True),
+    )
+    selected = tuple(sorted({ref for ref, _, _, _ in placements if ref is not None}))
+    templates, atlas = replay_catalogues(token, records, 2, jobs, selection=selected)
+    # None selects the sorted four-pair catalogue.
+    indices = {ref: i for i, ref in enumerate((*selected, None))}
+    four_pairs = [tuple((2 * i, 2 * i + 1) for i in range(4))]
+    sources = [fastcore.outputs(NARROW, layers) for layers in (*templates, four_pairs)]
+    base = [*atlas, merge_catalogue(token, 4, jobs)[:2]]
+
+    image = paired_idle_image(prefix)
+    fourth = ((0, 11), (1, 2), (3, 6), (4, 13), (5, 8), (7, 16), (9, 14), (10, 12))
+    child = fastcore.apply_layer(WIDTH, image, fourth)
+    views = []
+    for ref, order, fixed, dual in placements:
+        index = indices[ref]
+        check_atlas_child_placement(child, sources[index], order, fixed, dual)
+        views.append((index, order))
+    scope = effective_shared_track_edges(bank, image, fourth, 13, 1 << 17, True,
+                                        (4, 5, 15, 10, 11, 14, 9, 16, 13, 8, 1))
+    fifths, = enumerate_shifted_fifths_batch(screen, base, [(views, shifted_edges(child, fourth))])
+    if len(fifths) != 36 or any(not scope.isdisjoint(fifth) for fifth in fifths):
+        raise ValueError('The effective shared-track example fails its fifth-layer census')
+    print('Target 11858. Fourteen checked views leave 36 fifths, all excluded by D(17) reference 13.')
+
+
 def replay_atlas_scope_example(prefix, counter, screen, token, records, jobs):
     """Close fourths on two starts with one refuted nine-wire atlas child."""
     ordinary = (
@@ -748,6 +804,8 @@ def main():
                         help='verify the seven-view fourth exclusion from refined cut-four fibers')
     parser.add_argument('--atlas-scope-example', action='store_true',
                         help='verify two fourth exclusions using one refuted atlas child')
+    parser.add_argument('--effective-track-example', action='store_true',
+                        help='verify a fourth exclusion using effective shared tracks')
     parser.add_argument('--eleven-wire-catalogue-example', action='store_true',
                         help='verify a fourth exclusion using two eleven-wire D(17) matching frontiers')
     parser.add_argument('--transported-fiber-example', action='store_true',
@@ -816,7 +874,8 @@ def main():
                          args.verify_fourth_families, args.verify_catalogue_families, args.cross_target_example,
                          args.verify_fifth_support_transfers, args.verify_fifth_support_preimages))
     catalogue_example = any((args.refined_catalogue_example, args.atlas_scope_example,
-                             args.eleven_wire_catalogue_example, args.transported_fiber_example))
+                             args.effective_track_example, args.eleven_wire_catalogue_example,
+                             args.transported_fiber_example))
     if other_example and not catalogue_example:
         return
     with TemporaryDirectory(prefix='d18-fifth-families-') as temporary:
@@ -830,6 +889,9 @@ def main():
                                              proof['templates'], args.jobs, D17CutBank(directory))
         if args.atlas_scope_example:
             replay_atlas_scope_example(prefixes['n18-r0381'], counter, screen, token, proof['templates'], args.jobs)
+        if args.effective_track_example:
+            replay_effective_track_example(prefixes['n18-r0381'], screen, token, proof['templates'], args.jobs,
+                                           D17CutBank(directory))
         if args.eleven_wire_catalogue_example:
             replay_eleven_wire_catalogue_example(prefixes['n18-r0381'], counter, screen, token,
                                                 proof['templates'], args.jobs)

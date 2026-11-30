@@ -101,12 +101,12 @@ fourth candidates, 447,467 projected survivors and
 contained in four distinct size-eight source thirds,
 so the completed suffix proof closes all four.
 [Completed proof and four signed transfers](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
-The fixed third `8033` has 208 native partitions and 116
-verified through the suffix, out of 442. Six more suffix
-partitions closed with the combined nine- and eleven-wire
-catalogues. They account for 11,452 projected fourths and
-105,820 excluded fifths. The audit matches each suffix
-receipt to its exact batch in the native journal.
+The fixed third `8033` has 210 native partitions and 124
+verified through the suffix, out of 442. The latest eight
+suffix partitions closed with the combined nine- and eleven-wire
+catalogues. They account for 16,623 projected fourths and
+101,440 excluded fifths. The audit matches each suffix receipt
+to its exact batch in the native journal.
 
 Applying any fourth matching to a fixed image with no
 seven-layer completion gives an image with no six-layer
@@ -895,6 +895,50 @@ comparison incident to `2 3 15 17` has a fixed partner in the slice.
 This one reference therefore excludes both fifths.
 [Shared transfer](r0381-third-cover.md#two-standalone-exclusions-sharing-a-fixed-prefix) ·
 [D(17) references](../thin-layers/results/d17-residual-covers.json.gz)
+
+### A shared track needs an effective fifth comparison
+
+The fifth must use a marked real track in a comparison whose
+input order varies on the routed hard reference after the fourth.
+An ordered comparison acts as the identity or a fixed swap on
+that image. If the fifth has only comparisons of those kinds at
+marked tracks, remove their fixed permutations and pull the other
+effective fifth comparisons back through the fourth's routing.
+They are disjoint from the effective fourth comparisons, so one
+matching realizes both projected layers up to output permutation.
+With the five later layers this contradicts the reference's
+six-layer exclusion.
+
+For target `11858`, take fourth
+`0–11 1–2 3–6 4–13 5–8 7–16 9–14 10–12`.
+Complemented D(17) reference 13 embeds at cut three in wire order
+`4 5 15 10 11 14 9 16 13 8 1`, with a one on wire 17 and
+zeros on the other fixed wires. The marked output tracks are
+`4 5 8 9 13 14`. The projected catalogues leave four fifths.
+All four meet the shared-track test for this placement only
+through `5–13`, whose inputs have patterns `00`, `01`, and `11`
+throughout the routed reference. This one reference excludes all
+four fifths before constructing any cut-five image.
+
+The standalone replay checks fourteen signed catalogue placements
+directly in the cut-four image. These views alone leave 36 fifths,
+all excluded by the same reference. It reuses four nine-wire
+catalogues and the sorted four-pair catalogue.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --effective-track-example
+```
+
+On separate saved suffix samples, testing the exact scopes after
+the existing cuts excludes 72 of 3,815 fifths on `8033` and 18 of
+2,828 on `11858`. A bitset replay computes the effective pairs
+directly from the narrow reference. It represents the set of words
+with a one at each wire and takes intersections and unions for the
+fourth comparators. The replay reproduces the counts in 5.86 and
+5.01 seconds. The three most frequent `8033` references in that
+sample exclude no additional fifths on a disjoint group of 96
+projected fourths, whose ordinary shared-track check leaves 361
+fifths.
 
 ## Eleven-wire matching requirements after the fourth
 
