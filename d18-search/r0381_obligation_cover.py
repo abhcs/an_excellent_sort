@@ -220,6 +220,17 @@ def fixed_matches(keys, lemmas):
     return matches
 
 
+def fixed_augmentation_matches(keys, lemmas):
+    sources = {layers: (layers, (IDENTITY, False)) for layers in keys if len(layers[2]) < WIDTH // 2}
+    if not sources:
+        return {}
+    buckets = defaultdict(list)
+    for layers, key in image_keys(lemmas).items():
+        buckets[key].append(layers)
+    links = augmentation_links(buckets, sources, keys)
+    return {source: lemmas[min(targets)] for source, targets in links.items()}
+
+
 def record_fixed_lemmas(cover, matches):
     targets = map(layers_key, cover['targets'])
     reused = {index: matches[layers] for index, layers in enumerate(targets) if layers in matches}

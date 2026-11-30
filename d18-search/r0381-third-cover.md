@@ -3201,6 +3201,36 @@ The counts are taken after the D(17) cut-three scopes.
 The one- and two-comparison tests add no transfer for the
 idle pairs `0–4` and `1–5`.
 
+#### Replacing three comparisons on eight wires
+
+The same inclusion works when the perfect matching replaces three
+comparisons along with adding a fourth. Let the support consist of
+the six endpoints of three first comparisons and the two idle wires.
+Use a four-comparison matching on that support. If its cut image is
+contained in the earlier cut image after a permutation on the eight
+wires, apply the five comparisons outside the support to both images.
+They commute with the permutation. The result is an inclusion from
+a perfect first matching and inherits its exclusion.
+
+For idle wires `0–4`, the three comparisons are
+`1–5 2–6 3–7`. The replacement retains them and adds `0–4`.
+The chain-product inclusion uses the identity permutation.
+The [witness archive](results/r0381-merger-eight-wire-transfers.json)
+gives three further replacements for each of the other open idle
+orbits. The checker verifies each on the complete chain product.
+
+| Idle pair | After D(17) cut-three scopes | Two-comparison transfers | Further eight-wire transfers | Remaining |
+| --- | ---: | ---: | ---: | ---: |
+| `0–4` | 123,628 | 0 | 96 | 123,532 |
+| `1–4` | 245,724 | 1,378 | 288 | 244,058 |
+| `2–4` | 229,116 | 1,378 | 288 | 227,450 |
+
+The running `0–4` replay uses the original 123,628 fourths.
+
+```sh
+python3 d18-search/r0381_block_merger.py --eight-wire-transfers
+```
+
 ### The idle pair 2 and 5
 
 The four-wire replacements reduce 132,632 first-matching orbits to

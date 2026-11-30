@@ -186,6 +186,9 @@ For [idle pair 1 and 5](r0381-third-cover.md#the-idle-pair-1-and-5),
 the D(17) scopes and signed cuts, mixed matching join and
 merger suffix tests cover the entire orbit.
 Ten of the 13 size-eight idle-set orbits are now excluded.
+The [eight-wire replacements](r0381-third-cover.md#replacing-three-comparisons-on-eight-wires)
+transfer 672 more first matchings in the open orbits to the
+closed perfect case.
 The six-crossing lower bound also applies to internal third
 matchings in four other two-layer cases.
 The [four-view omission argument](r0381-third-cover.md#four-signed-views-with-different-comparison-minima)

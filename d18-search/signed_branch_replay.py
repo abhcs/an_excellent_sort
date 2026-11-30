@@ -19,7 +19,9 @@ from augmentation_cover import idle_signed_slice, maximal_thirds, maximum_idle_s
 from dense_third_census import six_frontier
 from joint_third_augmentation import fourth_augmentation_rules, joint_third_augmentation
 from nine_wire_merge_atlas import merge_catalogue
-from r0381_block_merger import SINGLETON_MATCHING, SINGLETON_PREFIX, rank_sixth_excludes, replay_catalogues
+from r0381_block_merger import (
+    SINGLETON_MATCHING, SINGLETON_PREFIX, compile_token, rank_sixth_excludes, replay_catalogues,
+)
 from r0381_sparse_thirds import (
     CERTIFICATE, COVER, HAND, HERE, WIDTH, cut_three_symmetry_orders, edge_bits, fastcore, image_lookup,
     mate_constraints, read_enumerated_matchings, signed_prefix_view, signed_views, trace_cut, trace_third,
@@ -28,7 +30,6 @@ from r0381_sparse_thirds import (
 from r0381_third_cover import augmentable_pairs, diamond_prefix, single_sentinel_scopes
 from signed_fourth_cover import fourth_scopes, image_slices, matching_slices, projection_input, screen_fourths
 from ten_real_merger import check_cycle, ten_real_obstruction
-from diamond_block_replay import PrefixReplayCache
 from d17_fourth_compatibility import lift
 from two_layer_path_shift import (
     earlier_cover_replacement, earlier_fourth_replacements, fourth_conditioned_third_replacements,
@@ -1547,22 +1548,30 @@ def read_fixed_third(path):
     return layers[:2], layers[2]
 
 
-def r0381_fixed_transfer(prefixes):
-    case, third, _ = FIXED_THIRD_LEMMAS['n18-r0169-shared-transfer']
-    prefix = prefixes[case]
+def r0381_fixed_transfer(prefixes, *, requested=None):
+    from r0381_obligation_cover import layers_key, map_image, third_image
+
+    name = 'n18-r0169-shared-transfer'
+    case, third, _ = FIXED_THIRD_LEMMAS[name]
+    target = (*layers_key(prefixes[case]), third)
+    prefix = layers_key(prefixes['n18-r0381'])
     sources = (
         (((0, 4), (1, 5), (2, 8), (6, 9), (10, 12), (11, 13), (14, 16)), (16, 17), 3_716),
         (((0, 4), (1, 5), (2, 8), (6, 9), (10, 12), (11, 13), (14, 16), (15, 17)), (15, 16), 3_232),
     )
-    target_image = fastcore.outputs(WIDTH, [*prefix, third])
+    proved = {}
     for source, (a, b), size in sources:
+        layers = (*prefix, source)
+        if requested is not None and layers not in requested:
+            continue
         order = list(range(WIDTH))
         order[a], order[b] = order[b], order[a]
-        image = fastcore.outputs(WIDTH, [*prefixes['n18-r0381'], source])
-        mapped = {relabel_word(word, order) for word in target_image}
-        if (len(target_image), len(image)) != (2_874, size) or not mapped <= image:
+        target_image, image = third_image(target), third_image(layers)
+        if ((len(target_image), len(image)) != (2_874, size)
+                or not map_image(target_image, tuple(order), False) < image):
             raise ValueError('The fixed n18-r0169 target does not embed in both n18-r0381 thirds')
-    return prefix, third
+        proved[layers] = name
+    return proved
 
 
 def fixed_tail_context(prefix, third, counter, choice_screen, templates, atlas, mergers, cut_bank,
@@ -1807,19 +1816,25 @@ def main():
     fixed_requests = []
     if raw_requests:
         from r0381_obligation_cover import (
-            find_equivalent, fixed_lemma_prefixes, fixed_matches, image_keys, layers_key, third_image,
+            find_equivalent, fixed_augmentation_matches, fixed_lemma_prefixes, fixed_matches,
+            image_keys, layers_key, third_image,
         )
 
-        known = fixed_lemma_prefixes({case: layers_key(prefix) for case, prefix in prefixes.items()})
-        keys = image_keys(raw_requests.keys() - known.keys())
-        reused = fixed_matches(keys, known) if keys else {}
+        named = fixed_lemma_prefixes({case: layers_key(prefix) for case, prefix in prefixes.items()})
+        proved = r0381_fixed_transfer(prefixes, requested=raw_requests)
+        keys = image_keys(raw_requests.keys() - named.keys() - proved.keys())
+        if keys:
+            proved.update((layers, match['lemma']) for layers, match in fixed_matches(keys, named).items())
+        remaining = {}
+        for layers in keys.keys() - proved.keys():
+            if 0 in single_sentinel_scopes(layers):
+                proved[layers] = 'the single-sentinel descent to D(17)'
+            else:
+                remaining[layers] = keys[layers]
+        proved.update(fixed_augmentation_matches(remaining, named))
         groups = {}
         for layers, paths in raw_requests.items():
-            name = known.get(layers)
-            if name is None and layers in reused:
-                name = reused[layers]['lemma']
-            if name is None and 0 in single_sentinel_scopes(layers):
-                name = 'the single-sentinel descent to D(17)'
+            name = named.get(layers) or proved.get(layers)
             if name is not None:
                 for path in paths:
                     print(f'All completions of {path} are excluded by {name}.', flush=True)
@@ -1842,10 +1857,8 @@ def main():
         parser.error('unknown two-layer case')
     with TemporaryDirectory(prefix='d18-signed-branch-') as temporary:
         directory = Path(temporary)
-        token = directory / 'tokcore2'
-        subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
-        if args.fourth_checkpoints is not None:
-            token = PrefixReplayCache(token, args.fourth_checkpoints / 'narrow-replays')
+        replay_cache = None if args.fourth_checkpoints is None else args.fourth_checkpoints / 'narrow-replays'
+        token = compile_token(directory, replay_cache=replay_cache)
         binaries = [directory / name for name in ('nine_real_fibers', 'signed_mate_screen', 'matching_atlas_screen')]
         for path in binaries:
             subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{path.name}.cpp'),

@@ -96,6 +96,22 @@ suffix also needs the relevant cap on the wider restriction.
   row lists. The grouped route used 266 of the original 402 queries.
   A fresh grouped native replay reproduced all 112 catalogues and
   saved receipts for the narrower queries.
+- **The merger replay could not load those receipts.** The fixed-third
+  and merger entry points now use the same token replay cache.
+  On this machine the grouped replay of all 112 catalogues took
+  383.13 seconds with fresh queries and 35.40 seconds with the saved
+  results. Both runs checked the same row lists against the archive.
+  The merger's singleton replay also accepts the shared cache.
+- **Raw fixed-third requests skipped known strict inclusions.** They
+  now check the two transfers to the shared `n18-r0169` lemma
+  and try the one- and two-comparison augmentation rules against
+  named fixed-third lemmas. The checker recomputes the full image
+  inclusion before using any transfer. Both shared-transfer
+  sources and a seven-comparison third that reduces to
+  `n18-r0381-third-5344` closed through the raw entry point.
+  An augmentation control tested 611 parents made by removing
+  one or two comparisons from named lemmas and found 262 transfers.
+  This control measures reuse on those parents.
 
 Use the same directory when restarting a fixed-prefix replay.
 The native checkpoint filename identifies the exact executable and
@@ -143,6 +159,8 @@ saved partitions and reproduced the result in 18.16 seconds.
 ```sh
 python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0381-third-35340 \
   --fourth-checkpoints /tmp/d18-fourth-checkpoints --jobs 4
+python3 d18-search/r0381_block_merger.py --idle-pair 0 4 --d17-cut-bank \
+  --narrow-replay-cache /tmp/d18-fourth-checkpoints/narrow-replays --jobs 4
 ```
 
 ## A hard slice must reuse a real track across the fourth and fifth
@@ -318,6 +336,11 @@ Their second layer starts with `0–3 1–2 4–7 5–6 8–11 9–10`.
 | --- | --- | --- |
 | `11858` | `12–15 13–17 14–16` | `0–1 2–4 3–5 6–8 7–10 9–17 11–15 12–14 13–16` |
 | `8033` | `12–17 13–14 15–16` | `0–1 2–4 3–8 5–10 6–7 9–14 11–15 12–13 16–17` |
+
+The two targets have 742 and 696 additional one-hit scopes,
+respectively. Each list is already minimal under scope containment.
+Dropping a requirement when a smaller scope implies it therefore
+removes no work on these two requests.
 
 The smaller-case proofs shared the cost of proving narrow residuals
 and checked a separate map into each parent. The D(13) independent
@@ -660,6 +683,12 @@ uses the closed perfect merger case to exclude a further
 3,502 fourth matchings across three size-eight strata.
 Each transfer is triggered by two comparisons and checked
 on the chain product before any suffix replay.
+The [eight-wire replacements](r0381-third-cover.md#replacing-three-comparisons-on-eight-wires)
+reuse that same perfect case for another 672 fourths across the
+three open size-eight strata. An attempted transfer by replacing just
+two comparisons with two had no inclusion into a closed idle-set
+orbit in 65,548 tests for `0–4` and 70,380 tests each for
+`1–4` and `2–4`.
 
 For the merger's idle pair `(0,4)`, the 1,168 D(17) cut-three
 scopes leave 123,628 fourths. A saved snapshot covers 75,264

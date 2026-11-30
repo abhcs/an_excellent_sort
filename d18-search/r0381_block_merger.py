@@ -34,12 +34,44 @@ THIRD = tuple((a, a + 1) for a in range(0, 16, 2))
 STAGE_SIZES = (32, 96, 594)
 SINGLETON_PREFIX = (((0, 1), (2, 3), (4, 5), (7, 8)), ((0, 3), (5, 6)), ((1, 2), (4, 7)))
 SINGLETON_MATCHING = ((0, 1), (2, 3), (5, 7), (6, 8))
+EIGHT_WIRE_TRANSFERS = HERE / 'results' / 'r0381-merger-eight-wire-transfers.json'
 
 
 def chain_product():
     return {sum(words) for words in product(*(
         [sum(1 << v for v in block[k:]) for k in range(len(block) + 1)] for block in BLOCKS
     ))}
+
+
+def eight_wire_transfer_masks(image, idle):
+    """Check the local transfers into the closed perfect-first merger."""
+    from diamond_slice_replay import check_layers
+    from r0381_obligation_cover import map_image
+
+    proofs = {tuple(pair): rows for pair, rows in json.loads(EIGHT_WIRE_TRANSFERS.read_bytes())}.get(idle)
+    if not proofs:
+        return set()
+    bits = edge_bits(WIDTH)
+    active = set(fastcore.nonredundant(WIDTH, image))
+    masks = set()
+    for old, new, order in proofs:
+        check_layers([old, new], set(range(WIDTH)))
+        required = set(map(tuple, old))
+        enlarged = set(map(tuple, new))
+        old_wires = {wire for edge in old for wire in edge}
+        support = old_wires | set(idle)
+        if (len(old) != 3 or len(new) != 4 or old_wires.intersection(idle)
+                or {wire for edge in new for wire in edge} != support
+                or not (required | enlarged) <= active
+                or sorted(order) != list(range(WIDTH))
+                or any(order[wire] != wire for wire in range(WIDTH) if wire not in support)):
+            raise ValueError(f'Invalid eight-wire merger transfer for idle pair {idle}')
+        original = fastcore.apply_layer(WIDTH, image, old)
+        replacement = fastcore.apply_layer(WIDTH, image, new)
+        if not map_image(replacement, tuple(order), False) <= original:
+            raise ValueError(f'Eight-wire merger image inclusion failed for idle pair {idle}')
+        masks.add(sum(bits[edge] for edge in required))
+    return masks
 
 
 def maximal_census(image, active, gens, group):
@@ -402,9 +434,13 @@ def verify_singleton_sixth(token, prefix, image):
     return templates, atlas
 
 
-def compile_token(directory):
+def compile_token(directory, *, replay_cache=None):
     token = directory / 'tokcore2'
     subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(token)], check=True)
+    if replay_cache is not None:
+        from diamond_block_replay import PrefixReplayCache
+
+        return PrefixReplayCache(token, replay_cache)
     return token
 
 
@@ -564,6 +600,8 @@ def main():
     scope.add_argument('--rank-sample', action='store_true', help='replay three merger prefixes using rank bounds')
     scope.add_argument('--singleton-sample', action='store_true', help='check a two-view sixth obstruction')
     scope.add_argument('--mixed-sample', action='store_true', help='check a mixed nine- and ten-wire obstruction')
+    scope.add_argument('--eight-wire-transfers', action='store_true',
+                       help='check the eight-wire transfers to the closed perfect-first merger')
     scope.add_argument('--size-seven', action='store_true', help='exclude all maximal size-seven first matchings')
     scope.add_argument('--idle-final-pair', action='store_true', help='replay size eight with wires 16 and 17 idle')
     scope.add_argument('--idle-pair', nargs=2, type=int, choices=range(WIDTH), metavar='WIRE',
@@ -580,6 +618,8 @@ def main():
     parser.add_argument('--rank-tail', action='store_true', help='apply cut-four views and rank tests to remaining fifths')
     parser.add_argument('--d17-cut-bank', action='store_true',
                         help='use the archived D(17) signed cuts in the size-eight idle-pair replay')
+    parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
+                        help='reuse completed narrow proofs from this directory')
     parser.add_argument('--jobs', type=int, default=4)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -607,15 +647,22 @@ def main():
     image = set(fastcore.apply_layer(WIDTH, initial, THIRD))
     if image != chain_product() or not image <= initial:
         raise ValueError('The saturated internal third layer does not produce the claimed chain product')
+    if args.eight_wire_transfers:
+        for idle in ((0, 4), (1, 4), (2, 4)):
+            masks = eight_wire_transfer_masks(image, idle)
+            print(f'Idle pair {idle} has {len(masks)} checked eight-wire transfers.')
+        return
     if args.singleton_sample:
         with TemporaryDirectory(prefix='d18-block-singleton-') as temporary:
-            verify_singleton_sixth(compile_token(Path(temporary)), prefix, image)
+            verify_singleton_sixth(compile_token(Path(temporary), replay_cache=args.narrow_replay_cache),
+                                   prefix, image)
         return
     if args.mixed_sample:
         from merger_ten_views import verify_mixed_sample
 
         with TemporaryDirectory(prefix='d18-block-mixed-') as temporary:
-            verify_mixed_sample(compile_token(Path(temporary)), proof['templates'], BLOCKS, image,
+            verify_mixed_sample(compile_token(Path(temporary), replay_cache=args.narrow_replay_cache),
+                                proof['templates'], BLOCKS, image,
                                 pair_slices(prefix, image), jobs=args.jobs)
         return
     _, root_group = symmetry_group()
@@ -745,7 +792,19 @@ def main():
                     print(f'The idle-pair orbit of {tuple(sorted(args.idle_pair))} is excluded.', flush=True)
                     return
                 fourths = retained
-        token = compile_token(directory)
+            if masks := eight_wire_transfer_masks(image, pair):
+                retained = []
+                for fourth in fourths:
+                    mask = sum(bits[edge] for edge in fourth)
+                    if not any(mask & required == required for required in masks):
+                        retained.append(fourth)
+                print(f'Eight-wire transfers exclude {len(fourths) - len(retained):,} first matchings '
+                      'using the perfect merger case.', flush=True)
+                if not retained:
+                    print(f'The idle-pair orbit of {tuple(sorted(args.idle_pair))} is excluded.', flush=True)
+                    return
+                fourths = retained
+        token = compile_token(directory, replay_cache=args.narrow_replay_cache)
         screen = directory / 'matching-atlas-screen'
         subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'),
                         '-o', str(screen)], check=True)
