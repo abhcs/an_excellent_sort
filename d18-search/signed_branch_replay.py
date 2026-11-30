@@ -828,25 +828,15 @@ def replay_rich_seven(case, prefix, counter, mate_screen, choice_screen, header,
         residual.extend((third, fourth) for fourth in opened)
     if not residual:
         return
-    mergers = {k: merge_catalogue(token, k, jobs)[:2] for k in (3, 4)}
     if case == 'n18-r0116':
-        from d17_cut_four import D17CutBank
-        from nine_wire_catalogue_inclusions import NineWireCatalogueInclusions
+        from n0116_nine_wire_joins import checked_n0116_fourths
 
-        bank = D17CutBank(Path(counter).parent)
-        inclusions = NineWireCatalogueInclusions(bank.search, counter, templates, atlas)
-        fifth_atlas = [*atlas, *mergers.values()]
-        refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
-        locate = image_lookup(templates, allow_missing=True)
-        for third in dict.fromkeys(third for third, _ in residual):
-            fourths = [fourth for source, fourth in residual if source == third]
-            image, _, _, states = cut_three(prefix, third, counter, rich_slices=True)
-            _, opened = finish_fourths(counter, choice_screen, fifth_atlas, refs, locate, image, states,
-                                       fourths, nine_inclusions=inclusions)
-            if opened:
-                raise ValueError(f'{case}: signed catalogue inclusions retain fourth {opened[0]}')
-        print(f'{case}. Signed nine-wire inclusions close all {len(residual)} projected fourths.', flush=True)
+        proven, joins = checked_n0116_fourths(prefix, residual, templates, atlas)
+        if proven != set(residual):
+            raise ValueError(f'{case}: some projected fourths lack a checked catalogue obstruction')
+        print(f'{case}. {joins} signed nine-wire joins close all {len(proven)} projected fourths.', flush=True)
         return
+    mergers = {k: merge_catalogue(token, k, jobs)[:2] for k in (3, 4)}
     records = [proof['sixth_templates'][ref] for ref in RICH_SEVEN_SIXTH_REFS[case]]
     sixth_templates, sixth_atlas = replay_catalogues(token, records, 3, jobs)
     replay_sixths(prefix, residual, counter, choice_screen, templates, atlas, mergers,

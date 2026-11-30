@@ -2140,9 +2140,19 @@ the two views after routing through each fourth and fifth.
 
 The current replay closes the same four fourths one layer earlier.
 It checks signed inclusions of nine-wire catalogue images in their
-cut-four outputs. The transported rows have no common fifth
-matching with the earlier signed views, so the replay generates
-zero fifths for the branch.
+cut-four outputs. The four fourths use two distinct sets of
+transported rows, with two fourths per set. Allowing every ambient
+fifth comparison, the two joins give these partial-matching counts.
+
+```text
+462  178   74   30  12  0
+601  662  404  106  57  8  0
+```
+
+The verifier checks each signed placement and reuses each empty
+join on both fourths. A full replay verified the original census
+of 9,594,018 fourth candidates across these three thirds.
+[Shared catalogue joins](results/n0116-nine-wire-joins.json)
 
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-seven n18-r0116

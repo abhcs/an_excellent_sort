@@ -933,7 +933,11 @@ own. The 5,435 fourths with a placement gave 4,930 distinct
 joins after restricting the allowed fifth edges to the union
 of their view scopes. All those joins had a common matching.
 The main replay combines the transported views with the
-other cut-four views to obtain the exclusions above.
+other cut-four views to obtain the exclusions above. A separate
+early join with the cut-three views removed 31 and 14 fourths
+from the two 128-fourth controls. It reached the same suffix
+counts in 29.09 and 32.80 seconds. Using the transferred views
+in the existing join took 26.33 and 27.92 seconds.
 
 ### Checking for a required fifth comparison before the tail
 
