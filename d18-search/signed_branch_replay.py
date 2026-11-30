@@ -193,15 +193,29 @@ def write_bounded_views(requests, index, views, atlas, active):
     print(len(active), *(v for edge in active for v in edge), file=requests)
 
 
+def atlas_key(atlas):
+    return tuple((scope, tuple(rows)) for scope, rows in atlas)
+
+
+@lru_cache(maxsize=4)
+def atlas_header(key):
+    stream = StringIO()
+    write_atlas(stream, key)
+    return stream.getvalue()
+
+
+@lru_cache(maxsize=4)
+def atlas_mates(key, *, pairwise=False):
+    return mate_constraints(key, pairwise=pairwise)
+
+
 def view_priority(atlas, view):
     return len(atlas[view[0]][1]), view
 
 
 def projected_survivors(screen, atlas, locate, states, fourths):
     """Test signed cut-three fibers after transporting them through each fourth."""
-    preamble = StringIO()
-    write_atlas(preamble, atlas)
-    header = preamble.getvalue()
+    header = atlas_header(atlas_key(atlas))
     totals = [0] * len(VIEW_COUNTS)
     opened = []
     for offset in range(0, len(fourths), BATCH_SIZE):
@@ -241,11 +255,10 @@ def sorted_pair_views(fibers, refs):
 
 def finish_fourths(counter, screen, atlas, refs, locate, image, states, fourths, *,
                    saved_fibers=None, nine_inclusions=None, nine_preimages=None, saved_nine_views=None):
-    check_mates = mate_constraints(atlas)
+    key = atlas_key(atlas)
+    check_mates = atlas_mates(key)
     rejected = Counter()
-    preamble = StringIO()
-    write_atlas(preamble, atlas)
-    header = preamble.getvalue()
+    header = atlas_header(key)
     without_views, with_views = [], []
     fourths = iter(fourths)
     while batch := list(islice(fourths, BATCH_SIZE)):
@@ -619,7 +632,7 @@ def enumerate_shifted_fifths_batch(screen, atlas, problems):
     if not problems:
         return []
     requests = StringIO()
-    write_atlas(requests, atlas)
+    requests.write(atlas_header(atlas_key(atlas)))
     deferred = []
     for index, (views, active) in enumerate(problems):
         if not views:
@@ -710,9 +723,10 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
     @cache
     def sixth_data():
         prefixes, rows = (sixth_templates, sixth_atlas) if sixth_catalogues is None else sixth_catalogues()
+        key = atlas_key(rows)
         requests = StringIO()
-        write_atlas(requests, rows)
-        return image_lookup(prefixes, allow_missing=True), mate_constraints(rows, pairwise=pairwise_mates), rows, requests
+        requests.write(atlas_header(key))
+        return image_lookup(prefixes, allow_missing=True), atlas_mates(key, pairwise=pairwise_mates), rows, requests
 
     total = isolated = rank_excluded = bank_excluded = family_excluded = shared_track_excluded = 0
     pending = []
@@ -1835,7 +1849,6 @@ def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas
     remaining = residual
     shared_track_slices = ()
     if cut_bank is not None and residual:
-        image = cut_three(prefix, third, counter, rich_slices=True)[0]
         before = cut_bank.reused
         start = monotonic()
         remaining = cut_bank.screen(counter, image, residual)

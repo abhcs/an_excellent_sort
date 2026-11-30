@@ -20,6 +20,88 @@ suffix also needs the relevant cap on the wider restriction.
 
 ## Audit of reuse across searches
 
+### What the smaller proofs require of the D(18) search
+
+The two-layer starts partition the theorem. The shared subproblems
+are the signed images inside those starts. Index each by its image,
+remaining depth, and any restrictions on the suffix. Image
+equivalence lets one checked answer serve every equivalent request.
+A checked inclusion transfers an exclusion in the appropriate
+direction. A checked catalogue also transfers information from an
+image that admits a completion, by restricting the next matching.
+This last step is what closed the hard width-14 D(17) families.
+
+The D(18) verifier implements all three forms of reuse. Its nine-wire
+catalogue builder reduced 60,440 nominal queries to 27,285 native
+replays by grouping equivalent children and applying the D(17)
+archives. Its fixed-third verifier checks signed placements of the
+same D(17) proofs at cuts three, four and five. It also transports
+checked preimages between fixed thirds. At cut five it currently
+learns some preimages again for different fourths. The full-width
+grouping leaves 11,107 fixed thirds with a single source, so running
+that grouping at larger scale has limited value. The missing
+operation at that scale is to find which open fourth families
+contain the same narrower obligation and verify the narrow result
+once.
+
+A closure count measures work only at the level counted. In the
+review snapshot, 321 of the 379 partitions of fixed third `11858`
+were closed through their suffixes. They accounted for 13,551,174
+of 17,644,535 raw fourths and 261,156 of 447,467 projected fourths.
+The count for fixed third `8033` was 90 of 442 through the suffix,
+with 169 through the native screen. The replay pilots select small
+open partitions first. Their fraction completed gives neither the
+fraction of suffix work finished nor an estimate for all 411 starts.
+
+### Cost of reusing a catalogue in the suffix
+
+The fourth and fifth batches were rebuilding the same catalogue
+header and mate constraints. The header and checker now stay in a
+bounded cache keyed by the exact ordered scopes and rows. The
+fifth and sixth requests still start with a fresh stream. The
+mate checker can also reuse a projected restriction on the same
+physical wires. A changed row list uses a different cache key.
+The cache lives in the suffix caller, so the existing native
+partition and verified nine-wire catalogue receipts retain their
+identities.
+
+Twenty repeated setups took 6.45 and 7.99 seconds on the two
+controls. Reusing the prepared data took 0.13 and 0.17 seconds.
+The native join still reads the atlas on each invocation.
+Paired controls of 96 fourths per target generated identical
+native requests and closed the same 5,491 and 2,245 fifths. The
+cached runs took 24.79 and 27.71 seconds, up from 23.37 and 23.96
+under the concurrent proof runs. In a separate 64-fourth
+`8033` control, Python CPU time fell from 4.59 to 3.99 seconds
+and native user CPU time was 7.57 and 7.51 seconds. Both runs
+closed the same 2,131 fifths. A named replay of fixed third
+`59270` reused all 112 checked two-layer catalogues and its
+saved suffix proof across all 375 partitions.
+
+Two other changes were tested on matching input batches. Keeping
+complete fifth requests from cut four saved 0.04 and 0.15 seconds
+of preparation per 128 fourths. End-to-end time moved from
+30.58 to 29.22 seconds on `11858` and from 31.46 to 31.85 on
+`8033`. The replay keeps the smaller signed-fiber cache.
+
+Moving the shared nine-wire preimages into a separate native
+pre-screen gave the same decisions as the Python screen on
+1,536 fourths. In paired full suffix replays of 160 fourths
+per target it preserved the closure counts. Elapsed time moved
+from 33.07 to 36.61 seconds on `11858` and from 38.77 to 36.81 on
+`8033`. The common path continues to combine these preimages
+with the existing join. Earlier fourth-family scopes that have
+a measured gain continue to run before the native join.
+
+For the next proof search, count open fourths after all existing
+scopes, then group the surviving obligations by the narrower
+proofs they could share. Choose which narrow obligations to
+settle using their coverage across starts, including the cost
+of finding and checking placements. The measure for a new rule
+is complete replay time and newly closed obligations on held-out
+starts. The number of matching projections that merely meet
+the rule's premise cannot serve as an exclusion count.
+
 ### Reusing checked catalogues across starts and restarts
 
 The two-layer starts partition the top-level proof. The reusable
