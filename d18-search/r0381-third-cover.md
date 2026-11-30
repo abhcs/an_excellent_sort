@@ -2508,6 +2508,17 @@ join. One passes the cut-four views and has no possible fifth.
 | 5019 | `0–12 1–15 2–8 3–13 5–10 6–16` | Identity | 3,420 |
 | 5041 | `0–12 1–13 2–8 3–15 5–10 6–16` | Swap 13 and 14 | 3,407 |
 
+The [seventh fixed size-seven target](results/r0105-seventh-shared-size-seven-third.json)
+has 2,809 cut-three outputs. The audit matches all 484
+partitions to the replay request and checks their 10,143,755
+fourth candidates. Eleven pass the projected join. One passes
+the cut-four views and has no possible fifth.
+
+| Size-six representative | Third | Target output map | Source image size |
+| ---: | --- | --- | ---: |
+| 2930 | `0–16 1–15 2–8 3–13 5–10 6–12` | Identity | 3,453 |
+| 2959 | `0–16 1–13 2–8 3–15 5–10 6–12` | Swap 13 and 14 | 3,443 |
+
 ```sh
 python3 d18-search/signed_branch_replay.py \
   --fixed-third d18-search/results/r0105-shared-size-seven-third.json \
@@ -2516,6 +2527,7 @@ python3 d18-search/signed_branch_replay.py \
   --fixed-third d18-search/results/r0105-fourth-shared-size-seven-third.json \
   --fixed-third d18-search/results/r0105-fifth-shared-size-seven-third.json \
   --fixed-third d18-search/results/r0105-sixth-shared-size-seven-third.json \
+  --fixed-third d18-search/results/r0105-seventh-shared-size-seven-third.json \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 python3 d18-search/r0105_cut_four_catalogue_cores.py --second-target
 python3 d18-search/r0105_cut_four_catalogue_cores.py --second-target --count-transferred-families
