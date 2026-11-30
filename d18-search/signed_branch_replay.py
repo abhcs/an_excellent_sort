@@ -50,6 +50,14 @@ SIZE_FIVE_PROJECTED = {
     'n18-r0173': ((1_932, 832, 26, 4), 7_655_950),
 }
 RICH_SIZE_FIVE_COUNTS = {
+    'n18-r0006': ((5_536, 1_040, 71, 71),
+                  (101_983, 161_441, 73_775, 77_117, 77_061, 180_867, 171_331, 118_538, 114_507,
+                   61_184, 54_665, 68_728, 25_398, 61_491, 57_530, 58_330), (0, 0)),
+    'n18-r0010': ((17_280, 1_560, 37, 37),
+                  (1_064_666, 1_991_164, 658_992, 909_403, 1_160_218, 2_204_776, 1_795_439, 2_211_915,
+                   549_423, 200_012, 502_737, 647_147, 573_667, 534_840, 538_080, 140_886, 236_626,
+                   742_345, 591_424, 854_770, 361_869, 502_048, 616_576, 509_922, 749_293, 582_519,
+                   849_513, 698_199), (2, 2)),
     'n18-r0011': ((2_082, 1_104, 18, 4), (29_754,), (0, 0)),
     'n18-r0254': ((47, 17, 17, 17), (), (0, 0)),
     'n18-r0007': ((9_504, 4_896, 18, 18),
@@ -59,6 +67,9 @@ RICH_SIZE_FIVE_COUNTS = {
     'n18-r0013': ((23_256, 3_392, 63, 56),
                   (87_343, 57_776, 47_658, 107_569, 87_008, 84_346, 105_855, 111_030, 104_186,
                    181_518, 177_826, 110_947, 186_826, 259_073, 137_904, 123_050, 99_222, 113_677), (0, 0)),
+    'n18-r0038': ((1_672, 292, 38, 38),
+                  (44_051, 19_632, 45_899, 15_118, 36_987, 24_368, 18_686, 25_990, 39_940, 23_939,
+                   27_225, 47_636, 23_309, 46_552, 21_924), (0, 0)),
     'n18-r0039': ((3_976, 180, 25, 25),
                   (563_805, 179_248, 774_604, 118_188, 226_648, 198_399, 202_874, 176_486, 554_540,
                    269_024, 371_398, 74_653, 370_228, 275_015, 45_544, 444_834, 319_182), (5, 5)),
@@ -606,7 +617,7 @@ def rich_size_five_thirds(case, prefix):
 
 
 def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
-                          mergers, jobs, *, thirds=None):
+                          mergers, jobs, *, thirds=None, checkpoint_dir=None):
     if thirds is None:
         thirds = rich_size_five_thirds(case, prefix)
     expected = RICH_SIZE_FIVE_COUNTS.get(case)
@@ -616,7 +627,7 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
                      fourth_symmetries=True, fixed_views=True)
     check = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
                     choice_screen=choice_screen, header=header, templates=templates, atlas=atlas,
-                    mergers=mergers, six_wire_paths=True, **rules)
+                    mergers=mergers, six_wire_paths=True, checkpoint_dir=checkpoint_dir, **rules)
     residual = []
     counts = []
     with ProcessPoolExecutor(max_workers=jobs) as pool:
@@ -2109,12 +2120,11 @@ def main():
         args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer
     ):
         parser.error('--d17-cut-bank and --d17-early-cuts require a fixed-prefix replay')
-    if args.fourth_checkpoints is not None and not (
-        args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer
-    ):
-        parser.error('--fourth-checkpoints requires a fixed-prefix replay')
-    if args.fourth_snapshot and args.fourth_checkpoints is None:
-        parser.error('--fourth-snapshot requires --fourth-checkpoints')
+    fixed_replay = args.fixed_third or args.fixed_lemma or args.r0381_fixed_transfer
+    if args.fourth_checkpoints is not None and not (fixed_replay or args.rich_size_five):
+        parser.error('--fourth-checkpoints requires a fixed-prefix or rich size-five replay')
+    if args.fourth_snapshot and (args.fourth_checkpoints is None or not fixed_replay):
+        parser.error('--fourth-snapshot requires a fixed-prefix replay with --fourth-checkpoints')
     restricted = (args.size_five, args.rich_size_five, args.rich_seven, args.fixed_third, args.fixed_lemma,
                   args.r0381_fixed_transfer, args.r0047_size_five,
                   args.r0116_family_third, args.r0002_mate_third, args.r0002_last_third,
@@ -2142,7 +2152,7 @@ def main():
         raise ValueError('The two-layer cover changed')
     prefixes = {row['case_id']: row['layers'] for row in map(json.loads, cover.splitlines())}
     receipt_directory = None
-    if args.fourth_checkpoints is not None and not args.fourth_snapshot:
+    if args.fourth_checkpoints is not None and fixed_replay and not args.fourth_snapshot:
         receipt_directory = fixed_third_receipt_directory(args.fourth_checkpoints, proof_sha256)
     fixed_requests = []
     if raw_requests:
@@ -2354,11 +2364,15 @@ def main():
             case = args.rich_size_five
             prefix = prefixes[case]
             residual = replay_rich_size_five(case, prefix, *binaries, header, templates, atlas,
-                                              mergers, args.jobs, thirds=rich_thirds)
+                                              mergers, args.jobs, thirds=rich_thirds,
+                                              checkpoint_dir=args.fourth_checkpoints)
             if residual:
                 records = proof['sixth_templates']
                 options = dict(expected=None)
-                if case == 'n18-r0039':
+                if case == 'n18-r0010':
+                    records = [records[i] for i in (0, 8, 45)]
+                    options = dict(expected=(24, 24, 0), pairwise_mates=True)
+                elif case == 'n18-r0039':
                     singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
                     records = [records[10], records[82], (SINGLETON_PREFIX, [singleton])]
                     products = tuple((tuple(0 if v in real else 1 if v in positive else -1 for v in range(WIDTH)),

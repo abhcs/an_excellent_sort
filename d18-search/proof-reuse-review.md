@@ -1006,6 +1006,22 @@ suffix worker, the audit reached 341 of 379 closed partitions
 for `11858`. The corresponding counts for `8033` were 90
 complete suffix proofs and 175 native partitions.
 
+Four more standalone suffix replays closed `11858` partitions
+`17011`, `17009`, `18494` and `20092`, excluding all
+28,032 generated fifths. The next audit counted 348 of 379
+fully closed partitions for `11858`. It counted 90 of 442
+for `8033`, with 178 native partitions.
+
+The global size-five count uses the union of the signed
+proofs, the replacement census and the rich replays.
+Earlier signed proofs already covered `n18-r0011` and
+`n18-r0254`. The shorter proofs preserve that part of the
+census. The `--six-wire-orbits` report now prints the
+remaining starts from the union, in order of the remaining
+representative count. The exact census for the three
+additional starts is recorded with their
+[size-five replay commands](r0381-third-cover.md#three-further-size-five-frontiers).
+
 | Paired control | Fifths generated | Fresh signed witness checks with full fibers | Fresh signed witness checks with pointwise support |
 | --- | ---: | ---: | ---: |
 | `11858`, 33 fourths | 7,371 | 140 | 97 |

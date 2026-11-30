@@ -238,6 +238,13 @@ def screen_idle_slices(screen, image, candidates):
     return [layer for layer, keep in zip(candidates, flags, strict=True) if keep]
 
 
+def open_size_five_cases(reductions):
+    from signed_branch_replay import RICH_SIZE_FIVE_COUNTS
+
+    proved = SIGNED_SIZE_FIVE_EXCLUSIONS | set(RICH_SIZE_FIVE_COUNTS) | {'n18-r0002'}
+    return sorted((remaining, case) for case, _, remaining in reductions if remaining and case not in proved)
+
+
 def replay(args, screen):
     counts = Counter()
     exceptions = {}
@@ -366,6 +373,11 @@ def replay(args, screen):
     if six_wire_orbits:
         before, after = map(sum, zip(*(row[1:] for row in six_wire_orbits), strict=True))
         print(f'Six-wire replacements reduce {before:,} size-five representatives to {after:,}.')
+        open_cases = open_size_five_cases(six_wire_orbits)
+        print(f'{sum(counts.values()) - len(open_cases)} of {sum(counts.values())} two-layer cases '
+              'can begin at size six or higher.')
+        for remaining, case in open_cases:
+            print(f'{case} has {remaining:,} size-five representatives still to prove.')
 
 
 def main():

@@ -124,8 +124,12 @@ The rich signed replays for `n18-r0329`, `n18-r0007`, `n18-r0039`,
 in all five cases, raising that count to 377 and leaving 34 starts
 whose search still includes size five.
 [The alternating-path replacement and the rich signed replay](r0381-third-cover.md#one-replacement-on-an-alternating-path)
-also close size five for `n18-r0254` and `n18-r0011`.
-The count is now 379 starts at six comparisons or more.
+give shorter size-five proofs for `n18-r0254` and
+`n18-r0011`, two cases already covered by the signed proofs.
+[Three further size-five proofs](r0381-third-cover.md#three-further-size-five-frontiers)
+for `n18-r0006`, `n18-r0010` and `n18-r0038` bring the total
+to **380 starts at size six or higher**. The size-five census
+reports the 31 starts that still include size five.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.

@@ -1665,6 +1665,45 @@ python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0011 \
   --narrow-replay-cache /tmp/d18-narrow-replays
 ```
 
+### Three further size-five frontiers
+
+The following replays start from the complete size-five orbit
+census. They apply the idle signed slices, one-to-two replacement,
+and paired augmentation before the fourth search.
+
+| Start | Thirds after the idle slices | Thirds reaching replay | Fourth candidates | Fourths reaching fifth enumeration |
+| --- | ---: | ---: | ---: | ---: |
+| `n18-r0006` | 71 | 16 | 1,463,946 | 0 |
+| `n18-r0010` | 37 | 28 | 22,978,469 | 2 |
+| `n18-r0038` | 38 | 15 | 461,256 | 0 |
+
+The two `n18-r0010` tails generate 24 fifth matchings.
+Each leaves a compulsory sixth-layer wire without a common
+mate in two signed views. The catalogue proof uses only
+three already checked nine-wire catalogues, numbered 0,
+8 and 45 in the sixth-layer atlas. For eight fifths, two
+placements of catalogue 8 force wire 9 to pair with wire 2
+and wire 13, respectively.
+
+The `n18-r0010` fourth census was recovered from a complete
+earlier run. Regenerating the size-five frontier matched all
+28 saved thirds in order. A separate replay checked the 24
+fifths using the three-catalogue proof.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0010 \
+  --fourth-checkpoints /tmp/d18-r0010-fourths
+```
+
+The same command accepts either of the other case names and
+reuses completed fourth-search partitions if the replay is
+interrupted. The restart control on `n18-r0038` reused all 882
+partitions and reproduced the 461,256-candidate census.
+The earlier `n18-r0011` and `n18-r0254` signed
+proofs already contributed to the total. Counting each start
+once, these three additional proofs bring the total that can
+begin at size six to 380 of 411.
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,
