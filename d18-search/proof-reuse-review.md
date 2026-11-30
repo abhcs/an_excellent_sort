@@ -70,6 +70,27 @@ The existing six-wire rule and signed catalogue join close
 leave 29 such frontiers among the 411 starts.
 [Replays and replacement witness](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0156-and-n18-r0110)
 
+The same join rejects all 267,511 fourth candidates of
+`n18-r0198` and all 655,534 of `n18-r0153`, bringing the
+size-five count to 384 of 411.
+The first checked map per fiber gives 76 further projection
+exclusions on the journals of `11858` and `8033` in five
+placements of the `n18-r0010` preimage. This support has
+one effective comparison. Fixing its destination to one of
+the eight most frequent real-real edges in the pending
+fourths finds eight more placements, excluding another
+122 fourths in 60 seconds across the two journals. Each
+placed support must lie inside the cut-three image, and
+the fourth must have exactly the required projection.
+An independent replay applies the actual fourth matching
+to the placed support in all 198 cases.
+[The shared cut-four projection](r0381-third-cover.md#three-further-size-five-frontiers)
+
+On the first four `n18-r0198` thirds, the nine-wire
+mate test rejects 46,958 fourths and the omission bound
+rejects the other 2,331. The eleven-wire test and exact
+catalogue join receive zero candidates in this control.
+
 ### What the smaller proofs require of the D(18) search
 
 The two-layer starts partition the theorem. The shared subproblems

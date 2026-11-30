@@ -130,8 +130,10 @@ give shorter size-five proofs for `n18-r0254` and
 for `n18-r0006`, `n18-r0010` and `n18-r0038` bring the total
 to 380 starts at size six or higher.
 [Reusing the six-wire replacement on `n18-r0156` and `n18-r0110`](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0156-and-n18-r0110)
-raises the total to **382 starts at size six or higher**. The
-size-five census reports the 29 starts that still include size five.
+raises the total to 382 starts at size six or higher.
+The [signed replays of `n18-r0198` and `n18-r0153`](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0198-and-n18-r0153)
+raise it to **384 starts**. The size-five census reports the
+27 starts that still include size five.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.

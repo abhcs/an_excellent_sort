@@ -1703,6 +1703,15 @@ before looking for other cut-four inclusions or enumerating
 fifth matchings.
 [Stored preimage proof](results/r0381-d17-fourth-preimages.json)
 
+The same 315-word proof has five checked placements on fixed
+third `11858` and eight on `8033`. On the journaled fourths
+left by the earlier projection families in these controls,
+the placements exclude 35 and 163, respectively. Applying
+each of those actual fourths to its placed support gives
+reference 17 up to relabelling and constant bits. The archive
+records only the new placements, and the verifier checks
+the common eleven-wire refutation once.
+
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0010 \
   --fourth-checkpoints /tmp/d18-r0010-fourths
@@ -1753,6 +1762,27 @@ ordered search.
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0156 \
   --rich-size-five n18-r0110 \
+  --fourth-checkpoints /tmp/d18-size-five-replays
+```
+
+### The size-five frontiers of n18-r0198 and n18-r0153
+
+The initial tests give 407 labelled thirds. Maximality
+leaves 96, in 24 symmetry classes. The idle slices and
+the local replacement rules leave all 24. The signed
+nine-wire catalogue join rejects all 267,511 fourth
+candidates.
+
+For `n18-r0153`, the initial count is 1,554 labelled thirds.
+Maximality leaves 122, in 61 symmetry classes. The idle slices
+leave all 61, and the local replacements reduce them to 29.
+The signed catalogue join rejects all 655,534 fourth candidates
+for these representatives. The two replays bring the count
+of starts at size six or higher to 384 of 411.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0198 \
+  --rich-size-five n18-r0153 \
   --fourth-checkpoints /tmp/d18-size-five-replays
 ```
 
