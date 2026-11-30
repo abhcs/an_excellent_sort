@@ -62,6 +62,12 @@ in the pair can finish in seventeen positions. The four
 layers following layer six can reach only sixteen positions,
 so both pair wires must compare outside the pair in layer six.
 
+The same rank-capacity argument gives a [uniform three-run
+bound](merger-rank-capacity.md) at $2^d-1$ and $2^d$ reals.
+In a depth-ten sorter on eighteen wires it requires every
+15- and 16-real restriction to have at most two components at
+cut six.
+
 The [replay](two_run_connectivity.py) checks the rank intervals
 on nine two-run families and tests the connectivity condition
 on the known eleven-layer sorter on eighteen wires. The
