@@ -101,10 +101,10 @@ fourth candidates, 447,467 projected survivors and
 contained in four distinct size-eight source thirds,
 so the completed suffix proof closes all four.
 [Completed proof and four signed transfers](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
-The fixed third `8033` has 203 native partitions and 102
-verified through the suffix, out of 442. The latest twelve
-suffix closures account for 13,555 projected fourths and
-163,641 excluded fifths.
+The fixed third `8033` has 204 native partitions and 110
+verified through the suffix, out of 442. The latest eight
+suffix closures account for 11,234 projected fourths and
+54,399 excluded fifths.
 
 Applying any fourth matching to a fixed image with no
 seven-layer completion gives an image with no six-layer
@@ -249,6 +249,9 @@ for `n18-r0029`, bringing the count to 393 of 411.
 Adding its census to the separate size-five table preserves
 the completed fixed-third receipts.
 [The n18-r0029 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0029)
+The same projected join excludes all 401,828 fourths
+for `n18-r0065`, bringing the count to 394 of 411.
+[The n18-r0065 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0065)
 
 ### What the smaller proofs require of the D(18) search
 
@@ -331,6 +334,48 @@ of finding and checking placements. The measure for a new rule
 is complete replay time and newly closed obligations on held-out
 starts. The number of matching projections that merely meet
 the rule's premise cannot serve as an exclusion count.
+
+### Joining transported nine- and eleven-wire catalogues
+
+A fourth can activate both kinds of checked catalogue
+preimage. Route each preimage through the fourth and
+lift its next-matching rows to the wide wires. A fifth
+must agree with one row of each lifted catalogue.
+The overlap-and-disjointness test from D(17) can check
+all the rows together before constructing the cut-four
+image.
+
+On 512 projected fourths of `8033` with both kinds
+of placement, the eleven-wire join excludes 233 and
+the separate nine-wire join excludes 89. The common
+join excludes 281. Nineteen of the 281 pass both
+separate checks. The production request also excludes
+all nineteen before the cut-four image scan. The
+earlier full replay of those nineteen constructs 47
+fifth candidates. Both replays close every fourth, in
+8.93 and 4.11 seconds. On a separate held-out sample
+of 96 fourths with both types of placement, the combined join
+raises its early exclusions from 41 to 46. The complete
+checks take 21.40 and 18.37 seconds and exclude the
+same 1,857 fifths.
+
+The combined join has its own suffix receipt context.
+The verifier continues to accept complete receipts
+from the earlier join under their original context.
+
+For a separate cut-five control, choose one preimage
+of each hard output word from the cut-four image.
+For a comparison in the fifth, keep only preimages
+consistent with one fixed orientation when every
+hard word still has a preimage. The comparison then
+acts by a fixed route on the resulting support.
+The smaller effective projections reduce fresh
+witness checks from 160 to 124 on 43 `8033` fourths
+and from 96 to 93 on 33 `11858` fourths. The paired
+runs take 13.57 and 15.49 seconds on `8033`, and
+14.69 and 12.36 seconds on `11858`. All four
+replays reproduce the same closure counts within
+each pair.
 
 ### Reusing checked catalogues across starts and restarts
 

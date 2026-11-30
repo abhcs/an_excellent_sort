@@ -2009,7 +2009,8 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
                 binary = compile_mixed_screen(mixed_catalogue_directory)
                 fifth_atlas = [*atlas, *mergers.values()]
                 if fourth_catalogues is not None:
-                    mixed_catalogues = MixedCatalogueScreen(binary, fifth_atlas, fourth_catalogues)
+                    mixed_catalogues = MixedCatalogueScreen(binary, fifth_atlas, fourth_catalogues,
+                                                           nine_preimages=placed_nine)
                 if placed_nine is not None:
                     print(f'{nine_family_count:,} checked nine-wire catalogue preimages at cut three, '
                           f'{nine_transfer_count:,} transferred.', flush=True)
@@ -2064,6 +2065,11 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
 
         prior_contexts += (context,)
         context = nine_wire_transfer_tail_context(context)
+    if mixed_catalogues is not None and mixed_catalogues.nine_preimages is not None:
+        from d17_mixed_catalogues import combined_mixed_tail_context
+
+        prior_contexts += (context,)
+        context = combined_mixed_tail_context(context)
     directory = checkpoint_dir / 'fourth-tails'
     directory.mkdir(parents=True, exist_ok=True)
     work = [(index, batch) for index, batch in fourths if batch]
