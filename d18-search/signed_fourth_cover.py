@@ -2,7 +2,7 @@
 """Exclude maximal five-comparison thirds using signed slices of their images."""
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
 from functools import cache, lru_cache, reduce
@@ -483,10 +483,53 @@ def decode_fourth_matchings(rows):
         yield matching
 
 
+def native_fourth_patterns(command, data, directory, families, *, snapshot):
+    patterns = {(scope, pattern) for scope, forbidden in families for pattern in forbidden}
+    if directory is None:
+        return sorted(patterns)
+
+    from fcntl import LOCK_EX, flock
+
+    baseline = fourth_checkpoint_path(command, data, directory)
+    if baseline.exists():
+        return ()
+    manifest = baseline.with_suffix('.families.json')
+    if not manifest.exists() and (snapshot or not patterns):
+        return ()
+    directory.mkdir(parents=True, exist_ok=True)
+    with manifest.open('a+b') as stream:
+        flock(stream, LOCK_EX)
+        stream.seek(0)
+        saved = stream.read()
+        if saved.endswith(b'\n'):
+            frozen = [tuple(row) for row in json.loads(saved)]
+            if not set(frozen) <= patterns:
+                raise ValueError('A saved native fourth screen is missing verified family rules')
+            return frozen
+        if snapshot:
+            return ()
+        frozen = sorted(patterns)
+        stream.truncate(0)
+        stream.write((json.dumps(frozen) + '\n').encode())
+        return frozen
+
+
+def fourth_family_request(patterns, data):
+    frequency = Counter(edge for _, pattern in patterns for edge in edges_in(pattern))
+    prefix = StringIO()
+    print(len(patterns), file=prefix)
+    for scope, pattern in patterns:
+        required = tuple(edges_in(pattern))
+        anchor = min(required, key=frequency.__getitem__) if required else len(BITS)
+        print(anchor, scope.bit_count(), len(required), *edges_in(scope), *required, file=prefix)
+    return prefix.getvalue() + data
+
+
 def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False,
                    conflicts=(), path_triples=(), augmentations=(), eleven_slices=(), symmetries=(),
                    count_only=False, fixed_views=False, one_hit_scopes=(), checkpoint_dir=None,
-                   checkpoint_workers=1, partitioned=False, snapshot=False):
+                   checkpoint_workers=1, partitioned=False, snapshot=False, family_screen=None,
+                   fourth_families=()):
     if eleven_slices and (count_only or not (omissions or catalogue_join)):
         raise ValueError('Eleven-wire slices require the omission screen')
     edges = tuple(BITS)
@@ -531,6 +574,12 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
     if fixed_views:
         command.append('--fixed-views')
     data = request.getvalue()
+    if family_screen is not None and not count_only:
+        patterns = native_fourth_patterns(command, data, checkpoint_dir, fourth_families, snapshot=snapshot)
+        if patterns:
+            command[0] = str(family_screen())
+            data = fourth_family_request(patterns, data)
+            print(f'{len(patterns):,} verified D(17) projections precede the fourth-matching join.', flush=True)
     if partitioned:
         if checkpoint_dir is None:
             raise ValueError('Partitioned output requires a fourth checkpoint directory')

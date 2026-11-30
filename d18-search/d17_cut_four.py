@@ -7,6 +7,7 @@ from functools import cached_property, lru_cache
 import gzip
 from itertools import islice, product
 import json
+from operator import getitem
 
 from r0381_obligation_cover import layers_key
 from r0381_sparse_thirds import HAND, HERE, WIDTH, edges_in, fastcore
@@ -57,6 +58,19 @@ def archived_fourth_families():
     return {layers: direct for layers, (direct, _) in fourth_family_archive().items()}
 
 
+@lru_cache(maxsize=3)
+def packed_state_blocks(width):
+    """Expand each byte of a packed fiber to sorted native unsigned shorts."""
+    blocks = []
+    for first in range(0, 1 << width, 8):
+        block = [b'']
+        for word in range(first, first + 8):
+            state = array('H', [word]).tobytes()
+            block.extend(prefix + state for prefix in tuple(block))
+        blocks.append(tuple(block))
+    return tuple(blocks)
+
+
 class SignedImageBank:
     def __init__(self, search, images, width, option, minimum):
         self.images = images
@@ -70,10 +84,16 @@ class SignedImageBank:
         if self.library.minimum != minimum:
             raise ValueError('The cut-fiber scanner threshold changed')
         library = self.library
+        state_blocks = packed_state_blocks(width)
 
         @lru_cache(maxsize=FIBER_CACHE_SIZE)
         def match_fiber(fiber):
-            return library.includes(array('H', edges_in(fiber)), budget=350, ambient=width, allow_equal=True)
+            packed = fiber.to_bytes((fiber.bit_length() + 7) // 8, 'little')
+            if len(packed) > len(state_blocks):
+                raise ValueError('A signed fiber contains states beyond its width')
+            states = array('H')
+            states.frombytes(b''.join(map(getitem, state_blocks, packed)))
+            return library.includes(states, budget=350, ambient=width, allow_equal=True)
 
         self.match_fiber = match_fiber
         self.mapped_witnesses = OrderedDict()

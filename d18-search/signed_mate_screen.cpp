@@ -312,6 +312,42 @@ struct ScopeWord {
     Mask required = 0;
 };
 
+#ifdef CHECK_FOURTH_FAMILIES
+struct FourthFamilies {
+    using Rule = std::pair<Edges, Edges>;
+    std::array<std::vector<Rule>, edge_count + 1> rules;
+
+    bool read() {
+        unsigned count;
+        if (!(std::cin >> count)) return false;
+        for (unsigned i = 0; i < count; ++i) {
+            unsigned anchor, size, required, edge;
+            Edges scope, pattern;
+            if (!(std::cin >> anchor >> size >> required)
+                || anchor > edge_count || size > edge_count || required > width / 2) return false;
+            for (unsigned j = 0; j < size; ++j) {
+                if (!(std::cin >> edge) || edge >= edge_count || scope[edge]) return false;
+                scope.set(edge);
+            }
+            for (unsigned j = 0; j < required; ++j) {
+                if (!(std::cin >> edge) || edge >= edge_count || !scope[edge] || pattern[edge]) return false;
+                pattern.set(edge);
+            }
+            if (anchor == edge_count ? pattern.any() : !pattern[anchor]) return false;
+            rules[anchor].emplace_back(scope, pattern);
+        }
+        return true;
+    }
+
+    bool rejects(const Edges& selected, const std::vector<unsigned>& chosen) const {
+        const auto matches = [&](const Rule& rule) { return (selected & rule.first) == rule.second; };
+        for (unsigned edge : chosen)
+            if (std::any_of(rules[edge].begin(), rules[edge].end(), matches)) return true;
+        return std::any_of(rules.back().begin(), rules.back().end(), matches);
+    }
+};
+#endif
+
 struct Fourths {
     const std::vector<Catalogue>& atlas;
     const Projections& projections;
@@ -331,6 +367,9 @@ struct Fourths {
     std::array<Edges, edge_count> edges_through{};
     std::vector<unsigned> chosen;
     std::uint64_t count = 0;
+#ifdef CHECK_FOURTH_FAMILIES
+    FourthFamilies families;
+#endif
 
     Fourths(const std::vector<Catalogue>& catalogues, const Projections& labels,
             const std::vector<Slice>& views, const std::vector<Scope>& bounds, bool omissions,
@@ -383,6 +422,9 @@ struct Fourths {
         if (can_augment(selected) || !hits_all_scopes()) return;
         ++count;
         if (count_only) return;
+#ifdef CHECK_FOURTH_FAMILIES
+        if (families.rejects(selected, chosen)) return;
+#endif
         if (!admits_fifth(atlas, projections, slices, chosen, use_omissions, join_atlas, eleven_slices)) return;
         std::cout << 'm';
         for (unsigned edge : chosen) std::cout << ' ' << edge;
@@ -671,6 +713,10 @@ int main(int argc, char** argv) {
             saved.set(id);
         }
     }
+#ifdef CHECK_FOURTH_FAMILIES
+    FourthFamilies families;
+    if (!test_list && !families.read()) return 1;
+#endif
     if (!(std::cin >> count) || !count) return 1;
     std::vector<Catalogue> atlas(count);
     std::vector<MatchRows> join_atlas;
@@ -711,6 +757,9 @@ int main(int argc, char** argv) {
         }
     }
     Fourths fourths(atlas, projections, slices, scopes, use_omissions, join_atlas, count_only, fixed_views);
+#ifdef CHECK_FOURTH_FAMILIES
+    fourths.families = std::move(families);
+#endif
     if (std::cin >> count) {
         for (unsigned i = 0; i < count; ++i) {
             unsigned first, second;

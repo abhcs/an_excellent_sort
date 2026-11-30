@@ -18,6 +18,71 @@ have identical states after a checked relabelling can share a proof.
 An inclusion in the right direction is enough. A proof about a capped
 suffix also needs the relevant cap on the wider restriction.
 
+## Review of the fixed-third search order
+
+The smaller proofs found shared narrow obligations before replaying
+individual wide matchings. At cut three, the D(18) search uses the
+D(17) theorems and hard images to require effective fourth comparisons.
+It joins compatible projected fifth matchings from verified nine-wire
+catalogues. The cut-five replay uses a D(17) refutation when it finds a
+signed copy, and the same proof applies to sibling fifths with the same
+effective projection.
+
+The fourth-family archive arrived late in the search. The native
+join checked every fourth that met the earlier constraints. Its
+survivors then went through the verified scopes in the archive.
+For `11858`, the 2,494 verified projections cover 117,739 of the
+447,467 native survivors. The same scope test can precede the
+native join because it depends only on the fourth matching.
+On two disjoint sets of partitions, applying it there gave the same
+ordered survivors as applying it after the join.
+
+| Native control on `11858` | Fourths counted | Joins avoided by the archive | Survivors after both tests | Before | After |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Partitions 12423, 12432, 12440, 12453 | 33,179 | 10,982 | 88 | 24.61 s | 13.47 s |
+| Partition 1564 | 60,346 | 13,550 | 672 | 36.42 s | 25.23 s |
+
+Fresh raw fixed-third searches with an applicable archive now run
+the checked projections before the join. The ordinary matching
+count and partition plan are unchanged. An existing ordinary journal
+still uses its original binary and request. A new early-screen journal
+fixes its verified projection list at startup. Later invocations check
+that every saved projection is still verified. The suffix can also
+use proofs added after the native screen started.
+
+The ordinary executable remained byte-for-byte identical when built
+under the same name. The current `11858` journal predates it and
+uses an older pilot binary. The live suffix run reads that journal
+with its original identity. The early-screen controls independently
+checked the same 379 partition IDs and matched the filtered saved
+rows and the raw counts on both test sets.
+
+A profile of 96 fourths found that the signed-image bank spent
+more time unpacking its narrow fibers in Python than in the native
+inclusion search. The decoder now reuses the expansion of each
+packed byte and supplies the same sorted states to the inclusion
+search. Two disjoint 96-fourth controls closed all 1,302 and 746
+generated fifths with identical counts. The replays took 19.39 and
+14.21 seconds, down from 25.32 and 20.93. A second index for
+fifth-family preimages took 19.61 and 15.18 seconds and was left out.
+
+The inverse of the isolated three-wire merger path could use the
+closed `2–4` orbit as a destination. Its pilot tested 128 projected
+fourths with a possible inverse path in the open `1–4` orbit. The
+existing suffix tests closed all 956 generated fifths in that pilot,
+and the inverse path excluded none of them earlier.
+
+The major remaining reuse gap is choosing narrow obligations that
+apply across starts. Whole cut-three image grouping leaves 11,107
+single-source targets in the standalone `n18-r0381` cover. The existing
+preimage transfer shows how one hard D(17) child can give fourth
+exclusions on distinct starts. Its learned families are still stored
+by target. Cross-target discovery should measure how many pending
+fourths each checked support covers, along with the time to find and
+verify the map. That provides a way to choose the next shared proof
+before committing to a new wide replay.
+[Cross-target transfer](#transferring-a-fourth-projection-between-starts)
+
 ## Where the current search reuses smaller proofs
 
 | Stage | Checked smaller proof | Effect |

@@ -346,7 +346,7 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
                  retain_fourth=False, sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
                  fixed_views=False, signed_products=None, fourth_bans=(), fourth_pair_bans=(), fixed_third=False,
                  early_cut_bank=None, checkpoint_dir=None, checkpoint_workers=1, partitioned=False,
-                 snapshot=False):
+                 snapshot=False, family_screen=None, fourth_families=()):
     if fixed_third and (path_shift or six_wire_paths or retain_fourth or fourth_rewrite_order
                         or fourth_bans or fourth_pair_bans):
         raise ValueError('A fixed-third replay requires fourth rules that preserve the third')
@@ -394,7 +394,8 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
                                    augmentations=idle_rules, eleven_slices=eleven_slices, symmetries=symmetry_orders,
                                    fixed_views=fixed_views, one_hit_scopes=one_hit_scopes,
                                    checkpoint_dir=checkpoint_dir, checkpoint_workers=checkpoint_workers,
-                                   partitioned=partitioned, snapshot=snapshot)
+                                   partitioned=partitioned, snapshot=snapshot, family_screen=family_screen,
+                                   fourth_families=fourth_families)
     if count_mates and (count != counted or not set(fourths).issubset(survivors)):
         raise ValueError('The two fourth-layer screens disagree')
     return image, states, count, len(survivors) if count_mates else None, fourths
@@ -1714,17 +1715,22 @@ def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas
 
 def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, header, templates, atlas, mergers,
                        sixth_catalogues, cut_bank=None, early_cuts=False, checkpoint_dir=None,
-                       checkpoint_workers=1, *, proof_sha256=None, snapshot=False):
+                       checkpoint_workers=1, *, proof_sha256=None, snapshot=False, family_screen=None):
     partitioned = checkpoint_dir is not None and proof_sha256 is not None
     if snapshot and not partitioned:
         raise ValueError('A fourth snapshot requires a checkpoint directory and proof identity')
     start = monotonic()
+    native_families = ()
+    if family_screen is not None and cut_bank is not None:
+        image, _, _, _ = cut_three(prefix, third, counter, rich_slices=True)
+        native_families = cut_bank.checked_fourth_families(image, (*prefix, third))
     image, states, count, _, fourths = screen_third(
         third, prefix=prefix, counter=counter, mate_screen=mate_screen, header=header,
         catalogue_join=True, rich_slices=True, sparse_eleven=True,
         fourth_symmetries=True, fixed_views=True, fixed_third=True,
         early_cut_bank=cut_bank if early_cuts else None, checkpoint_dir=checkpoint_dir,
         checkpoint_workers=checkpoint_workers, partitioned=partitioned, snapshot=snapshot,
+        family_screen=family_screen, fourth_families=native_families,
     )
     families = () if cut_bank is None else cut_bank.checked_fourth_families(image, (*prefix, third))
     if families:
@@ -1986,6 +1992,14 @@ def main():
                 records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
                 return replay_catalogues(token, records, 3, args.jobs)
 
+            @cache
+            def family_screen():
+                # Preserve the ordinary executable's identity for existing native journals.
+                binary = directory / 'signed_mate_screen_families'
+                subprocess.run(['c++', '-O3', '-std=c++17', '-DCHECK_FOURTH_FAMILIES',
+                                str(HERE / 'signed_mate_screen.cpp'), '-o', str(binary)], check=True)
+                return binary
+
             for names, prefix, third, expected in fixed_requests:
                 name = names[0]
                 print(f'Checking {", ".join(map(str, names))}.', flush=True)
@@ -1995,7 +2009,8 @@ def main():
                                             sixth_catalogues, cut_bank=bank,
                                             early_cuts=use_early_cuts or required_early,
                                             checkpoint_dir=args.fourth_checkpoints, checkpoint_workers=args.jobs,
-                                            proof_sha256=proof_sha256, snapshot=args.fourth_snapshot)
+                                            proof_sha256=proof_sha256, snapshot=args.fourth_snapshot,
+                                            family_screen=family_screen if expected is None else None)
                 if args.fourth_snapshot:
                     continue
                 if expected is not None:
