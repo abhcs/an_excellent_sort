@@ -709,6 +709,43 @@ and 9813. The early mixed join then helped close partition
 fourths and exclude all 31,346 fifths generated in their
 suffix replays.
 
+#### Checking and sharing the cut-five witness
+
+The signed inclusion checker now uses the existing
+permutation tables to map witness words. The signed word
+set and the membership check against the entire target image
+stay exact. In paired replay controls, time inside the map
+check fell from 5.14 to 1.45 seconds for `11858` and from
+1.92 to 0.49 seconds for `8033`. Both controls reproduced
+the same proof counts and called the checker the same number
+of times.
+
+A cut-five witness gives a second use of pointwise preimages.
+For each word of the signed refutation, choose an input word
+that the fifth maps to it. An output pair `01` can have
+come from either `01` or `10`. The other output pairs have
+only their unchanged preimages. The comparisons are disjoint,
+so the verifier can enumerate these choices and check each
+candidate in the cut-four image.
+
+The resulting set of preimages may combine several signed
+fibers. Let $U$ be its unordered pairs. Any fifth with the same
+projection on $U$ applies the same effective comparisons. Its
+other comparisons act by deterministic swaps, which transport
+the refuted image. The verifier applies the original fifth
+to the chosen support and checks the full refutation before
+recording the projection rule for siblings.
+
+| Paired control | Fifths generated | Fresh signed witness checks with full fibers | Fresh signed witness checks with pointwise support |
+| --- | ---: | ---: | ---: |
+| `11858`, 33 fourths | 7,371 | 140 | 97 |
+| `8033`, 43 fourths | 2,689 | 316 | 160 |
+
+Both methods closed all generated fifths. Time inside support
+learning fell from 1.66 to 0.07 seconds for `11858` and from
+2.79 to 0.16 seconds for `8033`. The verifier uses the
+pointwise support for subsequent fifths of the same fourth.
+
 ### Checking for a required fifth comparison before the tail
 
 The nine-wire five-layer archive also supplies requirements at cut

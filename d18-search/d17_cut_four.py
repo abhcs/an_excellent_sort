@@ -16,6 +16,7 @@ from d17_residual_replay import (
     ALTERNATE_CUTS, ARCHIVE, CUTS, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY,
     verify_cut_premise, width11_references,
 )
+from diamond_classes import mapped_image
 from diamond_slice_discover import Library, compile_search, opened_search
 from signed_fourth_cover import BITS, INCIDENT, first_native_signed_fiber, load_fiber_visitor, packed_signed_fibers
 
@@ -148,9 +149,7 @@ class SignedImageBank:
         if sorted(permutation) != list(range(self.width)):
             raise ValueError('A D(17) cut witness has an invalid permutation')
         order = tuple(wires[wire] for wire in permutation)
-        flip = self.full if dual else 0
-        mapped = frozenset(fixed | sum(1 << order[wire] for wire in edges_in(word ^ flip))
-                           for word in self.images[ref])
+        mapped = frozenset(word | fixed for word in mapped_image(self.images[ref], order, dual))
         if not mapped <= image:
             raise ValueError('A D(17) image fails its signed inclusion check')
         return (ref, fixed, dual, order), mapped
@@ -670,7 +669,7 @@ def checked_fifth_pattern(source, fifth, mapped):
 
 
 class FifthCutFamilies:
-    """A checked input fiber refutes every fifth with the same effective comparisons."""
+    """A checked input support refutes sibling fifths with the same effective comparisons."""
 
     def __init__(self, image):
         self.image = image
@@ -683,11 +682,24 @@ class FifthCutFamilies:
         return any(matching & scope == pattern for scope, pattern in self.patterns)
 
     def learn(self, fifth, witness, bank):
-        _, fixed, _, order = witness
+        _, _, _, order = witness
         mapped = bank.five_layer_banks[len(order)].mapped_witnesses[witness]
-        real = sum(1 << v for v in order)
-        for input_real, input_fixed in preimage_placements(fifth, real, fixed):
-            source = fibers(self.image, input_real).get(input_fixed, ())
-            if (pattern := checked_fifth_pattern(source, fifth, mapped)) is not None:
-                self.patterns.add(pattern)
-                return
+        gates = [((1 << a) | (1 << b), 1 << b) for a, b in fifth]
+        source = []
+        for output in mapped:
+            if output in self.image:
+                source.append(output)
+                continue
+            # Only an output pair 01 can have come from a swapped input.
+            switchable = [wires for wires, high in gates if output & wires == high]
+            candidates = (output ^ sum(swaps)
+                          for count in range(1, len(switchable) + 1)
+                          for swaps in combinations(switchable, count))
+            word = next((word for word in candidates if word in self.image), None)
+            if word is None:
+                raise ValueError('No input word produces a checked D(17) witness word')
+            source.append(word)
+        pattern = checked_fifth_pattern(source, fifth, mapped)
+        if pattern is None:
+            raise ValueError('The selected support failed its D(17) fifth projection check')
+        self.patterns.add(pattern)
