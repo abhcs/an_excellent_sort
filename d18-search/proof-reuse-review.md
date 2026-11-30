@@ -677,10 +677,20 @@ Fifteen supports have checked placements on both `11858` and
 821 on an `8033` snapshot of 156,601 projected fourths. Both
 counts are additional to the earlier archive. On a later snapshot
 of 157,322 projected fourths on `8033`, the same proofs exclude
-825. Each placement was also tested on one of the full fourth
+825. At the 165-partition audit of `11858`, 3,531 of the new
+exclusions were on fourths still awaiting suffix replay. Each
+placement was also tested on one of the full fourth
 matchings it excludes. Applying the full fourth and removing the
 fixed outputs reproduced the checked narrow child up to signed
 relabelling in all 265 tests.
+
+Support 78 gives a common one-comparison example. Its 288 states
+map to D(17) reference 89 after comparing support wires `7–9`.
+On one placement in `11858` this comparison is `11–16`, and
+on one in `8033` it is `10–15`. There are 48 unordered pairs
+in either transported scope. Across all saved placements of
+this support alone, the rule excludes 797 fourths on `11858`
+and 200 on `8033` beyond the earlier archive.
 
 The source supports come from choosing preimages of each word
 in a D(17) refutation. Besides the smallest and largest preimages,
