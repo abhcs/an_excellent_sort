@@ -319,6 +319,53 @@ is used as written and the remaining fixed wires are zero.
 
 [Original D(17) cut archive](../thin-layers/d17-residual-cover.md#replay)
 
+### Applying the fifth inside a full signed fiber
+
+The signed scan that proves a required fifth comparison also
+finds the full nine-wire fiber containing each archived image.
+For a fixed fiber, retain the fifth's comparisons between
+unordered real pairs. All omitted comparisons act by fixed
+routes on this source. Consequently the child's nine-wire image,
+with its real tracks routed to their output positions, is a
+signed subset of the cut-five image. If that child contains any
+checked five-layer refutation, every fifth with the same retained
+matching is excluded. The narrow checker verifies the archive
+inclusion before applying it to a group of fifths.
+
+In the earlier control on partition `1980`, 16 full fibers
+reduce the 2,238 fifths left by the one-hit requirements to 148.
+In a held-out control on partition `1568`, they reduce 4,429
+to 454. Fresh wide-image checks fall from 589 to 73 and from
+1,367 to 243. Full tail time on these controls falls from
+14.52 to 4.26 seconds and from 30.41 to 10.46 seconds. Checking
+the embedded reference images alone, even in the 64-view control,
+supplied no additional exclusions. The full fibers include
+other states that can supply a different hard image after the
+fifth comparison.
+
+The fixed-third replay keeps the existing threshold of 1,024
+fifths and checks at most 16 of the largest full fibers already
+found by the one-hit scan. It checks each distinct projected
+matching once per fiber and leaves the later archive and
+sixth-layer checks available for the survivors.
+The normal fixed-third suffix pipeline reproduced the same
+12,933 excluded fifths on the 64-fourth sample from partition
+`1568`. With the 1,024 threshold in force, full-fiber projections
+removed 3,651 fifths before wide suffix replay. Fresh wide-image
+checks fell from 1,696 to 690 and end-to-end time fell from
+50.42 to 32.74 seconds.
+
+In partition `1980`, the fourth
+`0–12 1–9 2–3 4–5 6–13 7–16 10–17 11–14` has a
+216-state fiber on real wires `4,7,8,9,10,11,12,13,14`, with
+ones at `5,15,16,17` and zeros elsewhere. The fifth
+`1–6 2–12 3–15 4–11 5–13 7–9 8–16 10–14` compares the
+unordered real pairs `4–11 7–9 10–14` and moves the real from
+13 to 5. Its projected child has 132 states and contains the
+106-state reference `2966` from D(17). An independent control
+checked the full-width routing and inclusion for this and 22
+other examples from the projected families.
+
 ## Where to spend further proof work
 
 Measure reuse before broadening a replay. The cut-four family test
@@ -675,6 +722,12 @@ fifths across those partitions. Partitions 1564 and 1568
 account for 79,207 and 106,892 of the fifths, respectively.
 Two more partitions brought the cover to 141 partitions,
 2,737,835 fourths and 440,403 excluded fifths.
+The restart with full-fiber projections matched saved suffix
+proofs to the native plan. It verified closure of 145 partitions,
+including seven with zero native fourths. Those partitions cover
+2,977,774 fourths and 661,488 excluded fifths, including
+168,948 fifths from partition 1606. Another 512 projected
+fourths have a completed batch receipt in an open partition.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -894,6 +947,9 @@ ten-wire and mate tests exclude the 657 generated fifths.
 The next snapshot covers 26,624 fourths and 48 projected
 survivors. It reuses 39 suffix proofs, checks nine new ones,
 and closes all 663 generated fifths.
+The following snapshot reaches 38,912 fourths and 101 projected
+survivors. It reuses 48 suffix proofs, checks 53 new ones, and
+closes all 852 generated fifths. Two use the path transfer.
 
 An earlier application of the isolated three-wire path implication
 gave no new exclusions in the 594-view merger join. The control

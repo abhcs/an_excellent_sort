@@ -27,7 +27,8 @@ FIVE_LAYER_MINIMA = {9: 84, 10: 110, 11: 120}
 SUPPLEMENTAL_MINIMA = {**FIVE_LAYER_MINIMA, 10: 105}
 FIFTH_SCOPE_MINIMUM = 1_024
 FIFTH_SCOPE_WITNESSES = 256
-FULL_WIDE = (1 << WIDTH) - 1
+FIFTH_PROJECTION_FIBERS = 16
+FIFTH_PROJECTION_MINIMUM = 100
 EDGE_WIRES = {edge: (1 << edge[0]) | (1 << edge[1]) for edge in BITS}
 
 
@@ -55,29 +56,44 @@ class SignedImageBank:
 
     @cached_property
     def unordered(self):
-        return {ref: set(fastcore.nonredundant(self.width, image)) &
-                set(fastcore.nonredundant(self.width, {word ^ self.full for word in image}))
-                for ref, image in self.images.items()}
+        return {ref: unordered_pairs(self.width, image) for ref, image in self.images.items()}
 
     def mapped_scope(self, ref, order):
         return sum(BITS[tuple(sorted((order[a], order[b])))] for a, b in self.unordered[ref])
 
-    def discover(self, counter, image, *, stream=False):
+    def checked_map(self, match, wires, fixed, image):
+        ref, dual, permutation = match
+        if sorted(permutation) != list(range(self.width)):
+            raise ValueError('A D(17) cut witness has an invalid permutation')
+        order = tuple(wires[wire] for wire in permutation)
+        flip = self.full if dual else 0
+        mapped = frozenset(fixed | sum(1 << order[wire] for wire in edges_in(word ^ flip))
+                           for word in self.images[ref])
+        if not mapped <= image:
+            raise ValueError('A D(17) image fails its signed inclusion check')
+        return (ref, fixed, dual, order), mapped
+
+    def discover(self, counter, image, *, stream=False, include_fiber=False):
         with closing(packed_signed_fibers(counter, image, self.width, self.option, stream=stream)) as fibers:
             for real, fixed, fiber in fibers:
                 match = self.match_fiber(fiber)
                 if match is not None:
-                    ref, dual, permutation = match
-                    if tuple(sorted(permutation)) != tuple(range(self.width)):
-                        raise ValueError('A D(17) cut witness has an invalid permutation')
                     wires = tuple(edges_in(real))
-                    order = tuple(wires[wire] for wire in permutation)
-                    flip = self.full if dual else 0
-                    mapped = frozenset(fixed | sum(1 << order[wire] for wire in edges_in(word ^ flip))
-                                       for word in self.images[ref])
-                    if not mapped <= image:
-                        raise ValueError('A D(17) image fails its signed inclusion check')
-                    yield (ref, fixed, dual, order), mapped
+                    witness, mapped = self.checked_map(match, wires, fixed, image)
+                    if include_fiber:
+                        yield witness, mapped, (fiber, wires)
+                    else:
+                        yield witness, mapped
+
+    def excludes_projection(self, image, comparisons):
+        child = fastcore.apply_layer(self.width, image, comparisons)
+        if len(child) < self.library.minimum:
+            return False
+        match = self.match_fiber(sum(1 << word for word in child))
+        if match is None:
+            return False
+        self.checked_map(match, range(self.width), 0, child)
+        return True
 
     def witness(self, counter, image, *, stream=False):
         for known, mapped in reversed(self.mapped_witnesses.items()):
@@ -184,13 +200,30 @@ class D17CutBank(SignedImageBank):
         for mask in masks:
             active |= mask
         checked = set()
-        with closing(bank.discover(counter, image, stream=True)) as witnesses:
-            for (ref, _, _, order), _ in islice(witnesses, FIFTH_SCOPE_WITNESSES):
+        fibers = set()
+        with closing(bank.discover(counter, image, stream=True, include_fiber=True)) as witnesses:
+            for (ref, _, _, order), _, (packed, wires) in islice(witnesses, FIFTH_SCOPE_WITNESSES):
+                if packed.bit_count() >= FIFTH_PROJECTION_MINIMUM:
+                    fibers.add((packed, wires))
                 scope = bank.mapped_scope(ref, order) & active
                 if scope in checked:
                     continue
                 checked.add(scope)
                 live = [(fifth, mask) for fifth, mask in live if mask & scope]
+                if not live:
+                    return []
+        largest = sorted(fibers, key=lambda row: (-row[0].bit_count(), row))[:FIFTH_PROJECTION_FIBERS]
+        for packed, wires in largest:
+            source = tuple(edges_in(packed))
+            unordered = unordered_pairs(bank.width, source)
+            edges = [(BITS[wires[a], wires[b]], (a, b)) for a, b in sorted(unordered)]
+            scope = sum(bit for bit, _ in edges) & active
+            patterns = {mask & scope for _, mask in live}
+            # Deterministic swaps and comparisons with sentinels only move real tracks.
+            excluded = {pattern for pattern in patterns if bank.excludes_projection(
+                source, tuple(edge for bit, edge in edges if bit & pattern))}
+            if excluded:
+                live = [(fifth, mask) for fifth, mask in live if (mask & scope) not in excluded]
                 if not live:
                     break
         return [fifth for fifth, _ in live]
@@ -268,6 +301,12 @@ def shared_track_fifths(fourth, fifths, hard_slices):
     return [fifth for fifth, _ in live]
 
 
+def unordered_pairs(width, image):
+    full = (1 << width) - 1
+    return (set(fastcore.nonredundant(width, image))
+            & set(fastcore.nonredundant(width, {word ^ full for word in image})))
+
+
 def preimage_placements(matching, real, fixed):
     """List input placements that give the specified real and fixed output positions."""
     used = sum((1 << a) | (1 << b) for a, b in matching)
@@ -303,8 +342,7 @@ def fibers(image, real):
 def checked_fifth_pattern(source, fifth, mapped):
     if len(source) < len(mapped) or not mapped <= fastcore.apply_layer(WIDTH, source, fifth):
         return None
-    unordered = set(fastcore.nonredundant(WIDTH, source))
-    unordered.intersection_update(fastcore.nonredundant(WIDTH, {word ^ FULL_WIDE for word in source}))
+    unordered = unordered_pairs(WIDTH, source)
     return (sum(BITS[edge] for edge in unordered),
             sum(BITS[edge] for edge in fifth if edge in unordered))
 
