@@ -12,7 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from d13_fourth_families import family_counts
-from d17_cut_four import D17CutBank, checked_fifth_pattern
+from d17_cut_four import D17CutBank, archived_five_layer_templates, checked_fifth_pattern
 from d17_fourth_compatibility import lift
 from late_layer_rules import matchings
 from nine_wire_merge_atlas import merge_catalogue
@@ -34,8 +34,6 @@ NARROW = 9
 def three_edge_rows(catalogue, excluded):
     """Keep local matchings whose triples extend to a row of the same size."""
     scope, rows = catalogue
-    if any(mask.bit_count() != 4 or mask & ~scope or mask in rows for mask in excluded):
-        raise ValueError('Invalid four-edge exclusion for a projected catalogue')
     by_size = defaultdict(set)
     for mask in rows:
         count = mask.bit_count()
@@ -52,6 +50,31 @@ def three_edge_rows(catalogue, excluded):
     return scope, allowed
 
 
+def checked_row_exclusions(exclusions, references):
+    """Check full-row tests by reusing five-layer D(17) exclusions."""
+    narrower = archived_five_layer_templates()[NARROW]
+    removed = defaultdict(set)
+    for ref, mask, residual, dual, order in exclusions:
+        if (ref not in references or residual not in narrower or type(dual) is not bool
+                or tuple(sorted(order)) != tuple(range(NARROW))):
+            raise ValueError('Invalid D(17) transfer for a catalogue row')
+        image, catalogue = references[ref]
+        scope, rows = catalogue
+        if mask.bit_count() != 4 or mask & ~scope or mask in rows:
+            raise ValueError('Invalid four-edge exclusion for a projected catalogue')
+        matching = tuple(edge for edge, bit in edge_bits(NARROW).items() if mask & bit)
+        if len({wire for edge in matching for wire in edge}) != 2 * len(matching):
+            raise ValueError('The excluded row is not a matching')
+        child = fastcore.apply_layer(NARROW, image, matching)
+        smaller = fastcore.outputs(NARROW, narrower[residual])
+        flip = (1 << NARROW) - 1 if dual else 0
+        if not map_image((word ^ flip for word in smaller), tuple(order), False) <= child:
+            raise ValueError('The five-layer D(17) exclusion is absent from the projected row')
+        removed[ref].add(mask)
+        print(f'Reference {residual} from the D(17) five-layer bank excludes the extra catalogue row.')
+    return removed
+
+
 def checked_cores(records, references):
     """Check the catalogue contradiction without any wide fifth-edge restrictions."""
     supports = []
@@ -60,9 +83,7 @@ def checked_cores(records, references):
         support = set()
         catalogues = {}
         if excluded := record.get('four_edge_exclusions'):
-            by_reference = defaultdict(set)
-            for ref, mask in excluded:
-                by_reference[ref].add(mask)
+            by_reference = checked_row_exclusions(excluded, references)
             used = {ref for ref, *_ in record['views']}
             if not by_reference.keys() <= used:
                 raise ValueError('Unused four-edge exclusion in a catalogue core')

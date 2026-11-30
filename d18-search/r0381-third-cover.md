@@ -2248,6 +2248,22 @@ python3 d18-search/r0004_size_five_scopes.py --case n18-r0140 --carry-cut-two --
   --narrow-replay-cache /tmp/d18-narrow-replays
 ```
 
+### The size-five frontier of n18-r0099
+
+Maximality leaves 1,200 of 3,000 labelled thirds in 300
+symmetry classes. All 300 pass the idle signed slices and
+the replacement and augmentation tests. The shared cut-two
+D(17) scopes and projected catalogue join exclude all
+6,074,359 fourth candidates across those thirds. The census
+audit matches all 300 completed replays to their representatives.
+This gives **405 of 411** starts that can skip size five.
+
+```sh
+python3 d18-search/r0004_size_five_scopes.py --case n18-r0099 --carry-cut-two --occupancy-join \
+  --scoped-checkpoints /tmp/d18-r0099-scoped \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
 ### The size-six frontier of n18-r0004
 
 The static idle tests and local replacements leave 832,968
@@ -2401,8 +2417,12 @@ each of its triples occurs in some four-comparison row.
 For rows of size at most three, check the whole matching.
 This relaxation leaves a nonempty domain in every view.
 Forbid `0–3 1–7 2–8 4–6` in reference 4 and one
-pairwise sweep empties a domain. The checker verifies
-the missing row and builds the relaxed catalogues directly.
+pairwise sweep empties a domain. The 95-state image of
+this row is equivalent to D(17) reference 2890 in the
+five-layer bank. The output map complements the words
+and sends the reference wires to `6 7 3 0 8 5 1 4 2`.
+The checker verifies that image inclusion and builds the
+relaxed catalogues directly.
 Re-embedding the same 414-word obstruction certifies 47
 saved fourths in 14 other two-layer starts. Each placement
 checks the full image inclusion, with a new signed assignment
