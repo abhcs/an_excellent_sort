@@ -1665,9 +1665,11 @@ def replay_tail_partitions(directory, context, fourths, check, *, workers):
 
 def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas, mergers,
                          sixth_catalogues, cut_bank, early_cuts, image, states, fourths, *, report,
-                         fourth_families=()):
+                         fourth_families=None):
     saved_fibers = {}
     start = monotonic()
+    if fourth_families is None and cut_bank is not None:
+        fourth_families = cut_bank.checked_fourth_families(image, (*prefix, third))
     if fourth_families:
         from d17_cut_four import screen_fourth_families
 
@@ -1729,8 +1731,7 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         projections = sum(len(forbidden) for _, forbidden in families)
         print(f'{projections:,} checked D(17) fourth projections on {len(families)} signed fibers.', flush=True)
     check = partial(replay_fixed_fourths, prefix, third, counter, choice_screen, templates, atlas, mergers,
-                    sixth_catalogues, cut_bank, early_cuts, image, states, report=not partitioned,
-                    fourth_families=families)
+                    sixth_catalogues, cut_bank, early_cuts, image, states, report=not partitioned)
     if not partitioned:
         print(f'{count:,} fourth candidates and {len(fourths):,} projected survivors '
               f'in {monotonic() - start:.1f}s.', flush=True)

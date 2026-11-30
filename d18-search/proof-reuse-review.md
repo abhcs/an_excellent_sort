@@ -504,6 +504,47 @@ refutation. This relaxation adds no fourths on the earlier
 cut-three symmetries adds 355 fourths on `11858` and 72 on the
 latest `8033` snapshot. The replay uses the checked archive masks.
 
+### Releasing a fixed wire before the fourth
+
+The ten-wire fifth-layer argument also works a layer earlier
+with twelve real wires. Release one fixed input wire of an
+eleven-wire cut-three fiber. Project the fourth on the widened
+source and fix one output wire of the child. A six-layer
+D(17) exclusion on the resulting eleven wires applies to the
+entire family with the same fourth projection.
+
+The search fixes the lower output of a projected comparator
+to zero or its upper output to one. Each choice can include
+states from both input values on a wire. The opposite choices
+force the other comparator output too. A width-eleven
+reference contains states with both values on every free wire,
+so a fiber with that extra fixed coordinate cannot contain it.
+The archive records the chosen output coordinate and sign and
+checks the eleven-wire inclusion directly.
+
+For one family on `11858`, the widened source has 834 states,
+with real wires `0,1,2,3,6,7,9,11,13,14,16,17` and ones at
+`4,5,8,10,15`. The retained comparisons are
+`1–2 3–6 9–14 11–16`. Fixing the lower output of `9–14`
+to zero gives the 325-state reference `31`. The full-width
+control checks its lifted location after the fourth.
+
+On `11858`, 36 widened sources and a follow-up on eight
+of them produce 82 verified projections on nine fibers.
+They exclude 6,771 fourths beyond the enlarged eleven-wire
+archive, for 113,451 covered fourths in total. Full-width lift
+checks pass on 16 examples from the search. The 24-source
+`8033` control gives no extra exclusions.
+At the 154-partition audit, 100,735 of the covered fourths
+still awaited replay.
+
+A fixed-third worker checks for an atomic archive update between
+replay batches. It retains already verified projections for the
+same cut-three image and checks any added projections before
+applying them. In a control, a continuing worker loaded a new
+widened family between two batches and excluded the newly
+covered fourth. Its original verification was reused.
+
 ## Where to spend further proof work
 
 Measure reuse before broadening a replay. The cut-four family test
@@ -876,6 +917,9 @@ fourths and 1,364,841 excluded fifths.
 With the initial fourth-family archive, two further partitions
 close end to end. The 152 completed partitions cover 3,281,894
 fourths and 1,542,475 excluded fifths.
+The enlarged archive replay then closes partitions 1656 and
+1657. The 154 completed partitions cover 3,352,421 fourths
+and 1,937,675 excluded fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
