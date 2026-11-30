@@ -113,16 +113,20 @@ def replay_families(records, prefixes, counter, screen, templates, atlas, merger
         print(f'{name}. {total:,} fifths generated after the family cuts. All are excluded.', flush=True)
 
 
-def replay_cross_fourth_example(prefix):
+def paired_idle_image(prefix):
     second = (*prefix[1][:6], (12, 15), (13, 17), (14, 16))
     third = ((0, 1), (2, 4), (3, 5), (6, 8), (7, 10), (9, 17), (11, 15), (12, 14), (13, 16))
+    return fastcore.outputs(WIDTH, [prefix[0], second, third])
+
+
+def replay_cross_fourth_example(prefix):
     seed_fourth = ((0, 10), (1, 8), (2, 13), (3, 17), (4, 5), (6, 9), (7, 14), (11, 16))
     seed_fifth = ((0, 3), (1, 11), (2, 15), (4, 8), (5, 10), (6, 7), (9, 13), (14, 16))
     target_fourth = ((0, 10), (1, 8), (2, 13), (4, 5), (6, 9), (7, 14), (11, 16), (15, 17))
     target_fifth = ((0, 7), (1, 13), (2, 6), (3, 15), (4, 8), (5, 10), (9, 11), (14, 16))
     real = sum(1 << wire for wire in (4, 7, 8, 10, 11, 12, 13, 14, 17))
     ones = (1 << 15) | (1 << 16)
-    base = fibers(fastcore.outputs(WIDTH, [prefix[0], second, third]), real).get(ones, ())
+    base = fibers(paired_idle_image(prefix), real).get(ones, ())
     complement = (1 << WIDTH) - 1
     swaps = set(fastcore.nonredundant(WIDTH, base))
     rises = set(fastcore.nonredundant(WIDTH, {word ^ complement for word in base}))
@@ -159,11 +163,39 @@ def replay_cross_fourth_example(prefix):
     print('Target 11858. The second fourth and fifth inherit the 104-state D(17) exclusion.')
 
 
+def replay_ten_wire_example(prefix):
+    fourth = ((0, 12), (1, 7), (2, 3), (4, 5), (6, 9), (10, 17), (11, 16), (13, 14))
+    fifth = ((1, 3), (4, 10), (5, 11), (6, 13), (7, 16), (8, 14), (9, 12))
+    real = sum(1 << w for w in (4, 5, 7, 8, 9, 10, 11, 12, 13, 14))
+    ones = sum(1 << w for w in (15, 16, 17))
+    cut_four = fastcore.apply_layer(WIDTH, paired_idle_image(prefix), fourth)
+    source = fibers(cut_four, real).get(ones, ())
+    if len(source) != 278:
+        raise ValueError('The ten-wire source fiber changed')
+
+    after = fastcore.apply_layer(WIDTH, source, fifth)
+    reference = fastcore.outputs(NARROW, archived_five_layer_templates()[NARROW][2985])
+    order = (10, 11, 7, 5, 14, 8, 4, 13, 12)
+    for flip in (0, (1 << NARROW) - 1):
+        hard = {ones | sum(1 << order[i] for i in edges_in(word ^ flip)) for word in reference}
+        if hard <= after:
+            break
+    else:
+        raise ValueError('The fifth does not contain the archived image on the output fiber with wire 9 zero')
+    for sign in (0, 1):
+        single = [word for word in source if (word >> 12 & 1) == sign]
+        if hard <= fastcore.apply_layer(WIDTH, single, fifth):
+            raise ValueError('The example must use both input signs on wire 12')
+    print('Target 11858. A 278-state ten-wire fiber produces the 90-state D(17) refutation after the fifth.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=4)
     parser.add_argument('--cross-fourth-example', action='store_true',
                         help='verify the shared D(17) fifth projection for two fourth matchings')
+    parser.add_argument('--ten-wire-example', action='store_true',
+                        help='verify a nine-wire D(17) exclusion formed by a fifth on ten real wires')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
@@ -175,6 +207,9 @@ def main():
     prefixes = {row['case_id']: row['layers'] for row in map(json.loads, cover.splitlines())}
     if args.cross_fourth_example:
         replay_cross_fourth_example(prefixes['n18-r0381'])
+    if args.ten_wire_example:
+        replay_ten_wire_example(prefixes['n18-r0381'])
+    if args.cross_fourth_example or args.ten_wire_example:
         return
     with TemporaryDirectory(prefix='d18-fifth-families-') as temporary:
         directory = Path(temporary)

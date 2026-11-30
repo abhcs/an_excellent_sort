@@ -29,6 +29,8 @@ FIFTH_SCOPE_MINIMUM = 1_024
 FIFTH_SCOPE_WITNESSES = 256
 FIFTH_PROJECTION_FIBERS = 16
 FIFTH_PROJECTION_MINIMUM = 100
+FIFTH_TEN_WIRE_FIBERS = 8
+FIFTH_TEN_WIRE_MINIMUM = 150
 EDGE_WIRES = {edge: (1 << edge[0]) | (1 << edge[1]) for edge in BITS}
 
 
@@ -85,14 +87,13 @@ class SignedImageBank:
                     else:
                         yield witness, mapped
 
-    def excludes_projection(self, image, comparisons):
-        child = fastcore.apply_layer(self.width, image, comparisons)
-        if len(child) < self.library.minimum:
+    def excludes_image(self, image):
+        if len(image) < self.library.minimum:
             return False
-        match = self.match_fiber(sum(1 << word for word in child))
+        match = self.match_fiber(sum(1 << word for word in image))
         if match is None:
             return False
-        self.checked_map(match, range(self.width), 0, child)
+        self.checked_map(match, range(self.width), 0, frozenset(image))
         return True
 
     def witness(self, counter, image, *, stream=False):
@@ -190,7 +191,7 @@ class D17CutBank(SignedImageBank):
         return None
 
     def screen_fifths(self, counter, image, fifths):
-        """A hard nine-wire slice must receive an effective fifth comparison."""
+        """Use checked D(17) exclusions before replaying individual fifths."""
         if len(fifths) < FIFTH_SCOPE_MINIMUM:
             return fifths
         bank = self.five_layer_bank(9)
@@ -200,11 +201,11 @@ class D17CutBank(SignedImageBank):
         for mask in masks:
             active |= mask
         checked = set()
-        fibers = set()
+        fibers = {}
         with closing(bank.discover(counter, image, stream=True, include_fiber=True)) as witnesses:
-            for (ref, _, _, order), _, (packed, wires) in islice(witnesses, FIFTH_SCOPE_WITNESSES):
+            for (ref, fixed, _, order), _, (packed, wires) in islice(witnesses, FIFTH_SCOPE_WITNESSES):
                 if packed.bit_count() >= FIFTH_PROJECTION_MINIMUM:
-                    fibers.add((packed, wires))
+                    fibers[packed, wires] = fixed
                 scope = bank.mapped_scope(ref, order) & active
                 if scope in checked:
                     continue
@@ -214,18 +215,14 @@ class D17CutBank(SignedImageBank):
                     return []
         largest = sorted(fibers, key=lambda row: (-row[0].bit_count(), row))[:FIFTH_PROJECTION_FIBERS]
         for packed, wires in largest:
-            source = tuple(edges_in(packed))
-            unordered = unordered_pairs(bank.width, source)
-            edges = [(BITS[wires[a], wires[b]], (a, b)) for a, b in sorted(unordered)]
-            scope = sum(bit for bit, _ in edges) & active
-            patterns = {mask & scope for _, mask in live}
-            # Deterministic swaps and comparisons with sentinels only move real tracks.
-            excluded = {pattern for pattern in patterns if bank.excludes_projection(
-                source, tuple(edge for bit, edge in edges if bit & pattern))}
-            if excluded:
-                live = [(fifth, mask) for fifth, mask in live if (mask & scope) not in excluded]
-                if not live:
-                    break
+            live = screen_projected_fifths(live, tuple(edges_in(packed)), wires, bank)
+            if not live:
+                return []
+        seeds = [(wires, fibers[packed, wires]) for packed, wires in largest[:FIFTH_TEN_WIRE_FIBERS]]
+        for source, wires in ten_wire_fibers(image, seeds):
+            live = screen_projected_fifths(live, source, wires, bank)
+            if not live:
+                break
         return [fifth for fifth, _ in live]
 
     def fifth_tail_witness(self, counter, image, *, nine_checked=False):
@@ -305,6 +302,59 @@ def unordered_pairs(width, image):
     full = (1 << width) - 1
     return (set(fastcore.nonredundant(width, image))
             & set(fastcore.nonredundant(width, {word ^ full for word in image})))
+
+
+def screen_projected_fifths(live, image, wires, bank):
+    width = len(wires)
+    unordered = unordered_pairs(width, image)
+    edges = [(BITS[wires[a], wires[b]], (a, b)) for a, b in sorted(unordered)]
+    scope = sum(bit for bit, _ in edges)
+    # Deterministic swaps and comparisons with sentinels only move real tracks.
+    rejected = set()
+    for pattern in {mask & scope for _, mask in live}:
+        projected = tuple(edge for bit, edge in edges if bit & pattern)
+        child = fastcore.apply_layer(width, image, projected)
+        if width == bank.width:
+            excluded = bank.excludes_image(child)
+        else:
+            excluded = has_nine_wire_refutation(bank, child, projected)
+        if excluded:
+            rejected.add(pattern)
+    if not rejected:
+        return live
+    return [(fifth, mask) for fifth, mask in live if (mask & scope) not in rejected]
+
+
+def ten_wire_fibers(image, seeds):
+    placements = set()
+    for wires, fixed in seeds:
+        real = sum(1 << wire for wire in wires)
+        for wire in range(WIDTH):
+            if not real >> wire & 1:
+                free = real | (1 << wire)
+                placements.add((free, fixed & ~free))
+    fibers = []
+    for real, fixed in placements:
+        source = [word for word in image if word & ~real == fixed]
+        if len(source) >= FIFTH_TEN_WIRE_MINIMUM:
+            fibers.append((len(source), tuple(edges_in(real)), fixed, source))
+    for _, wires, _, source in sorted(fibers, reverse=True)[:FIFTH_TEN_WIRE_FIBERS]:
+        narrow = tuple(sum(1 << index for index, wire in enumerate(wires) if word >> wire & 1)
+                       for word in source)
+        yield narrow, wires
+
+
+def has_nine_wire_refutation(bank, image, projected):
+    endpoints = tuple(dict.fromkeys(wire for edge in projected for wire in edge))
+    for wire in (*endpoints, *(i for i in range(10) if i not in endpoints)):
+        bit = 1 << wire
+        low = bit - 1
+        groups = [], []
+        for word in image:
+            groups[bool(word & bit)].append((word & low) | ((word >> 1) & ~low))
+        if any(bank.excludes_image(group) for group in groups):
+            return True
+    return False
 
 
 def preimage_placements(matching, real, fixed):

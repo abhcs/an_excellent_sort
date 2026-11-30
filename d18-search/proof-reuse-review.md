@@ -366,6 +366,54 @@ unordered real pairs `4–11 7–9 10–14` and moves the real from
 checked the full-width routing and inclusion for this and 22
 other examples from the projected families.
 
+On a separate 64-fourth sample of target `8033`, the nine-wire
+test with 16 fibers closes the same 5,739 fifths as the original
+replay. It removes 945 fifths before the wide suffix and reduces
+end-to-end time from 85.89 to 73.60 seconds. The 32-fiber control
+removes 1,022 and takes 79.96 seconds. The fixed-third replay
+uses 16.
+
+### Releasing a fixed wire before the fifth
+
+Take one cut-four signed fiber on nine real wires. Release one
+fixed wire and keep the other fixed values. This gives a
+ten-wire fiber whose projection through the fifth is governed
+by the same unordered-pair rule. Fix any output track of the
+ten-wire child. The corresponding nine-wire image is a signed
+subset of the cut-five image after routing the real tracks.
+A checked D(17) exclusion there applies to every fifth with
+that same projected matching. Releasing the wire allows a
+single output fiber to use states from both of its input values.
+
+For example, in partition `1980` of target `11858`, release
+wire 12 to obtain a 278-state ten-wire fiber. The fifth compares
+`9–12`. Its smaller output on wire 9 is zero whenever one of
+those inputs is zero. The output fiber with wire 9 fixed at zero
+contains all 90 states of D(17) reference 2985. Checking either
+single input value of wire 12 leaves out some of those 90 states.
+An independent check verifies this example at full width.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --ten-wire-example
+```
+
+| Tail control | Fifths after the nine-wire test | After eight ten-wire fibers | Fresh wide-image checks before and after |
+| --- | ---: | ---: | ---: |
+| Partition `1980` | 148 | 16 | 73 to 6 |
+| Partition `1568` | 454 | 169 | 243 to 90 |
+| Target `8033`, partition `1884` | 600 | 96 | 378 to 52 |
+
+The remaining tail time fell from 1.86 to 0.42 seconds and from
+8.86 to 6.13 seconds in these controls. In the usual fixed-third
+pipeline, on 64 fourths from partition `1568`, the extra
+projections exclude another 222 fifths before wide replay.
+End-to-end time falls from 48.07 to 43.60 seconds, and both
+runs exclude all 12,933 generated fifths. The replay keeps
+the 1,024-fifth threshold and tries at most eight ten-wire
+extensions of the already checked nine-wire fibers.
+The separate `8033` tail control took 3.85 seconds with
+that extension versus 11.73 seconds without it.
+
 ## Where to spend further proof work
 
 Measure reuse before broadening a replay. The cut-four family test
@@ -728,6 +776,10 @@ including seven with zero native fourths. Those partitions cover
 2,977,774 fourths and 661,488 excluded fifths, including
 168,948 fifths from partition 1606. Another 512 projected
 fourths have a completed batch receipt in an open partition.
+The restarted replay closed partitions 1649, 1652 and 1639.
+That brings the cover to 148 partitions, 3,136,783 fourths
+and 1,065,830 excluded fifths. Partition 1639 contributed
+327,477 fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -938,6 +990,10 @@ The following snapshot reached 105,472 of 227,450 fourths.
 It reused 159 suffix proofs and checked 73 new ones. Across
 the snapshot six of the 653 fifths are excluded by path
 transfer, and the other existing tests exclude the rest.
+The next snapshot covers 148,480 fourths. It reuses the 232
+previous suffix proofs and checks 98 more. Cycle replacements,
+the path transfer, ten-wire views and mate tests together exclude
+all 867 generated fifths. The path transfer excludes 44.
 The `1–4` replay uses the same
 checkpoint directory and has 244,058 fourth candidates after
 the existing reductions. Its first suffix snapshot covers 16,384
