@@ -599,9 +599,18 @@ equivalent children and applying the D(17) exclusions. The
 first selective run wrote 1,018 new native query receipts to
 the cache used by the full-atlas run. The cache key identifies
 the concrete token input, and selecting a subset can change
-which prefix represents an equivalent child. Reuse across
-subsets needs the checked map from the requested child to
-the already replayed representative.
+which prefix represents an equivalent child. The selective
+replay now builds the needed image classes in the original
+atlas order. It checks equivalence with the earlier representatives
+and reads only receipts needed by the selected catalogue rows.
+Fingerprints restrict the search for representatives. The
+checker verifies the complete mapped image for every transfer.
+
+All 1,808 queries for this proof now use receipts from the
+full-atlas run. A disjoint selection of five other catalogues
+reuses all 189 of its queries. Both selections reproduce the
+archived rows, and the complete replay reproduces all 112
+catalogues.
 
 ```sh
 python3 d18-search/d17_fifth_family_replay.py --refined-catalogue-example \
@@ -939,11 +948,11 @@ partitions and found 22 closed end to end. Those 22 account
 for 186,582 fourth candidates and 10,378 generated fifths.
 Eleven of the 22 have no projected survivors.
 
-The next receipt audit matched 198 of 379 partitions on `11858`
-and 34 of 442 on `8033`. The closed partitions account for
-6,122,930 fourth candidates and 7,658,115 fifths on `11858`,
-and 393,367 fourth candidates and 41,234 fifths on `8033`.
-The native ledger is complete on `11858` and has 94 partitions
+The next receipt audit matched 203 of 379 partitions on `11858`
+and 37 of 442 on `8033`. The closed partitions account for
+6,458,651 fourth candidates and 8,077,762 fifths on `11858`,
+and 468,248 fourth candidates and 82,897 fifths on `8033`.
+The native ledger is complete on `11858` and has 95 partitions
 on `8033`. These are two fixed thirds within `n18-r0381`.
 
 ## Where to spend further proof work
@@ -1040,6 +1049,72 @@ Replacing a pair of third comparisons by another pairing on
 the same four wires yielded no checked strict inclusion in
 41,664 trials across 600 high-reuse targets. The cut-three
 cover instead uses the verified inclusions from idle additions.
+
+### Reusing refuted children of the nine-wire atlas
+
+A missing row in an exact catalogue can supply a reusable proof
+as well as restricting the catalogue's parent. Apply the
+corresponding first matching to the nine-wire parent. The
+resulting image has a checked five-layer exclusion. A signed
+copy of that image at cut four needs an effective fifth
+comparison on its unordered real pairs. Comparisons outside
+those pairs act by fixed routing, so a fifth with an empty
+projection would leave the refuted image with only four layers.
+
+The atlas has 4,601 refuted matching representatives, giving
+4,597 distinct physical images. A bounded signed-inclusion scan
+against the original and supplemental D(17) banks left 601
+images. Grouping by verified equivalence gave 323 classes.
+Removing images with a verified strict inclusion from a smaller
+member left 166 candidate references. The search bounds can
+leave additional redundancy in this pool.
+
+On 96 fourths of `11858`, the shared-track test leaves 3,488
+of 5,330 catalogue-compatible fifths. The atlas cuts reduce
+3,488 to 2,923 across 13 fourths, including one that closes.
+Six narrow source refutations suffice for all 565 exclusions,
+and all six were replayed independently of their parent
+catalogues. A control on the 48 saved five-layer beam prefixes
+found the same ten direct exclusions as the D(17) banks.
+
+The same six sources, with new signed wire maps, also transfer
+to a separate sample of 96 fourths on `8033`. The ordinary
+catalogues leave 1,969 fifths, and the shared-track test leaves
+1,184. The atlas scopes reduce those to 682 across 50 fourths,
+including 15 complete fourth exclusions.
+In a further check of nine of those closed fourths, the atlas
+scopes alone close eight directly after the ordinary join.
+For example, the same 96-state child of atlas entry 59 closes
+`0–12 1–10 3–11 4–8 5–15 6–16 9–13 14–17` on `8033`.
+Its real wires in reference order are `6,1,11,9,16,13,7,4,14`,
+with fixed ones at `8,10,15,17`.
+
+| Atlas entry | Refuted next matching |
+| --- | --- |
+| 0 | `1–5 2–4 6–7` |
+| 0 | `1–5 2–8 4–7` |
+| 8 | `0–5 2–6 4–7` |
+| 28 | `0–2 3–4 5–6` |
+| 58 | `1–4 2–6 3–5` |
+| 59 | `0–4 1–8 3–5` |
+
+For the fourth `0–15 1–10 2–9 3–16 4–5 6–13 7–11 8–14`,
+sixteen ordinary catalogue views leave the fifth
+`0–17 1–11 2–6 3–8 4–14 5–10 7–16 9–13`.
+The 96-state child of atlas entry 59 occurs on the real wires
+`7,8,4,9,16,10,11,17,15` in reference order, with fixed ones
+at `5,14`. The only fifth comparison between these real wires
+is `7–16`, which is ordered on the child. The required-scope
+view and the sixteen other views therefore have empty
+intersection.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --atlas-scope-example \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
+These controls measure earlier proof coverage. The routine
+suffix replay still uses its existing bank and scope order.
 
 ## Later pilots and their use in the search
 

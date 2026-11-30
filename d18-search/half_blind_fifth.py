@@ -69,7 +69,7 @@ def orbit_catalogue(binary, width, prefix):
     return sorted(sum(bits[edge] for edge in layer) for layer, ref in classes.items() if ref in allowed)
 
 
-def shared_orbit_catalogues(binary, width, prefixes, jobs, *, excluded_prefixes=()):
+def shared_orbit_catalogues(binary, width, prefixes, jobs, *, excluded_prefixes=(), selection=None):
     """Replay one five-layer completion query per verified cut-three image class."""
     buckets = defaultdict(dict)
     # The archived D(17) images already have a negative completion result.
@@ -83,17 +83,27 @@ def shared_orbit_catalogues(binary, width, prefixes, jobs, *, excluded_prefixes=
     count = archived = 0
     bits = edge_bits(width)
     wires = tuple(range(width))
-    for prefix in prefixes:
+
+    def candidate_keys(prefix):
         image = fastcore.outputs(width, prefix)
         classes = first_matching_orbits(width, image)
         representatives = sorted(set(classes.values()))
-        count += len(representatives)
+        keys = fastcore.child_keys(width, image, representatives)
+        return image, classes, tuple(zip(representatives, keys, strict=True))
+
+    requested = {} if selection is None else {i: candidate_keys(prefixes[i]) for i in selection}
+    relevant = {(size, invariant) for _, _, candidates in requested.values()
+                for _, (size, _, _, invariant) in candidates}
+    for number, prefix in enumerate(prefixes):
+        selected = selection is None or number in requested
+        image, classes, candidates = requested[number] if number in requested else candidate_keys(prefix)
         references = {}
-        for first, (size, _, _, invariant) in zip(
-            representatives, fastcore.child_keys(width, image, representatives), strict=True
-        ):
+        for first, (size, _, _, invariant) in candidates:
+            key = size, invariant
+            if not selected and key not in relevant:
+                continue
             child = fastcore.apply_layer(width, image, first)
-            group = buckets[size, invariant]
+            group = buckets[key]
             if child in group:
                 index = group[child]
             else:
@@ -111,15 +121,23 @@ def shared_orbit_catalogues(binary, width, prefixes, jobs, *, excluded_prefixes=
                     index = len(queries)
                     group[child] = index
                     queries.append((*prefix, first))
-            references[first] = index
-            archived += index is None
-        projected.append([(sum(bits[edge] for edge in layer), references[ref]) for layer, ref in classes.items()
-                          if references[ref] is not None])
+            if selected:
+                references[first] = index
+                archived += index is None
+        if selected:
+            count += len(candidates)
+            projected.append([(sum(bits[edge] for edge in layer), references[ref])
+                              for layer, ref in classes.items() if references[ref] is not None])
 
-    print(f'{count:,} nine-wire completion queries reduce to {len(queries):,} distinct replays. '
+    # An earlier parent can supply the representative of a selected child.
+    # Replay just the representatives needed to assemble the selected rows.
+    required = (range(len(queries)) if selection is None
+                else sorted({index for rows in projected for _, index in rows}))
+    print(f'{count:,} nine-wire completion queries reduce to {len(required):,} distinct replays. '
           f'{archived:,} queries reuse D(17) exclusions.', flush=True)
     with ThreadPoolExecutor(max_workers=jobs) as pool:
-        allowed = list(pool.map(partial(first_has_completion, binary, width), queries))
+        results = pool.map(partial(first_has_completion, binary, width), (queries[index] for index in required))
+        allowed = dict(zip(required, results, strict=True))
     return [sorted(mask for mask, index in rows if allowed[index]) for rows in projected]
 
 

@@ -448,14 +448,26 @@ def verify_rank_samples():
     print('The verified eleven-layer sorting network passes the rank checks.', flush=True)
 
 
-def replay_catalogues(token, records, depth, jobs):
+def replay_catalogues(token, records, depth, jobs, *, selection=None):
+    """Check exact catalogue rows, with optional reuse of earlier atlas representatives."""
+    if selection is not None:
+        selection = tuple(selection)
+        if (depth != 2 or not selection or any(type(i) is not int for i in selection)
+                or selection != tuple(sorted(set(selection)))
+                or selection[0] < 0 or selection[-1] >= len(records)):
+            raise ValueError('Expected increasing indices in the two-layer catalogue')
+        records = records[:selection[-1] + 1]
     templates = [checked_prefix(9, layers, depth=depth) for layers, _ in records]
     if depth == 2 and templates:
         from d17_cut_four import archived_five_layer_templates
 
         excluded = (*archived_five_layer_templates()[9].values(),
                     *archived_five_layer_templates(supplemental=True)[9].values())
-        catalogues = shared_orbit_catalogues(token, 9, templates, jobs, excluded_prefixes=excluded)
+        catalogues = shared_orbit_catalogues(token, 9, templates, jobs,
+                                             excluded_prefixes=excluded, selection=selection)
+        if selection is not None:
+            templates = [templates[i] for i in selection]
+            records = [records[i] for i in selection]
         atlas = []
         for prefix, actual, (_, expected) in zip(templates, catalogues, records, strict=True):
             if actual != expected or not actual:

@@ -15,9 +15,11 @@ from d17_cut_four import (
     D17CutBank, archived_five_layer_templates, checked_fifth_pattern, fibers, fourth_family_archive,
     fourth_preimage_archive, unordered_pairs,
 )
-from d17_fifth_intersection import matching_masks
+from d17_fifth_intersection import checked_prefix, matching_masks
 from d17_fourth_compatibility import extensions, lift
+from diamond_classes import mapped_image
 from diamond_slice_replay import check_layers
+from half_blind_fifth import first_has_completion
 from nine_wire_merge_atlas import merge_catalogue
 from r0381_block_merger import compile_fiber_counter, compile_token, replay_catalogues
 from r0381_obligation_cover import map_image
@@ -156,6 +158,21 @@ def refined_fifth_domain(image, fiber, atlas, refs, active, bank):
     return wires, (narrow_scope, tuple(sorted(remaining))), (len(source), tried, len(remaining))
 
 
+def atlas_fifth_scope(image, token, layers, order, fixed, dual):
+    """Check the signed placement of a refuted atlas child and require a fifth comparison there."""
+    if (len(order) != NARROW or len(set(order)) != NARROW or not 0 <= fixed < 1 << WIDTH
+            or any(not 0 <= wire < WIDTH or fixed >> wire & 1 for wire in order) or type(dual) is not bool):
+        raise ValueError('Invalid signed placement of an atlas child')
+    layers = checked_prefix(NARROW, layers, depth=3)
+    source = fastcore.outputs(NARROW, layers)
+    if not all((word | fixed) in image for word in mapped_image(source, order, dual)):
+        raise ValueError('The atlas child fails its signed inclusion check')
+    if first_has_completion(token, NARROW, layers):
+        raise ValueError('The atlas child admits a five-layer completion')
+    scope = sum(NARROW_BITS[edge] for edge in unordered_pairs(NARROW, source))
+    return scope, tuple(row for row in matching_masks(NARROW) if row and row & ~scope == 0)
+
+
 def replay_refined_catalogue_example(prefix, counter, screen, token, records, jobs, bank):
     """Verify a fourth exclusion by intersecting seven narrow catalogues."""
     *prefix, third = paired_idle_prefix(prefix)
@@ -167,7 +184,8 @@ def replay_refined_catalogue_example(prefix, counter, screen, token, records, jo
         (44, (11, 5, 1, 14, 13, 0, 8, 4, 7)),
         (47, (7, 0, 13, 11, 14, 17, 1, 10, 5)),
     )
-    templates, atlas = replay_catalogues(token, [records[ref] for ref, _ in placements], 2, jobs)
+    templates, atlas = replay_catalogues(token, records, 2, jobs,
+                                         selection=tuple(ref for ref, _ in placements))
     mergers = {k: merge_catalogue(token, k, jobs)[:2] for k in (3, 4)}
     original = {(i, dest) for i, (_, dest) in enumerate(placements)}
     fibers_to_refine = (
@@ -194,6 +212,52 @@ def replay_refined_catalogue_example(prefix, counter, screen, token, records, jo
     if enumerate_shifted_fifths_batch(screen, base, [(selected, active)])[0]:
         raise ValueError('The seven-view refinement leaves a fifth')
     print('Target 11858. Seven views, including two refined fibers, exclude the fourth.')
+
+
+def replay_atlas_scope_example(prefix, counter, screen, token, records, jobs):
+    """Close a fourth using a refuted nine-wire child from the two-layer atlas."""
+    *prefix, third = paired_idle_prefix(prefix)
+    fourth = ((0, 15), (1, 10), (2, 9), (3, 16), (4, 5), (6, 13), (7, 11), (8, 14))
+    ordinary = (
+        (0, (7, 14, 1, 9, 8, 16, 0, 13, 6)),
+        (0, (7, 14, 5, 9, 8, 16, 4, 13, 6)),
+        (1, (10, 11, 17, 7, 14, 5, 16, 8, 4)),
+        (4, (1, 0, 16, 9, 8, 13, 11, 3, 7)),
+        (6, (0, 7, 1, 8, 9, 16, 17, 14, 11)),
+        (6, (1, 13, 4, 8, 9, 11, 15, 14, 16)),
+        (13, (0, 8, 1, 3, 7, 17, 9, 11, 16)),
+        (13, (0, 13, 1, 8, 3, 7, 9, 16, 17)),
+        (15, (16, 7, 9, 4, 13, 8, 3, 6, 1)),
+        (17, (16, 14, 5, 13, 10, 15, 11, 4, 7)),
+        (19, (8, 0, 17, 7, 1, 11, 16, 10, 14)),
+        (20, (13, 3, 16, 9, 11, 0, 8, 1, 15)),
+        (59, (2, 0, 16, 13, 7, 17, 9, 1, 11)),
+    )
+    paired = (
+        (0, 1, 2, 9, 6, 13, 8, 7, 3),
+        (0, 1, 7, 11, 8, 14, 13, 16, 9),
+        (1, 4, 7, 11, 8, 14, 13, 16, 9),
+    )
+    selection = tuple(sorted({ref for ref, _ in ordinary}))
+    templates, atlas = replay_catalogues(token, records, 2, jobs, selection=selection)
+    refs = {k: len(atlas) + i for i, k in enumerate((3, 4))}
+    base = [*atlas, *(merge_catalogue(token, k, jobs)[:2] for k in refs)]
+    indices = {ref: i for i, ref in enumerate(selection)}
+    selected = {(indices[ref], dest) for ref, dest in ordinary} | {(refs[4], dest) for dest in paired}
+    prepared = prepare_fifth_problems(prefix, [(third, fourth)], counter, image_lookup(templates, allow_missing=True),
+                                      refs, rich_slices=True, fixed_sixth_products=None, saved_fibers=None)
+    _, _, image, _, _, views, active = next(prepared)
+    if not selected <= views:
+        raise ValueError('The atlas scope example is missing a checked view')
+    if len(enumerate_shifted_fifths_batch(screen, base, [(selected, active)])[0]) != 1:
+        raise ValueError('The ordinary catalogue census changed')
+    order = (7, 8, 4, 9, 16, 10, 11, 17, 15)
+    layers = (*records[59][0], ((0, 4), (1, 8), (3, 5)))
+    selected.add((len(base), order))
+    base.append(atlas_fifth_scope(image, token, layers, order, 16416, False))
+    if enumerate_shifted_fifths_batch(screen, base, [(selected, active)])[0]:
+        raise ValueError('The atlas scope leaves a fifth')
+    print('Target 11858. A refuted atlas child and sixteen catalogue views exclude the fourth.')
 
 
 def replay_cross_fourth_example(prefix):
@@ -324,6 +388,8 @@ def main():
                         help='verify the transfer of an 11858 fourth proof to 8033')
     parser.add_argument('--refined-catalogue-example', action='store_true',
                         help='verify the seven-view fourth exclusion from refined cut-four fibers')
+    parser.add_argument('--atlas-scope-example', action='store_true',
+                        help='verify a fourth exclusion using a refuted atlas child')
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
                         help='reuse completed narrow catalogue proofs from this directory')
     args = parser.parse_args()
@@ -352,7 +418,8 @@ def main():
                     print(f'{patterns:,} fourth projections checked on {len(families)} signed fibers for third {layers[-1]}.')
     other_example = any((args.cross_fourth_example, args.ten_wire_example,
                          args.verify_fourth_families, args.cross_target_example))
-    if other_example and not args.refined_catalogue_example:
+    catalogue_example = args.refined_catalogue_example or args.atlas_scope_example
+    if other_example and not catalogue_example:
         return
     with TemporaryDirectory(prefix='d18-fifth-families-') as temporary:
         directory = Path(temporary)
@@ -360,14 +427,16 @@ def main():
         counter = compile_fiber_counter(directory)
         screen = directory / 'matching-atlas-screen'
         subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'), '-o', str(screen)], check=True)
-        bank = D17CutBank(directory)
         if args.refined_catalogue_example:
             replay_refined_catalogue_example(prefixes['n18-r0381'], counter, screen, token,
-                                             proof['templates'], args.jobs, bank)
-        else:
+                                             proof['templates'], args.jobs, D17CutBank(directory))
+        if args.atlas_scope_example:
+            replay_atlas_scope_example(prefixes['n18-r0381'], counter, screen, token, proof['templates'], args.jobs)
+        if not catalogue_example:
             templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
             mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
-            replay_families(json.loads(PROOF.read_text()), prefixes, counter, screen, templates, atlas, mergers, bank)
+            replay_families(json.loads(PROOF.read_text()), prefixes, counter, screen, templates, atlas,
+                            mergers, D17CutBank(directory))
 
 
 if __name__ == '__main__':
