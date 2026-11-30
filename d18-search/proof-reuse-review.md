@@ -116,6 +116,10 @@ closed partitions, with 226 native screens complete.
 The following batch of eight brings the total to 156 of
 442. Its audit matches the closed partitions to 159,943
 projected fourths and 1,341,285 excluded fifths.
+Four more compatible suffix receipts bring the verified total to
+160 of 442, with 230 native partitions complete. They bring the
+closed portion to 173,033 projected fourths and 1,485,194 excluded
+fifths.
 
 Applying any fourth matching to a fixed image with no
 seven-layer completion gives an image with no six-layer
@@ -346,8 +350,11 @@ The projected join excludes their 238,059, 96,157 and
 151,131 fourth candidates. On the first third, a paired
 control reduces the fourth count from 2,113,714 to
 618,592, with zero projected survivors in both runs.
-The scope replay and ordinary replay work on disjoint
-parts of the remaining census.
+The combined driver reuses a complete ordinary journal when
+its exact request and partition plan match. It uses early
+D(17) scopes for the other thirds. The two requests keep
+separate journals, so a previously checked partition keeps
+its own enumeration and count.
 
 Two ordinary replays left five and ten fourths after
 the cut-four views. D(17) reference 30 excludes all five
@@ -359,11 +366,38 @@ with three free low wires fixed at zero. The remaining
 free wire has the largest label. Any comparison among
 those four wires preserves the support, so each reference
 excludes all ten extensions of its seven-comparison core.
-The combined scope and ordinary audit covers 41 of the
-136 distinct thirds, including both of these replays.
+The same proofs have smaller cut-three supports. Reference 30
+requires zero comparisons among 47 unordered pairs. The
+complemented reference 27 requires just `6–15` among 49.
+Each support covers all ten extensions of its original core.
+
+Two further ordinary journals leave 14 and 5 fourths after the
+cut-four views. The first group shares references 30 and 17
+across nine of its fourths. Reference 53 covers the second
+group, and the cut-five bank excludes all 59 fifths from the
+five fourths left in the first group. The fourth-preimage archive
+now uses three previously checked narrow supports and one new
+support across these four thirds. The new, one-comparison support
+also excludes two projected fourths of target `7574` in native
+partition `9801`.
+
+On four already checked `n18-r0004` thirds, the narrow supports
+give 1,437 signed placements. Applying their verified projection
+patterns after the existing one-hit scopes would avoid 141,471 of
+1,103,939 calls to the projected join. Those four thirds already
+close with the existing scopes and join. The paired counts measure
+pruning before the join.
+
+The combined audit covers at least 102 of the 136 distinct
+thirds. The driver can reuse both checkpoint directories.
+[Archived placements](results/r0381-d17-fourth-preimages.json)
 
 ```sh
 python3 d18-search/d17_fifth_family_replay.py --r0004-fourth-families
+python3 d18-search/r0004_size_five_scopes.py \
+  --ordinary-checkpoints /tmp/d18-size-five-replays \
+  --scoped-checkpoints /tmp/d18-r0004-scoped \
+  --narrow-replay-cache /tmp/d18-narrow-replays
 ```
 
 ### What the smaller proofs require of the D(18) search

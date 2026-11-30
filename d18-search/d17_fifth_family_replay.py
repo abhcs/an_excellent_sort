@@ -820,14 +820,16 @@ def replay_r0004_fourth_families(prefix):
     families = (
         (((0, 3), (1, 10), (5, 14), (7, 15), (8, 11)),
          ((2, 7), (3, 16), (4, 8), (6, 11), (9, 10), (12, 14), (15, 17)),
-         30, False, (9, 8, 7, 10, 6, 11, 14, 15, 16, 13, 17), 320),
+         30, False, (9, 8, 7, 10, 6, 11, 14, 15, 16, 13, 17), 320,
+         (10, 4, 2, 9, 11, 6, 12, 15, 16, 13, 17), (), 47),
         (((0, 3), (1, 5), (7, 11), (8, 15), (10, 14)),
          ((2, 8), (3, 12), (4, 7), (5, 16), (6, 15), (9, 14), (11, 13)),
-         27, True, (13, 11, 12, 17, 7, 15, 8, 16, 2, 14, 6), 340),
+         27, True, (13, 11, 12, 17, 7, 15, 8, 16, 2, 14, 6), 340,
+         (13, 11, 12, 17, 4, 15, 2, 16, 8, 9, 6), ((6, 15),), 49),
     )
     with TemporaryDirectory(prefix='d18-r0004-fourth-families-') as temporary:
         bank = D17CutBank(temporary)
-        for third, partial, ref, dual, order, size in families:
+        for third, partial, ref, dual, order, size, portable_order, effective, scope_size in families:
             free = set(range(WIDTH)) - {wire for edge in matching(partial) for wire in edge}
             if len(free) != 4 or free & set(order) != {max(free)}:
                 raise ValueError('The family lacks one high real wire among its four free wires')
@@ -845,7 +847,22 @@ def replay_r0004_fourth_families(prefix):
                     set(fastcore.apply_layer(WIDTH, refuted, completion)) != refuted
                     for completion in completions):
                 raise ValueError('A free comparison changes the shared refutation')
-            print(f'D(17) reference {ref} excludes all ten fourths extending {partial}.')
+            target = set(mapped_image(bank.images[ref], portable_order, dual))
+            support = set()
+            for out in target:
+                choices = {out}
+                for a, b in effective:
+                    if not (out >> a & 1) and out >> b & 1:
+                        choices.update(word ^ ((1 << a) | (1 << b)) for word in tuple(choices))
+                if not choices & image:
+                    raise ValueError('Missing a cut-three preimage for the portable proof')
+                support.add(min(choices & image))
+            scope = unordered_pairs(WIDTH, support)
+            if (len(scope) != scope_size or set(fastcore.apply_layer(WIDTH, support, effective)) != target
+                    or any((set(partial) | set(rest)) & scope != set(effective) for rest in completions)):
+                raise ValueError('The portable proof has a different effective comparison pattern')
+            print(f'D(17) reference {ref} covers all ten fourths with effective pattern {effective} '
+                  f'on {scope_size} unordered pairs.')
 
 
 def main():
