@@ -45,11 +45,8 @@ def rank_obstruction(run_sizes, remaining):
     return False
 
 
-def power_near_placements(first, width, remaining):
-    """Signed restrictions at the two widths with the uniform merger bound."""
-    if remaining < 2:
-        return
-    power = 1 << remaining
+def normalized_placements(first, width, real_widths):
+    """Enumerate signed restrictions up to exchanges in the first matching."""
     used = {wire for edge in first for wire in edge}
     blocks = [*first, *((wire,) for wire in range(width) if wire not in used)]
     options = [tuple(combinations_with_replacement((-1, 0, 1), len(block))) for block in blocks]
@@ -71,8 +68,15 @@ def power_near_placements(first, width, remaining):
 
     # Normalizing the types on a first-layer pair preserves its
     # output, up to renaming the arbitrary real inputs.
-    for reals in (power - 1, power):
+    for reals in real_widths:
         yield from choose(0, reals)
+
+
+def power_near_placements(first, width, remaining):
+    """Signed restrictions at the two widths with the uniform merger bound."""
+    if remaining >= 2:
+        power = 1 << remaining
+        yield from normalized_placements(first, width, (power - 1, power))
 
 
 def obstruction(prefix, width, remaining):
