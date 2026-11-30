@@ -542,6 +542,40 @@ test excludes 163.
 python3 d18-search/signed_branch_replay.py --fixed-lemma n18-r0169-third-4045
 ```
 
+### Reusing the full D(13) bound at cut four
+
+Suppose a signed slice of the cut-four image contains a
+wire-permuted or dual image of a two-layer network on thirteen
+wires. A six-layer suffix would sort that image after routing
+the fixed extremes out of the remaining layers. Prepending the
+two reference layers would then give an eight-layer sorter on
+thirteen wires. This contradicts the
+[independently checked bound](../thin-layers/efficient-prefixes.md#92-an-independent-check-hash-free-fewer-facts)
+$D(13)\ge9$.
+
+The same witness can exclude a family before constructing
+their cut-four images. Take one signed cut-three preimage of
+the reference under a seed fourth. Record the seed's effective
+comparisons on this support. A real pair is effective exactly
+when both input orders occur on the support. Every fourth
+whose intersection with those unordered pairs agrees with
+the seed's has the same effect on the support up to wire
+permutation. Other comparisons only route real tracks or
+fixed extremes.
+
+The checker replays six supports on five size-five thirds.
+Each support has 468 to 623 words. The six patterns retain
+at most two effective comparisons, and three retain none.
+Together they exclude 1,245,517 matchings in the shifted
+fourth-edge graphs. Of those, 2,545 also satisfy the earlier
+count bounds and the two-layer path-shift test. All 2,545 are
+on `n18-r0047`, whose size-five proof already used the narrow
+catalogues. These counts precede the projected catalogue join.
+
+```sh
+python3 d18-search/d13_fourth_families.py
+```
+
 ### Reusing eleven-wire exclusions from D(17) at cut four
 
 After the fourth layer of a hypothetical depth-ten sorter,
@@ -2178,6 +2212,42 @@ python3 d18-search/r0004_size_five_scopes.py --case n18-r0005 --carry-cut-two --
   --narrow-replay-cache /tmp/d18-narrow-replays
 ```
 
+### The size-six frontier of n18-r0005
+
+The normalized frontier has 49,614 thirds. Four- and six-wire
+replacements on nine realizations transfer 276 of them to
+earlier starts. Eight- and ten-wire replacements transfer
+another 65, and shared second comparisons another 115.
+The earlier destinations are `n18-r0000`, `n18-r0001`,
+`n18-r0003`, and `n18-r0004`.
+
+The six-wire enlargements send 458 of the remaining thirds
+to size-seven proof obligations. Thus 48,700 thirds remain
+after both transfer passes. The destinations still need
+suffix proofs.
+
+```sh
+python3 d18-search/dense_third_census.py --earlier-six-frontier \
+  --wide --shared-second --case n18-r0005
+```
+
+### The size-five frontier of n18-r0140
+
+Maximality leaves 672 of 1,680 labelled thirds. All 336
+symmetry representatives pass the idle signed slices. The
+replacement and augmentation rules leave 281 thirds.
+The shared cut-two D(17) scopes and projected catalogue
+join exclude all 7,253,685 fourth candidates across those
+thirds. The census audit matches each completed replay to
+its representative. This gives **404 of 411** starts that
+can skip size five.
+
+```sh
+python3 d18-search/r0004_size_five_scopes.py --case n18-r0140 --carry-cut-two --occupancy-join \
+  --scoped-checkpoints /tmp/d18-r0140-scoped \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
 ### The size-six frontier of n18-r0004
 
 The static idle tests and local replacements leave 832,968
@@ -2304,10 +2374,31 @@ One fixed-third proof therefore excludes both source thirds.
 | 648 | `0–16 1–15 2–12 3–13 5–10 6–8` | Identity | 3,376 |
 | 673 | `0–16 1–13 2–12 3–15 5–10 6–8` | Swap 13 and 14 | 3,380 |
 
+The [second fixed size-seven target](results/r0105-second-shared-size-seven-third.json)
+has 2,681 cut-three outputs. Its 423 partitions cover 10,124,635
+fourth candidates. Four pass the projected catalogue join.
+Each has a [signed cut-four obstruction](results/r0105-second-cut-four-catalogue-cores.json).
+The four obstructions use 24, 9, 15 and 9 signed nine-wire
+views. Their supports have 794, 574, 746 and 414 binary words
+on 18, 16, 18 and 12 varying wires, respectively. Ordinary
+pairwise pruning empties a view in each case, even when the
+wide fifth matching may use any pair. The complete replay
+checks all partitions and the four suffix receipts.
+
+The 2,681 outputs are a strict subset of both of these
+size-six images under the identity map.
+
+| Size-six representative | Third | Source image size |
+| ---: | --- | ---: |
+| 669 | `0–12 1–15 2–16 3–13 5–10 6–8` | 3,299 |
+| 677 | `0–12 1–13 2–16 3–15 5–10 6–8` | 3,283 |
+
 ```sh
 python3 d18-search/signed_branch_replay.py \
   --fixed-third d18-search/results/r0105-shared-size-seven-third.json \
+  --fixed-third d18-search/results/r0105-second-shared-size-seven-third.json \
   --fourth-checkpoints /tmp/d18-fixed-thirds
+python3 d18-search/r0105_cut_four_catalogue_cores.py --second-target
 ```
 
 The [archived maps](results/r0381-fixed-image-inclusions.json)

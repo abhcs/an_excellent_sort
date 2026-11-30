@@ -19,6 +19,8 @@ from signed_row_cover import matching_mask, pairwise_rows
 
 RECORD = HERE / 'results' / 'r0105-cut-four-catalogue-cores.json'
 THIRD = RECORD.with_name('r0105-shared-size-seven-third.json')
+SECOND_RECORD = RECORD.with_name('r0105-second-cut-four-catalogue-cores.json')
+SECOND_THIRD = RECORD.with_name('r0105-second-shared-size-seven-third.json')
 NARROW = 9
 
 
@@ -71,13 +73,16 @@ def checked_fourths(layers, records, supports):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--second-target', action='store_true',
+                        help='check the second shared size-seven target')
     parser.add_argument('--narrow-replay-cache', type=Path)
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
-    record = json.loads(RECORD.read_bytes())
-    layers = layers_key(json.loads(THIRD.read_bytes()))
+    record_path, third_path = (SECOND_RECORD, SECOND_THIRD) if args.second_target else (RECORD, THIRD)
+    record = json.loads(record_path.read_bytes())
+    layers = layers_key(json.loads(third_path.read_bytes()))
     proof = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     stored = proof['templates']
     wanted = sorted({ref for core in record['cores'] for ref, *_ in core['views']})

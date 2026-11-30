@@ -154,11 +154,14 @@ raises it to 399 starts. The [replay for `n18-r0003`](r0381-third-cover.md#the-s
 raises it to 400 starts. The [replay for `n18-r0004`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0004)
 raises it to 401 starts. The [replay for `n18-r0105`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0105)
 raises it to 402 starts. The [replay for `n18-r0005`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0005)
-raises it to **403 starts**, leaving eight at size five.
+raises it to 403 starts. The [replay for `n18-r0140`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0140)
+raises it to **404 starts**, leaving seven at size five.
 [Six-wire enlargements](r0381-third-cover.md#reusing-six-wire-enlargements-at-size-six)
 transfer size-six thirds of `n18-r0004` and `n18-r0105` to
-size-seven proof obligations. The [first shared suffix proof](r0381-third-cover.md#a-size-seven-proof-shared-by-size-six-thirds-of-n18-r0105)
-closes two size-six thirds of `n18-r0105`.
+size-seven proof obligations. Two [shared suffix proofs](r0381-third-cover.md#a-size-seven-proof-shared-by-size-six-thirds-of-n18-r0105)
+close four size-six thirds of `n18-r0105`.
+[Signed preimages of thirteen-wire two-layer images](r0381-third-cover.md#reusing-the-full-d13-bound-at-cut-four)
+provide a second proof of fourth-matching exclusions in `n18-r0047`.
 [Conditional fourth augmentation](r0381-third-cover.md#fourth-comparisons-that-make-an-idle-pair-augmentable)
 and [mixed nine- and ten-wire views](r0381-third-cover.md#joining-nine-wire-views-with-five-sorted-pairs-on-ten-wires)
 help close two six-comparison branches of `n18-r0002`.
