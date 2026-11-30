@@ -77,6 +77,12 @@ fourths with a possible inverse path in the open `1–4` orbit. The
 existing suffix tests closed all 956 generated fifths in that pilot,
 and the inverse path excluded none of them earlier.
 
+A later pilot tried every previously closed destination. The
+reverse path transfers 365 of 961 generated fifths in a control
+of 103 projected fourths. Its destinations are the augmentable
+pair `3–4` and the `1–6` representative of the closed `2–5`
+orbit. [Bidirectional three-wire rule](r0381-third-cover.md#a-three-wire-path-that-changes-the-idle-orbit)
+
 The major remaining reuse gap is choosing narrow obligations that
 apply across starts. Whole cut-three image grouping leaves 11,107
 single-source targets in the standalone `n18-r0381` cover. The existing
@@ -87,6 +93,29 @@ fourths each checked support covers, along with the time to find and
 verify the map. That provides a way to choose the next shared proof
 before committing to a new wide replay.
 [Cross-target transfer](#transferring-a-fourth-projection-between-starts)
+
+### Using fourth-family proofs on partial matchings
+
+An exclusion of the exact projection $P$ on scope $S$ says
+that a fourth containing $P$ needs an extra edge in $S\setminus P$.
+The extra edge must avoid the endpoints of $P$. The pilot also
+removed any extra edge for which $P$ together with that edge
+already made another archived requirement impossible. Repeating
+the implication gives 27 forbidden extensions of fixed partial
+matchings on `11858`, up from 24 after removing the incident
+edges. Five require four specified comparisons, and 22 require five.
+
+Inside a native partition, the rule can close the entire branch
+when all extra edges have gone. If one or two remain, it can
+branch on the first such edge that the fourth uses. The controls
+preserved the projected survivor sets. Timing gains varied, so
+the production search keeps applying the archive before each join.
+
+| Control | Fourths reaching the report, before and after | Time before and after |
+| --- | ---: | ---: |
+| `11858`, four small partitions | 33,179 → 27,815 | 13.41 s → 12.50 s |
+| `11858`, partition 1564 | 60,346 → 55,788 | 22.76 s → 24.66 s |
+| `8033`, partition 4410 | 10,891 → 9,524 | 34.10 s → 33.16 s |
 
 ## Where the current search reuses smaller proofs
 
@@ -1098,6 +1127,9 @@ and 2,840,403 excluded fifths. On `8033`, the same replay closes
 partitions 4444 and 4374, covering 31,674 fourths and all 974
 generated fifths. The preimage rules exclude 12 more projected
 fourths in those two partitions before the suffix checks.
+Partition 1947 also closes on `11858`. The combined proof now
+covers 166 of the 379 partitions, including 4,223,192 fourths
+and 3,198,197 excluded fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -1343,6 +1375,10 @@ The review snapshot reaches 96,256 fourths and 284 projected
 survivors. It reuses those 118 suffix proofs and checks 166 new
 ones. All 1,914 generated fifths are excluded. This snapshot
 accounts for 96,256 of the 244,058 fourths in the orbit.
+The bidirectional replay reaches 120,832 fourths and 369
+projected survivors. It reuses all 284 earlier suffix proofs
+and checks 85 new ones. All 2,539 generated fifths are
+excluded, including 222 by three-wire path transfer.
 
 An earlier application of the isolated three-wire path implication
 gave no new exclusions in the 594-view merger join. The control
@@ -1350,6 +1386,12 @@ included 91 surviving fourths from `2–4` and 31 from `1–4` with
 nonempty path clauses. It also reproduced the rejections of 192
 other fourths from each orbit. The merger replay applies the rule
 after constructing the cut-five image.
+
+The bidirectional version also left all 368 projected fourths
+of a later `1–4` snapshot in the early join. A control with 192
+earlier rejections still rejected all 192. The reverse transfer
+removes fifths in the suffix proof, where the additional cut-four
+views are available.
 
 Keep the search on `n18-r0381` until there is a standalone exclusion
 that can be reproduced and costed. The 364 cases that skip size five

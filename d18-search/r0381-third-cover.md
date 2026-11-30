@@ -3394,6 +3394,31 @@ The verifier checked equality of the complete cut-five images
 for each transfer. In the earlier proof, 37 of the 39 needed
 ten-wire tests and two needed sixth-layer mate tests.
 
+The equality also gives the reverse transfer. If $a<b<c$
+and $x_a\le x_b$, the fourth `b–c` followed by the fifth
+`a–b` can be replaced by `a–c` followed by `b–c`. The
+first fourth idles $a$ and the replacement idles $b$.
+Wire $c$ must be idle in the original fifth, so the three
+wires are isolated through the two layers. With $x_b\le x_c$,
+the reflected rule exchanges `a–b / b–c` with `a–c / a–b`.
+The last open orbit `1–4` uses both directions, with the
+earlier excluded idle orbits and the closed `2–4` orbit as
+destinations.
+
+For example, fourth comparator `3–16` and fifth comparator
+`1–3`, with `16` idle in the fifth, can be replaced by
+`1–16 / 3–16`. The new fourth idles `3–4`. This pair
+admits the earlier augmentation into the closed perfect
+merger case. A second family replaces `6–17 / 4–6` by
+`4–17 / 6–17`, moving the fourth-idle pair to `1–6` in
+the closed `2–5` orbit.
+
+In a control of 103 projected fourths from `1–4`, the suffix
+tests generate 961 fifths. The reverse transfer excludes 365
+after the earlier cycle and path checks. Every replacement
+reproduces the complete cut-five image. The search for larger
+isolated supports gives the same exclusions on this control.
+
 ## Transfer to four other two-layer starts
 
 The perfect first layer makes every interaction component even.

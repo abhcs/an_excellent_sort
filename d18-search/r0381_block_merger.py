@@ -200,24 +200,41 @@ def merger_proved_idles():
     return frozenset(closed | augmentable)
 
 
+@cache
+def merger_last_idle_orbits():
+    _, root = symmetry_group()
+    group = fourth_group(THIRD, root)
+    return tuple(frozenset(frozenset((order[a], order[b])) for order, _ in group)
+                 for a, b in ((1, 4), (2, 4)))
+
+
 def merger_path_conflicts(fourth):
     """An isolated sorting path can move a fourth-idle wire into a proved orbit."""
     idle = frozenset(range(WIDTH)) - {wire for edge in fourth for wire in edge}
     proved = merger_proved_idles()
     if len(idle) != 2 or idle in proved:
         return ()
+    last, closed = merger_last_idle_orbits()
+    both_directions = idle in last
+    if both_directions:
+        proved |= closed
     conflicts = []
     for a, c in fourth:
         if a // 4 == c // 4:
             continue
         for b in idle:
-            if not a < b < c:
-                continue
             other, = idle - {b}
-            if a // 4 == b // 4 and frozenset((a, other)) in proved:
-                conflicts.append(((b, c), a))
-            if b // 4 == c // 4 and frozenset((c, other)) in proved:
-                conflicts.append(((a, b), c))
+            if a < b < c:
+                if a // 4 == b // 4 and frozenset((a, other)) in proved:
+                    conflicts.append(((b, c), a))
+                if b // 4 == c // 4 and frozenset((c, other)) in proved:
+                    conflicts.append(((a, b), c))
+            elif both_directions:
+                # Reverse the other realization of the same three-wire sort.
+                if b < a and b // 4 == a // 4 and frozenset((a, other)) in proved:
+                    conflicts.append(((b, a), c))
+                if c < b and c // 4 == b // 4 and frozenset((c, other)) in proved:
+                    conflicts.append(((c, b), a))
     return conflicts
 
 
