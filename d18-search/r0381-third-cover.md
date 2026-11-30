@@ -1765,24 +1765,32 @@ python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0156 \
   --fourth-checkpoints /tmp/d18-size-five-replays
 ```
 
-### The size-five frontiers of n18-r0198 and n18-r0153
+### The size-five frontiers of n18-r0198, n18-r0153 and n18-r0148
 
 The initial tests give 407 labelled thirds. Maximality
 leaves 96, in 24 symmetry classes. The idle slices and
-the local replacement rules leave all 24. The signed
-nine-wire catalogue join rejects all 267,511 fourth
-candidates.
+the local replacement rules leave all 24. The nine-wire
+mate and omission tests alone reject all 267,511 fourth
+candidates. The replay uses only these two projected
+tests, skipping the eleven-wire bounds and exact catalogue
+join.
 
 For `n18-r0153`, the initial count is 1,554 labelled thirds.
 Maximality leaves 122, in 61 symmetry classes. The idle slices
 leave all 61, and the local replacements reduce them to 29.
 The signed catalogue join rejects all 655,534 fourth candidates
-for these representatives. The two replays bring the count
-of starts at size six or higher to 384 of 411.
+for these representatives.
+
+For `n18-r0148`, 730 labelled thirds leave 154 maximal thirds
+in 77 symmetry classes. The idle slices leave all 77, and the
+local replacements leave 31. The signed join rejects all
+1,808,458 fourth candidates for these thirds. The three replays
+bring the count of starts at size six or higher to 385 of 411.
 
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0198 \
   --rich-size-five n18-r0153 \
+  --rich-size-five n18-r0148 \
   --fourth-checkpoints /tmp/d18-size-five-replays
 ```
 
@@ -2637,6 +2645,31 @@ Remove those bits from $b$ and toggle $S_1$ in $p$.
 Memoize rejected states by $(F,b)$, since $F$ determines $p$.
 The compiled screen uses the shifted mate graph and up to
 46 views, preferring the four-comparison views.
+
+#### An odd-component obstruction in one signed view
+
+In a nine-real view, let $G$ consist of the effective
+comparisons allowed by both the catalogue and the wide
+mate graph. If the view needs at least $m$ comparisons,
+its projected fifth can leave at most $9-2m$ real wires
+unmatched in $G$. For any set of real wires $S$, write
+$q(G-S)$ for the number of odd components after deleting $S$.
+Each odd component either has a matching edge to $S$ or
+contains an unmatched wire. At most $|S|$ components can
+use a matching edge to $S$. The fourth is excluded whenever
+$q(G-S)>|S|+9-2m$.
+
+On four size-five thirds of `n18-r0198`, 2,331 fourths
+pass the mate test and fail the joint omission test.
+One view with $S$ empty excludes 1,878 of them, and one
+view with a single wire in $S$ excludes another 70.
+Trying two-wire sets adds no exclusions on these four thirds.
+On two size-five thirds of `n18-r0156`, the empty-set
+bound excludes 2,101 of the 2,576 fourths that pass the
+mate test and fail the joint omission test. Sets of size
+one or two add no exclusions in that control.
+
+#### Replay totals
 
 | Third matchings screened | Fourths passing count rules | Pass the shifted mate check | Pass the joint omission check |
 | --- | ---: | ---: | ---: |

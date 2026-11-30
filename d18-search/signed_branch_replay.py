@@ -80,6 +80,11 @@ RICH_SIZE_FIVE_COUNTS = {
                   (21_918, 60_186, 25_689, 90_789, 52_063, 61_074, 34_275, 116_072, 29_467, 18_514,
                    20_781, 72_496, 124_309, 12_735, 13_277, 14_931, 23_261, 44_138, 29_097, 31_880,
                    36_159, 49_507), (0, 0)),
+    'n18-r0148': ((730, 154, 77, 77),
+                  (21_260, 14_532, 28_203, 22_455, 18_791, 41_220, 46_696, 37_578, 198_963,
+                   183_748, 182_747, 14_541, 17_638, 9_913, 9_800, 64_521, 26_407, 22_538,
+                   23_706, 45_477, 162_811, 20_981, 25_880, 33_808, 54_296, 168_461, 13_538,
+                   61_349, 30_647, 45_023, 160_930), (0, 0)),
     'n18-r0153': ((1_554, 122, 61, 61),
                   (10_224, 37_969, 9_315, 38_749, 51_366, 9_832, 9_504, 14_436, 43_055,
                    14_811, 61_317, 57_547, 13_907, 12_492, 10_432, 31_864, 2_944, 11_527,
@@ -95,7 +100,7 @@ RICH_SIZE_FIVE_COUNTS = {
     'n18-r0329': ((570, 108, 11, 11), (772, 238, 2_381, 4_760, 582, 136, 238, 147, 44, 1_413, 7_507),
                   (0, 0)),
 }
-RICH_SIZE_FIVE_SIX_WIRE = {'n18-r0110', 'n18-r0153', 'n18-r0156', 'n18-r0198'}
+RICH_SIZE_FIVE_SIX_WIRE = {'n18-r0110', 'n18-r0148', 'n18-r0153', 'n18-r0156', 'n18-r0198'}
 R0039_SIXTH_PRODUCTS = (
     ((2, 3, 5, 6, 9, 11, 12, 15, 16), (7, 14, 17), ((2, 3), (9, 11))),
     ((2, 5, 6, 9, 10, 11, 12, 15, 16), (3, 7, 14, 17), ((9, 11),)),
@@ -601,10 +606,12 @@ def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, hea
                       mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False,
                       sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
                       fixed_views=False, fourth_bans=(), fourth_pair_bans=(), fixed_third=False,
-                      early_cut_bank=None, saved_fibers=None, checkpoint_dir=None, checkpoint_workers=1):
+                      early_cut_bank=None, saved_fibers=None, checkpoint_dir=None, checkpoint_workers=1,
+                      catalogue_join=True):
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header,
-                                                    catalogue_join=True, path_shift=not fixed_third, rich_slices=True,
+                                                    catalogue_join=catalogue_join, path_shift=not fixed_third,
+                                                    rich_slices=True,
                                                     six_wire_paths=six_wire_paths, augment_fourths=augment_fourths,
                                                     retain_fourth=retain_fourth, sparse_eleven=sparse_eleven,
                                                     fourth_rewrite_order=fourth_rewrite_order,
@@ -645,11 +652,12 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
     if thirds is None:
         thirds = rich_size_five_thirds(case, prefix)
     expected = RICH_SIZE_FIVE_COUNTS.get(case)
+    full_join = case != 'n18-r0198'
     check = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
                     choice_screen=choice_screen, header=header, templates=templates, atlas=atlas,
-                    mergers=mergers, six_wire_paths=True, retain_fourth=True, sparse_eleven=True,
+                    mergers=mergers, six_wire_paths=True, retain_fourth=True, sparse_eleven=full_join,
                     fourth_rewrite_order='lexicographic', fourth_symmetries=True, fixed_views=True,
-                    checkpoint_dir=checkpoint_dir)
+                    checkpoint_dir=checkpoint_dir, catalogue_join=full_join)
     residual = []
     counts = []
     with ProcessPoolExecutor(max_workers=jobs) as pool:

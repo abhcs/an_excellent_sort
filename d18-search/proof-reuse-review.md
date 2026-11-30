@@ -70,9 +70,9 @@ The existing six-wire rule and signed catalogue join close
 leave 29 such frontiers among the 411 starts.
 [Replays and replacement witness](r0381-third-cover.md#the-size-five-frontiers-of-n18-r0156-and-n18-r0110)
 
-The same join rejects all 267,511 fourth candidates of
-`n18-r0198` and all 655,534 of `n18-r0153`, bringing the
-size-five count to 384 of 411.
+The signed replays reject all 267,511 fourth candidates of
+`n18-r0198`, all 655,534 of `n18-r0153` and all 1,808,458
+of `n18-r0148`, bringing the size-five count to 385 of 411.
 The first checked map per fiber gives 76 further projection
 exclusions on the journals of `11858` and `8033` in five
 placements of the `n18-r0010` preimage. This support has
@@ -88,8 +88,18 @@ to the placed support in all 198 cases.
 
 On the first four `n18-r0198` thirds, the nine-wire
 mate test rejects 46,958 fourths and the omission bound
-rejects the other 2,331. The eleven-wire test and exact
-catalogue join receive zero candidates in this control.
+rejects the other 2,331. A subsequent replay uses these
+two tests alone on all 24 thirds and excludes all 267,511
+fourth candidates. The default replay for this case
+now uses those tests.
+[Odd-component omission bound](r0381-third-cover.md#an-odd-component-obstruction-in-one-signed-view)
+
+The next fixed-third receipt audit verifies 357 of the
+379 `11858` partitions through the suffix. The closed
+partitions account for 15,666,797 fourth candidates,
+331,346 projected survivors and 14,655,322 excluded fifths.
+The fixed third `8033` has 182 native partitions and
+90 verified through the suffix, out of 442.
 
 ### What the smaller proofs require of the D(18) search
 
