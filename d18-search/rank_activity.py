@@ -106,7 +106,8 @@ def rank_activity_filter(width, image, active, *, remaining, required=(), maxima
     return edges, mandatory, rounds, isolated
 
 
-def shared_final_activity(width, image, active, *, remaining, required=(), maximal_first=False):
+def shared_final_activity(width, image, active, *, remaining, required=(), maximal_first=False,
+                          matching_check=False):
     """Keep the final matchings that support a sixth activity at every wire."""
     columns, interval, pair_support = rank_columns(width, image)
     values = [{} for _ in range(width)]
@@ -162,7 +163,108 @@ def shared_final_activity(width, image, active, *, remaining, required=(), maxim
         if common_last == last and revised == support:
             break
         last, support = common_last, revised
+    if matching_check and 0 < last.bit_count() <= 16:
+        return matching_supported_finals(last, support, idle, partners)
     return last, support
+
+
+def covers_required_wires(neighbors, required):
+    """Test for a matching covering the required vertices of a bitset graph."""
+    @cache
+    def extend(free):
+        needed = free & required
+        if not needed:
+            return True
+        wire = min(bit_positions(needed), key=lambda v: (neighbors[v] & free).bit_count())
+        rest = free ^ (1 << wire)
+        return any(extend(rest ^ (1 << other)) for other in bit_positions(neighbors[wire] & rest))
+
+    return extend((1 << len(neighbors)) - 1)
+
+
+def bit_positions(mask):
+    while mask:
+        bit = mask & -mask
+        yield bit.bit_length() - 1
+        mask ^= bit
+
+
+def matching_domains(domains, idle, pairs):
+    """Delete first-layer activities that preclude even a relaxed second matching."""
+    width = len(domains)
+    idle_bit = 1 << width
+
+    def second_matchable(choices):
+        if not all(choices):
+            return False
+        required = sum(1 << wire for wire, allowed in enumerate(choices) if not allowed & idle[wire])
+        neighbors = [0] * width
+        for (a, b), alternatives in pairs.items():
+            if any(choices[a] & mate and choices[b] & others for mate, others in alternatives.items()):
+                neighbors[a] |= 1 << b
+                neighbors[b] |= 1 << a
+        return covers_required_wires(neighbors, required)
+
+    while all(domains):
+        required = sum(1 << wire for wire, choices in enumerate(domains) if not choices & idle_bit)
+        first_graph = [choices & ~idle_bit for choices in domains]
+        if not covers_required_wires(first_graph, required) or not second_matchable(domains):
+            return None
+        rejected = [0] * width
+        for wire, options in enumerate(domains):
+            for activity in bit_positions(options & ~rejected[wire]):
+                wire_bit = 1 << wire
+                partner_bit = 1 << activity
+                removed = wire_bit | (partner_bit & ~idle_bit)
+                trial = [choices & ~removed for choices in domains]
+                trial[wire] = partner_bit
+                if activity != width:
+                    trial[activity] = wire_bit
+                if second_matchable(trial):
+                    continue
+                rejected[wire] |= partner_bit
+                if activity != width:
+                    rejected[activity] |= wire_bit
+        if not any(rejected):
+            return domains
+        domains = [choices & ~drop for choices, drop in zip(domains, rejected, strict=True)]
+    return None
+
+
+def matching_supported_finals(last, support, idle, partners):
+    """Recheck the shared final layers with whole-matching support."""
+    width = len(support)
+
+    def activity_bit(partner):
+        return 1 << (width if partner is None else partner)
+
+    retained = 0
+    revised = [{} for _ in support]
+    for index in bit_positions(last):
+        final = 1 << index
+        allowed = [tuple(mate for mate, masks in options.items() if masks & final) for options in support]
+        domains = [sum(map(activity_bit, options)) for options in allowed]
+        second_idle = [sum(activity_bit(mate) for mate in options if idle[wire][mate] & final)
+                       for wire, options in enumerate(allowed)]
+        pairs = {}
+        for wire, options in enumerate(allowed):
+            for mate in options:
+                bit = activity_bit(mate)
+                for other, its_mate, final_masks in partners[wire][mate]:
+                    other_bit = activity_bit(its_mate)
+                    if wire >= other or not (final_masks & final and domains[other] & other_bit):
+                        continue
+                    pair = pairs.setdefault((wire, other), {})
+                    pair[bit] = pair.get(bit, 0) | other_bit
+        checked = matching_domains(domains, second_idle, pairs)
+        if checked is None:
+            continue
+        retained |= final
+        for wire, options in enumerate(allowed):
+            for mate in options:
+                if checked[wire] & activity_bit(mate):
+                    revised[wire][mate] = revised[wire].get(mate, 0) | final
+    return retained, revised
 
 
 def matching_final_support(matching, support, last):

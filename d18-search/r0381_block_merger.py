@@ -296,7 +296,8 @@ def rank_sixth_excludes(cut_five, fifth, sixth_atlas, views, banned):
     if isolated is not None:
         return True
 
-    last, activity = shared_final_activity(WIDTH, cut_five, edges, remaining=3, required=need, maximal_first=True)
+    last, activity = shared_final_activity(WIDTH, cut_five, edges, remaining=3, required=need,
+                                           maximal_first=True, matching_check=not views)
     if not last:
         return True
     edges = [(a, b) for a, b in edges if activity[a].get(b, 0) & last]

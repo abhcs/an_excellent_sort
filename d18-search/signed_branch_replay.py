@@ -856,10 +856,11 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
                         and cut_five_bank.fifth_tail_witness(counter, cut_five, nine_checked=True) is not None):
                     bank_excluded += 1
                     continue
-                raise ValueError(f'The fifth {fifth} has no sixth-layer view')
             if rank_tail and rank_sixth_excludes(cut_five, fifth, sixth_rows, checked, banned):
                 rank_excluded += 1
                 continue
+            if not checked:
+                raise ValueError(f'Retained fourth and fifth without a sixth-layer view {(fourth, fifth)}')
             active = shifted_edges(cut_five, fifth)
             write_bounded_views(requests, len(pending), checked, sixth_rows, active)
             pending.append((third, fourth, fifth))

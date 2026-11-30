@@ -3623,3 +3623,42 @@ The normal size-six replay of `n18-r0005` representative 12
 reused all 238 native partitions. With the new families, 97
 fourths reach the cut-four D(17) bank, down from 170. The replay
 closes the same remaining 69 fourths and 846 fifths.
+
+### Rank bounds with no sixth-layer catalogue view
+
+The fixed-third replay of `n18-r0381` representative 23761
+reached a five-layer prefix with 415 outputs and no matching
+sixth-layer catalogue view. The replay had treated the missing
+view as an open case before consulting its rank bounds. The
+same rank test applies with an empty collection of catalogue
+constraints. It excludes the prefix using its full binary
+image. The replay now makes that check before reporting an open
+branch.
+
+For each admissible final matching, retain the legal sixth
+activity at each wire, including idleness when allowed. Form a
+relaxed seventh-layer graph by allowing each pair of endpoints
+to use any two compatible sixth activities. A wire that has no
+sixth activity that permits idleness at the seventh must be
+matched in that graph. Any genuine seventh matching must work
+in the relaxed graph.
+
+Pinning a sixth gate, or pinning a wire idle, restricts these
+domains before the seventh-layer matching test. If the relaxed
+graph has no matching covering its mandatory wires, the pinned
+activity is impossible. A rejected gate is removed from both
+endpoints. Repeating this argument also checks that the sixth
+domains admit a matching covering their mandatory wires.
+
+The existing local rank rules leave six possible final
+matchings and 453 sixth matchings for the obstructing prefix.
+The shared matching check excludes all six final matchings
+before enumerating a sixth matching. The fixed-third replay
+uses it for rank-only fifths with at most sixteen admissible
+final matchings. Larger domains use the existing rank replay.
+[Checked five-layer prefix](results/r0381-23761-rank-only-fifth.json)
+
+An independent exhaustive matching check compared 300 small
+graphs. Across 80 small rank controls, the new propagation
+preserved all 3,142 feasible pairs of first and final matchings
+accepted by the exact second-matching rank check.
