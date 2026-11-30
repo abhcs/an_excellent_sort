@@ -107,6 +107,10 @@ suffix partitions closed with the combined nine- and eleven-wire
 catalogues, covering 10,612 projected fourths and 95,848
 excluded fifths. The audit matches each suffix receipt
 to its exact batch in the native journal.
+The next four suffix receipts bring the audit to 140 of 442
+closed partitions, with 221 native screens complete. The
+closed partitions account for 5,238,545 fourth candidates,
+127,621 projected fourths and 1,126,491 excluded fifths.
 
 Applying any fourth matching to a fixed image with no
 seven-layer completion gives an image with no six-layer
@@ -115,6 +119,58 @@ images without a new suffix search. A bank of 4,096 such
 images from `11858` and the closed merger gave no signed
 inclusion on 768 sampled `8033` fourths left by the
 previous projection families.
+
+### Transferring a partition after two fourth comparisons
+
+Let a partition fix two fourth comparisons and allow the rest
+from a given edge set. Compare the two partial images up to
+a wire map that carries the four occupied wires onto one
+another. The unused wires carry the rest of the fourth
+matching. An image inclusion transfers a completion when
+those edges map into the source partition's allowed set.
+They remain disjoint from the two fixed comparisons. Apply
+them to both images, carry any fixed output swaps into the
+six-layer suffix, and use the resulting inclusion.
+If the source proof is for canonical fourths, the canonical
+representative must also fall in a closed partition.
+
+For `8033`, the 442 partition descriptors were checked against
+the exact native plan. The signed inclusion search compared
+the 140 closed partitions with the other 302. The 16 image
+inclusions all have equality and reflect the same two chosen
+edges and the same remaining edge set under the existing
+cut-three involution. They give zero new closed partitions.
+Using the complete `11858` proof as the source allows any
+remaining edge set. Its 379 partial images and their duals
+give zero transfers in the tested two-comparison prefixes
+of `8033`, `7574`, and `8728`.
+
+The same involution supplies a small check on empty partitions.
+Split by the first unequal pair of edges under the involution.
+Earlier pairs are either both present or both absent, and the
+smaller edge of the first unequal pair must be present. Include
+the case where all pairs agree. In each case, reject a clash
+among the forced comparators or a fourth-layer scope whose
+minimum cannot be reached with the remaining edges. This
+accounts for the 23 already empty partitions of `8033` and
+seven of `11858` without testing a projected catalogue.
+
+### Recovering completed normalized n18-r0116 thirds
+
+The older size-six worker continued recording projected join
+results after its summary ledger stopped advancing. Regenerating
+the census reproduces the exact order of the 421 representatives.
+The common fourth counts agree wherever the independently
+recorded replays overlap. Of 303 recorded native joins, 224
+exclude every fourth, including 135 representatives missing
+from the completed ledgers. Combining the checked records
+gives 262 direct exclusions in this normalized census.
+
+The [third replacement](r0381-third-cover.md#replacing-one-third-comparison-with-two)
+already transfers all 421 normalized representatives to larger
+thirds. For a fixed-third exclusion, the recovered replay can
+cover fourths with no comparison between two third-idle wires.
+The additional branch requires at least one such comparison.
 
 ### Local matching proofs inside the omission test
 
@@ -266,6 +322,9 @@ The same projected join excludes all 42,064,429 fourths for
 The same projected join excludes all 9,166,407 fourths for
 `n18-r0027`, bringing the count to 398 of 411.
 [The n18-r0027 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0027)
+The same projected join excludes all 9,716,412 fourths for
+`n18-r0022`, bringing the count to 399 of 411.
+[The n18-r0022 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0022)
 
 ### What the smaller proofs require of the D(18) search
 

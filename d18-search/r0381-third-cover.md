@@ -2053,6 +2053,20 @@ python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0027 \
   --fourth-checkpoints /tmp/d18-size-five-replays
 ```
 
+### The size-five frontier of n18-r0022
+
+Maximality leaves 1,019 of 4,175 labelled thirds, in 267
+symmetry classes. All 267 pass the idle signed slices.
+Replacement and paired augmentation leave 107 thirds.
+The checked nine-wire catalogues exclude all 9,716,412
+fourth candidates in the projected join. The count of
+starts that can skip size five reaches 399 of 411.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0022 \
+  --fourth-checkpoints /tmp/d18-size-five-replays
+```
+
 ### The six-comparison frontier of n18-r0169 in the ordered cover
 
 The cut-two augmentation graph permits at most six idle wires,
