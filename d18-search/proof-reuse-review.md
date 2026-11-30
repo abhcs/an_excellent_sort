@@ -42,6 +42,11 @@ ordered survivors as applying it after the join.
 | Partitions 12423, 12432, 12440, 12453 | 33,179 | 10,982 | 88 | 24.61 s | 13.47 s |
 | Partition 1564 | 60,346 | 13,550 | 672 | 36.42 s | 25.23 s |
 
+On a separate `8033` control, its 344 verified projections reduced
+191 native survivors to 165 over 22,293 fourths. Screening before
+the join returned the same 165 in the same order and took 63.07
+seconds, compared with 87.28 for the native join alone.
+
 Fresh raw fixed-third searches with an applicable archive now run
 the checked projections before the join. The ordinary matching
 count and partition plan are unchanged. An existing ordinary journal
@@ -1032,6 +1037,9 @@ The reloadable replay closes partition 1872. The 155 completed
 partitions cover 3,433,109 fourths and 2,073,085 excluded fifths.
 Partition 1874 brings the completed cover to 156 partitions,
 3,507,142 fourths and 2,236,242 excluded fifths.
+The same run closes partitions 1926, 1916, 1928 and 1914.
+The completed cover reaches 160 of 379 partitions, covering
+3,887,054 fourths and 2,758,787 excluded fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -1273,6 +1281,10 @@ closes all 852 generated fifths. Two use the path transfer.
 A later snapshot reaches 58,368 fourths and 118 projected
 survivors. It reuses 101 suffix proofs and checks 17 new ones.
 The suffix proof excludes all 887 generated fifths.
+The review snapshot reaches 96,256 fourths and 284 projected
+survivors. It reuses those 118 suffix proofs and checks 166 new
+ones. All 1,914 generated fifths are excluded. This snapshot
+accounts for 96,256 of the 244,058 fourths in the orbit.
 
 An earlier application of the isolated three-wire path implication
 gave no new exclusions in the 594-view merger join. The control
