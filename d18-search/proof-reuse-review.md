@@ -94,15 +94,15 @@ fourth candidates. The default replay for this case
 now uses those tests.
 [Odd-component omission bound](r0381-third-cover.md#an-odd-component-obstruction-in-one-signed-view)
 
-The receipt audit verifies 365 of the 379 `11858`
-partitions through the suffix. The closed partitions
-account for 16,614,297 fourth candidates, 393,278 projected
-survivors and 21,402,201 excluded fifths. The same audit
-checks 38 completed chunks in partitions still open.
-These chunks account for another 19,456 projected fourths
-and 4,880,988 excluded fifths. The fixed third `8033`
-has 192 native partitions and 90 verified through the
-suffix, out of 442.
+The final receipt audit verifies all 379 `11858`
+partitions through the suffix. They account for 17,644,535
+fourth candidates, 447,467 projected survivors and
+28,589,904 excluded fifths. The cut-three image is
+contained in two distinct size-eight source thirds,
+so the completed suffix proof closes both.
+[Completed proof and two signed transfers](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
+The fixed third `8033` has 192 native partitions and 90
+verified through the suffix, out of 442.
 
 ### Local matching proofs inside the omission test
 
@@ -217,10 +217,23 @@ proofs serve 33 placements across seven thirds. All 110
 fourth exclusions from these placements were checked
 against the actual fourth matchings.
 
+The size-five replay checks the archived projections
+for a third before constructing cut-four fibers. The
+archive removes 284 of the 812 projected `n18-r0000`
+fourths. A paired control on the eight thirds with
+archived placements gives identical surviving lists
+after both checks. Summed cut-four fiber check times
+fall from 58.58 to 39.60 seconds, with the same saved
+native fourth partitions in both runs.
+
 The signed replays close size five for `n18-r0000` and
 `n18-r0155`, bringing the count to 391 of 411. The
 `n18-r0048` replay shortens an existing size-five proof.
 [Size-five replays](r0381-third-cover.md#the-size-five-frontier-of-n18-r0000)
+The existing catalogue rules then close all 31,341,109
+fourth candidates for `n18-r0037`, bringing the count
+to 392 of 411.
+[The n18-r0037 replay](r0381-third-cover.md#the-size-five-frontier-of-n18-r0037)
 
 ### What the smaller proofs require of the D(18) search
 

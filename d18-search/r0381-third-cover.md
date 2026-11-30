@@ -425,6 +425,47 @@ existing image cover after adding lemmas, run
 old cover and the desired output file. Rebuilding from the
 original obligations can also find routes to the new lemmas
 through intermediate images.
+Pass `--fourth-checkpoints DIR` to include completed
+fixed-third receipts from the same proof implementation.
+Rechecking the cover with the completed `11858` receipt
+raises the verified counts to 19 targets and 22 source
+thirds.
+
+### The completed suffix proof for target 11858
+
+All 379 native partitions of the [fixed three-layer
+target](results/r0381-11858-fixed-third.json) are closed.
+The normalized enumeration covers 17,644,535 fourths.
+The projected join leaves 447,467. The archive, catalogue
+and cut-four checks leave 226,634 for fifth enumeration.
+The suffix checks exclude all 28,589,904 fifths.
+
+The target has 2,155 binary outputs after layer three.
+The listed wire maps embed all of them into the
+corresponding `n18-r0381` cut-three images. They fix
+wires 0 through 12 and preserve the bit values.
+
+| Third of the source | Destinations of wires 13 through 17 | Source image size |
+| --- | --- | ---: |
+| `0–1 2–4 3–5 6–8 7–10 11–14 12–17 15–16` | `15 13 14 17 16` | 3,059 |
+| `0–1 2–4 3–5 6–8 7–10 9–14 11–15 12–13` | `16 13 15 17 14` | 2,850 |
+
+Any seven-layer suffix sorting either source image
+would sort the embedded target image. The one target
+proof therefore excludes both fixed source thirds.
+
+```sh
+python3 d18-search/signed_branch_replay.py \
+  --fixed-third d18-search/results/r0381-11858-fixed-third.json \
+  --fourth-checkpoints /tmp/d18-11858-fourths
+```
+
+The saved proof used the native fourth executable from
+the earlier replay. The current verifier reproduces its
+request byte for byte and reproduces the partition plan.
+The terminal audit reads the matching native and suffix
+receipts. The ordinary replay command can regenerate
+the proof with the current executables.
 
 ### Two standalone exclusions sharing a fixed prefix
 
@@ -1671,7 +1712,7 @@ The following replays start from the complete size-five orbit
 census. They apply the idle signed slices, one-to-two replacement,
 and paired augmentation before the fourth search.
 
-| Start | Thirds after the idle slices | Thirds reaching replay | Fourth candidates | Fourths reaching fifth enumeration |
+| Start | Thirds after the idle slices | Thirds reaching replay | Fourth candidates | Fourths reaching fifth enumeration in the original replay |
 | --- | ---: | ---: | ---: | ---: |
 | `n18-r0006` | 71 | 16 | 1,463,946 | 0 |
 | `n18-r0010` | 37 | 28 | 22,978,469 | 2 |
@@ -1689,8 +1730,8 @@ A fresh native replay reproduced all 28 `n18-r0010`
 fourth counts, the two projected survivors and the
 24-fifth proof.
 
-Both fourths can instead be closed at cut four by the same
-preimage of D(17) eleven-wire reference 17. The archived
+The same preimage of D(17) eleven-wire reference 17
+closes both fourths at cut four. The archived
 315-word support at cut three varies on wires
 `1,2,4,5,6,7,10,11,12,15,16` and fixes wires
 `3,9,14,17` high. Its other wires are low. Among the
@@ -1699,8 +1740,7 @@ preimage of D(17) eleven-wire reference 17. The archived
 relabelled copy of reference 17. All other fourth comparisons
 act by fixed routing on the support, so the same signed
 exclusion applies to both. The verifier uses this projection
-before looking for other cut-four inclusions or enumerating
-fifth matchings.
+before constructing cut-four fibers.
 [Stored preimage proof](results/r0381-d17-fourth-preimages.json)
 
 The same 315-word proof has five checked placements on fixed
@@ -1865,15 +1905,19 @@ Of 64,752 labelled thirds, 21,600 are maximal and give
 44 symmetry classes. The signed idle test retains all
 44. Local replacements and paired augmentation leave
 35. The checked replay enumerates 24,786,166 fourths.
-The projected join leaves 812, and additional cut-four
-fibers leave 274.
+The projected join leaves 812. Archived D(17) projections
+exclude 284 before the cut-four fiber checks. Those
+checks leave 161.
 
-The cut-four D(17) bank excludes 123 of the 274, including
-113 by archived support placements. Of those placements,
-33 apply 16 distinct narrow supports to seven thirds and
-exclude 110 fourths. Twenty-eight placements need no
-effective comparison. Five need one. Six of the narrow
-supports apply to more than one third.
+The older replay checked the cut-four fibers first and
+left 274 fourths. Of those, the archive excludes 113.
+Thirty-three placements apply 16 distinct narrow
+supports to seven thirds and exclude 110 of the 113.
+Twenty-eight placements need no effective comparison,
+and five need one. Six of the narrow supports apply to
+more than one third. Applying the archive in either
+order leaves the same 161 fourths. The cut-four D(17)
+bank excludes another ten.
 
 The remaining 151 fourths give 1,659 fifths. The checked
 nine-wire cut-five exclusions cover every one. A support
@@ -1899,6 +1943,20 @@ to 391 of 411.
 ```sh
 python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0000 \
   --rich-size-five n18-r0155 --rich-size-five n18-r0048 \
+  --fourth-checkpoints /tmp/d18-size-five-replays
+```
+
+### The size-five frontier of n18-r0037
+
+Maximality leaves 488 of 3,000 labelled thirds, in 64
+symmetry classes. All 64 pass the idle signed slices.
+The replacements and paired augmentation leave 50.
+Their 31,341,109 fourth candidates all fail the projected
+join using the checked nine-wire catalogues. This raises
+the count of starts that can skip size five to 392 of 411.
+
+```sh
+python3 d18-search/signed_branch_replay.py --rich-size-five n18-r0037 \
   --fourth-checkpoints /tmp/d18-size-five-replays
 ```
 

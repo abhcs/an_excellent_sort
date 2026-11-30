@@ -4,6 +4,7 @@
 import argparse
 from collections import defaultdict
 from functools import lru_cache
+from hashlib import sha256
 from itertools import combinations
 import json
 from pathlib import Path
@@ -263,14 +264,16 @@ def record_fixed_lemmas(cover, matches):
     cover['counts']['reused_thirds'] = sum(row['target'] in reused for row in cover['coverage'])
 
 
-def reuse_fixed_lemmas(cover, prefixes):
+def reuse_fixed_lemmas(cover, prefixes, *, lemmas=None):
     width = cover.setdefault('width', WIDTH)
     depth = cover.setdefault('remaining_layers', SUFFIX_LAYERS)
     if (width, depth) != (WIDTH, SUFFIX_LAYERS):
         raise ValueError('The fixed lemmas apply to 18 wires and seven remaining layers')
     targets = [layers_key(layers) for layers in cover['targets']]
     keys = image_keys(targets)
-    record_fixed_lemmas(cover, fixed_matches(keys, fixed_lemma_prefixes(prefixes)))
+    if lemmas is None:
+        lemmas = fixed_lemma_prefixes(prefixes)
+    record_fixed_lemmas(cover, fixed_matches(keys, lemmas))
     prefix = prefixes[cover['start']]
     settled = set()
     for row in cover['coverage']:
@@ -293,14 +296,24 @@ def main():
     parser.add_argument('output', type=Path)
     parser.add_argument('--reuse-fixed-lemmas', action='store_true',
                         help='check named fixed lemmas against the targets of an existing image cover')
+    parser.add_argument('--fourth-checkpoints', type=Path, metavar='DIR',
+                        help='also use completed fixed-third receipts checked under this proof implementation')
     args = parser.parse_args()
     inventory = json.loads(args.inventory.read_text())
     prefixes = {row['case_id']: layers_key(row['layers']) for row in map(json.loads, COVER.read_text().splitlines())}
+    lemmas = fixed_lemma_prefixes(prefixes)
+    if args.fourth_checkpoints is not None:
+        from r0381_sparse_thirds import CERTIFICATE
+        from signed_branch_replay import fixed_third_receipt_directory, load_fixed_third_receipts
+
+        directory = fixed_third_receipt_directory(args.fourth_checkpoints, sha256(CERTIFICATE.read_bytes()).hexdigest())
+        _, receipts = load_fixed_third_receipts(directory)
+        lemmas = receipts | lemmas
     if args.reuse_fixed_lemmas:
         result = inventory
-        reuse_fixed_lemmas(result, prefixes)
+        reuse_fixed_lemmas(result, prefixes, lemmas=lemmas)
     else:
-        result = cover_obligations(inventory, prefixes[inventory['start']], fixed_lemma_prefixes(prefixes))
+        result = cover_obligations(inventory, prefixes[inventory['start']], lemmas)
     args.output.write_text(json.dumps(result) + '\n')
     print(result['counts'], flush=True)
 

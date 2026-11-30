@@ -58,7 +58,7 @@ RICH_SIZE_FIVE_COUNTS = {
                    884_353, 966_666, 1_407_505, 947_483, 153_846, 678_493, 186_204, 830_602,
                    272_620, 229_049, 391_696, 458_312, 626_009, 884_995, 968_086, 219_283, 752_083,
                    157_414, 890_067, 580_242, 600_229, 1_052_723, 258_981, 322_342, 515_315, 267_316,
-                   211_140), (812, 274)),
+                   211_140), (812, 161)),
     'n18-r0006': ((5_536, 1_040, 71, 71),
                   (101_983, 161_441, 73_775, 77_117, 77_061, 180_867, 171_331, 118_538, 114_507,
                    61_184, 54_665, 68_728, 25_398, 61_491, 57_530, 58_330), (0, 0)),
@@ -66,7 +66,7 @@ RICH_SIZE_FIVE_COUNTS = {
                   (1_064_666, 1_991_164, 658_992, 909_403, 1_160_218, 2_204_776, 1_795_439, 2_211_915,
                    549_423, 200_012, 502_737, 647_147, 573_667, 534_840, 538_080, 140_886, 236_626,
                    742_345, 591_424, 854_770, 361_869, 502_048, 616_576, 509_922, 749_293, 582_519,
-                   849_513, 698_199), (2, 2)),
+                   849_513, 698_199), (2, 0)),
     'n18-r0011': ((2_082, 1_104, 18, 4), (29_754,), (0, 0)),
     'n18-r0254': ((47, 17, 17, 17), (), (0, 0)),
     'n18-r0007': ((9_504, 4_896, 18, 18),
@@ -88,6 +88,13 @@ RICH_SIZE_FIVE_COUNTS = {
                    110_166, 97_028, 568_236, 633_907, 939_682, 640_541, 763_908, 416_753,
                    586_561, 614_754, 501_335, 468_338, 383_967, 388_461, 244_898, 553_775,
                    452_277, 653_430, 561_021, 424_293, 438_462, 301_727, 365_353, 318_817), (0, 0)),
+    'n18-r0037': ((3_000, 488, 64, 64),
+                  (755_604, 1_331_985, 489_222, 586_395, 667_745, 730_378, 570_976, 882_829,
+                   489_769, 590_439, 812_902, 657_423, 824_419, 549_554, 634_076, 561_783,
+                   611_556, 625_041, 1_122_190, 1_090_128, 1_256_267, 702_007, 905_520, 532_200,
+                   631_763, 432_531, 267_634, 308_690, 387_658, 430_731, 745_914, 513_746, 785_520,
+                   407_364, 568_675, 439_964, 562_161, 580_111, 477_511, 466_668, 531_014, 760_321,
+                   445_382, 454_981, 530_640, 416_631, 459_680, 517_630, 638_731, 599_050), (0, 0)),
     'n18-r0038': ((1_672, 292, 38, 38),
                   (44_051, 19_632, 45_899, 15_118, 36_987, 24_368, 18_686, 25_990, 39_940, 23_939,
                    27_225, 47_636, 23_309, 46_552, 21_924), (0, 0)),
@@ -138,8 +145,9 @@ RICH_SIZE_FIVE_COUNTS = {
     'n18-r0329': ((570, 108, 11, 11), (772, 238, 2_381, 4_760, 582, 136, 238, 147, 44, 1_413, 7_507),
                   (0, 0)),
 }
-RICH_SIZE_FIVE_SIX_WIRE = {'n18-r0000', 'n18-r0025', 'n18-r0031', 'n18-r0048', 'n18-r0073', 'n18-r0110',
-                          'n18-r0148', 'n18-r0153', 'n18-r0155', 'n18-r0156', 'n18-r0198', 'n18-r0311'}
+RICH_SIZE_FIVE_SIX_WIRE = {'n18-r0000', 'n18-r0025', 'n18-r0031', 'n18-r0037', 'n18-r0048', 'n18-r0073',
+                          'n18-r0110', 'n18-r0148', 'n18-r0153', 'n18-r0155', 'n18-r0156', 'n18-r0198',
+                          'n18-r0311'}
 R0039_SIXTH_PRODUCTS = (
     ((2, 3, 5, 6, 9, 11, 12, 15, 16), (7, 14, 17), ((2, 3), (9, 11))),
     ((2, 5, 6, 9, 10, 11, 12, 15, 16), (3, 7, 14, 17), ((9, 11),)),
@@ -641,8 +649,8 @@ def replay_projected_size_five(case, prefix, counter, mate_screen, header, jobs)
           'None has a common projected fifth.', flush=True)
 
 
-def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
-                      mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False,
+def screen_rich_third(third, archived_families=(), *, prefix, counter, mate_screen, choice_screen, header, templates,
+                      atlas, mergers, six_wire_paths=False, augment_fourths=False, retain_fourth=False,
                       sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
                       fixed_views=False, fourth_bans=(), fourth_pair_bans=(), fixed_third=False,
                       early_cut_bank=None, saved_fibers=None, checkpoint_dir=None, checkpoint_workers=1,
@@ -659,11 +667,18 @@ def screen_rich_third(third, *, prefix, counter, mate_screen, choice_screen, hea
                                                     fixed_third=fixed_third, early_cut_bank=early_cut_bank,
                                                     checkpoint_dir=checkpoint_dir,
                                                     checkpoint_workers=checkpoint_workers)
+    projected = len(fourths)
+    if archived_families:
+        from d17_cut_four import screen_fourth_families
+
+        fourths = screen_fourth_families(fourths, archived_families)
+    if not fourths and saved_fibers is None:
+        return count, projected, []
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}
     _, residual = finish_fourths(counter, choice_screen, [*atlas, *mergers.values()], refs,
                                  image_lookup(templates, allow_missing=True), image, states, fourths,
                                  saved_fibers=saved_fibers)
-    return count, len(fourths), residual
+    return count, projected, residual
 
 
 def rich_size_five_thirds(case, prefix, *, screen=None):
@@ -687,9 +702,7 @@ def rich_size_five_thirds(case, prefix, *, screen=None):
 
 
 def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, header, templates, atlas,
-                          mergers, jobs, *, thirds=None, checkpoint_dir=None):
-    if thirds is None:
-        thirds = rich_size_five_thirds(case, prefix)
+                          mergers, jobs, *, thirds, archived_families, checkpoint_dir):
     expected = RICH_SIZE_FIVE_COUNTS.get(case)
     full_join = case != 'n18-r0198'
     check = partial(screen_rich_third, prefix=prefix, counter=counter, mate_screen=mate_screen,
@@ -699,10 +712,12 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
                     checkpoint_dir=checkpoint_dir, catalogue_join=full_join)
     residual = []
     counts = []
+    proofs = [archived_families.get(third, ()) for third in thirds]
     with ProcessPoolExecutor(max_workers=jobs) as pool:
-        for third, (count, kept, opened) in zip(thirds, pool.map(check, thirds), strict=True):
+        for third, families, (count, kept, opened) in zip(thirds, proofs, pool.map(check, thirds, proofs), strict=True):
+            replay = 'archived projections and cut-four fibers' if families else 'cut-four fibers'
             print(f'{case} third {third}. {count:,} fourth candidates, {kept:,} projected survivors, '
-                  f'{len(opened):,} after checking cut-four fibers.', flush=True)
+                  f'{len(opened):,} after checking {replay}.', flush=True)
             residual.extend((third, fourth) for fourth in opened)
             counts.append((count, kept))
     if expected is not None:
@@ -718,10 +733,13 @@ def replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, hea
 
 def replay_rich_size_five_cases(cases, prefixes, counter, mate_screen, choice_screen, header, templates, atlas,
                                 mergers, token, proof, directory, jobs, checkpoint_dir):
+    from d17_cut_four import (
+        D17CutBank, double_release_archive, fourth_family_archive, fourth_preimage_archive, screen_fourth_families,
+    )
+    from r0381_obligation_cover import layers_key
+
     @cache
     def d17_bank():
-        from d17_cut_four import D17CutBank
-
         return D17CutBank(directory)
 
     @cache
@@ -730,29 +748,32 @@ def replay_rich_size_five_cases(cases, prefixes, counter, mate_screen, choice_sc
         records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
         return replay_catalogues(token, records, 3, jobs)
 
+    archived = fourth_family_archive().keys() | fourth_preimage_archive().keys() | double_release_archive().keys()
     for case, thirds in cases.items():
         prefix = prefixes[case]
+        root = layers_key(prefix)
+        families = {third: d17_bank().checked_fourth_families(fastcore.outputs(WIDTH, (*root, third)), (*root, third))
+                    for third in thirds if (*root, third) in archived}
         residual = replay_rich_size_five(case, prefix, counter, mate_screen, choice_screen, header, templates,
-                                          atlas, mergers, jobs, thirds=thirds, checkpoint_dir=checkpoint_dir)
+                                          atlas, mergers, jobs, thirds=thirds, archived_families=families,
+                                          checkpoint_dir=checkpoint_dir)
         if residual and case != 'n18-r0039':
-            from d17_cut_four import screen_fourth_families
-
             bank = d17_bank()
-            archived = 0
+            transferred = 0
             remaining = []
             for third, group in groupby(residual, key=lambda pair: pair[0]):
                 image = fastcore.outputs(WIDTH, [*prefix, third])
-                fourths = [fourth for _, fourth in group]
-                families = bank.checked_fourth_families(image, (*prefix, third))
-                unproved = screen_fourth_families(fourths, families) if families else fourths
-                archived += len(fourths) - len(unproved)
+                unproved = [fourth for _, fourth in group]
+                if third not in families:
+                    equivalent = bank.checked_fourth_families(image, (*prefix, third))
+                    checked = screen_fourth_families(unproved, equivalent)
+                    transferred += len(unproved) - len(checked)
+                    unproved = checked
                 if unproved:
                     remaining.extend((third, fourth) for fourth in bank.screen(counter, image, unproved))
-            reused = f', including {archived:,} by archived projections' if archived else ''
+            reused = f', including {transferred:,} by transferred archive projections' if transferred else ''
             print(f'{case}. The D(17) bank excludes {len(residual) - len(remaining):,} cut-four images'
                   f'{reused}.', flush=True)
-            if case == 'n18-r0010' and archived != 2:
-                raise ValueError('The shared cut-four projection for n18-r0010 did not replay')
             if remaining:
                 replay_sixths(prefix, remaining, counter, choice_screen, templates, atlas, mergers, None, None,
                               rich_slices=True, expected=None, pairwise_mates=True, rank_tail=True,
