@@ -745,6 +745,51 @@ inclusion.
 python3 d18-search/d17_fifth_family_replay.py
 ```
 
+### Carrying a fifth projection across fourth matchings
+
+Let $B$ be a signed fiber of the cut-three image and let $E(B)$
+be the pairs for which both strict orders occur. Suppose two
+fourth matchings $F_0$ and $F_1$ have the same intersection with
+$E(B)$. On $B$ their common unordered comparisons act identically.
+Each other comparison is an identity or a fixed transposition,
+including routes involving sentinels. Write $P_i$ for the fixed
+transpositions in $F_i$. They are disjoint from its unordered
+comparisons, so $F_1(B)=P_1P_0^{-1}(F_0(B))$.
+
+Let $A\subseteq F_0(B)$ be a signed set whose image under a seed
+fifth $G_0$ contains a checked five-layer refutation. Put
+$P=P_1P_0^{-1}$. The target fourth contains $P(A)$. Any fifth $G_1$
+with $G_1\cap E(P(A))=P(G_0\cap E(A))$ excludes the target in
+five remaining layers. The common unordered comparisons on
+the two sources agree after relabelling. If a relabelling
+reverses a comparison's direction, exchange its two outputs.
+Those exchanges commute with the other comparisons in the
+matching. All remaining effects are fixed routes, so the
+result contains the same hard image up to permutation.
+
+The source can also be reduced before storing the projection.
+Keep one preimage under $G_0$ for each word of the embedded
+refutation. The selected set still gives the full refutation.
+Its unordered scope can only shrink, so the corresponding
+forbidden projection can cover more fifths.
+
+For target `11858`, set `15,16` to one, leave
+`4,7,8,10,11,12,13,14,17` free, and set the other cut-three
+wires to zero. The fiber has 144 states. In the checked example,
+both fourths have the single unordered comparison `7–14`
+on this fiber and produce 128 states. One fourth swaps `4,5`
+on the fiber. The other also swaps `15,17`. The seed fifth
+contains the dual of D(17) reference 2915 on real wires
+`10,8,11,17,13,14,12,5,7` in reference order. The comparison
+`5–10` is the only unordered comparison of the seed fifth on
+its source. The target fifth has the transported projection and
+inherits the 104-state exclusion. The checker verifies the entire
+transported fiber and the seed inclusion.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --cross-fourth-example
+```
+
 ### Transferring after one fourth comparison
 
 Let $X$ be the old cut-three image and $Y$ the revised image

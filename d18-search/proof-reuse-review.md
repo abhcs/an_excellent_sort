@@ -669,6 +669,10 @@ The full suffix run resumed from these receipts and closed
 partition 1583. Its 84,588 fourths give 664 projected fourths and
 4,800 generated fifths, all excluded. That brings the end-to-end
 cover to 136 partitions and 2,371,222 fourths.
+The next three partitions bring the cover to 139 partitions and
+2,590,400 fourths. The suffix checks close all 367,872 generated
+fifths across those partitions. Partitions 1564 and 1568
+account for 79,207 and 106,892 of the fifths, respectively.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -689,6 +693,29 @@ scan. Streaming that scan was slightly slower on a
 separate 96-image control.
 
 ### Additional restrictions and controls
+
+Two controls on disjoint blocks of 96 fourths from partition 1564
+checked whether a forbidden fifth projection learned for one
+fourth transfers to another. A checked source transfers directly
+when it occurs in the target cut-four image. A second transfer
+routes it from a common cut-three fiber when the fourths agree
+on the unordered comparisons. The latter has an independent
+[worked example](r0381-third-cover.md#carrying-a-fifth-projection-across-fourth-matchings).
+
+| Control | Baseline fifths sent to a fresh image check | Reusing full sources | Reusing just the refutation preimages |
+| --- | ---: | ---: | ---: |
+| First 96 fourths, 1,302 fifths | 424 | 392 | 383 |
+| Held-out 96 fourths, 3,477 fifths | 424 | 416 | 412 |
+
+Both controls closed all generated fifths in every mode. The
+first control took 26.12 seconds for the baseline, 26.05 for
+whole-source reuse and 25.60 for preimage reuse. The held-out
+times were 24.25, 24.59 and 27.02 seconds. In the first control,
+routing via cut three supplied 36 additional applicable projections.
+They excluded 95 fifths ahead of the local family checks and left
+367 fresh image checks. Constructing and checking the transports
+increased the full replay time to 37.35 seconds. The production
+replay continues to learn its projection families at each fourth.
 
 For the fixed paired-idle target `11858`, 31,291 projected
 fourth matchings gave 31,289 cut-four image fingerprints.
@@ -856,6 +883,9 @@ the existing reductions. Its first suffix snapshot covers 16,384
 fourths and closes all 39 projected survivors. The mixed views
 exclude 24 fourths and the D(17) archive excludes three. The
 ten-wire and mate tests exclude the 657 generated fifths.
+The next snapshot covers 26,624 fourths and 48 projected
+survivors. It reuses 39 suffix proofs, checks nine new ones,
+and closes all 663 generated fifths.
 
 An earlier application of the isolated three-wire path implication
 gave no new exclusions in the 594-view merger join. The control

@@ -11,13 +11,15 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from d17_cut_four import D17CutBank, checked_fifth_pattern, fibers
+from d17_cut_four import D17CutBank, archived_five_layer_templates, checked_fifth_pattern, fibers
 from d17_fifth_intersection import matching_masks
 from diamond_slice_replay import check_layers
 from nine_wire_merge_atlas import merge_catalogue
 from r0381_block_merger import compile_fiber_counter, compile_token, replay_catalogues
+from r0381_obligation_cover import map_image
 from r0381_sparse_thirds import CERTIFICATE, COVER, HERE, WIDTH, edge_bits, edges_in, fastcore, image_lookup
 from signed_branch_replay import FIXED_THIRD_LEMMAS, enumerate_shifted_fifths_batch, prepare_fifth_problems
+from signed_fourth_cover import BITS
 
 
 PROOF = HERE / 'results' / 'r0381-d17-fifth-families.json'
@@ -111,9 +113,57 @@ def replay_families(records, prefixes, counter, screen, templates, atlas, merger
         print(f'{name}. {total:,} fifths generated after the family cuts. All are excluded.', flush=True)
 
 
+def replay_cross_fourth_example(prefix):
+    second = (*prefix[1][:6], (12, 15), (13, 17), (14, 16))
+    third = ((0, 1), (2, 4), (3, 5), (6, 8), (7, 10), (9, 17), (11, 15), (12, 14), (13, 16))
+    seed_fourth = ((0, 10), (1, 8), (2, 13), (3, 17), (4, 5), (6, 9), (7, 14), (11, 16))
+    seed_fifth = ((0, 3), (1, 11), (2, 15), (4, 8), (5, 10), (6, 7), (9, 13), (14, 16))
+    target_fourth = ((0, 10), (1, 8), (2, 13), (4, 5), (6, 9), (7, 14), (11, 16), (15, 17))
+    target_fifth = ((0, 7), (1, 13), (2, 6), (3, 15), (4, 8), (5, 10), (9, 11), (14, 16))
+    real = sum(1 << wire for wire in (4, 7, 8, 10, 11, 12, 13, 14, 17))
+    ones = (1 << 15) | (1 << 16)
+    base = fibers(fastcore.outputs(WIDTH, [prefix[0], second, third]), real).get(ones, ())
+    complement = (1 << WIDTH) - 1
+    swaps = set(fastcore.nonredundant(WIDTH, base))
+    rises = set(fastcore.nonredundant(WIDTH, {word ^ complement for word in base}))
+    unordered = swaps & rises
+    if len(base) != 144 or set(seed_fourth) & unordered != set(target_fourth) & unordered:
+        raise ValueError('The fourths disagree on the unordered pairs of the cut-three fiber')
+
+    fixed_swaps = swaps - rises
+    routes = []
+    for fourth in (seed_fourth, target_fourth):
+        route = list(range(WIDTH))
+        for a, b in set(fourth) & fixed_swaps:
+            route[a], route[b] = b, a
+        routes.append(route)
+    order = tuple(routes[1][wire] for wire in routes[0])
+    seed = fastcore.apply_layer(WIDTH, base, seed_fourth)
+    target = fastcore.apply_layer(WIDTH, base, target_fourth)
+    if len(seed) != 128 or map_image(seed, order, False) != target:
+        raise ValueError('The fourth-layer route fails to carry the whole signed source')
+
+    template = archived_five_layer_templates()[NARROW][2915]
+    real_order = (10, 8, 11, 17, 13, 14, 12, 5, 7)
+    hard = {ones | sum(1 << real_order[i] for i in edges_in(word ^ ((1 << NARROW) - 1)))
+            for word in fastcore.outputs(NARROW, template)}
+    pattern = checked_fifth_pattern(seed, seed_fifth, hard)
+    if len(hard) != 104 or pattern is None:
+        raise ValueError('The seed fifth does not contain the checked D(17) refutation')
+    scope, forbidden = pattern
+    relabelled = [BITS[tuple(sorted((order[a], order[b])))] for a, b in WIDE_EDGES]
+    target_scope = sum(relabelled[i] for i in edges_in(scope))
+    target_pattern = sum(relabelled[i] for i in edges_in(forbidden))
+    if sum(BITS[edge] for edge in target_fifth) & target_scope != target_pattern:
+        raise ValueError('The target fifth misses the transported forbidden projection')
+    print('Target 11858. The second fourth and fifth inherit the 104-state D(17) exclusion.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=4)
+    parser.add_argument('--cross-fourth-example', action='store_true',
+                        help='verify the shared D(17) fifth projection for two fourth matchings')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
@@ -123,6 +173,9 @@ def main():
     if sha256(cover).hexdigest() != proof['cover_sha256']:
         raise ValueError('The two-layer cover changed')
     prefixes = {row['case_id']: row['layers'] for row in map(json.loads, cover.splitlines())}
+    if args.cross_fourth_example:
+        replay_cross_fourth_example(prefixes['n18-r0381'])
+        return
     with TemporaryDirectory(prefix='d18-fifth-families-') as temporary:
         directory = Path(temporary)
         token = compile_token(directory)
