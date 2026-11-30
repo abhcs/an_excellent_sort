@@ -13,7 +13,7 @@ import json
 from multiprocessing import get_all_start_methods, get_context
 from pathlib import Path
 import subprocess
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from time import monotonic
 
 from augmentation_cover import idle_signed_slice, maximal_thirds, maximum_idle_size, size_five_counts, third_representatives
@@ -1539,7 +1539,10 @@ def replay_r0379_size_six(prefix, counter, mate_screen, choice_screen, header, t
 
 
 def read_fixed_third(path):
-    raw = json.loads(path.read_text())
+    return fixed_third_layers(json.loads(path.read_text()))
+
+
+def fixed_third_layers(raw):
     if not isinstance(raw, list) or len(raw) != 3:
         raise ValueError('Expected three layers in the fixed prefix')
     layers = []
@@ -1554,6 +1557,64 @@ def read_fixed_third(path):
             raise ValueError('A fixed layer repeats a wire')
         layers.append(tuple(sorted(map(tuple, layer))))
     return layers[:2], layers[2]
+
+
+def fixed_third_receipt_directory(directory, proof_sha256):
+    """Share completed seven-layer exclusions under the same proof implementation."""
+    from d17_cut_four import ALTERNATE_CUTS, ARCHIVE, CUTS, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY
+
+    proof_inputs = (
+        Path(__file__), HERE / 'r0381_obligation_cover.py', HERE / 'r0381_third_cover.py',
+        HERE / 'signed_fourth_cover.py', HERE / 'r0381_block_merger.py', HERE / 'r0381_sparse_thirds.py',
+        HERE / 'd17_cut_four.py', HERE / 'half_blind_fifth.py', HERE / 'ten_real_merger.py',
+        HERE / 'nine_wire_merge_atlas.py', HERE / 'nine_wire_two_layer.py', HERE / 'rank_activity.py',
+        HERE / 'two_run_connectivity.py', HERE / 'two_layer_cover.py', HERE / 'two_layer_topology.py',
+        HERE / 'two_layer_path_shift.py', HERE / 'matching_catalogue_join.hpp',
+        HERE / 'signed_mate_screen.cpp', HERE / 'matching_atlas_screen.cpp', HERE / 'nine_real_fibers.cpp',
+        HAND / 'tokcore2.c', HAND / 'diamond_block_replay.py', HAND / 'diamond_slice_search.c',
+        HAND / 'diamond_slice_discover.py', HAND / 'component_clauses.py', HAND / 'prefix_compression.py',
+        HAND / 'd17_fifth_intersection.py', HAND / 'd17_fourth_compatibility.py', HAND / 'd17_residual_replay.py',
+        HAND / 'diamond_slice_replay.py', HAND / 'diamond_classes.py', HAND / 'late_layer_rules.py',
+        HAND.parent / 'fastcore.c', HAND.parent / 'fastcore.py',
+        ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS, EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY,
+    )
+    identity = sha256(f'fixed-third-v1 18 7 {proof_sha256}'.encode())
+    for path in proof_inputs:
+        identity.update(sha256(path.read_bytes()).digest())
+    return directory / 'fixed-thirds' / identity.hexdigest()
+
+
+def load_fixed_third_receipts(directory):
+    keys = {}
+    names = {}
+    for path in sorted(directory.glob('*.json')):
+        data = path.read_bytes()
+        if sha256(data).hexdigest() != path.stem:
+            continue
+        raw, key = json.loads(data)
+        prefix, third = fixed_third_layers(raw)
+        layers = (*prefix, third)
+        if (not isinstance(key, list) or len(key) != 2
+                or any(type(word) is not int or word < 0 for word in key)):
+            raise ValueError('Invalid image key in a completed fixed-third receipt')
+        keys[layers] = tuple(key)
+        names[layers] = f'completed fixed-third receipt {path.stem[:12]}'
+    return keys, names
+
+
+def save_fixed_third_receipt(directory, layers):
+    from r0381_obligation_cover import image_keys
+
+    data = (json.dumps((layers, image_keys((layers,))[layers])) + '\n').encode()
+    directory.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=directory, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(data)
+            stream.close()
+            temporary.replace(directory / (sha256(data).hexdigest() + '.json'))
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def r0381_fixed_transfer(prefixes, *, requested=None):
@@ -1881,28 +1942,36 @@ def main():
     if sha256(cover).hexdigest() != proof['cover_sha256']:
         raise ValueError('The two-layer cover changed')
     prefixes = {row['case_id']: row['layers'] for row in map(json.loads, cover.splitlines())}
+    receipt_directory = None
+    if args.fourth_checkpoints is not None and not args.fourth_snapshot:
+        receipt_directory = fixed_third_receipt_directory(args.fourth_checkpoints, proof_sha256)
     fixed_requests = []
     if raw_requests:
         from r0381_obligation_cover import (
-            find_equivalent, fixed_augmentation_matches, fixed_lemma_prefixes, fixed_matches,
+            find_equivalent, fixed_augmentation_matches, fixed_lemma_buckets, fixed_lemma_prefixes, fixed_matches,
             image_keys, layers_key, third_image,
         )
 
         named = fixed_lemma_prefixes({case: layers_key(prefix) for case, prefix in prefixes.items()})
+        saved_keys, saved = ({}, {}) if receipt_directory is None else load_fixed_third_receipts(receipt_directory)
+        known = named | saved
         proved = r0381_fixed_transfer(prefixes, requested=raw_requests)
-        keys = image_keys(raw_requests.keys() - named.keys() - proved.keys())
+        keys = image_keys(raw_requests.keys() - known.keys() - proved.keys())
         if keys:
-            proved.update((layers, match['lemma']) for layers, match in fixed_matches(keys, named).items())
+            buckets = fixed_lemma_buckets(image_keys(named.keys() - saved.keys()) | saved_keys)
+            proved.update((layers, match['lemma'])
+                          for layers, match in fixed_matches(keys, known, buckets=buckets).items())
         remaining = {}
         for layers in keys.keys() - proved.keys():
             if 0 in single_sentinel_scopes(layers):
                 proved[layers] = 'the single-sentinel descent to D(17)'
             else:
                 remaining[layers] = keys[layers]
-        proved.update(fixed_augmentation_matches(remaining, named))
+        if remaining:
+            proved.update(fixed_augmentation_matches(remaining, known, buckets=buckets))
         groups = {}
         for layers, paths in raw_requests.items():
-            name = named.get(layers) or proved.get(layers)
+            name = known.get(layers) or proved.get(layers)
             if name is not None:
                 for path in paths:
                     print(f'All completions of {path} are excluded by {name}.', flush=True)
@@ -2019,6 +2088,10 @@ def main():
                             raise ValueError(f'The D(17) scopes increased the census for {name}')
                     elif counts[:3] != expected[:3] or (bank is None and counts[3] != expected[3]):
                         raise ValueError(f'The fixed lemma census changed for {name}')
+                if receipt_directory is not None:
+                    from r0381_obligation_cover import layers_key
+
+                    save_fixed_third_receipt(receipt_directory, layers_key((*prefix, third)))
                 for label in ('both n18-r0381 thirds',) if args.r0381_fixed_transfer else names:
                     print(f'All completions of {label} are excluded.', flush=True)
             return

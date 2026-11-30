@@ -1,7 +1,7 @@
 """Use checked D(17) signed-image exclusions at cuts four and five."""
 
 from array import array
-from collections import OrderedDict, defaultdict
+from collections import Counter, OrderedDict, defaultdict
 from contextlib import closing
 from functools import cached_property, lru_cache
 import gzip
@@ -9,7 +9,7 @@ from itertools import islice, product
 import json
 from operator import getitem
 
-from r0381_obligation_cover import layers_key, map_image
+from r0381_obligation_cover import layers_key, map_image, third_image
 from r0381_sparse_thirds import HAND, HERE, WIDTH, edges_in, fastcore
 from d17_fifth_intersection import checked_prefix
 from d17_residual_replay import (
@@ -346,7 +346,14 @@ class D17CutBank(SignedImageBank):
 
     def checked_fourth_families(self, image, layers):
         key = layers_key(layers), image
-        records = (fourth_family_archive().get(key[0], ((), ())), fourth_preimage_archive().get(key[0], ()))
+        direct_archive = fourth_family_archive()
+        preimage_archive = fourth_preimage_archive()
+        source = key[0]
+        if source not in direct_archive and source not in preimage_archive:
+            # Different three-layer realizations can produce the same physical image.
+            source = next((archived for archived in sorted(direct_archive.keys() | preimage_archive.keys())
+                           if third_image(archived) == image), source)
+        records = (direct_archive.get(source, ((), ())), preimage_archive.get(source, ()))
         verified = set()
         if self.last_fourth_families is not None:
             old_records, old_key, old_result, old_verified = self.last_fourth_families
@@ -437,8 +444,32 @@ def fourth_family_excludes(fourth, families):
     return any((mask & scope) in forbidden for scope, forbidden in families)
 
 
+def fourth_family_screen(families):
+    """Index forbidden projections by a comparison that must occur in the fourth."""
+    frequency = Counter(bit for _, patterns in families for pattern in patterns for bit in edges_in(pattern))
+    by_edge = defaultdict(lambda: defaultdict(set))
+    empty_scopes = set()
+    for scope, patterns in families:
+        for pattern in patterns:
+            if not pattern:
+                empty_scopes.add(scope)
+                continue
+            anchor = min(edges_in(pattern), key=frequency.__getitem__)
+            by_edge[1 << anchor][scope].add(pattern)
+    index = {edge: tuple(groups.items()) for edge, groups in by_edge.items()}
+
+    def excludes(fourth):
+        edges = tuple(BITS[edge] for edge in fourth)
+        mask = sum(edges)
+        return (any(not mask & scope for scope in empty_scopes)
+                or any(mask & scope in patterns for edge in edges for scope, patterns in index.get(edge, ())))
+
+    return excludes
+
+
 def screen_fourth_families(fourths, families):
-    return [fourth for fourth in fourths if not fourth_family_excludes(fourth, families)]
+    excludes = fourth_family_screen(families)
+    return [fourth for fourth in fourths if not excludes(fourth)]
 
 
 def shared_track_fifths(fourth, fifths, hard_slices):

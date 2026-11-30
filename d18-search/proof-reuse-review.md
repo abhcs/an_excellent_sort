@@ -18,6 +18,81 @@ have identical states after a checked relabelling can share a proof.
 An inclusion in the right direction is enough. A proof about a capped
 suffix also needs the relevant cap on the wider restriction.
 
+## Audit of reuse across searches
+
+The D(13) descent indexed its shared residuals before scheduling
+token searches. D(17) also reused allowed next matchings, so a narrow
+problem could contribute a constraint even when it admitted a
+completion. The exceptional D(17) cases exposed the limits of direct
+reuse. None of the single-sentinel residuals in the 787 exceptional
+width-12 classes reached the proved sparse eleven-wire family. Signed
+projection still supplied matching constraints, and sampled direct
+token searches were roughly 200 CPU-hours per class on one idle
+performance core. The useful dependencies are signed image
+inclusions and checked matching catalogues.
+[D(13) descent and D(17) measurements](../thin-layers/efficient-prefixes.md#10-d17-the-same-strategy-probe)
+
+The D(18) implementation reuses exact equivalence across requests in
+one batch and checks signed inclusions into smaller images. Newly
+completed fixed thirds previously had no durable entry in the raw
+request planner. With `--fourth-checkpoints`, a complete fixed-third
+replay now saves its prefix and image key. A later raw request can use
+the completed proof before setting up native catalogues. The image key
+locates candidates. A full image check establishes equivalence,
+including a possible complement, or the inclusion after a checked
+augmentation. The records are local verifier receipts tied to the
+18-wire, seven-layer obligation, the proof inputs, and the replay
+implementation. A snapshot can finish individual partitions. Only a
+complete replay can publish a fixed-third receipt.
+
+The `59270` replay recovered its 375 native partitions and saved
+suffix proof. It covered 381,577 fourths, with six projected survivors
+and zero after the cut-four views. A raw lookup of those layers and a
+distinct reflected prefix used one completed receipt in 0.80 seconds
+for the two requests. The original prefix also has a named proof.
+
+The fourth-family lookup previously required the three comparator
+layers to match the archive key. The alternate realization of merger
+target 0 gives the very same 1,875-state cut-three image. It now uses
+all 432 verified D(17) projections through the same lookup. Checking
+1,394 signed placements, counting complements, on 21
+unarchived targets found no further placements. A wider transfer
+needs a new wire map.
+
+The Python family screen now uses the same indexing idea as the
+native screen. A nonempty forbidden projection is tested only if the
+fourth contains one of its required comparisons. The index selects
+the least frequent required comparison. A zero-comparison projection
+is checked by testing whether its scope is empty in the fourth.
+
+| Full-census control | Fourths | Identical exclusions | Previous | Indexed |
+| --- | ---: | ---: | ---: | ---: |
+| Merger idle pair `1–4`, before the conditional rewrites | 245,724 | 134,706 | 6.51 s | 5.17 s |
+| Native survivors for `11858` | 447,467 | 122,097 | 45.19 s | 18.04 s |
+
+Full and proof-screened preset requests now share one batch lock.
+When a wider replay exposes a position skipped by a D(17) proof, it
+reads any saved native flags and searches just the exposed positions.
+An overlapping control ran native positions `0,2` in one worker and
+`1,3` in the other. Older full and sparse receipts worked in the same
+control. A snapshot requires a native result or a current proof for
+every position it counts.
+
+Large native pilot ledgers have separate proof obligations. The
+size-seven `n18-r0381` pilot uses six-wire and retained-fourth rewrites
+that can change the third matching. Its zero-survivor rows require the
+ordered transfer dependencies before they can be counted toward a
+standalone exclusion. A replay count, a transferred case, and a proof
+of a fixed cut-three image answer different questions.
+
+The next shared search should group the open obligations by the
+narrow proof they can use and measure the new fourths or fifths each
+proof eliminates across those groups. The 11,107 single-source
+full-image targets make it important to do this below cut three.
+Time spent discovering and checking a witness belongs in the
+comparison with replay. This is the part of the D(13) workflow the
+current D(18) search still needs at scale.
+
 ## Review of the fixed-third search order
 
 The smaller proofs found shared narrow obligations before replaying
@@ -1135,6 +1210,8 @@ It reaches 170 of 379 partitions with 4,564,674 fourths
 and 4,528,723 excluded fifths.
 Partitions 1962 and 1964 bring the completed cover to
 172 partitions, 4,706,926 fourths and 4,986,592 excluded fifths.
+Eight further partitions bring it to 180 of 379, covering
+5,154,297 fourths and 5,551,591 excluded fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -1407,6 +1484,16 @@ receipts with independently screened batches from the far end
 of the fourth list. It closes 165,888 of the 244,058 fourths,
 reusing 326 suffix proofs and checking 45 new ones. All
 2,701 generated fifths are excluded.
+
+A further snapshot closes 210,944 of the 244,058 fourths in
+the last merger orbit. It reuses all 371 previous suffix proofs
+and checks 70 new ones. All 2,904 generated fifths are excluded.
+A probe widening the signed source to twelve free wires found
+2,484 valid two-comparison inclusions of an eleven-wire D(17)
+reference. The full-source rules excluded no further fourths
+after the 432 one-comparison rules. A separate probe selecting the
+smallest and greatest preimage of each hard output also supplied
+no additional coverage in this orbit.
 
 A joint replay of the exact cut-four nine-wire and blind
 ten-wire domains closes 34 of 131 sampled fourths before

@@ -632,34 +632,21 @@ def load_fourth_list(saved, count, *, allow_missing=False):
     return flags
 
 
-def checkpointed_fourth_list(command, request, count, path, *, snapshot=False):
-    if snapshot:
-        try:
-            return load_fourth_list(path.read_bytes(), count)
-        except FileNotFoundError:
-            return None
-
-    from fcntl import LOCK_EX, flock
-
-    with path.open('a+b') as receipt:
-        flock(receipt, LOCK_EX)
-        receipt.seek(0)
-        flags = load_fourth_list(receipt.read(), count)
-        if flags is not None:
-            return flags
-        flags = run_fourth_list(command, request, count)
-        receipt.truncate(0)
-        receipt.write((json.dumps(flags) + '\n').encode())
-        return flags
-
-
 def checkpointed_fourth_subset(path, permitted, run, *, snapshot):
-    """Save native results by original batch position. A missing entry requires a current proof."""
-    if snapshot:
+    """Share native flags across all checked subsets of the same batch."""
+    count = len(permitted)
+    subset = path.with_suffix('.preimages.jsonl')
+
+    def read_saved(path, *, sparse=False):
         try:
-            flags = load_fourth_list(path.read_bytes(), len(permitted), allow_missing=True)
+            return load_fourth_list(path.read_bytes(), count, allow_missing=sparse)
         except FileNotFoundError:
             return None
+
+    if snapshot:
+        flags = read_saved(path)
+        if flags is None:
+            flags = read_saved(subset, sparse=True)
         if flags is None or any(keep and flag is None for keep, flag in zip(permitted, flags, strict=True)):
             return None
     else:
@@ -668,15 +655,25 @@ def checkpointed_fourth_subset(path, permitted, run, *, snapshot):
         with path.open('a+b') as receipt:
             flock(receipt, LOCK_EX)
             receipt.seek(0)
-            flags = load_fourth_list(receipt.read(), len(permitted), allow_missing=True)
+            flags = load_fourth_list(receipt.read(), count)
             if flags is None:
-                flags = [None] * len(permitted)
-            pending = [i for i, (keep, flag) in enumerate(zip(permitted, flags, strict=True)) if keep and flag is None]
-            if pending:
-                for i, flag in zip(pending, run(pending), strict=True):
-                    flags[i] = flag
-                receipt.truncate(0)
-                receipt.write((json.dumps(flags) + '\n').encode())
+                with ExitStack() as stack:
+                    sparse = None
+                    if subset.exists() or not all(permitted):
+                        sparse = stack.enter_context(subset.open('a+b'))
+                        flock(sparse, LOCK_EX)
+                        sparse.seek(0)
+                        flags = load_fourth_list(sparse.read(), count, allow_missing=True)
+                    if flags is None:
+                        flags = [None] * count
+                    pending = [i for i, (keep, flag) in enumerate(zip(permitted, flags, strict=True))
+                               if keep and flag is None]
+                    if pending:
+                        for i, flag in zip(pending, run(pending), strict=True):
+                            flags[i] = flag
+                        target = receipt if None not in flags else sparse
+                        target.truncate(0)
+                        target.write((json.dumps(flags) + '\n').encode())
     return [keep and flag is True for keep, flag in zip(permitted, flags, strict=True)]
 
 
@@ -702,24 +699,14 @@ def prepare_fourth_list(screen, header, views, *, omissions=True, checkpoint_dir
             print(len(fourth), *(indices[edge] for edge in fourth), file=request)
         return request.getvalue()
 
+    excludes = None
+    if fourth_families:
+        from d17_cut_four import fourth_family_screen
+
+        excludes = fourth_family_screen(fourth_families)
+
     def check(fourths):
-        suffix = fourth_rows(fourths)
-        if context is None:
-            return run_fourth_list(command, prefix + suffix, len(fourths))
-        digest = context.copy()
-        digest.update(suffix.encode())
-        path = checkpoint_dir / (digest.hexdigest() + '.jsonl')
-        data = '' if snapshot else prefix + suffix
-        return checkpointed_fourth_list(command, data, len(fourths), path, snapshot=snapshot)
-
-    if fourth_families is None:
-        return check
-
-    from d17_cut_four import fourth_family_excludes
-
-    def check_with_families(fourths):
-        permitted = ([not fourth_family_excludes(fourth, fourth_families) for fourth in fourths]
-                     if fourth_families else [True] * len(fourths))
+        permitted = [True] * len(fourths) if excludes is None else [not excludes(fourth) for fourth in fourths]
         if not any(permitted):
             return [False] * len(fourths)
 
@@ -731,20 +718,12 @@ def prepare_fourth_list(screen, header, views, *, omissions=True, checkpoint_dir
             results = iter(replay([i for i, keep in enumerate(permitted) if keep]))
             return [next(results) if keep else False for keep in permitted]
 
-        suffix = fourth_rows(fourths)
         digest = context.copy()
-        digest.update(suffix.encode())
+        digest.update(fourth_rows(fourths).encode())
         path = checkpoint_dir / (digest.hexdigest() + '.jsonl')
-        subset = path.with_suffix('.preimages.jsonl')
-        if all(permitted) and not subset.exists():
-            data = '' if snapshot else prefix + suffix
-            return checkpointed_fourth_list(command, data, len(fourths), path, snapshot=snapshot)
-        saved = checkpointed_fourth_list(command, '', len(fourths), path, snapshot=True)
-        if saved is not None:
-            return [keep and flag for keep, flag in zip(permitted, saved, strict=True)]
-        return checkpointed_fourth_subset(subset, permitted, replay, snapshot=snapshot)
+        return checkpointed_fourth_subset(path, permitted, replay, snapshot=snapshot)
 
-    return check_with_families
+    return check
 
 
 def check_fourth_list(screen, header, views, fourths, *, omissions=True, checkpoint_dir=None, snapshot=False):

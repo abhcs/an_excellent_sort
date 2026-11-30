@@ -81,7 +81,9 @@ def find_equivalent(image, candidates):
             reference, image, WIDTH, budget=1_000_000
         )
         if witness is not None:
-            if map_image(reference, *witness) != image:
+            order, dual = witness
+            if (tuple(sorted(order)) != IDENTITY or type(dual) is not bool
+                    or map_image(reference, order, dual) != image):
                 raise ValueError('A cut-three image equivalence failed direct replay')
             return candidate, witness
     return None
@@ -207,10 +209,16 @@ def fixed_lemma_prefixes(prefixes):
     return {(*prefixes[case], third): name for name, (case, third, _) in FIXED_THIRD_LEMMAS.items()}
 
 
-def fixed_matches(keys, lemmas):
+def fixed_lemma_buckets(keys):
     buckets = defaultdict(list)
-    for layers, key in image_keys(lemmas).items():
+    for layers, key in keys.items():
         buckets[key].append(layers)
+    return buckets
+
+
+def fixed_matches(keys, lemmas, *, buckets=None):
+    if buckets is None:
+        buckets = fixed_lemma_buckets(image_keys(lemmas))
     matches = {}
     for layers, key in keys.items():
         candidates = buckets.get(key)
@@ -220,13 +228,12 @@ def fixed_matches(keys, lemmas):
     return matches
 
 
-def fixed_augmentation_matches(keys, lemmas):
+def fixed_augmentation_matches(keys, lemmas, *, buckets=None):
     sources = {layers: (layers, (IDENTITY, False)) for layers in keys if len(layers[2]) < WIDTH // 2}
     if not sources:
         return {}
-    buckets = defaultdict(list)
-    for layers, key in image_keys(lemmas).items():
-        buckets[key].append(layers)
+    if buckets is None:
+        buckets = fixed_lemma_buckets(image_keys(lemmas))
     links = augmentation_links(buckets, sources, keys)
     return {source: lemmas[min(targets)] for source, targets in links.items()}
 
