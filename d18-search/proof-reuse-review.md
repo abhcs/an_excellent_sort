@@ -903,12 +903,59 @@ and one fourths. The ordinary replay continues to use its
 existing witness search. The checked placements are reusable
 without this discovery scan.
 
+##### Reusing the support before constructing the fourth image
+
+Pulling the newly placed supports back through the fourth gives
+96 checked preimages for `11858` and 149 for `8033`. Of those,
+68 and 106 have exactly nine varying input wires. The rule
+depends on which comparisons of the fourth are effective on
+the preimage. All other comparisons in the fourth act by a
+fixed route and carry the fifth exclusion along with them.
+On separate 512-fourth samples, a preimage supplies a verified
+fifth exclusion for 419 fourths of `11858` and 417 of `8033`.
+These counts measure where a rule applies.
+
+Using the cut-four catalogue views and the existing shared-track
+requirements, the joint screen leaves 162 of 661 fifths on
+`11858` and 469 of 1,514 on `8033`. It establishes that 20 and
+12 sampled fourths have empty fifth domains before enumerating
+their candidates. Explicit enumeration on the 60 controls
+agrees exactly with the projected exclusions.
+
+The cut-three views give seven shorter proofs. On 192 sampled
+fourths per target, adding the preimages increases the number
+excluded before the cut-four scan from 31 to 35 and from 32 to
+35, respectively. Each of the seven additional exclusions
+uses one portable support and between nine and seventeen
+earlier nine-wire views. The verifier lifts the portable
+support's forbidden projection, represents its complement
+as a matching catalogue, and checks that the joint domain is
+empty using the existing matcher.
+[Cut-three preimages and selected views](results/r0381-d17-fifth-support-preimages.json.gz)
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --verify-fifth-support-preimages \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
+In the two 192-fourth controls the broad early-screen time
+increased from 3.39 to 8.38 seconds and from 5.43 to 11.70
+seconds. The seven selected proofs use the standalone replay.
+The broad pre-screen remains outside the routine search.
+
 Four further `11858` partitions closed using the existing
 catalogues, signed slices and suffix replay. Partition `17265`
 contributed 60,747 excluded fifths. The audit then found
 327 of 379 partitions closed for `11858` and 90 of 442
 for `8033`. The native screen had reached 171 partitions on
 `8033`.
+
+The next four tail replays closed `11858` partitions `18486`,
+`20095`, `19932` and `20094`. Together they excluded 23,300
+generated fifths. The subsequent audit, including the continuing
+suffix worker, found 335 of 379 partitions closed for `11858`.
+The `8033` audit had 90 complete suffix proofs and 173 native
+partitions.
 
 | Paired control | Fifths generated | Fresh signed witness checks with full fibers | Fresh signed witness checks with pointwise support |
 | --- | ---: | ---: | ---: |

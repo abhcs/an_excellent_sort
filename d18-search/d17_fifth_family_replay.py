@@ -6,6 +6,7 @@ from collections import defaultdict
 from functools import lru_cache
 import gzip
 from hashlib import sha256
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
@@ -34,6 +35,7 @@ from signed_fourth_cover import BITS
 
 PROOF = HERE / 'results' / 'r0381-d17-fifth-families.json'
 FIFTH_SUPPORT_TRANSFERS = HERE / 'results' / 'r0381-d17-fifth-support-transfers.json.gz'
+FIFTH_SUPPORT_PREIMAGES = HERE / 'results' / 'r0381-d17-fifth-support-preimages.json.gz'
 NARROW = 9
 NARROW_BITS = edge_bits(NARROW)
 WIDE_EDGES = tuple(edge_bits(WIDTH))
@@ -162,6 +164,98 @@ def replay_fifth_support_transfers():
     if len(used) != len(supports):
         raise ValueError('Unused portable fifth support')
     print(f'{len(used):,} nine-wire supports checked against their D(17) exclusions.')
+
+
+def routed_fifth_preimages(fourth, rules):
+    mask = sum(BITS[edge] for edge in fourth)
+    for scope, pattern, swaps, index, dest in rules:
+        if mask & scope != pattern:
+            continue
+        order = list(range(WIDTH))
+        for edge in edges_in(mask & swaps):
+            a, b = WIDE_EDGES[edge]
+            order[a], order[b] = b, a
+        yield -index - 1, tuple(order[v] for v in dest[:NARROW])
+
+
+def fifth_preimage_views(fourth, rules, supports, selected):
+    for index, wires in routed_fifth_preimages(fourth, rules):
+        _, forbidden_scope, forbidden_matching, _ = supports[index]
+        lifted = {(a, b): BITS[tuple(sorted((wires[a], wires[b])))] for a, b in forbidden_scope}
+        projection = sum(lifted.values()), sum(lifted[edge] for edge in forbidden_matching)
+        if projection in selected:
+            yield projection, (sum(NARROW_BITS[e] for e in forbidden_scope),
+                               sum(NARROW_BITS[e] for e in forbidden_matching), wires)
+
+
+def replay_fifth_support_preimages(records, jobs, replay_cache):
+    """Verify cut-three placements and join their exclusions with the earlier catalogues."""
+    from nine_wire_catalogue_families import checked_family_rule, nine_family_starts
+    from nine_wire_catalogue_transfers import transported_nine_records
+    from r0381_obligation_cover import layers_key
+    from r0381_sparse_thirds import signed_views, write_atlas
+    from signed_branch_replay import bounded_join_flags, cut_three, write_bounded_views
+
+    with gzip.open(FIFTH_SUPPORT_TRANSFERS, 'rt') as stream:
+        supports = check_fifth_supports(json.load(stream)['supports'])
+    with gzip.open(FIFTH_SUPPORT_PREIMAGES, 'rt') as stream:
+        starts = json.load(stream)
+    selection = tuple(sorted({ref for _, _, examples in starts for _, views, _ in examples for ref, _ in views}))
+    references = {i: source for i, (source, _, _, _) in enumerate(supports)}
+    with TemporaryDirectory(prefix='d18-portable-fifths-') as temporary:
+        directory = Path(temporary)
+        token = compile_token(directory, replay_cache=replay_cache)
+        templates, atlas = replay_catalogues(token, records, 2, jobs, selection=selection)
+        indices = {ref: i for i, ref in enumerate(selection)}
+        catalogue_sources = {ref: fastcore.outputs(NARROW, prefix)
+                             for ref, prefix in zip(selection, templates, strict=True)}
+        counter = compile_fiber_counter(directory)
+        binary = directory / 'matching-atlas-screen'
+        subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'), '-o', str(binary)],
+                       check=True)
+        locate = image_lookup(templates, allow_missing=True)
+        for layers, raw_rules, examples in starts:
+            root = tuple(matching(layer) for layer in layers)
+            if len(root) != 3 or not raw_rules or not examples:
+                raise ValueError('Invalid fixed third in the fifth support preimages')
+            image, _, _, states = cut_three(root[:2], root[2], counter, rich_slices=True)
+            rules = {checked_family_rule(image, raw, references) for raw in raw_rules}
+            raw_catalogues = (*nine_family_starts().get(layers_key(root), ()), *transported_nine_records(root))
+            relevant = [raw for raw in raw_catalogues if raw[2] in catalogue_sources]
+            for ref in {raw[2] for raw in relevant}:
+                scope = sum(NARROW_BITS[e] for e in unordered_pairs(NARROW, catalogue_sources[ref]))
+                if atlas[indices[ref]][0] != scope:
+                    raise ValueError('A transported catalogue must project onto unordered pairs')
+            prior_rules = {checked_family_rule(image, raw, catalogue_sources) for raw in relevant}
+            enlarged = atlas.copy()
+            domains = {}
+            work = []
+            for layer, views, projections in examples:
+                fourth = matching(layer)
+                possible = set(signed_views(fourth, states, locate))
+                possible.update((indices[ref], wires) for ref, wires in routed_fifth_preimages(fourth, prior_rules))
+                required = {(indices[ref], tuple(wires)) for ref, wires in views}
+                if not required <= possible:
+                    raise ValueError('An early fifth proof uses an unavailable catalogue view')
+                selected = set(map(tuple, projections))
+                placed = dict(fifth_preimage_views(fourth, rules, supports, selected))
+                if not selected or placed.keys() != selected:
+                    raise ValueError('An early fifth proof is missing a projected exclusion')
+                for scope, pattern, wires in placed.values():
+                    key = scope, pattern
+                    if key not in domains:
+                        domains[key] = len(enlarged)
+                        enlarged.append((scope, allowed_rows(scope, frozenset((pattern,)))))
+                    required.add((domains[key], wires))
+                used = {v for edge in fourth for v in edge}
+                work.append((required, [edge for edge in WIDE_EDGES if used.intersection(edge)]))
+            request = StringIO()
+            write_atlas(request, enlarged)
+            for i, (views, active) in enumerate(work):
+                write_bounded_views(request, i, views, enlarged, active)
+            if any(bounded_join_flags(binary, request, len(work))):
+                raise ValueError('The early join retains a fifth in the preimage archive')
+            print(f'{len(rules):,} cut-three preimages checked. {len(work):,} fourths excluded by the early join.')
 
 
 def replay_families(records, prefixes, counter, screen, templates, atlas, mergers, bank):
@@ -629,6 +723,8 @@ def main():
                         help='verify the transfer of an 11858 fourth proof to 8033')
     parser.add_argument('--verify-fifth-support-transfers', action='store_true',
                         help='check the portable D(17) supports at cut four and their projected fifths')
+    parser.add_argument('--verify-fifth-support-preimages', action='store_true',
+                        help='verify cut-three support placements and recheck their early joins')
     parser.add_argument('--refined-catalogue-example', action='store_true',
                         help='verify the seven-view fourth exclusion from refined cut-four fibers')
     parser.add_argument('--atlas-scope-example', action='store_true',
@@ -654,6 +750,8 @@ def main():
         replay_ten_wire_example(prefixes['n18-r0381'])
     if args.verify_fifth_support_transfers:
         replay_fifth_support_transfers()
+    if args.verify_fifth_support_preimages:
+        replay_fifth_support_preimages(proof['templates'], args.jobs, args.narrow_replay_cache)
     if args.verify_catalogue_families:
         from d17_catalogue_families import PROOF as CATALOGUE_PROOF, catalogue_families, read_catalogue_families
         from d17_catalogue_preimages import catalogue_preimage_starts, extend_catalogue_families
@@ -697,7 +795,7 @@ def main():
                     print(f'{patterns:,} fourth projections checked on {len(families)} signed fibers for third {layers[-1]}.')
     other_example = any((args.cross_fourth_example, args.ten_wire_example,
                          args.verify_fourth_families, args.verify_catalogue_families, args.cross_target_example,
-                         args.verify_fifth_support_transfers))
+                         args.verify_fifth_support_transfers, args.verify_fifth_support_preimages))
     catalogue_example = any((args.refined_catalogue_example, args.atlas_scope_example,
                              args.eleven_wire_catalogue_example, args.transported_fiber_example))
     if other_example and not catalogue_example:
