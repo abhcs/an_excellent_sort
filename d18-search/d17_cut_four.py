@@ -5,7 +5,7 @@ from collections import Counter, OrderedDict, defaultdict
 from contextlib import closing
 from functools import cached_property, lru_cache
 import gzip
-from itertools import islice, product
+from itertools import combinations, islice, product
 import json
 from operator import getitem
 
@@ -17,7 +17,7 @@ from d17_residual_replay import (
     verify_cut_premise, width11_references,
 )
 from diamond_slice_discover import Library, compile_search, opened_search
-from signed_fourth_cover import BITS, packed_signed_fibers
+from signed_fourth_cover import BITS, INCIDENT, packed_signed_fibers
 
 
 NARROW = 11
@@ -33,6 +33,7 @@ FIFTH_PROJECTION_FIBERS = 16
 FIFTH_PROJECTION_MINIMUM = 100
 FIFTH_TEN_WIRE_FIBERS = 8
 FIFTH_TEN_WIRE_MINIMUM = 150
+PACKED_TRACK_MINIMUM = 128
 EDGE_WIRES = {edge: (1 << edge[0]) | (1 << edge[1]) for edge in BITS}
 FOURTH_FAMILY_PROOF = HERE / 'results' / 'r0381-d17-fourth-families.json'
 FOURTH_PREIMAGE_PROOF = HERE / 'results' / 'r0381-d17-fourth-preimages.json'
@@ -472,14 +473,8 @@ def screen_fourth_families(fourths, families):
     return [fourth for fourth in fourths if not excludes(fourth)]
 
 
-def shared_track_fifths(fourth, fifths, hard_slices):
-    """A six-layer exclusion needs interacting projections of layers four and five."""
-    if not fifths or not hard_slices:
-        return fifths
+def shared_track_positions(fourth, hard_slices):
     fourth_edges = [(1 << a, 1 << b, BITS[a, b]) for a, b in fourth]
-    fifth_edges = {edge for fifth in fifths for edge in fifth}
-    active = [(BITS[edge], EDGE_WIRES[edge]) for edge in fifth_edges]
-    live = [(fifth, sum(BITS[edge] for edge in fifth)) for fifth in fifths]
     checked = set()
     for real, high, unordered in hard_slices:
         routed = real
@@ -494,6 +489,57 @@ def shared_track_fifths(fourth, fifths, hard_slices):
         if placement in checked:
             continue
         checked.add(placement)
+        yield placement
+
+
+@lru_cache(maxsize=4_096)
+def edges_within(wires):
+    return sum(BITS[edge] for edge in combinations(edges_in(wires), 2))
+
+
+@lru_cache(maxsize=4_096)
+def edges_incident_to(wires):
+    mask = 0
+    for wire in edges_in(wires):
+        mask |= INCIDENT[wire]
+    return mask
+
+
+def packed_track_fifths(fifths, active, positions):
+    """Check all required track scopes by a union indexed by fifth edges."""
+    scopes = {edges_within(real) & edges_incident_to(used) & active for real, used in positions}
+    if 0 in scopes:
+        return []
+    if not scopes:
+        return fifths
+    hits_by_edge = [0] * len(BITS)
+    for i, scope in enumerate(scopes):
+        bit = 1 << i
+        for edge in edges_in(scope):
+            hits_by_edge[edge] |= bit
+    required = (1 << len(scopes)) - 1
+    survivors = []
+    for fifth in fifths:
+        hits = 0
+        for edge in fifth:
+            hits |= hits_by_edge[BITS[edge].bit_length() - 1]
+            if hits == required:
+                survivors.append(fifth)
+                break
+    return survivors
+
+
+def shared_track_fifths(fourth, fifths, hard_slices):
+    """A six-layer exclusion needs interacting projections of layers four and five."""
+    if not fifths or not hard_slices:
+        return fifths
+    fifth_edges = {edge for fifth in fifths for edge in fifth}
+    positions = shared_track_positions(fourth, hard_slices)
+    if len(fifths) >= PACKED_TRACK_MINIMUM:
+        return packed_track_fifths(fifths, sum(BITS[edge] for edge in fifth_edges), positions)
+    active = [(BITS[edge], EDGE_WIRES[edge]) for edge in fifth_edges]
+    live = [(fifth, sum(BITS[edge] for edge in fifth)) for fifth in fifths]
+    for routed, used in positions:
         scope = sum(bit for bit, wires in active if routed & wires == wires and used & wires)
         live = [(fifth, mask) for fifth, mask in live if mask & scope]
         if not live:

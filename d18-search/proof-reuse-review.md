@@ -392,6 +392,16 @@ nine-wire cut-five replay together took 9.90 seconds, compared with
 15.65 seconds for the bank alone over the same candidates. The
 original bank also closes this sample.
 
+For lists of at least 128 fifths, the replay assigns one bit to
+each distinct track scope. Each comparison carries the bits for
+the scopes it hits. A fifth satisfies the scopes exactly when
+the union of its comparisons' bitsets contains every required
+bit. In a control on six fourths of `11858`, the packed test
+retained the same 2,782 of 4,341 fifths in the same order. The
+screen took 0.16 seconds with a cold cache, down from 0.60.
+The smaller-list replay and 120 generated routing controls
+also agreed with the original test.
+
 For the shared transfer to `n18-r0169`, take the fourth
 `0–1 2–3 4–5 6–14 7–9 8–16 10–11 12–13 15–17`.
 D(17) reference 30 embeds before that fourth in wire order
@@ -1572,6 +1582,47 @@ The unchanged suffix would then complete the forbidden merger.
 On 347 fixed-third targets with a cut-two merger placement, the
 resulting fourth scope has no single-sentinel scope contained in it.
 The other signed count and catalogue tests can still imply it.
+
+Try every chain order whose binary suffix words occur in each
+independent cut-two block. Each choice gives a relabelled copy
+of the same hard merger. The pilot evaluates the comparisons
+with bitset columns for the 1,875 merger inputs. Intersection
+and union give the lower and upper outputs. The two directed
+differences determine whether a comparison is effective.
+Replaying the full binary images independently gave the same
+scope for each placement in these three controls.
+
+| Fourth candidates under the earlier count rules and D(17) scopes | Chain orders | Excluded by the identity placement | Excluded by all placements |
+| ---: | ---: | ---: | ---: |
+| 10,499,334 | 64 | 110 | 123 |
+| 22,740,267 | 64 | 142 | 142 |
+| 10,610,260 | 128 | 290 | 434 |
+
+Of these 699 excluded fourths, 697 reach the earlier projected
+join and three pass it. The compression check reproduces the
+entire restricted cut-four output on those three matchings.
+For example, take the third and fourth matchings below.
+
+```text
+Third   0–1 2–4 3–5 6–16 9–10 11–15 13–14
+Fourth  0–10 1–9 2–3 4–5 6–7 8–12 13–17
+```
+
+Use the four chain orders `1,0,3,2`, `5,4,6,7`, `8,10,9,11`
+and `12,14,13,15`, and retain the order of the last pair.
+The third layer's fixed swaps are `0–1 9–10 13–14`.
+The fourth's fixed swaps are `2–3 4–5`, with `6–7` already
+ordered. Pulling back the fourth's effective comparisons through
+the third's routing gives the single matching
+`2–4 3–5 6–16 11–15 1–9 0–10 8–12 14–17`.
+The remaining fixed output permutation is the product of the
+five listed swaps. Applying the compact matching and the fixed
+permutation reproduces the result on all 1,875 merger inputs.
+
+The control at layer five used the identity placement on 196
+fourths of `n18-r0381`. The projected tests generated 11,185
+fifths. The existing D(17) shared-track rule left 4,496, and
+all 4,496 satisfied the merger requirement at the fifth.
 
 The three-wire path transfer also applies on any fixed cut-three
 image where the two local paths agree pointwise. For a control on
