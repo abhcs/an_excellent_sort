@@ -1090,6 +1090,10 @@ The next snapshot covers 148,480 fourths. It reuses the 232
 previous suffix proofs and checks 98 more. Cycle replacements,
 the path transfer, ten-wire views and mate tests together exclude
 all 867 generated fifths. The path transfer excludes 44.
+The next snapshot reaches 182,272 of 227,450 fourths. It
+reuses 330 suffix proofs and checks 43 new ones. The suffix
+proof excludes all 936 generated fifths, including 57 by the
+path transfer.
 The `1–4` replay uses the same
 checkpoint directory and has 244,058 fourth candidates after
 the existing reductions. Its first suffix snapshot covers 16,384
