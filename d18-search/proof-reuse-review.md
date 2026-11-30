@@ -622,6 +622,31 @@ in total, all excluded by the suffix checks.
 python3 d18-search/d17_fifth_family_replay.py --verify-catalogue-families
 ```
 
+#### Transport between fixed thirds
+
+For each word of a catalogue reference in $R(X)$, choose one
+preimage in $X$. Their union $Y$ is enough to carry the catalogue.
+This yields a smaller signed support that can occur in a
+different cut-three image. The physical comparison layer is
+obtained by relabelling $R$. Relabelling and complementing may
+reverse the orientation of a comparison, which swaps its
+output tracks. Comparisons ordered on $Y$ can then be absorbed
+into the deterministic routing. Each new placement is checked
+by applying its effective comparators directly and testing
+inclusion of the routed reference.
+
+In the open-partition snapshots, preimages learned on `11858`
+supplied additional placements on 35,302 projected fourths of
+`8033` beyond the local catalogue families. In the reverse
+direction they reached an additional 14,924 fourths. On the
+`8033` sample, the old scope rules left 2,117 fifths across
+52 fourths. The transferred catalogues reduced this to 684
+and closed 28 fourths. The `11858` sample dropped from 3,093
+fifths to 957 and closed 16 of 41 fourths. A greedy selection
+on a later `8033` snapshot retained 64 placements that cover
+22,454 of the 36,587 additional fourths reached there.
+The cross-start transfer was tested as a separate pilot.
+
 ### Checking for a required fifth comparison before the tail
 
 The nine-wire five-layer archive also supplies requirements at cut
