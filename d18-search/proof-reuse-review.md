@@ -545,6 +545,49 @@ applying them. In a control, a continuing worker loaded a new
 widened family between two batches and excluded the newly
 covered fourth. Its original verification was reused.
 
+### Transferring a fourth projection between starts
+
+Let a projected fourth $P$ on a cut-three fiber $B$
+produce a checked hard image. Keep one preimage in $B$ for
+each word of that hard image. Write $A$ for the selected
+preimages and $E(A)$ for its unordered real pairs. The
+comparisons in $P$ outside $E(A)$ give fixed wire routes.
+If a signed relabelling embeds $A$ in another cut-three
+image, any fourth whose projection onto the transported
+$E(A)$ agrees with the transported $P\cap E(A)$ inherits
+the same six-layer refutation. Relabelling can reverse a
+comparison, which exchanges its two output tracks.
+
+For a checked example, the `11858` projection
+`2–7 3–11 6–13 9–16` yields the 312-state D(17) reference
+10. Choosing the greatest binary preimage of each word makes
+`6–13` the only unordered comparison in the projection.
+The preimages embed in `8033`, where this pair maps to
+`3–9`. The example checks the preimage set, its inclusion
+in the second start, and the hard image in the full-width
+target fourth output.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --cross-target-example
+```
+
+There are 3,483 distinct useful supports from the enlarged
+eleven-wire archive on `11858`, using the smallest and
+greatest preimages. On `8033`, checking one proposed inclusion
+on each of 512 fibers finds 29 fourth projections and excludes
+411 additional fourths. Checking several independent groups
+of supports on 1,100 fibers finds 128 projections and excludes
+1,400. On `11858` itself, the same transfer to other fibers
+finds 228 projections and excludes 4,288. Each destination
+projection is checked on the full destination fiber before
+it is added to the ordinary archive.
+
+With these transfers, the archive covers 117,739 of the
+447,467 projected fourths on `11858`. At the 155-partition
+audit, 104,063 covered fourths still awaited replay. On the
+50-partition native snapshot of `8033`, the archive covers
+8,000 of 131,998 projected fourths.
+
 ## Where to spend further proof work
 
 Measure reuse before broadening a replay. The cut-four family test
@@ -920,6 +963,8 @@ fourths and 1,542,475 excluded fifths.
 The enlarged archive replay then closes partitions 1656 and
 1657. The 154 completed partitions cover 3,352,421 fourths
 and 1,937,675 excluded fifths.
+The reloadable replay closes partition 1872. The 155 completed
+partitions cover 3,433,109 fourths and 2,073,085 excluded fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and

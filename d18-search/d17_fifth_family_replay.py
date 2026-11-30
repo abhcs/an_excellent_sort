@@ -13,6 +13,7 @@ from tempfile import TemporaryDirectory
 
 from d17_cut_four import (
     D17CutBank, archived_five_layer_templates, archived_fourth_families, checked_fifth_pattern, fibers,
+    unordered_pairs,
 )
 from d17_fifth_intersection import matching_masks
 from diamond_slice_replay import check_layers
@@ -191,6 +192,51 @@ def replay_ten_wire_example(prefix):
     print('Target 11858. A 278-state ten-wire fiber produces the 90-state D(17) refutation after the fifth.')
 
 
+def replay_cross_target_example(prefix, bank):
+    source_wires = (0, 1, 2, 3, 6, 7, 9, 11, 13, 14, 16)
+    real = sum(1 << wire for wire in source_wires)
+    fixed = sum(1 << wire for wire in (4, 5, 8, 10, 15, 17))
+    source = tuple(sum(1 << i for i, wire in enumerate(source_wires) if word >> wire & 1)
+                   for word in fibers(paired_idle_image(prefix), real)[fixed])
+    projected = ((2, 5), (3, 7), (4, 8), (6, 10))
+    child = fastcore.apply_layer(11, source, projected)
+    seed = 10, True, (10, 8, 5, 1, 0, 2, 7, 3, 9, 6, 4)
+    _, hard = bank.checked_map(seed, range(11), 0, child)
+
+    preimages = {}
+    for word in sorted(source):
+        output, = fastcore.apply_layer(11, (word,), projected)
+        if output in hard:
+            preimages[output] = word
+    if preimages.keys() != hard or len(preimages) != 312:
+        raise ValueError('The 11858 preimages fail to cover the hard child')
+    support = frozenset(preimages.values())
+
+    second = (*prefix[1][:6], (12, 17), (13, 14), (15, 16))
+    third = ((0, 1), (2, 4), (3, 8), (5, 10), (6, 7), (9, 14), (11, 15), (12, 13), (16, 17))
+    target = fastcore.outputs(WIDTH, [prefix[0], second, third])
+    order = (11, 16, 1, 2, 3, 4, 13, 6, 9, 5, 14)
+    fixed = sum(1 << wire for wire in (7, 8, 10, 15, 17))
+    transferred = {word | fixed for word in map_image(support, order, False)}
+    fourth = ((0, 13), (1, 12), (2, 15), (3, 9), (4, 8), (6, 17), (7, 11), (10, 14))
+    scope = unordered_pairs(11, support)
+    target_scope = {tuple(sorted((order[a], order[b]))) for a, b in scope}
+    if not transferred <= target or set(fourth) & target_scope != {(3, 9)}:
+        raise ValueError('The 8033 fourth fails the transferred preimage conditions')
+
+    output = fastcore.apply_layer(WIDTH, transferred, fourth)
+    reals = tuple(wire for wire in range(WIDTH) if len({word >> wire & 1 for word in output}) == 2)
+    if len(output) != len(hard) or len(reals) != 11:
+        raise ValueError('The transferred output loses part of the D(17) refutation')
+    narrow = frozenset(sum(1 << i for i, wire in enumerate(reals) if word >> wire & 1) for word in output)
+    equivalent = fastcore.equivalent(bank.images[10], narrow, 11)
+    if equivalent is None:
+        raise ValueError('The transferred output is missing its D(17) reference')
+    permutation, dual = equivalent
+    bank.checked_map((10, dual, permutation), range(11), 0, narrow)
+    print('The 8033 fourth inherits the 312-state D(17) exclusion from preimages on 11858.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--jobs', type=int, default=4)
@@ -200,6 +246,8 @@ def main():
                         help='verify a nine-wire D(17) exclusion formed by a fifth on ten real wires')
     parser.add_argument('--verify-fourth-families', action='store_true',
                         help='verify the archived D(17) exclusions for families of fourth matchings')
+    parser.add_argument('--cross-target-example', action='store_true',
+                        help='verify the transfer of an 11858 fourth proof to 8033')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
@@ -213,15 +261,18 @@ def main():
         replay_cross_fourth_example(prefixes['n18-r0381'])
     if args.ten_wire_example:
         replay_ten_wire_example(prefixes['n18-r0381'])
-    if args.verify_fourth_families:
+    if args.verify_fourth_families or args.cross_target_example:
         with TemporaryDirectory(prefix='d18-fourth-families-') as temporary:
             bank = D17CutBank(temporary)
-            for raw in archived_fourth_families():
-                layers = tuple(matching(layer) for layer in raw)
-                families = bank.checked_fourth_families(fastcore.outputs(WIDTH, layers), layers)
-                patterns = sum(len(forbidden) for _, forbidden in families)
-                print(f'{patterns:,} fourth projections checked on {len(families)} signed fibers for third {layers[-1]}.')
-    if args.cross_fourth_example or args.ten_wire_example or args.verify_fourth_families:
+            if args.cross_target_example:
+                replay_cross_target_example(prefixes['n18-r0381'], bank)
+            if args.verify_fourth_families:
+                for raw in archived_fourth_families():
+                    layers = tuple(matching(layer) for layer in raw)
+                    families = bank.checked_fourth_families(fastcore.outputs(WIDTH, layers), layers)
+                    patterns = sum(len(forbidden) for _, forbidden in families)
+                    print(f'{patterns:,} fourth projections checked on {len(families)} signed fibers for third {layers[-1]}.')
+    if args.cross_fourth_example or args.ten_wire_example or args.verify_fourth_families or args.cross_target_example:
         return
     with TemporaryDirectory(prefix='d18-fifth-families-') as temporary:
         directory = Path(temporary)
