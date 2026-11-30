@@ -948,11 +948,11 @@ partitions and found 22 closed end to end. Those 22 account
 for 186,582 fourth candidates and 10,378 generated fifths.
 Eleven of the 22 have no projected survivors.
 
-The next receipt audit matched 203 of 379 partitions on `11858`
-and 37 of 442 on `8033`. The closed partitions account for
-6,458,651 fourth candidates and 8,077,762 fifths on `11858`,
-and 468,248 fourth candidates and 82,897 fifths on `8033`.
-The native ledger is complete on `11858` and has 95 partitions
+The next receipt audit matched 210 of 379 partitions on `11858`
+and 46 of 442 on `8033`. The closed partitions account for
+7,092,637 fourth candidates and 8,170,069 fifths on `11858`,
+and 634,771 fourth candidates and 103,271 fifths on `8033`.
+The native ledger is complete on `11858` and has 105 partitions
 on `8033`. These are two fixed thirds within `n18-r0381`.
 
 ## Where to spend further proof work
@@ -1108,6 +1108,11 @@ is `7–16`, which is ordered on the child. The required-scope
 view and the sixteen other views therefore have empty
 intersection.
 
+The same verifier uses thirteen catalogue views for the
+`8033` example above. They leave four fifths, and the scope
+rules out all four. It replays the 96-state refutation once and
+checks its signed placement separately on each start.
+
 ```sh
 python3 d18-search/d17_fifth_family_replay.py --atlas-scope-example \
   --narrow-replay-cache /tmp/d18-narrow-replays
@@ -1115,6 +1120,96 @@ python3 d18-search/d17_fifth_family_replay.py --atlas-scope-example \
 
 These controls measure earlier proof coverage. The routine
 suffix replay still uses its existing bank and scope order.
+
+#### Carrying an atlas scope through a family of fourths
+
+Let `H` be the mapped nine-wire refuted image, including its
+fixed ambient wires. At cut three, choose one preimage of each
+word of `H` under the fourth that produced the placement.
+Their union `A` lies in the cut-three image and the fourth
+maps it onto `H`. A second fourth with the same projection
+on the unordered pairs of `A` applies the same effective
+comparisons. Its remaining comparisons act by fixed swaps or
+leave the words alone. Undoing the first fourth's fixed swaps
+and applying the second fourth's fixed swaps gives the new
+wire map of `H`. The transported unordered pairs of `H`
+still require a fifth comparison. This proves the scope using
+the fourth's matching mask and the checked preimages.
+
+Choosing the least and greatest preimages of each word
+gives 57 checked supports on `11858` and 338 on `8033`.
+They supply a scope to 83,318 of 447,467 saved projected
+fourths on `11858` and 53,534 of 233,264 on `8033`. The
+wire map moves on 39,369 and 46,092 fourths, respectively.
+Direct wide-image checks verified representative routings.
+The physical cut-three preimage supports lie only in their
+source starts in this control. Each start reuses the same
+six narrow refutations with its own supports.
+
+Fresh discovery was slower on two 120-fourth suffix controls.
+On `11858`, scanning all remaining fourth images removed
+779 fifths and took 114.68 seconds, compared with 30.84
+seconds for ordinary replay. On `8033`, it removed 277 and
+took 160.71 seconds, compared with 33.88. Transporting the
+saved supports instead took less than 0.01 seconds for lookup
+and filtering on each control. The transported one-hit
+scope excluded zero fifths on the `11858` control and one on
+`8033`. A scope may hold for every fifth the ordinary
+catalogues generate.
+
+The exact six-layer first-matching catalogues for the six
+small images explain this limit. Of 6,095 nonempty matchings
+on their unordered pairs, 6,094 admit a completion. The
+only extra forbidden projection is the single edge `0–3`
+on the child of atlas entry 28. Its prefix uses
+`0–2 3–4 5–6` as the third layer in the atlas coordinates.
+The original and supplemental D(17) banks found no direct
+five-layer obstruction on the 6,095 projected images.
+
+#### Applying the D(17) bank to a transported full fiber
+
+The transported real wires and fixed signs give the entire
+cut-four fiber containing `H`. Extract that fiber and keep
+the fifth's comparisons on its unordered pairs. A checked
+D(17) five-layer exclusion in a projected child eliminates
+the whole group of fifths with that projection. The atlas
+preimage supplies the placement without a fresh signed-image
+search. The larger fiber supplies the states needed by the
+D(17) refutation.
+
+Among 48 sampled fourths with transported placements on each
+start, the ordinary catalogue join leaves fifths on 36
+fourths of `11858` and 44 of `8033`. Screening up to two
+of the largest transported fibers gives the following counts.
+
+| Target | After ordinary join | After one-hit scopes | After full-fiber projections | Fourths closed by full fibers |
+| --- | ---: | ---: | ---: | ---: |
+| `11858` | 2,730 | 2,716 | 2,523 | 9 |
+| `8033` | 1,503 | 1,488 | 953 | 6 |
+
+The sample is conditioned on having a transported placement.
+It measures what the full fibers add on those fourths.
+
+For the `11858` fourth
+`1–17 2–12 3–13 5–10 6–9 7–14 8–15 11–16`,
+the atlas entry 58 child is already present at cut three.
+The fourth acts on it by the fixed swap `5–10`. The routed
+placement identifies a 267-state signed fiber. The D(17)
+bank leaves 172 local rows on that fiber. Their intersection
+with four ordinary catalogue views is empty. Those four
+views alone leave 265 fifths.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --transported-fiber-example \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
+In two broader suffix controls with 120 projected fourths
+per start, transported full fibers removed nine fifths on
+`11858` and six on `8033`. The one-hit scope removed one
+more on `8033`. All 2,518 and 969 fifths were closed in both
+versions. Repeated baseline and transport runs had similar
+wall times, so the rule stays in the proof verifier.
 
 ## Later pilots and their use in the search
 

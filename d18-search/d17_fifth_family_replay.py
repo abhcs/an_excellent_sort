@@ -131,6 +131,12 @@ def paired_idle_image(prefix):
     return fastcore.outputs(WIDTH, paired_idle_prefix(prefix))
 
 
+def paired_idle_8033_prefix(prefix):
+    second = (*prefix[1][:6], (12, 17), (13, 14), (15, 16))
+    third = ((0, 1), (2, 4), (3, 8), (5, 10), (6, 7), (9, 14), (11, 15), (12, 13), (16, 17))
+    return prefix[0], second, third
+
+
 def refined_fifth_domain(image, fiber, atlas, refs, active, bank):
     """Use a full cut-four fiber to refine its sorted-pair catalogue."""
     real, fixed, _ = fiber
@@ -158,19 +164,20 @@ def refined_fifth_domain(image, fiber, atlas, refs, active, bank):
     return wires, (narrow_scope, tuple(sorted(remaining))), (len(source), tried, len(remaining))
 
 
-def atlas_fifth_scope(image, token, layers, order, fixed, dual):
-    """Check the signed placement of a refuted atlas child and require a fifth comparison there."""
+def check_atlas_child_placement(image, source, order, fixed, dual):
+    """Verify a signed copy of a narrow atlas child in a wide image."""
     if (len(order) != NARROW or len(set(order)) != NARROW or not 0 <= fixed < 1 << WIDTH
             or any(not 0 <= wire < WIDTH or fixed >> wire & 1 for wire in order) or type(dual) is not bool):
         raise ValueError('Invalid signed placement of an atlas child')
-    layers = checked_prefix(NARROW, layers, depth=3)
-    source = fastcore.outputs(NARROW, layers)
     if not all((word | fixed) in image for word in mapped_image(source, order, dual)):
         raise ValueError('The atlas child fails its signed inclusion check')
+
+
+def refuted_atlas_child(token, records, reference, first):
+    layers = checked_prefix(NARROW, (*records[reference][0], first), depth=3)
     if first_has_completion(token, NARROW, layers):
         raise ValueError('The atlas child admits a five-layer completion')
-    scope = sum(NARROW_BITS[edge] for edge in unordered_pairs(NARROW, source))
-    return scope, tuple(row for row in matching_masks(NARROW) if row and row & ~scope == 0)
+    return fastcore.outputs(NARROW, layers)
 
 
 def replay_refined_catalogue_example(prefix, counter, screen, token, records, jobs, bank):
@@ -215,9 +222,7 @@ def replay_refined_catalogue_example(prefix, counter, screen, token, records, jo
 
 
 def replay_atlas_scope_example(prefix, counter, screen, token, records, jobs):
-    """Close a fourth using a refuted nine-wire child from the two-layer atlas."""
-    *prefix, third = paired_idle_prefix(prefix)
-    fourth = ((0, 15), (1, 10), (2, 9), (3, 16), (4, 5), (6, 13), (7, 11), (8, 14))
+    """Close fourths on two starts with one refuted nine-wire atlas child."""
     ordinary = (
         (0, (7, 14, 1, 9, 8, 16, 0, 13, 6)),
         (0, (7, 14, 5, 9, 8, 16, 4, 13, 6)),
@@ -238,26 +243,115 @@ def replay_atlas_scope_example(prefix, counter, screen, token, records, jobs):
         (0, 1, 7, 11, 8, 14, 13, 16, 9),
         (1, 4, 7, 11, 8, 14, 13, 16, 9),
     )
-    selection = tuple(sorted({ref for ref, _ in ordinary}))
+    other = (
+        (1, (4, 10, 7, 1, 16, 14, 15, 6, 13)),
+        (1, (12, 1, 2, 10, 6, 13, 15, 16, 14)),
+        (4, (1, 12, 15, 2, 6, 11, 14, 5, 13)),
+        (4, (12, 1, 3, 2, 5, 6, 9, 11, 13)),
+        (4, (12, 1, 3, 2, 5, 6, 13, 11, 14)),
+        (4, (13, 14, 6, 10, 15, 7, 4, 16, 8)),
+        (13, (6, 11, 7, 12, 4, 15, 10, 8, 13)),
+        (13, (6, 11, 7, 13, 4, 15, 10, 8, 14)),
+        (22, (12, 1, 2, 6, 15, 10, 14, 17, 16)),
+        (26, (2, 5, 10, 4, 8, 11, 13, 14, 6)),
+        (26, (4, 6, 2, 10, 1, 15, 14, 13, 11)),
+        (30, (13, 14, 12, 1, 2, 6, 17, 11, 5)),
+        (32, (6, 13, 7, 14, 12, 1, 16, 10, 15)),
+    )
+    cases = (
+        (11858, paired_idle_prefix(prefix),
+         ((0, 15), (1, 10), (2, 9), (3, 16), (4, 5), (6, 13), (7, 11), (8, 14)),
+         ordinary, paired, (7, 8, 4, 9, 16, 10, 11, 17, 15), 16416, 1),
+        (8033, paired_idle_8033_prefix(prefix),
+         ((0, 12), (1, 10), (3, 11), (4, 8), (5, 15), (6, 16), (9, 13), (14, 17)),
+         other, (), (6, 1, 11, 9, 16, 13, 7, 4, 14), 165120, 4),
+    )
+    selection = tuple(sorted({ref for ref, _ in (*ordinary, *other)}))
     templates, atlas = replay_catalogues(token, records, 2, jobs, selection=selection)
     refs = {k: len(atlas) + i for i, k in enumerate((3, 4))}
     base = [*atlas, *(merge_catalogue(token, k, jobs)[:2] for k in refs)]
     indices = {ref: i for i, ref in enumerate(selection)}
-    selected = {(indices[ref], dest) for ref, dest in ordinary} | {(refs[4], dest) for dest in paired}
+    locate = image_lookup(templates, allow_missing=True)
+    child = refuted_atlas_child(token, records, 59, ((0, 4), (1, 8), (3, 5)))
+    if len(child) != 96:
+        raise ValueError('The refuted atlas image changed')
+    scope = sum(NARROW_BITS[edge] for edge in unordered_pairs(NARROW, child))
+    domain = scope, tuple(row for row in matching_masks(NARROW) if row and row & ~scope == 0)
+    for target, (*start, third), fourth, ordinary_views, paired_views, order, fixed, expected in cases:
+        selected = {(indices[ref], dest) for ref, dest in ordinary_views}
+        selected.update((refs[4], dest) for dest in paired_views)
+        prepared = prepare_fifth_problems(start, [(third, fourth)], counter, locate, refs, rich_slices=True,
+                                          fixed_sixth_products=None, saved_fibers=None)
+        _, _, image, _, _, views, active = next(prepared)
+        if not selected <= views:
+            raise ValueError(f'Target {target} is missing a checked catalogue view')
+        if len(enumerate_shifted_fifths_batch(screen, base, [(selected, active)])[0]) != expected:
+            raise ValueError(f'Target {target} has a different ordinary catalogue census')
+        check_atlas_child_placement(image, child, order, fixed, False)
+        scope_views = selected | {(len(base), order)}
+        if enumerate_shifted_fifths_batch(screen, [*base, domain], [(scope_views, active)])[0]:
+            raise ValueError(f'Target {target} retains a fifth after the atlas scope')
+        print(f'Target {target}. A shared refuted atlas child and {len(selected)} catalogue views exclude the fourth.')
+
+
+def replay_transported_fiber_example(prefix, counter, screen, token, records, jobs, bank):
+    """Use an atlas placement at cut three to find a full D(17) fiber at cut four."""
+    *prefix, third = paired_idle_prefix(prefix)
+    fourth = ((1, 17), (2, 12), (3, 13), (5, 10), (6, 9), (7, 14), (8, 15), (11, 16))
+    child = refuted_atlas_child(token, records, 58, ((1, 4), (2, 6), (3, 5)))
+    seed_order = (12, 9, 8, 7, 11, 14, 13, 4, 10)
+    seed_fixed = 229408
+    cut_three = fastcore.outputs(WIDTH, [*prefix, third])
+    check_atlas_child_placement(cut_three, child, seed_order, seed_fixed, False)
+    seed = frozenset(seed_fixed | word for word in mapped_image(child, seed_order, False))
+    unordered = unordered_pairs(WIDTH, seed)
+    inverted = set(fastcore.nonredundant(WIDTH, seed))
+    if set(fourth) & unordered or set(fourth) & (inverted - unordered) != {(5, 10)}:
+        raise ValueError('The fourth acts differently on the atlas placement')
+    route = list(range(WIDTH))
+    route[5], route[10] = 10, 5
+    order = tuple(route[wire] for wire in seed_order)
+    fixed, = map_image([seed_fixed], tuple(route), False)
+
+    templates, atlas = replay_catalogues(token, records, 2, jobs, selection=(4, 29, 58))
+    refs = {k: len(atlas) + i for i, k in enumerate((3, 4))}
+    base = [*atlas, *(merge_catalogue(token, k, jobs)[:2] for k in refs)]
+    selected = {
+        (0, (0, 1, 3, 12, 7, 11, 6, 13, 9)),
+        (1, (6, 4, 13, 11, 5, 8, 16, 9, 14)),
+        (2, (11, 12, 13, 0, 1, 8, 16, 14, 17)),
+        (refs[4], (9, 14, 11, 16, 12, 4, 13, 5, 17)),
+    }
     prepared = prepare_fifth_problems(prefix, [(third, fourth)], counter, image_lookup(templates, allow_missing=True),
                                       refs, rich_slices=True, fixed_sixth_products=None, saved_fibers=None)
     _, _, image, _, _, views, active = next(prepared)
-    if not selected <= views:
-        raise ValueError('The atlas scope example is missing a checked view')
-    if len(enumerate_shifted_fifths_batch(screen, base, [(selected, active)])[0]) != 1:
-        raise ValueError('The ordinary catalogue census changed')
-    order = (7, 8, 4, 9, 16, 10, 11, 17, 15)
-    layers = (*records[59][0], ((0, 4), (1, 8), (3, 5)))
-    selected.add((len(base), order))
-    base.append(atlas_fifth_scope(image, token, layers, order, 16416, False))
+    if not selected <= views or len(enumerate_shifted_fifths_batch(screen, base, [(selected, active)])[0]) != 265:
+        raise ValueError('The four ordinary views have a different census')
+    check_atlas_child_placement(image, child, order, fixed, False)
+    wires = tuple(sorted(order))
+    real = sum(1 << wire for wire in wires)
+    source = frozenset(sum(1 << i for i, wire in enumerate(wires) if word >> wire & 1)
+                       for word in fibers(image, real)[fixed])
+    unordered = unordered_pairs(NARROW, source)
+    active = set(active)
+    scope = sum(NARROW_BITS[edge] for edge in unordered)
+    allowed = sum(NARROW_BITS[a, b] for a, b in unordered if (wires[a], wires[b]) in active)
+    narrow = bank.five_layer_bank(NARROW)
+    edges = tuple(NARROW_BITS)
+    rows = []
+    for row in matching_masks(NARROW):
+        if row & ~allowed:
+            continue
+        projected = tuple(edges[i] for i in edges_in(row))
+        if not narrow.excludes_image(fastcore.apply_layer(NARROW, source, projected)):
+            rows.append(row)
+    if len(source) != 267 or len(rows) != 172:
+        raise ValueError('The transported full fiber has a different census')
+    selected.add((len(base), wires))
+    base.append((scope, rows))
     if enumerate_shifted_fifths_batch(screen, base, [(selected, active)])[0]:
-        raise ValueError('The atlas scope leaves a fifth')
-    print('Target 11858. A refuted atlas child and sixteen catalogue views exclude the fourth.')
+        raise ValueError('The transported full fiber leaves a fifth')
+    print('Target 11858. Four catalogue views and one transported full fiber exclude all 265 fifths.')
 
 
 def replay_cross_fourth_example(prefix):
@@ -350,9 +444,7 @@ def replay_cross_target_example(prefix, bank):
         raise ValueError('The 11858 preimages fail to cover the hard child')
     support = frozenset(preimages.values())
 
-    second = (*prefix[1][:6], (12, 17), (13, 14), (15, 16))
-    third = ((0, 1), (2, 4), (3, 8), (5, 10), (6, 7), (9, 14), (11, 15), (12, 13), (16, 17))
-    target = fastcore.outputs(WIDTH, [prefix[0], second, third])
+    target = fastcore.outputs(WIDTH, paired_idle_8033_prefix(prefix))
     order = (11, 16, 1, 2, 3, 4, 13, 6, 9, 5, 14)
     fixed = sum(1 << wire for wire in (7, 8, 10, 15, 17))
     transferred = {word | fixed for word in map_image(support, order, False)}
@@ -389,7 +481,9 @@ def main():
     parser.add_argument('--refined-catalogue-example', action='store_true',
                         help='verify the seven-view fourth exclusion from refined cut-four fibers')
     parser.add_argument('--atlas-scope-example', action='store_true',
-                        help='verify a fourth exclusion using a refuted atlas child')
+                        help='verify two fourth exclusions using one refuted atlas child')
+    parser.add_argument('--transported-fiber-example', action='store_true',
+                        help='verify a fourth exclusion with a transported atlas placement and D(17) cuts')
     parser.add_argument('--narrow-replay-cache', type=Path, metavar='DIR',
                         help='reuse completed narrow catalogue proofs from this directory')
     args = parser.parse_args()
@@ -418,7 +512,7 @@ def main():
                     print(f'{patterns:,} fourth projections checked on {len(families)} signed fibers for third {layers[-1]}.')
     other_example = any((args.cross_fourth_example, args.ten_wire_example,
                          args.verify_fourth_families, args.cross_target_example))
-    catalogue_example = args.refined_catalogue_example or args.atlas_scope_example
+    catalogue_example = args.refined_catalogue_example or args.atlas_scope_example or args.transported_fiber_example
     if other_example and not catalogue_example:
         return
     with TemporaryDirectory(prefix='d18-fifth-families-') as temporary:
@@ -432,6 +526,9 @@ def main():
                                              proof['templates'], args.jobs, D17CutBank(directory))
         if args.atlas_scope_example:
             replay_atlas_scope_example(prefixes['n18-r0381'], counter, screen, token, proof['templates'], args.jobs)
+        if args.transported_fiber_example:
+            replay_transported_fiber_example(prefixes['n18-r0381'], counter, screen, token,
+                                             proof['templates'], args.jobs, D17CutBank(directory))
         if not catalogue_example:
             templates, atlas = replay_catalogues(token, proof['templates'], 2, args.jobs)
             mergers = {k: merge_catalogue(token, k, args.jobs)[:2] for k in (3, 4)}
