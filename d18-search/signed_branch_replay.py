@@ -1572,6 +1572,8 @@ def fixed_third_receipt_directory(directory, proof_sha256):
     )
     from d17_catalogue_families import PROOF as CATALOGUE_FAMILY_PROOF
     from d17_catalogue_preimages import PROOF as CATALOGUE_PREIMAGE_PROOF
+    from d17_initial_catalogue_transfers import PROOF as INITIAL_CATALOGUE_PREIMAGE_PROOF
+    from d17_initial_catalogues import CATALOGUES as INITIAL_CATALOGUES
     from d17_residual_replay import ALTERNATE_CATALOGUES
 
     proof_inputs = (
@@ -1590,6 +1592,8 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS, EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY, DOUBLE_RELEASE_PROOF,
         HERE / 'd17_catalogue_families.py', CATALOGUE_FAMILY_PROOF, ALTERNATE_CATALOGUES,
         HERE / 'd17_catalogue_preimages.py', CATALOGUE_PREIMAGE_PROOF,
+        HERE / 'd17_initial_catalogue_transfers.py', INITIAL_CATALOGUE_PREIMAGE_PROOF,
+        HAND / 'd17_initial_catalogues.py', INITIAL_CATALOGUES,
         HERE / 'd17_mixed_catalogues.py',
     )
     identity = sha256(f'fixed-third-v1 18 7 {proof_sha256}'.encode())
@@ -1681,38 +1685,44 @@ def checked_tail_counts(after_views, counts, fourth_count):
 
 
 def replay_tail_receipt(directory, context, fourths, check, *, prior_contexts=()):
-    from fcntl import LOCK_EX, flock
+    from fcntl import LOCK_EX, LOCK_SH, flock
 
     data = json.dumps(fourths).encode()
-    for prior_context in prior_contexts:
-        prior = prior_context.copy()
-        prior.update(data)
-        path = directory / (prior.hexdigest() + '.jsonl')
-        try:
-            saved = path.read_bytes()
-        except FileNotFoundError:
-            saved = b''
-        if saved.endswith(b'\n'):
-            after_views, counts = json.loads(saved)
-            return *checked_tail_counts(after_views, counts, len(fourths)), True
 
-    key = context.copy()
-    key.update(data)
-    path = directory / (key.hexdigest() + '.jsonl')
-    with path.open('a+b') as receipt:
-        flock(receipt, LOCK_EX)
-        receipt.seek(0)
-        saved = receipt.read()
-        reused = saved.endswith(b'\n')
-        if reused:
-            after_views, counts = json.loads(saved)
-        else:
+    def key_for(origin):
+        key = origin.copy()
+        key.update(data)
+        return key.hexdigest()
+
+    current = key_for(context)
+    prior = tuple(key_for(origin) for origin in prior_contexts)
+    # All compatible versions contend for the same batch. Earlier workers may
+    # still lock only their receipt, so also wait for any receipt they opened.
+    with (directory / ((prior[0] if prior else current) + '.lock')).open('ab') as lock:
+        flock(lock, LOCK_EX)
+        for key in prior:
+            try:
+                with (directory / (key + '.jsonl')).open('rb') as receipt:
+                    flock(receipt, LOCK_SH)
+                    saved = receipt.read()
+            except FileNotFoundError:
+                continue
+            if saved.endswith(b'\n'):
+                after_views, counts = json.loads(saved)
+                return *checked_tail_counts(after_views, counts, len(fourths)), True
+
+        with (directory / (current + '.jsonl')).open('a+b') as receipt:
+            flock(receipt, LOCK_EX)
+            receipt.seek(0)
+            saved = receipt.read()
+            if saved.endswith(b'\n'):
+                after_views, counts = json.loads(saved)
+                return *checked_tail_counts(after_views, counts, len(fourths)), True
             after_views, counts = check(fourths)
-        checked_tail_counts(after_views, counts, len(fourths))
-        if not reused:
+            checked_tail_counts(after_views, counts, len(fourths))
             receipt.truncate(0)
             receipt.write((json.dumps((after_views, counts)) + '\n').encode())
-        return after_views, counts, reused
+            return after_views, counts, False
 
 
 def replay_tail_chunks(fourths, directory, context, check, *, prior_contexts=()):
@@ -1843,9 +1853,11 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
     fourth_catalogues = None
     mixed_catalogues = None
     preimage_count = 0
+    initial_count = 0
     if cut_bank is not None and early_cuts:
         from d17_catalogue_families import catalogue_families
         from d17_catalogue_preimages import extend_catalogue_families
+        from d17_initial_catalogue_transfers import extend_initial_catalogues
 
         layers = (*prefix, third)
         fourth_catalogues, preimage_count = extend_catalogue_families(
@@ -1853,6 +1865,9 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
         )
         if preimage_count:
             print(f'{preimage_count:,} checked placements of D(17) catalogue preimages.', flush=True)
+        fourth_catalogues, initial_count = extend_initial_catalogues(image, layers, fourth_catalogues)
+        if initial_count:
+            print(f'{initial_count:,} checked transfers of the initial D(17) catalogues.', flush=True)
         if fourth_catalogues is not None and mixed_catalogue_directory is not None:
             from d17_mixed_catalogues import MixedCatalogueScreen, compile_mixed_screen
 
@@ -1885,6 +1900,11 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
 
             prior_contexts += (context,)
             context = mixed_tail_context(context, mixed_catalogues.binary)
+        if initial_count:
+            from d17_initial_catalogue_transfers import initial_tail_context
+
+            prior_contexts += (context,)
+            context = initial_tail_context(context)
     directory = checkpoint_dir / 'fourth-tails'
     directory.mkdir(parents=True, exist_ok=True)
     work = [(index, batch) for index, batch in fourths if batch]

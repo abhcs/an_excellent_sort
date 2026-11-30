@@ -569,16 +569,19 @@ def main():
     if args.verify_catalogue_families:
         from d17_catalogue_families import PROOF as CATALOGUE_PROOF, catalogue_families, read_catalogue_families
         from d17_catalogue_preimages import catalogue_preimage_starts, extend_catalogue_families
+        from d17_initial_catalogue_transfers import extend_initial_catalogues, initial_preimage_starts
         from d17_cut_four import archive_state
 
         local = read_catalogue_families(CATALOGUE_PROOF, archive_state(CATALOGUE_PROOF))
         supports, placements = catalogue_preimage_starts()
-        for layers in sorted(local.keys() | placements.keys()):
+        initial_supports, initial_placements = initial_preimage_starts()
+        for layers in sorted(local.keys() | placements.keys() | initial_placements.keys()):
             image = fastcore.outputs(WIDTH, layers)
-            _, new = extend_catalogue_families(image, layers, catalogue_families(image, layers))
-            print(f'{len(local.get(layers, ()))} local and {new} transferred '
+            families, new = extend_catalogue_families(image, layers, catalogue_families(image, layers))
+            _, initial = extend_initial_catalogues(image, layers, families)
+            print(f'{len(local.get(layers, ()))} local, {new} transferred and {initial} initial '
                   f'D(17) catalogue placements checked for third {layers[-1]}.')
-        print(f'{len(supports)} narrow preimage proofs checked.')
+        print(f'{len(supports) + len(initial_supports)} narrow preimage proofs checked.')
     if args.verify_fourth_families or args.cross_target_example:
         with TemporaryDirectory(prefix='d18-fourth-families-') as temporary:
             bank = D17CutBank(temporary)

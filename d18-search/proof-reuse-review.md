@@ -124,6 +124,15 @@ An overlapping control ran native positions `0,2` in one worker and
 control. A snapshot requires a native result or a current proof for
 every position it counts.
 
+The suffix partitions also share a lock across compatible proof
+versions. When an earlier worker is checking the same partition,
+the newer worker waits for its receipt and then checks the saved
+counts. The receipt key still identifies the rules and the exact
+fourth list. In a forked control, an older worker started first
+and the current worker used its result without calling the
+suffix checker. The control also covered a worker using the
+previous lock and recovery from an interrupted receipt.
+
 Large native pilot ledgers have separate proof obligations. The
 size-seven `n18-r0381` pilot uses six-wire and retained-fourth rewrites
 that can change the third matching. Its zero-survivor rows require the
@@ -790,6 +799,36 @@ The next fixed-third replays on `8033` closed partitions
 9817 and 7628, covering 2,496 projected fourths and 17,097
 generated fifths. Eight fifths in 9817 were excluded by the
 sixth-layer rank test.
+
+The replay archives four independently checked supports for reference
+`106`. They give 71 checked placements on `11858` and 30 on `8033`.
+The same narrow rows are reused for each placement. Before generating
+any fifths, the verifier joins the transported rows with the existing
+nine- and eleven-wire views. If no common fifth matching exists, the
+fourth is excluded.
+
+A paired control selected 72 fourths to which a new placement applied
+on `11858`. The previous join and cut-four views left 49 fourths and
+generated 7,296 fifths. The new join excluded all 72 fourths before
+the cut-four views. The two complete checks took 32.87 and 8.69
+seconds, respectively. This measures the gain on fourths with a new
+placement. The two fixed thirds still have other open partitions.
+
+| Fixed third | Newly checked partitions | Projected fourths | Generated fifths |
+| --- | --- | ---: | ---: |
+| `11858` | `19939`, `20240` | 936 | 12,390 |
+| `8033` | `9819`, `4353` | 3,046 | 20,136 |
+
+These partitions used the full tail verifier. A later receipt audit
+counted 246 of 379 partitions fully closed on `11858` and 71 of 442
+on `8033`. The latter had 146 completed native partitions.
+
+A pilot checked whether one nine-row view could rule out a fourth by
+comparing its rows with each other view separately. All 173 exclusions
+out of 256 fourths also followed from the existing mixed join, which
+excluded 254. The separate test took 2.55 seconds in addition to
+constructing the views. The mixed join took 3.50 seconds. The existing
+join handles this proof in the production replay.
 
 ### Checking for a required fifth comparison before the tail
 
