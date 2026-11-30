@@ -568,6 +568,60 @@ On two eligible `11858` fourths they reduced 56 fifths to 37 and
 closed one fourth. These counts measure reuse conditional on a
 known signed placement.
 
+### Transporting a catalogue through a family of fourths
+
+Fix a signed cut-three fiber $X$, and let $U$ be the pairs
+that attain both orders on it. A fourth matching $F$ acts on
+$X$ by its effective matching $R=F\cap U$ followed by
+deterministic swaps on the remaining selected pairs. Fixed-wire
+comparisons are included in this routing. The two sets of
+comparators are disjoint. If $R(X)$ contains the signed image
+of a D(17) reference, every fourth with this projection inherits
+the same fifth catalogue on its routed tracks. The checker
+verifies the inclusion on $R(X)$ once for the family and maps
+fifth projections back to the reference's edge indices.
+
+The 36 checked families for `11858` reach 7,667 projected
+fourths in the open-partition snapshot after the earlier fourth
+exclusions. The 29 for `8033` reach 7,987. For example, one
+`8033` family uses free wires `1 4 6 7 8 10 12 13 14 15 16`
+with wire `17` fixed to one and the other fixed wires zero.
+The effective fourth `10–15 14–16` gives reference 603.
+Its catalogue independently reduces 23, 25, two and three
+fifths to zero on four different fourths.
+
+| Selected fourths with transported views | Fifths after the earlier scope rules | After catalogue projection | Fourths excluded by the catalogue |
+| --- | ---: | ---: | ---: |
+| `11858` | 5,107 | 1,843 | 20 of 72 |
+| `8033` | 4,298 | 1,636 | 19 of 88 |
+
+A separate 96-fourth sample per start reproduced the
+ordinary proof census with the new rule enabled. The transported
+catalogues excluded 2,702 of the 5,744 fifths that reached the
+cut-five bank on `11858` and 1,522 of 2,717 on `8033`.
+This is a control on fourths where a family can apply.
+
+An earlier join using only the transported eleven-wire pairs
+and the fifth's idle-pair restriction left a compatible union
+for all 1,330 `8033` fourths with multiple views. The nine-wire
+views supply the additional constraints, so the replay uses
+the transported catalogues alongside them.
+
+The fixed-third replay checks the archived families before
+sharing the suffix work with fork workers. New tail receipts
+identify the catalogue table, placement archive and verifier.
+The verifier can also reuse earlier complete tail receipts for
+the same native partition and proof context.
+[D(17) catalogue rows](../thin-layers/results/d17-alternate-fourth-catalogues.json.gz) · [Fourth-family placements](results/r0381-d17-catalogue-families.json)
+
+The new replay closed `8033` partitions 9843, 9829, 9835 and
+8793. Their 1,427 projected fourths generated 12,293 fifths
+in total, all excluded by the suffix checks.
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --verify-catalogue-families
+```
+
 ### Checking for a required fifth comparison before the tail
 
 The nine-wire five-layer archive also supplies requirements at cut

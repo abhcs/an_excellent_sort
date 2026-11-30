@@ -679,7 +679,7 @@ def fifth_candidates(counter, screen, atlas, prepared, ten_atlas):
 def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, sixth_templates, sixth_atlas,
                   *, rich_slices=False, expected=(40, 15, 25), ten_atlas=None, pairwise_mates=False,
                   rank_tail=False, report=True, fixed_sixth_products=None, saved_fibers=None,
-                  cut_five_bank=None, sixth_catalogues=None, shared_track_slices=()):
+                  cut_five_bank=None, sixth_catalogues=None, shared_track_slices=(), fourth_catalogues=None):
     if cut_five_bank is not None:
         from d17_cut_four import FifthCutFamilies
     if shared_track_slices:
@@ -698,7 +698,7 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
 
     total = isolated = rank_excluded = bank_excluded = family_excluded = shared_track_excluded = 0
     pending = []
-    ten_excluded = scope_excluded = 0
+    ten_excluded = scope_excluded = catalogue_excluded = 0
     prepared = prepare_fifth_problems(prefix, residual, counter, locate_fifths, refs, rich_slices=rich_slices,
                                       fixed_sixth_products=fixed_sixth_products, saved_fibers=saved_fibers)
     for problem, fifths, mixed_excluded in fifth_candidates(counter, screen, fifth_atlas, prepared, ten_atlas):
@@ -712,6 +712,10 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
         if cut_five_bank is not None:
             remaining = cut_five_bank.screen_fifths(counter, output, fifths)
             scope_excluded += len(fifths) - len(remaining)
+            fifths = remaining
+        if fourth_catalogues is not None:
+            remaining = fourth_catalogues.fifths(fourth, fifths)
+            catalogue_excluded += len(fifths) - len(remaining)
             fifths = remaining
         families = None if cut_five_bank is None else FifthCutFamilies(output)
         for fifth in fifths:
@@ -765,7 +769,7 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
                 continue
         raise ValueError(f'Retained fourth and fifth {(fourth, fifth)}')
     joined = len(pending) - sum(opened)
-    final = joined + bank_excluded + shared_track_excluded + scope_excluded
+    final = joined + bank_excluded + shared_track_excluded + scope_excluded + catalogue_excluded
     counts = ((total, isolated, rank_excluded, final) if rank_tail else (total, isolated, final))
     if expected is not None and counts != expected:
         raise ValueError('The sixth-layer replay census changed')
@@ -779,6 +783,8 @@ def replay_sixths(prefix, residual, counter, screen, templates, atlas, mergers, 
             print(f'The D(17) shared-track rule excludes {shared_track_excluded} fifth matchings.', flush=True)
         if scope_excluded:
             print(f'The D(17) cut-four slices exclude {scope_excluded} fifth matchings.', flush=True)
+        if catalogue_excluded:
+            print(f'The transported D(17) catalogues exclude {catalogue_excluded} fifth matchings.', flush=True)
         if bank_excluded:
             print(f'The D(17) cut-five bank excludes {bank_excluded} further fifth matchings, '
                   f'{family_excluded} through previously checked projections.', flush=True)
@@ -1564,6 +1570,8 @@ def fixed_third_receipt_directory(directory, proof_sha256):
     from d17_cut_four import (
         ALTERNATE_CUTS, ARCHIVE, CUTS, DOUBLE_RELEASE_PROOF, EXCEPTIONAL_COVER, EXTRA_CUTS, FOURTH_COMPATIBILITY,
     )
+    from d17_catalogue_families import PROOF as CATALOGUE_FAMILY_PROOF
+    from d17_residual_replay import ALTERNATE_CATALOGUES
 
     proof_inputs = (
         Path(__file__), HERE / 'r0381_obligation_cover.py', HERE / 'r0381_third_cover.py',
@@ -1579,6 +1587,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         HAND / 'diamond_slice_replay.py', HAND / 'diamond_classes.py', HAND / 'late_layer_rules.py',
         HAND.parent / 'fastcore.c', HAND.parent / 'fastcore.py',
         ARCHIVE, CUTS, ALTERNATE_CUTS, EXTRA_CUTS, EXCEPTIONAL_COVER, FOURTH_COMPATIBILITY, DOUBLE_RELEASE_PROOF,
+        HERE / 'd17_catalogue_families.py', CATALOGUE_FAMILY_PROOF, ALTERNATE_CATALOGUES,
     )
     identity = sha256(f'fixed-third-v1 18 7 {proof_sha256}'.encode())
     for path in proof_inputs:
@@ -1659,11 +1668,33 @@ def fixed_tail_context(prefix, third, counter, choice_screen, templates, atlas, 
     return sha256(json.dumps(data).encode())
 
 
-def replay_tail_receipt(directory, context, fourths, check):
+def checked_tail_counts(after_views, counts, fourth_count):
+    if (type(after_views) is not int or not 0 <= after_views <= fourth_count
+            or not isinstance(counts, (list, tuple)) or len(counts) != 4
+            or any(type(count) is not int or count < 0 for count in counts)
+            or counts[0] != sum(counts[1:]) or (not after_views and counts[0])):
+        raise ValueError('Invalid fixed-fourth tail proof counts')
+    return after_views, counts
+
+
+def replay_tail_receipt(directory, context, fourths, check, *, prior_context=None):
     from fcntl import LOCK_EX, flock
 
+    data = json.dumps(fourths).encode()
+    if prior_context is not None:
+        prior = prior_context.copy()
+        prior.update(data)
+        path = directory / (prior.hexdigest() + '.jsonl')
+        try:
+            saved = path.read_bytes()
+        except FileNotFoundError:
+            saved = b''
+        if saved.endswith(b'\n'):
+            after_views, counts = json.loads(saved)
+            return *checked_tail_counts(after_views, counts, len(fourths)), True
+
     key = context.copy()
-    key.update(json.dumps(fourths).encode())
+    key.update(data)
     path = directory / (key.hexdigest() + '.jsonl')
     with path.open('a+b') as receipt:
         flock(receipt, LOCK_EX)
@@ -1674,35 +1705,31 @@ def replay_tail_receipt(directory, context, fourths, check):
             after_views, counts = json.loads(saved)
         else:
             after_views, counts = check(fourths)
-        if (type(after_views) is not int or not 0 <= after_views <= len(fourths)
-                or not isinstance(counts, (list, tuple)) or len(counts) != 4
-                or any(type(count) is not int or count < 0 for count in counts)
-                or counts[0] != sum(counts[1:]) or (not after_views and counts[0])):
-            raise ValueError('Invalid fixed-fourth tail proof counts')
+        checked_tail_counts(after_views, counts, len(fourths))
         if not reused:
             receipt.truncate(0)
             receipt.write((json.dumps((after_views, counts)) + '\n').encode())
         return after_views, counts, reused
 
 
-def replay_tail_chunks(fourths, directory, context, check):
+def replay_tail_chunks(fourths, directory, context, check, *, prior_context=None):
     if len(fourths) <= 2 * BATCH_SIZE:
         return check(fourths)
     after_views = 0
     totals = [0, 0, 0, 0]
     for start in range(0, len(fourths), 2 * BATCH_SIZE):
         batch = fourths[start:start + 2 * BATCH_SIZE]
-        size, counts, _ = replay_tail_receipt(directory, context, batch, check)
+        size, counts, _ = replay_tail_receipt(directory, context, batch, check, prior_context=prior_context)
         after_views += size
         totals = [old + new for old, new in zip(totals, counts, strict=True)]
     return after_views, totals
 
 
-def prepare_tail_partition_worker(directory, context, check):
+def prepare_tail_partition_worker(directory, context, check, prior_context):
     global tail_partition_replay
-    tail_partition_replay = partial(replay_tail_receipt, directory, context,
+    tail_partition_replay = partial(replay_tail_receipt, directory, context, prior_context=prior_context,
                                     check=partial(replay_tail_chunks, directory=directory,
-                                                  context=context, check=check))
+                                                  context=context, check=check, prior_context=prior_context))
 
 
 def check_tail_partition(partition):
@@ -1710,18 +1737,18 @@ def check_tail_partition(partition):
     return index, len(fourths), *tail_partition_replay(fourths)
 
 
-def replay_tail_partitions(directory, context, fourths, check, *, workers):
+def replay_tail_partitions(directory, context, fourths, check, *, workers, prior_context=None):
     workers = min(workers, len(fourths))
     if workers <= 1 or 'fork' not in get_all_start_methods():
-        replay = partial(replay_tail_receipt, directory, context,
+        replay = partial(replay_tail_receipt, directory, context, prior_context=prior_context,
                          check=partial(replay_tail_chunks, directory=directory,
-                                       context=context, check=check))
+                                       context=context, check=check, prior_context=prior_context))
         for index, batch in fourths:
             yield index, len(batch), *replay(batch)
         return
     with ProcessPoolExecutor(max_workers=workers, mp_context=get_context('fork'),
                              initializer=prepare_tail_partition_worker,
-                             initargs=(directory, context, check)) as pool:
+                             initargs=(directory, context, check, prior_context)) as pool:
         futures = [pool.submit(check_tail_partition, partition) for partition in fourths]
         for future in as_completed(futures):
             yield future.result()
@@ -1729,7 +1756,7 @@ def replay_tail_partitions(directory, context, fourths, check, *, workers):
 
 def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas, mergers,
                          sixth_catalogues, cut_bank, early_cuts, image, states, fourths, *, report,
-                         fourth_families=None):
+                         fourth_families=None, fourth_catalogues=None):
     saved_fibers = {}
     start = monotonic()
     if fourth_families is None and cut_bank is not None:
@@ -1769,7 +1796,7 @@ def replay_fixed_fourths(prefix, third, counter, choice_screen, templates, atlas
             mergers, None, None, rich_slices=True, rank_tail=True, expected=None,
             saved_fibers={(third, fourth): saved_fibers[fourth] for fourth in remaining if fourth in saved_fibers},
             cut_five_bank=cut_bank, sixth_catalogues=sixth_catalogues, shared_track_slices=shared_track_slices,
-            report=report,
+            fourth_catalogues=fourth_catalogues, report=report,
         )
         if report:
             print(f'The fifth and sixth tests took {monotonic() - start:.1f}s.', flush=True)
@@ -1799,8 +1826,14 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
     if families:
         projections = sum(len(forbidden) for _, forbidden in families)
         print(f'{projections:,} checked D(17) fourth projections on {len(families)} signed fibers.', flush=True)
+    fourth_catalogues = None
+    if cut_bank is not None and early_cuts:
+        from d17_catalogue_families import catalogue_families
+
+        fourth_catalogues = catalogue_families(image, (*prefix, third))
     check = partial(replay_fixed_fourths, prefix, third, counter, choice_screen, templates, atlas, mergers,
-                    sixth_catalogues, cut_bank, early_cuts, image, states, report=not partitioned)
+                    sixth_catalogues, cut_bank, early_cuts, image, states, report=not partitioned,
+                    fourth_catalogues=fourth_catalogues)
     if not partitioned:
         print(f'{count:,} fourth candidates and {len(fourths):,} projected survivors '
               f'in {monotonic() - start:.1f}s.', flush=True)
@@ -1809,6 +1842,11 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
 
     context = fixed_tail_context(prefix, third, counter, choice_screen, templates, atlas, mergers, cut_bank,
                                  early_cuts, proof_sha256)
+    prior_context = None
+    if fourth_catalogues is not None:
+        from d17_catalogue_families import catalogue_tail_context
+
+        prior_context, context = context, catalogue_tail_context(context)
     directory = checkpoint_dir / 'fourth-tails'
     directory.mkdir(parents=True, exist_ok=True)
     work = [(index, batch) for index, batch in fourths if batch]
@@ -1817,7 +1855,7 @@ def replay_fixed_third(prefix, third, counter, mate_screen, choice_screen, heade
     projected = after_views = reused = checked = 0
     totals = [0, 0, 0, 0]
     for index, num_fourths, size, counts, saved in replay_tail_partitions(
-            directory, context, work, check, workers=checkpoint_workers):
+            directory, context, work, check, workers=checkpoint_workers, prior_context=prior_context):
         projected += num_fourths
         after_views += size
         totals = [old + new for old, new in zip(totals, counts, strict=True)]

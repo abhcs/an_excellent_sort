@@ -275,6 +275,9 @@ The first command shares a native token backend across the cut archives.
 Pass `--narrow-replay-cache DIR` to reuse completed native queries
 across runs. Use the D(18) checkpoint directory's `narrow-replays`
 subdirectory to share identical queries with the D(18) verifier.
+The alternate-cut check also compares the reconstructed fourth
+catalogues with the rows shared by the D(18) proof.
+[Alternate fourth catalogues](results/d17-alternate-fourth-catalogues.json.gz)
 
 [Earlier independent replay of the diamond starts](diamond-transfer.md#reproducing-the-checks)
 

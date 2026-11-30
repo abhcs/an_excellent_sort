@@ -539,6 +539,8 @@ def main():
                         help='verify a nine-wire D(17) exclusion formed by a fifth on ten real wires')
     parser.add_argument('--verify-fourth-families', action='store_true',
                         help='verify the archived D(17) exclusions for families of fourth matchings')
+    parser.add_argument('--verify-catalogue-families', action='store_true',
+                        help='check the transported D(17) catalogue placements at cut three')
     parser.add_argument('--cross-target-example', action='store_true',
                         help='verify the transfer of an 11858 fourth proof to 8033')
     parser.add_argument('--refined-catalogue-example', action='store_true',
@@ -564,6 +566,13 @@ def main():
         replay_cross_fourth_example(prefixes['n18-r0381'])
     if args.ten_wire_example:
         replay_ten_wire_example(prefixes['n18-r0381'])
+    if args.verify_catalogue_families:
+        from d17_catalogue_families import PROOF as CATALOGUE_PROOF, FourthCatalogueFamilies, read_catalogue_families
+        from d17_cut_four import archive_state
+
+        for layers, rows in read_catalogue_families(CATALOGUE_PROOF, archive_state(CATALOGUE_PROOF)).items():
+            FourthCatalogueFamilies(fastcore.outputs(WIDTH, layers), rows)
+            print(f'{len(rows)} transported D(17) catalogue placements checked for third {layers[-1]}.')
     if args.verify_fourth_families or args.cross_target_example:
         with TemporaryDirectory(prefix='d18-fourth-families-') as temporary:
             bank = D17CutBank(temporary)
@@ -577,7 +586,7 @@ def main():
                     patterns = sum(len(forbidden) for _, forbidden in families)
                     print(f'{patterns:,} fourth projections checked on {len(families)} signed fibers for third {layers[-1]}.')
     other_example = any((args.cross_fourth_example, args.ten_wire_example,
-                         args.verify_fourth_families, args.cross_target_example))
+                         args.verify_fourth_families, args.verify_catalogue_families, args.cross_target_example))
     catalogue_example = any((args.refined_catalogue_example, args.atlas_scope_example,
                              args.eleven_wire_catalogue_example, args.transported_fiber_example))
     if other_example and not catalogue_example:

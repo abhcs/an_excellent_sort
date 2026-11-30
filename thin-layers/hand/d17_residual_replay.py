@@ -4,6 +4,7 @@
 import argparse
 from collections import Counter, defaultdict
 import gzip
+from hashlib import sha256
 import json
 from pathlib import Path
 import subprocess
@@ -26,6 +27,7 @@ ARCHIVE = RESULTS / 'd17-residual-covers.json.gz'
 CUTS = RESULTS / 'd17-residual-cut11.json.gz'
 EXTRA_CUTS = RESULTS / 'd17-residual-extra-cut11.json.gz'
 ALTERNATE_CUTS = RESULTS / 'd17-residual-alternate-cut11.json.gz'
+ALTERNATE_CATALOGUES = RESULTS / 'd17-alternate-fourth-catalogues.json.gz'
 FOURTH_COMPATIBILITY = RESULTS / 'd17-fourth-compatibility.json.gz'
 EXCEPTIONAL_COVER = RESULTS / 'd17-exceptional-image-covers.json.gz'
 PROFILES_12 = ((3, 4, 3), (3, 3, 4))
@@ -284,6 +286,26 @@ def width11_references(records):
                 raise ValueError(f'Invalid matching in width-11 reference {case}')
         sources[case] = prefix
     return sources
+
+
+def archived_alternate_catalogues():
+    source = ARCHIVE.read_bytes()
+    with gzip.open(ALTERNATE_CATALOGUES, 'rt') as stream:
+        saved = json.load(stream)
+    expected = [sha256(data).hexdigest() for data in (source, ALTERNATE_CUTS.read_bytes())]
+    if saved['sources'] != expected:
+        raise ValueError('The sources of the alternate fourth catalogues changed')
+    refs = width11_references(json.loads(gzip.decompress(source))['wide_alternative_refs'])
+    rows = {}
+    for ref, masks in saved['catalogues']:
+        if (ref in rows or ref not in refs or not masks or any(
+                type(mask) is not int or not 0 <= mask < 1 << 55 for mask in masks)
+                or masks != sorted(set(masks))):
+            raise ValueError(f'Invalid alternate fourth catalogue for reference {ref}')
+        rows[ref] = frozenset(masks)
+    if rows.keys() != refs.keys():
+        raise ValueError('Some alternate references have no fourth catalogue')
+    return refs, rows
 
 
 def verify_width11(records, refs, profiles=PROFILES_11):
@@ -652,7 +674,13 @@ def verify_archive(args, binary):
         candidates = {rep: d17_frontier((11, prefix, True))[1] for rep, prefix in alternative_refs.items()}
         print(f'{sum(mask.bit_count() for mask in candidates.values()):,} fourth matchings '
               f'for the {len(alternative_refs):,} new alternative references', flush=True)
-        verify_fourth_cuts(alternative_refs, candidates, ALTERNATE_CUTS, args.replay, catalogues=catalogues, binary=binary)
+        alternate_catalogues = {}
+        verify_fourth_cuts(alternative_refs, candidates, ALTERNATE_CUTS, args.replay,
+                           catalogues=alternate_catalogues, binary=binary)
+        if args.archive.resolve() == ARCHIVE and alternate_catalogues != archived_alternate_catalogues()[1]:
+            raise ValueError('The stored alternate catalogues differ from the replayed rows')
+        if catalogues is not None:
+            catalogues.update(alternate_catalogues)
     if args.fourth_compatibility:
         with gzip.open(FOURTH_COMPATIBILITY, 'rt') as stream:
             proof = json.load(stream)
