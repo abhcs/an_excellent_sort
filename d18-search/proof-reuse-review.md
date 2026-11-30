@@ -640,6 +640,10 @@ A further snapshot brings the total to 93 of the 379 partitions. They cover
 1,483,917 fourths, including 8,908 projected survivors. The cut-four
 views leave 5,730, and all 113,078 fifths generated from the
 remaining fourths are excluded by the suffix checks.
+The first snapshot using the new fifth scope has receipts for
+110 partitions, covering 1,730,859 fourths and 123,820 fifths.
+The native projected screen had finished 345 of the 379 partitions
+at that snapshot.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
@@ -771,10 +775,11 @@ Across the snapshot, signed inclusion in the D(17) archive
 excludes 62 fourths, mixed nine- and ten-wire views exclude 33,
 and cut-four views exclude 23. The remaining fourths give
 2,590 fifths. The cycle, ten-wire and mate tests close all
-2,590. A later snapshot covers 100,864 of the 123,628
-fourths. All 565 projected survivors close, including
-3,833 excluded fifths. The orbit remains open while the rest
-of the fourths are checked.
+2,590. A later snapshot reused those results and covered 100,864 of
+the 123,628 fourths. The final run reused all 565 projected
+suffix proofs from that snapshot and proved the remaining 206.
+It closes the [entire idle orbit](r0381-third-cover.md#the-idle-pair-0-and-4).
+The `2–4` replay is using the production batch checkpoints.
 
 Keep the search on `n18-r0381` until there is a standalone exclusion
 that can be reproduced and costed. The 364 cases that skip size five

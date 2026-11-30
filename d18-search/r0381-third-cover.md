@@ -3225,7 +3225,8 @@ orbits. The checker verifies each on the complete chain product.
 | `1–4` | 245,724 | 1,378 | 288 | 244,058 |
 | `2–4` | 229,116 | 1,378 | 288 | 227,450 |
 
-The running `0–4` replay uses the original 123,628 fourths.
+The completed `0–4` replay screened the original 123,628 fourths.
+The transfer removes 96 that already fail the projected test.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --eight-wire-transfers
@@ -3268,6 +3269,27 @@ size-eight merger idle-set orbits.
 
 ```sh
 python3 d18-search/r0381_block_merger.py --idle-pair 1 5 --d17-cut-bank
+```
+
+### The idle pair 0 and 4
+
+The four-wire census contains 131,826 first matchings in this
+idle-set orbit. The 1,168 D(17) cut-three scopes leave 123,628.
+The 594 signed nine-wire views leave 771 fourths. The eight-wire
+transfer reduces the input to 123,532 fourths and leaves the
+same 771 projected survivors.
+
+Signed inclusion in the D(17) archive excludes 148 of these
+fourths. Mixed nine- and ten-wire views exclude 49, and the
+cut-four views exclude 37. The remaining 537 fourths give
+4,267 fifths. Cycle replacements exclude 744, ten-wire row
+constraints exclude 939, and sixth-layer mate contradictions
+exclude the other 2,584. This closes the `0–4` orbit and
+brings the number of excluded size-eight idle orbits to eleven.
+
+```sh
+python3 d18-search/r0381_block_merger.py --idle-pair 0 4 \
+  --fourth-checkpoints /tmp/d18-fourth-checkpoints --jobs 4
 ```
 
 ## Transfer to four other two-layer starts
