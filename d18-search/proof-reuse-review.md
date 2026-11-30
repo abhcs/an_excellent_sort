@@ -469,6 +469,41 @@ excludes seven before any cut-four checks. The ordinary
 cut-four views send 45 fourths to the direct bank instead of
 49. Both runs generate and exclude the same 3,455 fifths.
 
+The expanded search selects the 64 largest full cut-three fibers
+by size. It checks up to 384 frequent residual projections per
+fiber, then spends a larger budget on the fibers that gave
+the most exclusions. A separate pass reconstructs the 32,768
+previously checked projection queries from the saved fourths
+and the original selection order. It then checks new projections
+on eight of the earlier fibers. The two passes overlap and the
+archive takes the union of their verified exclusions.
+
+| Target | Signed fibers | Verified projections | Fourths covered |
+| --- | ---: | ---: | ---: |
+| `11858` | 26 | 2,184 | 106,680 of 447,467 |
+| `8033`, original 48-partition snapshot | 12 | 216 | 6,516 of 125,276 |
+| `8033`, 49-partition snapshot | 12 | 216 | 6,540 of 129,258 |
+
+The enlarged `11858` archive covers another 41,312 fourths
+and leaves 95,645 covered fourths that still awaited replay at
+the 152-partition audit. The archived projections validate in
+the normal checker without rebuilding the search that found them.
+
+A forbidden fourth projection can allow extra comparisons on
+its idle tracks. Let the required projected matching produce a
+signed image containing a hard reference. Extra comparisons are
+disjoint from the required matching. Any extra comparison on a
+pair ordered throughout the embedded reference acts by a fixed
+route, so the refutation still applies. On the earlier 425-row
+archive for `11858`, this relaxes 149 rows and excludes 2,091
+more fourths. Direct full-width checks verified 64 of the extra
+exclusions. For instance a family requiring `1–16 13–14`
+also permits `6–7` on the idle real tracks of its 340-state
+refutation. This relaxation adds no fourths on the earlier
+`8033` control. Transporting the enlarged archives through their
+cut-three symmetries adds 355 fourths on `11858` and 72 on the
+latest `8033` snapshot. The replay uses the checked archive masks.
+
 ## Where to spend further proof work
 
 Measure reuse before broadening a replay. The cut-four family test
@@ -838,6 +873,9 @@ and 1,065,830 excluded fifths. Partition 1639 contributed
 The ten-wire replay then closed partitions 1651 and 1653.
 The completed cover reaches 150 partitions, 3,205,669
 fourths and 1,364,841 excluded fifths.
+With the initial fourth-family archive, two further partitions
+close end to end. The 152 completed partitions cover 3,281,894
+fourths and 1,542,475 excluded fifths.
 
 Cut-four view requests now run in bounded batches. The
 checker retains the cut-four images for one batch and
