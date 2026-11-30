@@ -2533,6 +2533,17 @@ seventeen-wire two-layer cover. Its smallest image has 2,592 words.
 Twenty-four bounded inclusion searches passed the size threshold,
 counting both complements, and none found a map.
 
+At cut four, a signed slice containing a realizable
+three-layer image on seventeen wires would also descend
+to D(17). A bank of twenty products of small three-layer
+prefixes reached 800 output states. The bounded placement
+search found no inclusion across 555 cut-four images with
+6,451 slices above that threshold. A separate test tried
+replacing the last two projected layers by one matching
+of their comparison pairs in the original wire order.
+It found no inclusion in 5,436 single-sentinel restrictions
+across 151 cut-four images.
+
 The D(17) width-twelve sparse-start references supplied no direct
 cut-four inclusion in 35 sampled fourths left by the original
 eleven-wire bank. A separate bounded test using the D(18) beam

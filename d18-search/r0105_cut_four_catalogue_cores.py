@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay smaller cut-four obstructions made from signed nine-wire catalogues."""
+"""Replay shared D(18) obstructions built from signed nine-wire images."""
 
 import argparse
 from collections import defaultdict
@@ -9,10 +9,11 @@ from itertools import combinations
 import json
 from operator import and_, or_
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 
 from d13_fourth_families import family_counts
-from d17_cut_four import D17CutBank, archived_five_layer_templates, checked_fifth_pattern
+from d17_cut_four import D17CutBank, archived_five_layer_templates, checked_fifth_pattern, unordered_pairs
 from d17_fourth_compatibility import lift
 from late_layer_rules import matchings
 from nine_wire_merge_atlas import merge_catalogue
@@ -20,14 +21,17 @@ from r0381_block_merger import compile_fiber_counter, compile_token, replay_cata
 from r0381_obligation_cover import IDENTITY, layers_key, map_image, third_image
 from r0381_sparse_thirds import CERTIFICATE, COVER, HERE, WIDTH, edge_bits, edges_in, fastcore
 from signed_branch_replay import cut_three
-from signed_fourth_cover import fourth_scopes
+from signed_fourth_cover import BITS, fourth_scopes, screen_fourths
 from signed_row_cover import matching_mask, pairwise_rows
+from two_layer_path_shift import fourth_path_conflicts
 
 
 RECORD = HERE / 'results' / 'r0105-cut-four-catalogue-cores.json'
 THIRD = RECORD.with_name('r0105-shared-size-seven-third.json')
 SECOND_RECORD = RECORD.with_name('r0105-second-cut-four-catalogue-cores.json')
 SECOND_THIRD = RECORD.with_name('r0105-second-shared-size-seven-third.json')
+SHARED_TAIL = RECORD.with_name('r0105-fifth-shared-tail.json')
+FIFTH_THIRD = RECORD.with_name('r0105-fifth-shared-size-seven-third.json')
 NARROW = 9
 
 
@@ -129,6 +133,21 @@ def checked_fourths(layers, records, supports):
     return covered
 
 
+def checked_preimage_pattern(image, fourth, support, record):
+    real, fixed = record['real'], record['fixed']
+    packed = int(record['words'], 16)
+    if (not 0 < real < 1 << WIDTH or not 0 <= fixed < 1 << WIDTH or real & fixed
+            or not 0 < packed.bit_length() <= 1 << real.bit_count() or packed < 0):
+        raise ValueError('Invalid signed catalogue preimage')
+    source = {word | fixed for word in map_image(edges_in(packed), tuple(edges_in(real)), False)}
+    if not source <= image or len(source) != len(support):
+        raise ValueError('The signed catalogue preimage is absent or has an unexpected size')
+    projected = checked_fifth_pattern(source, fourth, support)
+    if projected is None:
+        raise ValueError('The seed fourth does not carry its preimage to the catalogue core')
+    return projected
+
+
 def checked_preimages(layers, placements, supports, records, directory):
     """Move a verified cut-four obstruction back to a projection of the fourth."""
     counter = compile_fiber_counter(directory)
@@ -144,17 +163,7 @@ def checked_preimages(layers, placements, supports, records, directory):
         raw_fourth, ref, dual, order = placements[index]
         fourth = layers_key((raw_fourth,))[0]
         support = map_image(supports[ref], tuple(order), dual)
-        real, fixed = record['real'], record['fixed']
-        packed = int(record['words'], 16)
-        if (not 0 < real < 1 << WIDTH or not 0 <= fixed < 1 << WIDTH or real & fixed
-                or not 0 < packed.bit_length() <= 1 << real.bit_count() or packed < 0):
-            raise ValueError('Invalid signed catalogue preimage')
-        source = {word | fixed for word in map_image(edges_in(packed), tuple(edges_in(real)), False)}
-        if not source <= image or len(source) != len(support):
-            raise ValueError('The signed catalogue preimage is absent or has an unexpected size')
-        projected = checked_fifth_pattern(source, fourth, support)
-        if projected is None:
-            raise ValueError('The seed fourth does not carry its preimage to the catalogue core')
+        projected = checked_preimage_pattern(image, fourth, support, record)
         scope, pattern = projected
         count, passing = family_counts((projected,), legal, bounds, ())
         if [count, passing] != record['counts']:
@@ -172,8 +181,13 @@ def checked_transfers(record, supports):
     narrow = {sum((word >> wire & 1) << index for index, wire in enumerate(varying)) for word in support}
     prefixes = {row['case_id']: layers_key(row['layers'])
                 for row in map(json.loads, COVER.read_text().splitlines())}
+    preimages = {row['fourth']: row for row in record.get('preimages', ())}
+    if (len(preimages) != len(record.get('preimages', ()))
+            or any(type(index) is not int or not 0 <= index < len(record['placements']) for index in preimages)):
+        raise ValueError('Invalid transferred preimage placement index')
     covered = set()
-    for case, raw_third, raw_fourth, fixed, dual, order in record['placements']:
+    families = []
+    for index, (case, raw_third, raw_fourth, fixed, dual, order) in enumerate(record['placements']):
         third, fourth = layers_key((raw_third, raw_fourth))
         matching_mask(third)
         matching_mask(fourth)
@@ -184,23 +198,118 @@ def checked_transfers(record, supports):
             raise ValueError('Invalid transfer of a signed catalogue core')
         flip = (1 << len(varying)) - 1 if dual else 0
         mapped = {word | fixed for word in map_image((word ^ flip for word in narrow), tuple(order), False)}
-        child = fastcore.apply_layer(WIDTH, third_image((*prefixes[case], third)), fourth)
+        layers = (*prefixes[case], third)
+        image = third_image(layers)
+        child = fastcore.apply_layer(WIDTH, image, fourth)
         if not mapped <= child:
             raise ValueError('The transferred catalogue core is absent from the fourth image')
+        if index in preimages:
+            preimage = preimages[index]
+            scope, pattern = checked_preimage_pattern(image, fourth, mapped, preimage)
+            families.append((case, layers, scope, pattern, preimage['counts']))
         covered.add(key)
     print(f'The same {len(varying)}-wire core excludes {len(covered):,} fourths '
           f'across {len({case for case, _, _ in covered}):,} other starts.')
+    if families:
+        print(f'{len(families)} of those witnesses also give cut-three projection families. '
+              f'{sum(not pattern for _, _, _, pattern, _ in families)} need only an effective fourth comparison.')
+    return families
+
+
+def replay_transfer_census(families, directory):
+    """Count the certified fourths after the existing scope and path tests."""
+    if len({(case, layers) for case, layers, *_ in families}) != len(families):
+        raise ValueError('Transfer census needs disjoint fourth families')
+    mate = directory / 'signed_mate_screen'
+    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{mate.name}.cpp'), '-o', str(mate)], check=True)
+    counter = compile_fiber_counter(directory)
+    bank = D17CutBank(directory)
+    # The count-only mode needs a catalogue header but does not use its rows.
+    count_header = '1\n0 1\n0\n0\n'
+    counts = []
+    for case, layers, scope, pattern, expected in families:
+        prefix, third = layers[:2], layers[2]
+        image, ordinary, slices, _ = cut_three(prefix, third, counter, rich_slices=True)
+        legal, bounds = fourth_scopes(prefix, third, image, ordinary, slices)
+        early = bank.fourth_scopes(counter, image, legal)
+        edges = {edge for edge in legal if not BITS[edge] & (scope & ~pattern)}
+        available = sum(BITS[edge] for edge in edges)
+        if pattern & ~available:
+            observed = [0, 0]
+        else:
+            required = [(1 << edge, 1) for edge in edges_in(pattern)]
+            bounds = [(mask & available, minimum) for mask, minimum in bounds]
+            conflicts = [(a, b) for a, b in fourth_path_conflicts(prefix, third, legal)
+                         if a in edges and b in edges]
+            observed = [screen_fourths(mate, count_header, (), edges, [*bounds, *required],
+                                       conflicts=conflicts, count_only=True, one_hit_scopes=hits)[0]
+                        for hits in ((), sorted({mask & available for mask in early}))]
+        if observed != expected:
+            raise ValueError('The transferred catalogue family census changed')
+        counts.append(observed)
+        print(f'{case} {third}. {observed[0]:,} excluded fourths, '
+              f'{observed[1]:,} after the D(17) scopes.', flush=True)
+    print(f'{sum(row[0] for row in counts):,} excluded fourths across all families, '
+          f'{sum(row[1] for row in counts):,} after the D(17) scopes.')
+
+
+def checked_shared_tail():
+    """Check a single cut-three support for the fifth target's surviving tails."""
+    record = json.loads(SHARED_TAIL.read_bytes())
+    layers = layers_key(json.loads(FIFTH_THIRD.read_bytes()))
+    source = frozenset(record['source'])
+    if (not source or len(source) != len(record['source']) or not source <= third_image(layers)
+            or (reduce(and_, source) ^ reduce(or_, source)).bit_count() != NARROW):
+        raise ValueError('The shared tail support is absent from the cut-three image')
+    ref = record['reference']
+    order = tuple(record['order'])
+    if len(order) != NARROW or len(set(order)) != NARROW or any(not 0 <= v < WIDTH for v in order):
+        raise ValueError('Invalid signed placement of the shared tail reference')
+    narrow = fastcore.outputs(NARROW, archived_five_layer_templates()[NARROW][ref])
+    target = map_image(narrow, order, False)
+    scope = unordered_pairs(WIDTH, source)
+    swaps = set(fastcore.nonredundant(WIDTH, source))
+    pattern = set(layers_key((record['fifth_pattern'],))[0])
+    covered = set()
+    for tail in record['tails']:
+        fourth, fifth = layers_key(tail)
+        matching_mask(fourth)
+        matching_mask(fifth)
+        if (fourth, fifth) in covered or set(fourth) & scope:
+            raise ValueError('The shared tail needs a fourth that only routes the support')
+        route = list(range(WIDTH))
+        for a, b in set(fourth) & swaps:
+            route[a], route[b] = b, a
+        middle = fastcore.apply_layer(WIDTH, source, fourth)
+        effective = set(fifth) & unordered_pairs(WIDTH, middle)
+        if {tuple(sorted((route[a], route[b]))) for a, b in effective} != pattern:
+            raise ValueError('The fifth does not have the same effective projection')
+        if fastcore.apply_layer(WIDTH, middle, fifth) != target:
+            raise ValueError('The two layers do not produce the same D(17) reference')
+        covered.add((fourth, fifth))
+    print(f'One {len(source)}-state support transfers all {len(covered)} tails '
+          f'to D(17) reference {ref}.')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--second-target', action='store_true',
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument('--second-target', action='store_true',
                         help='check the second shared size-seven target')
+    target.add_argument('--shared-fifth-tail', action='store_true',
+                        help='check the common tail support of the fifth size-seven target')
+    parser.add_argument('--count-transferred-families', action='store_true',
+                        help='recount the transferred fourth families of the second target')
     parser.add_argument('--narrow-replay-cache', type=Path)
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
+    if args.count_transferred_families and not args.second_target:
+        parser.error('--count-transferred-families requires --second-target')
+    if args.shared_fifth_tail:
+        checked_shared_tail()
+        return
     record_path, third_path = (SECOND_RECORD, SECOND_THIRD) if args.second_target else (RECORD, THIRD)
     record = json.loads(record_path.read_bytes())
     layers = layers_key(json.loads(third_path.read_bytes()))
@@ -228,7 +337,9 @@ def main():
         if preimages := record.get('preimages'):
             checked_preimages(layers, record['fourths'], supports, preimages, directory)
         if transfers := record.get('transfers'):
-            checked_transfers(transfers, supports)
+            families = checked_transfers(transfers, supports)
+            if args.count_transferred_families:
+                replay_transfer_census(families, directory)
 
 
 if __name__ == '__main__':

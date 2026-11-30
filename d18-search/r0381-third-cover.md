@@ -2226,9 +2226,20 @@ to size-seven proof obligations. Thus 48,700 thirds remain
 after both transfer passes. The destinations still need
 suffix proofs.
 
+The ordered replay excludes representatives 0 through 7.
+All eight were retained by both transfer passes. The
+15,287,508 fourth candidates reduce to 248 in the projected
+join, 132 after the signed cut-four views and 74 after the
+D(17) cut-four bank. The D(17) cut-five bank excludes all
+647 fifths. It reuses checked projections for 579 of them.
+
 ```sh
 python3 d18-search/dense_third_census.py --earlier-six-frontier \
   --wide --shared-second --case n18-r0005
+python3 d18-search/r0004_size_five_scopes.py --case n18-r0005 --size 6 \
+  --project-cut-two --occupancy-join --indices 0 7 \
+  --scoped-checkpoints /tmp/d18-r0005-scoped \
+  --narrow-replay-cache /tmp/d18-narrow-replays
 ```
 
 ### The size-five frontier of n18-r0140
@@ -2428,6 +2439,15 @@ saved fourths in 14 other two-layer starts. Each placement
 checks the full image inclusion, with a new signed assignment
 and wire map where needed.
 
+Nineteen of these placements on eight starts also have
+checked cut-three preimages. Eleven seed fourths act by
+fixed routing on their preimages. Those eleven families
+give a direct requirement for the fourth to compare an
+unordered pair. The 19 families exclude 9,247 fourths
+after the count and path-shift tests, including 700 that also
+pass the D(17) scopes. These are counts before the projected
+catalogue join in already resolved size-five frontiers.
+
 The 2,681 outputs are a strict subset of both of these
 size-six images under the identity map.
 
@@ -2447,13 +2467,59 @@ catalogue join. This gives two more strict inclusions.
 | 885 | `0–12 1–15 2–16 3–13 5–11 6–8` | Identity | 3,353 |
 | 892 | `0–12 1–13 2–16 3–15 5–11 6–8` | Swap 13 and 14 | 3,331 |
 
+The [fourth fixed size-seven target](results/r0105-fourth-shared-size-seven-third.json)
+has 2,717 cut-three outputs. Its 435 partitions cover
+8,681,177 fourth candidates and the projected join rejects
+all of them. The audited target image is a strict subset of
+both size-six images with the identity wire map.
+
+| Size-six representative | Third | Source image size |
+| ---: | --- | ---: |
+| 2955 | `0–8 1–15 2–16 3–13 5–10 6–12` | 3,345 |
+| 2964 | `0–8 1–13 2–16 3–15 5–10 6–12` | 3,333 |
+
+The [fifth fixed size-seven target](results/r0105-fifth-shared-size-seven-third.json)
+has 2,774 cut-three outputs. Its 478 partitions cover
+4,358,896 fourth candidates. The projected join leaves 21
+and the cut-four views leave eight. The checked suffixes
+exclude all twelve fifths of those eight fourths.
+
+A [single cut-three support](results/r0105-fifth-shared-tail.json)
+also proves all twelve exclusions. It has 84 states on
+varying wires `4 7 9 10 12 13 15 16 17`. Every fourth
+routes the support without a comparison between unordered
+wires. Under that routing, each fifth has just one effective
+comparison, joining the original tracks 4 and 12. All twelve
+pairs of layers give the same signed copy of D(17) reference
+3005, which has a checked five-layer exclusion.
+
+| Size-six representative | Third | Target output map | Source image size |
+| ---: | --- | --- | ---: |
+| 5032 | `0–8 1–15 2–12 3–13 5–10 6–16` | Identity | 3,389 |
+| 5043 | `0–8 1–13 2–12 3–15 5–10 6–16` | Swap 13 and 14 | 3,394 |
+
+The [sixth fixed size-seven target](results/r0105-sixth-shared-size-seven-third.json)
+has 2,784 cut-three outputs. The 476 checked partitions
+cover 11,201,500 fourth candidates. Six pass the projected
+join. One passes the cut-four views and has no possible fifth.
+
+| Size-six representative | Third | Target output map | Source image size |
+| ---: | --- | --- | ---: |
+| 5019 | `0–12 1–15 2–8 3–13 5–10 6–16` | Identity | 3,420 |
+| 5041 | `0–12 1–13 2–8 3–15 5–10 6–16` | Swap 13 and 14 | 3,407 |
+
 ```sh
 python3 d18-search/signed_branch_replay.py \
   --fixed-third d18-search/results/r0105-shared-size-seven-third.json \
   --fixed-third d18-search/results/r0105-second-shared-size-seven-third.json \
   --fixed-third d18-search/results/r0105-third-shared-size-seven-third.json \
+  --fixed-third d18-search/results/r0105-fourth-shared-size-seven-third.json \
+  --fixed-third d18-search/results/r0105-fifth-shared-size-seven-third.json \
+  --fixed-third d18-search/results/r0105-sixth-shared-size-seven-third.json \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 python3 d18-search/r0105_cut_four_catalogue_cores.py --second-target
+python3 d18-search/r0105_cut_four_catalogue_cores.py --second-target --count-transferred-families
+python3 d18-search/r0105_cut_four_catalogue_cores.py --shared-fifth-tail
 ```
 
 The [archived maps](results/r0381-fixed-image-inclusions.json)
