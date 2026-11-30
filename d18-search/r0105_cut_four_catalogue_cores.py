@@ -2,18 +2,25 @@
 """Replay smaller cut-four obstructions made from signed nine-wire catalogues."""
 
 import argparse
+from collections import defaultdict
 from functools import reduce
 import gzip
+from itertools import combinations
 import json
 from operator import and_, or_
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from r0381_sparse_thirds import CERTIFICATE, HERE, WIDTH, fastcore
+from d13_fourth_families import family_counts
+from d17_cut_four import D17CutBank, checked_fifth_pattern
 from d17_fourth_compatibility import lift
+from late_layer_rules import matchings
 from nine_wire_merge_atlas import merge_catalogue
-from r0381_block_merger import compile_token, replay_catalogues
+from r0381_block_merger import compile_fiber_counter, compile_token, replay_catalogues
 from r0381_obligation_cover import IDENTITY, layers_key, map_image, third_image
+from r0381_sparse_thirds import CERTIFICATE, COVER, HERE, WIDTH, edge_bits, edges_in, fastcore
+from signed_branch_replay import cut_three
+from signed_fourth_cover import fourth_scopes
 from signed_row_cover import matching_mask, pairwise_rows
 
 
@@ -24,12 +31,42 @@ SECOND_THIRD = RECORD.with_name('r0105-second-shared-size-seven-third.json')
 NARROW = 9
 
 
+def three_edge_rows(catalogue, excluded):
+    """Keep local matchings whose triples extend to a row of the same size."""
+    scope, rows = catalogue
+    if any(mask.bit_count() != 4 or mask & ~scope or mask in rows for mask in excluded):
+        raise ValueError('Invalid four-edge exclusion for a projected catalogue')
+    by_size = defaultdict(set)
+    for mask in rows:
+        count = mask.bit_count()
+        by_size[count].update(combinations(edges_in(mask), min(count, 3)))
+    bits = edge_bits(NARROW)
+    allowed = []
+    for matching in matchings(list(range(NARROW))):
+        mask = sum(bits[edge] for edge in matching)
+        if mask & ~scope or mask in excluded:
+            continue
+        count = len(matching)
+        if all(group in by_size[count] for group in combinations(edges_in(mask), min(count, 3))):
+            allowed.append(mask)
+    return scope, allowed
+
+
 def checked_cores(records, references):
     """Check the catalogue contradiction without any wide fifth-edge restrictions."""
     supports = []
     for index, record in enumerate(records):
         rows = []
         support = set()
+        catalogues = {}
+        if excluded := record.get('four_edge_exclusions'):
+            by_reference = defaultdict(set)
+            for ref, mask in excluded:
+                by_reference[ref].add(mask)
+            used = {ref for ref, *_ in record['views']}
+            if not by_reference.keys() <= used:
+                raise ValueError('Unused four-edge exclusion in a catalogue core')
+            catalogues = {ref: three_edge_rows(references[ref][1], by_reference[ref]) for ref in used}
         for ref, fixed, dual, order in record['views']:
             if (type(ref) is not int or ref not in references or type(fixed) is not int
                     or not 0 <= fixed < 1 << WIDTH or type(dual) is not bool
@@ -39,7 +76,7 @@ def checked_cores(records, references):
             image, catalogue = references[ref]
             flip = (1 << NARROW) - 1 if dual else 0
             support.update(word | fixed for word in map_image((word ^ flip for word in image), tuple(order), False))
-            rows.append(lift(*catalogue, order, ambient=WIDTH))
+            rows.append(lift(*catalogues.get(ref, catalogue), order, ambient=WIDTH))
         if not rows:
             raise ValueError('A catalogue core has no signed placements')
         domains, sweeps = pairwise_rows(rows)
@@ -71,6 +108,69 @@ def checked_fourths(layers, records, supports):
     return covered
 
 
+def checked_preimages(layers, placements, supports, records, directory):
+    """Move a verified cut-four obstruction back to a projection of the fourth."""
+    counter = compile_fiber_counter(directory)
+    prefix, third = layers[:2], layers[2]
+    image, ordinary, slices, _ = cut_three(prefix, third, counter, rich_slices=True)
+    legal, bounds = fourth_scopes(prefix, third, image, ordinary, slices, fixed_third=True)
+    bank = D17CutBank(directory)
+    bounds.extend((scope, 1) for scope in bank.fourth_scopes(counter, image, legal))
+    for record in records:
+        index = record['fourth']
+        if type(index) is not int or not 0 <= index < len(placements):
+            raise ValueError('Invalid fourth placement in a catalogue preimage')
+        raw_fourth, ref, dual, order = placements[index]
+        fourth = layers_key((raw_fourth,))[0]
+        support = map_image(supports[ref], tuple(order), dual)
+        real, fixed = record['real'], record['fixed']
+        packed = int(record['words'], 16)
+        if (not 0 < real < 1 << WIDTH or not 0 <= fixed < 1 << WIDTH or real & fixed
+                or not 0 < packed.bit_length() <= 1 << real.bit_count() or packed < 0):
+            raise ValueError('Invalid signed catalogue preimage')
+        source = {word | fixed for word in map_image(edges_in(packed), tuple(edges_in(real)), False)}
+        if not source <= image or len(source) != len(support):
+            raise ValueError('The signed catalogue preimage is absent or has an unexpected size')
+        projected = checked_fifth_pattern(source, fourth, support)
+        if projected is None:
+            raise ValueError('The seed fourth does not carry its preimage to the catalogue core')
+        scope, pattern = projected
+        count, passing = family_counts((projected,), legal, bounds, ())
+        if [count, passing] != record['counts']:
+            raise ValueError('The checked catalogue preimage family changed')
+        print(f'{pattern.bit_count()} effective comparisons in a scope of {scope.bit_count()} pairs. '
+              f'Excluded {count:,} fourths, including {passing:,} after the count and D(17) tests.')
+
+
+def checked_transfers(record, supports):
+    ref = record['core']
+    if type(ref) is not int or not 0 <= ref < len(supports):
+        raise ValueError('Unknown catalogue core for signed transfers')
+    support = supports[ref]
+    varying = tuple(edges_in(reduce(and_, support) ^ reduce(or_, support)))
+    narrow = {sum((word >> wire & 1) << index for index, wire in enumerate(varying)) for word in support}
+    prefixes = {row['case_id']: layers_key(row['layers'])
+                for row in map(json.loads, COVER.read_text().splitlines())}
+    covered = set()
+    for case, raw_third, raw_fourth, fixed, dual, order in record['placements']:
+        third, fourth = layers_key((raw_third, raw_fourth))
+        matching_mask(third)
+        matching_mask(fourth)
+        key = case, third, fourth
+        if (key in covered or not 0 <= fixed < 1 << WIDTH or type(dual) is not bool
+                or len(order) != len(varying) or len(set(order)) != len(order)
+                or any(not 0 <= wire < WIDTH or fixed >> wire & 1 for wire in order)):
+            raise ValueError('Invalid transfer of a signed catalogue core')
+        flip = (1 << len(varying)) - 1 if dual else 0
+        mapped = {word | fixed for word in map_image((word ^ flip for word in narrow), tuple(order), False)}
+        child = fastcore.apply_layer(WIDTH, third_image((*prefixes[case], third)), fourth)
+        if not mapped <= child:
+            raise ValueError('The transferred catalogue core is absent from the fourth image')
+        covered.add(key)
+    print(f'The same {len(varying)}-wire core excludes {len(covered):,} fourths '
+          f'across {len({case for case, _, _ in covered}):,} other starts.')
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--second-target', action='store_true',
@@ -88,7 +188,8 @@ def main():
     wanted = sorted({ref for core in record['cores'] for ref, *_ in core['views']})
     ordinary = [ref for ref in wanted if 0 <= ref < len(stored)]
     with TemporaryDirectory(prefix='d18-cut-four-cores-') as tmp:
-        token = compile_token(Path(tmp), replay_cache=args.narrow_replay_cache)
+        directory = Path(tmp)
+        token = compile_token(directory, replay_cache=args.narrow_replay_cache)
         templates, atlas = replay_catalogues(token, stored, 2, args.jobs, selection=ordinary)
         references = {ref: (fastcore.outputs(NARROW, template), catalogue)
                       for ref, template, catalogue in zip(ordinary, templates, atlas, strict=True)}
@@ -101,7 +202,12 @@ def main():
             layer = tuple((i, i + 1) for i in range(0, 2 * pairs, 2))
             catalogue = merge_catalogue(token, pairs, args.jobs)[:2]
             references[ref] = fastcore.outputs(NARROW, (layer,)), catalogue
-        checked_fourths(layers, record['fourths'], checked_cores(record['cores'], references))
+        supports = checked_cores(record['cores'], references)
+        checked_fourths(layers, record['fourths'], supports)
+        if preimages := record.get('preimages'):
+            checked_preimages(layers, record['fourths'], supports, preimages, directory)
+        if transfers := record.get('transfers'):
+            checked_transfers(transfers, supports)
 
 
 if __name__ == '__main__':

@@ -3035,6 +3035,25 @@ views whose edges are all available brought the `8033` control
 to 26.70 seconds versus 26.82 seconds for the existing join.
 These controls do not establish an overall gain.
 
+A separate pilot carried a feasible matching from each small
+join to the next larger join. It also tried the most recent
+matching from the same stage on the next fourth. Acceptance
+required checking the whole matching against the wide mate
+graph and the new projected rows. On two sampled fixed thirds
+of `n18-r0105` and target `7574`, the replay preserved the
+partition counts and projected survivors. The largest of the
+three samples reused 800 of 12,728 first-stage matches, but
+the complete replay took the same time within repeat variation.
+The native join keeps its existing search.
+
+The full D(13) bound at cut four gave signed witnesses for
+two earlier starts. On a later control of 226 projected fourths
+from the size-six frontier of `n18-r0005`, searching all 117
+two-layer D(13) references with the bounded placement search
+gave no exclusion. Tests using a complete single matching on
+eleven or twelve wires also gave no exclusion on that control.
+The verified D(13) preimages remain available as local rules.
+
 On a separate chosen batch of nine partitions of the same
 target, the checked native search counted 72,430 fourths
 and returned 183. The cut-four views left 104, then direct

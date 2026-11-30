@@ -2385,6 +2385,29 @@ pairwise pruning empties a view in each case, even when the
 wide fifth matching may use any pair. The complete replay
 checks all partitions and the four suffix receipts.
 
+The 414-word obstruction also has a signed preimage at cut
+three. Only `5–8` and `9–10` act effectively on that
+preimage in the seed fourth. The other 56 unordered pairs
+on its support are absent from the seed. Any fourth with
+the same projection gives the same obstruction up to
+routing. This describes 46,085 fourths on the fixed-third
+edge graph, including 2,102 that pass the count bounds
+and the D(17) one-hit tests.
+
+The 12-wire obstruction needs only one four-comparison
+exclusion in addition to the triple projections of the
+catalogues. Allow a local four-comparison matching whenever
+each of its triples occurs in some four-comparison row.
+For rows of size at most three, check the whole matching.
+This relaxation leaves a nonempty domain in every view.
+Forbid `0–3 1–7 2–8 4–6` in reference 4 and one
+pairwise sweep empties a domain. The checker verifies
+the missing row and builds the relaxed catalogues directly.
+Re-embedding the same 414-word obstruction certifies 47
+saved fourths in 14 other two-layer starts. Each placement
+checks the full image inclusion, with a new signed assignment
+and wire map where needed.
+
 The 2,681 outputs are a strict subset of both of these
 size-six images under the identity map.
 
@@ -2393,10 +2416,22 @@ size-six images under the identity map.
 | 669 | `0–12 1–15 2–16 3–13 5–10 6–8` | 3,299 |
 | 677 | `0–12 1–13 2–16 3–15 5–10 6–8` | 3,283 |
 
+The [third fixed size-seven target](results/r0105-third-shared-size-seven-third.json)
+has 2,730 cut-three outputs. The full 435-partition audit
+matches the native request to its plan and checks all
+7,557,398 fourth candidates. None passes the projected
+catalogue join. This gives two more strict inclusions.
+
+| Size-six representative | Third | Target output map | Source image size |
+| ---: | --- | --- | ---: |
+| 885 | `0–12 1–15 2–16 3–13 5–11 6–8` | Identity | 3,353 |
+| 892 | `0–12 1–13 2–16 3–15 5–11 6–8` | Swap 13 and 14 | 3,331 |
+
 ```sh
 python3 d18-search/signed_branch_replay.py \
   --fixed-third d18-search/results/r0105-shared-size-seven-third.json \
   --fixed-third d18-search/results/r0105-second-shared-size-seven-third.json \
+  --fixed-third d18-search/results/r0105-third-shared-size-seven-third.json \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 python3 d18-search/r0105_cut_four_catalogue_cores.py --second-target
 ```
