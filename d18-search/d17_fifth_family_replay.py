@@ -33,6 +33,7 @@ from signed_fourth_cover import BITS
 
 
 PROOF = HERE / 'results' / 'r0381-d17-fifth-families.json'
+FIFTH_SUPPORT_TRANSFERS = HERE / 'results' / 'r0381-d17-fifth-support-transfers.json.gz'
 NARROW = 9
 NARROW_BITS = edge_bits(NARROW)
 WIDE_EDGES = tuple(edge_bits(WIDTH))
@@ -78,6 +79,89 @@ def narrow_projections(image, recipes, bank):
                 narrow_pattern |= bit
         groups[dest, narrow_scope].add(narrow_pattern)
     return groups
+
+
+def check_fifth_supports(records):
+    """Verify each portable cut-four support against one archived D(17) image."""
+    templates = archived_five_layer_templates()[NARROW]
+    refs = {ref for _, _, (ref, _, _) in records}
+    if any(type(ref) is not int or ref not in templates for ref in refs):
+        raise ValueError('Unknown D(17) reference of a portable fifth support')
+    references = {ref: fastcore.outputs(NARROW, templates[ref]) for ref in refs}
+    supports = []
+    for source, layer, (ref, dual, order) in records:
+        if (not source or source != sorted(set(source))
+                or any(type(word) is not int or not 0 <= word < 1 << NARROW for word in source)
+                or type(dual) is not bool or sorted(order) != list(range(NARROW))):
+            raise ValueError('Invalid portable fifth support')
+        source = frozenset(source)
+        projected, = checked_prefix(NARROW, [layer], depth=1)
+        scope = unordered_pairs(NARROW, source)
+        hard = mapped_image(references[ref], order, dual)
+        if not set(projected) <= scope or fastcore.apply_layer(NARROW, source, projected) != hard:
+            raise ValueError('A portable support does not give its D(17) exclusion after the projected fifth')
+        supports.append((source, scope, projected, hard))
+    return supports
+
+
+def transported_fifth_projection(image, support, fixed, dual, order):
+    source, scope, projected, hard = support
+    if (type(fixed) is not int or not 0 <= fixed < 1 << WIDTH or type(dual) is not bool
+            or len(order) != NARROW or len(set(order)) != NARROW
+            or any(type(v) is not int or not 0 <= v < WIDTH or fixed >> v & 1 for v in order)):
+        raise ValueError('Invalid placement of a portable fifth support')
+    placed = frozenset(fixed | word for word in mapped_image(source, order, dual))
+    if not placed <= image:
+        raise ValueError('A portable fifth support is absent from the cut-four image')
+    effective = tuple(tuple(sorted((order[a], order[b]))) for a, b in projected)
+    output_order = list(order)
+    for a, b in projected:
+        if (order[a] > order[b]) != dual:
+            output_order[a], output_order[b] = output_order[b], output_order[a]
+    expected = {fixed | word for word in mapped_image(hard, output_order, dual)}
+    if fastcore.apply_layer(WIDTH, placed, effective) != expected:
+        raise ValueError('A portable fifth support fails its routed projection check')
+    return (sum(BITS[tuple(sorted((order[a], order[b])))] for a, b in scope),
+            sum(BITS[edge] for edge in effective))
+
+
+def replay_fifth_support_transfers():
+    with gzip.open(FIFTH_SUPPORT_TRANSFERS, 'rt') as stream:
+        archive = json.load(stream)
+    supports = check_fifth_supports(archive['supports'])
+    used = set()
+    for layers, cases in archive['starts']:
+        root = tuple(matching(layer) for layer in layers)
+        if len(root) != 3 or not cases:
+            raise ValueError('Expected fourth matchings of a fixed third in the portable fifth archive')
+        image = fastcore.outputs(WIDTH, root)
+        projection_count = tested = covered = complete = 0
+        fourths = set()
+        for layer, placements, candidates in cases:
+            fourth = matching(layer)
+            if fourth in fourths:
+                raise ValueError('Duplicate fourth in the portable fifth archive')
+            fourths.add(fourth)
+            child = fastcore.apply_layer(WIDTH, image, fourth)
+            projections = set()
+            for ref, fixed, dual, order in placements:
+                if type(ref) is not int or not 0 <= ref < len(supports):
+                    raise ValueError('Unknown portable fifth support')
+                used.add(ref)
+                projections.add(transported_fifth_projection(child, supports[ref], fixed, dual, order))
+            projection_count += len(projections)
+            fifths = {sum(BITS[edge] for edge in matching(candidate)) for candidate in candidates}
+            if not fifths or len(fifths) != len(candidates):
+                raise ValueError('Duplicate or missing fifth candidates in the portable fifth archive')
+            count = sum(any(mask & scope == pattern for scope, pattern in projections) for mask in fifths)
+            covered += count
+            tested += len(fifths)
+            complete += count == len(fifths)
+        print(f'{projection_count:,} transported fifth projections on {len(fourths):,} sample fourths. '
+              f'{covered:,} of {tested:,} fifths excluded, covering all listed fifths on {complete:,} fourths.')
+    if len(used) != len(supports):
+        raise ValueError('Unused portable fifth support')
+    print(f'{len(used):,} nine-wire supports checked against their D(17) exclusions.')
 
 
 def replay_families(records, prefixes, counter, screen, templates, atlas, mergers, bank):
@@ -543,6 +627,8 @@ def main():
                         help='check the transported D(17) catalogue placements at cut three')
     parser.add_argument('--cross-target-example', action='store_true',
                         help='verify the transfer of an 11858 fourth proof to 8033')
+    parser.add_argument('--verify-fifth-support-transfers', action='store_true',
+                        help='check the portable D(17) supports at cut four and their projected fifths')
     parser.add_argument('--refined-catalogue-example', action='store_true',
                         help='verify the seven-view fourth exclusion from refined cut-four fibers')
     parser.add_argument('--atlas-scope-example', action='store_true',
@@ -566,6 +652,8 @@ def main():
         replay_cross_fourth_example(prefixes['n18-r0381'])
     if args.ten_wire_example:
         replay_ten_wire_example(prefixes['n18-r0381'])
+    if args.verify_fifth_support_transfers:
+        replay_fifth_support_transfers()
     if args.verify_catalogue_families:
         from d17_catalogue_families import PROOF as CATALOGUE_PROOF, catalogue_families, read_catalogue_families
         from d17_catalogue_preimages import catalogue_preimage_starts, extend_catalogue_families
@@ -608,7 +696,8 @@ def main():
                     patterns = sum(len(forbidden) for _, forbidden in families)
                     print(f'{patterns:,} fourth projections checked on {len(families)} signed fibers for third {layers[-1]}.')
     other_example = any((args.cross_fourth_example, args.ten_wire_example,
-                         args.verify_fourth_families, args.verify_catalogue_families, args.cross_target_example))
+                         args.verify_fourth_families, args.verify_catalogue_families, args.cross_target_example,
+                         args.verify_fifth_support_transfers))
     catalogue_example = any((args.refined_catalogue_example, args.atlas_scope_example,
                              args.eleven_wire_catalogue_example, args.transported_fiber_example))
     if other_example and not catalogue_example:

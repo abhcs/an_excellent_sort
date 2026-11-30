@@ -827,6 +827,89 @@ the refuted image. The verifier applies the original fifth
 to the chosen support and checks the full refutation before
 recording the projection rule for siblings.
 
+##### Testing reuse across fourth matchings
+
+A signed copy of a checked support can serve a different fourth.
+Transport its unordered scope $U$ and effective matching $P$ by the
+wire map. If the target fifth has that projection, its effective
+comparisons agree with the original ones after relabelling.
+For each effective comparison whose orientation reverses, swap its
+two output tracks. The other comparisons act by fixed routing on
+the support. The resulting cut-five image contains the same
+nine-wire D(17) exclusion in the new coordinates. Constant signs
+outside the support's varying wires can also change. They affect
+the fixed routing, and the nine-wire suffix proof still applies
+after those constant wires are removed.
+
+The same test can start one layer earlier. Pull one preimage of
+each cut-four support word through the fourth. Check this set once
+against the cut-three image. Other fourths with the same projection
+on its unordered pairs realize the same cut-four support up to
+fixed routing. Route the fifth scope and projected matching by that
+permutation before using the four-layer support proof.
+
+On two disjoint training and test splits of `11858` and `8033`,
+there were 308 and 336 distinct training supports. The existing
+screens left 867 and 2,329 fifths for the cut-five bank in the two
+held-out sets. Exact transfer at cut four ruled out four and one
+of those fifths, respectively. Two of the five would otherwise
+need a fresh search within their fourth. Changing the constant
+signs, complementing the signed support on the same wires, and
+pulling the supports back to cut three produced no additional
+exclusions. Each hit was verified by applying the actual layers
+and checking the lifted reference image. A whole-image
+equivalence scan also found no checked equivalence across
+different fourths among the 6,643 cut-five candidates in both
+samples.
+
+At a narrower level, a second pair of samples logged 32,439 and
+34,732 distinct width-nine fiber queries. The two sets had no
+exact common query. Checked equivalence, including complements,
+found two further usable answers between the two halves of
+`11858` and none between the targets. The ordinary search
+already resolved both equivalent queries. The existing in-memory
+cache still had 2,998 and 1,973 hits within the two samples.
+
+A different wire map gave substantially more reuse. We restricted
+the library to supports with exactly nine varying wires. Each
+library entry supplied a signed inclusion and an effective fifth
+projection. The held-out test used 30 fourths in each direction,
+with the support library learned from the other fixed third.
+Every accepted fifth was checked on the full transported
+support against its D(17) reference.
+
+| Transfer | Fifths tested after the earlier cuts | Excluded by transferred supports | Fresh witness searches avoided | Fourths whose listed fifths all close |
+| --- | ---: | ---: | ---: | ---: |
+| `11858` to `8033` | 1,514 | 1,045 | 227 | 12 |
+| `8033` to `11858` | 661 | 499 | 119 | 20 |
+
+The archive stores the 31 useful nine-wire supports once and
+verifies each placement independently. It contains 149 and 96
+distinct projected exclusions across the two sets of fourths.
+The verifier also checks the stated census against the archived
+lists of sample fifths.
+[Support and placement archive](results/r0381-d17-fifth-support-transfers.json.gz)
+
+```sh
+python3 d18-search/d17_fifth_family_replay.py --verify-fifth-support-transfers
+```
+
+The native visitor took about 19 seconds per direction to find
+the useful placements, checking the full inclusion only when its
+projected matching covered a remaining fifth. By the first 1,024
+fiber queries per fourth, the scan had covered 330 and 85 fifths
+in the two directions. It had closed the listed fifths on two
+and one fourths. The ordinary replay continues to use its
+existing witness search. The checked placements are reusable
+without this discovery scan.
+
+Four further `11858` partitions closed using the existing
+catalogues, signed slices and suffix replay. Partition `17265`
+contributed 60,747 excluded fifths. The audit then found
+327 of 379 partitions closed for `11858` and 90 of 442
+for `8033`. The native screen had reached 171 partitions on
+`8033`.
+
 | Paired control | Fifths generated | Fresh signed witness checks with full fibers | Fresh signed witness checks with pointwise support |
 | --- | ---: | ---: | ---: |
 | `11858`, 33 fourths | 7,371 | 140 | 97 |
