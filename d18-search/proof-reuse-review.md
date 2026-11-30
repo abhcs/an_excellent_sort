@@ -101,11 +101,11 @@ fourth candidates, 447,467 projected survivors and
 contained in four distinct size-eight source thirds,
 so the completed suffix proof closes all four.
 [Completed proof and four signed transfers](r0381-third-cover.md#the-completed-suffix-proof-for-target-11858)
-The fixed third `8033` has 210 native partitions and 124
-verified through the suffix, out of 442. The latest eight
+The fixed third `8033` has 213 native partitions and 128
+verified through the suffix, out of 442. Four more
 suffix partitions closed with the combined nine- and eleven-wire
-catalogues. They account for 16,623 projected fourths and
-101,440 excluded fifths. The audit matches each suffix receipt
+catalogues, covering 9,603 projected fourths and 81,053
+excluded fifths. The audit matches each suffix receipt
 to its exact batch in the native journal.
 
 Applying any fourth matching to a fixed image with no
@@ -925,6 +925,24 @@ directly in the cut-four image. These views alone leave 36 fifths,
 all excluded by the same reference. It reuses four nine-wire
 catalogues and the sorted four-pair catalogue.
 
+The same certificate can transport views to another fourth.
+On a checked preimage support, preserving the unordered comparisons
+preserves their effect. Fixed swaps on comparisons common to the
+two fourths cancel. The remaining output permutations come from
+undoing swaps on the removed comparisons and applying swaps on the
+added ones. The replay tries these permutations and checks each
+transported view directly in the new cut-four image. It then checks
+the shared-track scope using the same D(17) reference at cut three.
+Eight neighboring fourths close this way. Their joins leave 318
+fifths in total, all excluded by reference 13.
+
+In the 447,467 projected fourths of the saved `11858` native
+frontier, 89 matchings carry at least eight seed views from at
+least three catalogues under the tested preimage choices. The
+seed is the only one of those 89 that the transported views and
+reference 13 exclude. The eight neighboring fourths are outside
+that projected frontier.
+
 ```sh
 python3 d18-search/d17_fifth_family_replay.py --effective-track-example
 ```
@@ -939,6 +957,15 @@ fourth comparators. The replay reproduces the counts in 5.86 and
 sample exclude no additional fifths on a disjoint group of 96
 projected fourths, whose ordinary shared-track check leaves 361
 fifths.
+
+A further control tries to replace both projected layers by one
+matching on each connected component, up to a fixed output
+permutation. The pointwise test on components of at most four
+wires finds no further exclusions among 3,743 `8033` fifths
+and 2,810 `11858` fifths, using six references per target.
+Allowing strict local image inclusion within each fixed outside
+fiber also gives zero exclusions on 1,024 of those fifths per
+target.
 
 ## Eleven-wire matching requirements after the fourth
 

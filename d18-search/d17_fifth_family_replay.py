@@ -434,8 +434,30 @@ def effective_shared_track_edges(bank, image, fourth, reference, fixed, dual, or
     return {edge for edge in unordered_pairs(WIDTH, output) if BITS[edge] & eligible}
 
 
+def fourth_route_orders(seed, fourth):
+    """Try undoing fixed swaps in the seed and applying them in the new fourth."""
+    old, new = set(seed), set(fourth)
+    orders = {tuple(range(WIDTH))}
+    for a, b in (*sorted(old - new), *sorted(new - old)):
+        swap = {a: b, b: a}
+        orders |= {tuple(swap.get(v, v) for v in order) for order in orders}
+    return sorted(orders)
+
+
+def transported_track_views(child, orders, placements, sources, indices):
+    views = set()
+    for ref, order, fixed, dual in placements:
+        index = indices[ref]
+        for route in orders:
+            wires = tuple(route[v] for v in order)
+            high = sum(1 << route[v] for v in edges_in(fixed))
+            if all((word | high) in child for word in mapped_image(sources[index], wires, dual)):
+                views.add((index, wires))
+    return views
+
+
 def replay_effective_track_example(prefix, screen, token, records, jobs, bank):
-    """Check the catalogue and shared-track proof for one 11858 fourth."""
+    """Check the shared-track proof and transport its catalogue views to nearby fourths."""
     placements = (
         (4, (2, 13, 7, 5, 11, 12, 14, 16, 17), 33024, False),
         (4, (14, 17, 7, 13, 11, 12, 5, 16, 8), 32768, False),
@@ -461,19 +483,30 @@ def replay_effective_track_example(prefix, screen, token, records, jobs, bank):
     base = [*atlas, merge_catalogue(token, 4, jobs)[:2]]
 
     image = paired_idle_image(prefix)
-    fourth = ((0, 11), (1, 2), (3, 6), (4, 13), (5, 8), (7, 16), (9, 14), (10, 12))
-    child = fastcore.apply_layer(WIDTH, image, fourth)
-    views = []
-    for ref, order, fixed, dual in placements:
-        index = indices[ref]
-        check_atlas_child_placement(child, sources[index], order, fixed, dual)
-        views.append((index, order))
-    scope = effective_shared_track_edges(bank, image, fourth, 13, 1 << 17, True,
-                                        (4, 5, 15, 10, 11, 14, 9, 16, 13, 8, 1))
-    fifths, = enumerate_shifted_fifths_batch(screen, base, [(views, shifted_edges(child, fourth))])
-    if len(fifths) != 36 or any(not scope.isdisjoint(fifth) for fifth in fifths):
-        raise ValueError('The effective shared-track example fails its fifth-layer census')
+    seed = ((0, 11), (1, 2), (3, 6), (4, 13), (5, 8), (7, 16), (9, 14), (10, 12))
+    replacements = (
+        ((10, 12), ((12, 15),)), ((10, 12), ((12, 17),)),
+        ((4, 13), ((13, 15),)), ((4, 13), ((13, 17),)),
+        ((0, 11), ((0, 15),)), ((0, 11), ((0, 17),)),
+        ((0, 11), ((0, 17), (11, 15))), ((0, 11), ((11, 15),)),
+    )
+    fourths = [seed, *(matching([edge for edge in seed if edge != old] + list(new))
+                       for old, new in replacements)]
+    counts = []
+    for fourth in fourths:
+        child = fastcore.apply_layer(WIDTH, image, fourth)
+        views = transported_track_views(child, fourth_route_orders(seed, fourth), placements, sources, indices)
+        scope = effective_shared_track_edges(bank, image, fourth, 13, 1 << 17, True,
+                                            (4, 5, 15, 10, 11, 14, 9, 16, 13, 8, 1))
+        fifths, = enumerate_shifted_fifths_batch(screen, base, [(views, shifted_edges(child, fourth))])
+        if not views or any(not scope.isdisjoint(fifth) for fifth in fifths):
+            raise ValueError(f'The effective shared-track family retains a fifth for {fourth}')
+        counts.append((len(views), len(fifths)))
+    if counts[0] != (14, 36):
+        raise ValueError('The seed effective shared-track census changed')
     print('Target 11858. Fourteen checked views leave 36 fifths, all excluded by D(17) reference 13.')
+    print(f'The transported views and the same reference exclude all {len(replacements)} alternate fourths. '
+          f'Their joins leave {sum(n for _, n in counts[1:]):,} fifths in total.')
 
 
 def replay_atlas_scope_example(prefix, counter, screen, token, records, jobs):
@@ -805,7 +838,7 @@ def main():
     parser.add_argument('--atlas-scope-example', action='store_true',
                         help='verify two fourth exclusions using one refuted atlas child')
     parser.add_argument('--effective-track-example', action='store_true',
-                        help='verify a fourth exclusion using effective shared tracks')
+                        help='verify the effective shared-track proof and its nearby transfers')
     parser.add_argument('--eleven-wire-catalogue-example', action='store_true',
                         help='verify a fourth exclusion using two eleven-wire D(17) matching frontiers')
     parser.add_argument('--transported-fiber-example', action='store_true',
