@@ -3,8 +3,8 @@
 # Complete exclusions replayed by r0004_size_five_scopes.py. The fourth
 # enumeration can use different checked requests for different thirds.
 SCOPED_SIZE_FIVE_COUNTS = {
-    'n18-r0004': 136, 'n18-r0005': 156, 'n18-r0099': 300, 'n18-r0101': 354, 'n18-r0105': 154, 'n18-r0140': 281,
-    'n18-r0142': 303,
+    'n18-r0004': 136, 'n18-r0005': 156, 'n18-r0099': 300, 'n18-r0101': 354, 'n18-r0105': 154,
+    'n18-r0139': 438, 'n18-r0140': 281, 'n18-r0142': 303,
 }
 
 RICH_SIZE_FIVE_COUNTS = {
