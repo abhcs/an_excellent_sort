@@ -2707,11 +2707,20 @@ It excludes all 3,337,234 canonical fourths in that census.
 | `0–15 1–10 2–13 4–9 5–8 6–12` | 0, 1, 2, 4, 5, 6, 8, 15 | 11 | 9–10 |
 | `0–15 1–10 2–13 4–9 5–8 6–12` | 0, 1, 2, 4, 5, 6, 9, 15 | 11 | 8–10 |
 
-When `n18-r0169` is the first possible start, its search can
-begin at seven third comparisons.
+The ten transferred classes also have direct proofs using the same
+signed nine-wire catalogue test with 58 to 112 views per class.
+The fourth-matching reductions preserve the two-layer start.
+The catalogue test rules out a projected fifth for each of the
+1,887,629 canonical fourths left after those reductions.
+The two replays together exclude all
+32 size-six thirds across 5,224,863 canonical fourths. This gives
+`n18-r0169` a lower bound of seven third comparisons independently
+of the earlier starts.
 
 ```sh
-python3 d18-search/signed_branch_replay.py --r0169-size-six
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/r0169_size_six_standalone.py \
+    --narrow-replay-cache /tmp/d18-fixed-thirds/narrow-replays
 ```
 
 ### The size-seven frontier of n18-r0169
@@ -2723,6 +2732,25 @@ and retain one per orbit of its stabilizer. One-layer replacements
 leave 7,540,632 labelled matchings in 2,670 orbits. Actual-image
 augmentation leaves 2,648 representatives, all of which pass
 the paired augmentation test.
+
+The same idle-set orbit decomposition sizes the larger tiers.
+For each admissible idle-set representative, Burnside's lemma
+averages the number of perfect matchings fixed by each element
+of its stabilizer. A fixed matching is a disjoint union of whole
+edge orbits. To count them, choose the first unmatched wire and
+sum the counts obtained by removing each eligible edge orbit
+that covers it. The count of the empty matching is one.
+
+| Third comparisons | Idle-set orbits | Labelled thirds after local replacements | Third orbits after local replacements |
+| ---: | ---: | ---: | ---: |
+| 7 | 3 | 7,540,632 | 2,670 |
+| 8 | 5 | 63,681,390 | 23,349 |
+| 9 | 1 | 11,589,764 | 4,917 |
+
+Size nine has no idle wires, so the 4,917 representatives form
+its frontier before cross-start transfers or suffix tests.
+For size eight, 23,349 is the count before actual-image and
+paired augmentation.
 
 Applying shared second comparisons before a rewrite transfers
 824 of these representatives to `n18-r0040`, 490 to

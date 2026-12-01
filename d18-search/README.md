@@ -120,8 +120,9 @@ catalogue join generates the remaining matchings.
 [Replacing third comparisons while retaining the fourth](r0381-third-cover.md#replacing-third-comparisons-while-retaining-the-fourth)
 removed fourth matchings in 58 of 66 size-eight branches and
 27 of 126 size-nine branches in the earlier census.
-The [ordered size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
-transfers 10 thirds and excludes the other 22.
+The [size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
+excludes all 32 thirds using signed nine-wire catalogues.
+The replay is independent of earlier starts.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
 transfers 292 of 694 thirds to earlier cases and excludes
 two retained thirds through signed views.
