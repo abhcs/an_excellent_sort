@@ -33,6 +33,11 @@ is known. Six-run and ten-run hand certificates exclude example prefixes.
 The [uniform three-run merger bound](merger-rank-capacity.md) requires
 every 15- and 16-real restriction of a depth-ten sorter to have at most
 two components at cut six.
+The [seventeen-real merger descent](merger-interval-descent.md) moves
+the component rule back to cut five for the full prefix and every
+one-sentinel restriction. It uses the five- and nine-real hand bounds
+in a shared matching test, and checks backward rank quotas before
+choosing another layer.
 The [single-rank formula bound](rank-formula-bound.md) rules out
 four-layer completions of eight saved cut-six prefixes without choosing
 the next matching. The [three-layer covering-matching rule](three-layer-endings.md)

@@ -79,12 +79,21 @@ def power_near_placements(first, width, remaining):
         yield from normalized_placements(first, width, (power - 1, power))
 
 
+def merger_placements(first, width, remaining):
+    if remaining == 5:
+        # The interval-descent replay certifies width seventeen. Truncation
+        # within the three runs also gives the width-eighteen condition.
+        yield from normalized_placements(first, width, (17, 18))
+    yield from power_near_placements(first, width, remaining)
+
+
 def obstruction(prefix, width, remaining):
     """Return a signed restriction whose component merger needs more depth."""
     first = prefix[0] if prefix else ()
-    for signs in power_near_placements(first, width, remaining):
+    for signs in merger_placements(first, width, remaining):
         groups = component_masks(prefix, signs)
-        if rank_obstruction((group.bit_count() for group in groups), remaining):
+        if (remaining == 5 and len(groups) >= 3
+                or rank_obstruction((group.bit_count() for group in groups), remaining)):
             return signs, groups
     return None
 
@@ -95,7 +104,7 @@ def crossing_requirements(prefix, width, remaining_after_next):
     required = {}
     seen = set()
     first = prefix[0] if prefix else ()
-    for signs in power_near_placements(first, width, remaining_after_next):
+    for signs in merger_placements(first, width, remaining_after_next):
         groups = component_masks(prefix, signs)
         minimum = len(groups) - 2
         if minimum <= 0 or groups in seen:
@@ -119,7 +128,7 @@ def main():
     prefix = raw['layers'] if isinstance(raw, dict) else raw
     witness = obstruction(prefix, args.width, args.remaining)
     if witness is None:
-        print('No obstruction in the two restricted widths.')
+        print('No obstruction in the checked restricted widths.')
         return
     signs, groups = witness
     print(json.dumps(dict(signs=signs, components=[tuple(edges_in(group)) for group in groups])))
