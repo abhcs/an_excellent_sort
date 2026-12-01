@@ -2741,21 +2741,35 @@ edge orbits. To count them, choose the first unmatched wire and
 sum the counts obtained by removing each eligible edge orbit
 that covers it. The count of the empty matching is one.
 
-| Third comparisons | Idle-set orbits | Labelled thirds after local replacements | Third orbits after local replacements |
-| ---: | ---: | ---: | ---: |
-| 7 | 3 | 7,540,632 | 2,670 |
-| 8 | 5 | 63,681,390 | 23,349 |
-| 9 | 1 | 11,589,764 | 4,917 |
+| Third comparisons | Idle-set orbits | Labelled thirds after local replacements | Third orbits after local replacements | After actual-image and paired augmentation |
+| ---: | ---: | ---: | ---: | ---: |
+| 7 | 3 | 7,540,632 | 2,670 | 2,648 |
+| 8 | 5 | 63,681,390 | 23,349 | 23,325 |
+| 9 | 1 | 11,589,764 | 4,917 | 4,917 |
 
-Size nine has no idle wires, so the 4,917 representatives form
-its frontier before cross-start transfers or suffix tests.
-For size eight, 23,349 is the count before actual-image and
-paired augmentation.
+The canonical layer enumerator builds these representatives
+directly. Within a fixed idle set it appends edges in increasing
+order. If a symmetry lowers a partial matching, the image of
+any extension has a first segment at most as large as the image
+of that partial matching. The extension cannot be canonical.
+The verifier checks the number of representatives for each idle
+set against the independent fixed-matching count before applying
+augmentation. The same construction applies to other starts.
+
+```sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/dense_third_frontier.py --case n18-r0169 \
+    --output /tmp/r0169-dense-third-frontiers.json
+```
 
 Applying shared second comparisons before a rewrite transfers
 824 of these representatives to `n18-r0040`, 490 to
 `n18-r0127`, and 173 to `n18-r0161`, leaving 1,161
 size-seven representatives before direct replay.
+For a standalone proof, the image cover checks these transfers
+and the direct obligations together. This groups all 2,648
+source thirds into 2,646 distinct cut-three images. The checked
+fixed-prefix proof bank supplied no exclusions in that trial.
 
 The replays exclude three of these thirds, leaving 1,158
 size-seven branches.
