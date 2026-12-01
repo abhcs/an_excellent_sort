@@ -183,6 +183,54 @@ contradict the inequality, so threshold 4 has no possible
 final partner. A bounded check of the two eighteen-wire
 cut-five controls still leaves five layers open.
 
+## Covering the rank blocks of the last two layers
+
+Partition the output thresholds into the singleton and
+two-rank blocks of a normalized final matching. In a block
+with first threshold $a$ and last threshold $b$, every
+wire immediately before the final layer must be zero at
+weight $a-1$ and one at weight $b$. A wire can be idle in
+the penultimate layer only if a formula of depth $t-2$
+can meet these two requirements.
+
+In last-two-layer normal form, penultimate comparisons
+join adjacent final blocks. [Normal form](three-layer-endings.md)
+
+Consider adjacent blocks
+$[a,b]$ and $[b+1,c]$ in increasing threshold order. A
+penultimate comparison sends its maximum to the earlier
+block and its minimum to the later block. Both inputs of
+this comparison must be zero at weight $a-1$ and one at
+weight $c$. At weight $b$ its maximum must be one and its
+minimum zero. Thus each row of that weight must admit both
+labels in depth-$t-2$ formulas under the two outer
+requirements. One impossible label forbids all penultimate
+comparisons across this block boundary.
+
+The [rank path recursion](rank_formula_bound.py) chooses a
+block size of one or two and records how many of the
+block's wires are already used by comparisons to the
+previous block. At an allowed boundary it can use any
+number of available wires on each side, up to the smaller
+capacity. A block whose wires cannot be idle must use all
+its wires across its two boundaries. The recursion also
+checks the depth-$t-1$ requirements of each final block.
+It explores block sizes and comparison counts while the
+formula table shares queries across all occurrences of the
+same boundary. If no path is possible, there is no completion.
+
+This test excludes five-layer completions of both the
+385-state and the 405-state eighteen-wire cut-five
+images treated by the
+[twelve- and thirteen-wire signed proofs](r0381-third-cover.md#five-layer-exclusions-on-twelve-and-thirteen-wires).
+The final-layer test alone leaves both open. At the
+preceding cut, the common 720-state image still admits
+a block path for six layers. The checker also reproduces
+all eight cut-six exclusions below, accepts the known
+eleven-layer sorter at cuts six through nine, and agrees
+with exhaustive two-layer matching checks on 116 small
+images at widths two through six.
+
 ## Finite checks
 
 At cut six of the following width-18 prefixes, the indicated

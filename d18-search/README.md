@@ -52,7 +52,10 @@ The [single-rank formula bound](rank-formula-bound.md) rules out
 four-layer completions of eight saved cut-six prefixes without choosing
 the next matching. A [paired-rank bound](rank-formula-bound.md#coupling-two-ranks-through-the-final-comparator)
 adds the requirement that adjacent thresholds share the two inputs
-to a final comparator. The [three-layer covering-matching rule](three-layer-endings.md)
+to a final comparator. A [rank-block recursion](rank-formula-bound.md#covering-the-rank-blocks-of-the-last-two-layers)
+couples the last two layers and independently excludes the two
+cut-five images previously handled by narrower signed proofs.
+The [three-layer covering-matching rule](three-layer-endings.md)
 also excludes a saved-prefix perturbation that passes the rank-only
 and single-rank tests.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third

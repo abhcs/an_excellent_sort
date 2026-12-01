@@ -1,5 +1,6 @@
-"""Lower-bound suffix depth by the formula depth of one output rank."""
+"""Lower-bound suffix depth using output formulas and final-layer constraints."""
 
+from functools import cache
 from itertools import combinations, islice
 
 from rank_activity import bit_positions
@@ -232,4 +233,65 @@ def paired_rank_obstruction(width, image, depth, *, frontier_limit=1_000, pair_p
                     break
     if not feasible:
         return tuple(sorted(required)), tuple((k, *witness) for k, witness in blocked.items())
+    return None
+
+
+def two_layer_rank_shape(width, image, depth, *, frontier_limit=1_000):
+    """Return a possible final block shape, or None if the formula bounds exclude all shapes.
+
+    A shape gives each final block's first threshold, size, and penultimate
+    comparisons to the next block. It is a relaxation of an actual ending.
+    """
+    if depth < 2:
+        raise ValueError('The rank block test needs two final layers')
+    buckets = tuple(tuple(sorted(rows)) for rows in threshold_buckets(width, image))
+
+    @cache
+    def can_compute(low, high, available, middle_word=None, value=0):
+        positive, negative = buckets[high], buckets[low]
+        if middle_word is not None:
+            if value:
+                positive = (*positive, middle_word)
+            else:
+                negative = (*negative, middle_word)
+        return separates(width, positive, negative, available, frontier_limit=frontier_limit) is not False
+
+    @cache
+    def pair_possible(low, middle, high, available):
+        if not can_compute(low, high, available):
+            return False
+        return all(can_compute(low, high, available, word, value)
+                   for word in buckets[middle] for value in (0, 1))
+
+    @cache
+    def final_allowed(start, size):
+        first = can_compute(start - 1, start, depth - 1)
+        if size == 1:
+            return first
+        return ((first and can_compute(start, start + 1, depth - 1))
+                or pair_possible(start - 1, start, start + 1, depth - 1))
+
+    @cache
+    def shape(start, size, used):
+        end = start + size - 1
+        idle = can_compute(start - 1, end, depth - 2)
+        if end == width:
+            return ((start, size, 0),) if idle or used == size else None
+        for next_size in range(1, min(2, width - end) + 1):
+            if not final_allowed(end + 1, next_size):
+                continue
+            next_idle = can_compute(end, end + next_size, depth - 2)
+            for crossings in range(min(size - used, next_size) + 1):
+                if used + crossings < size and not idle:
+                    continue
+                if (crossings and not (idle and next_idle)
+                        and not pair_possible(start - 1, end, end + next_size, depth - 2)):
+                    continue
+                if (tail := shape(end + 1, next_size, crossings)) is not None:
+                    return ((start, size, crossings), *tail)
+        return None
+
+    for first_size in range(1, min(2, width) + 1):
+        if final_allowed(1, first_size) and (result := shape(1, first_size, 0)) is not None:
+            return result
     return None
