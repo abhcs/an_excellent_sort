@@ -1,4 +1,4 @@
-# Three-run mergers just below and at a power of two
+# Rank-capacity bounds for merging sorted runs
 
 For every integer $d\ge2$, merging three or more nonempty sorted
 runs of total length $2^d-1$ or $2^d$ takes at least $d+1$
@@ -62,6 +62,82 @@ must be used. At $r=2^d-1$ there is at most one spare position.
 For other widths, the same nested intervals give a Hall inequality
 for each group of shorter runs with length at most $b$, whenever
 the largest run has length at least $t$.
+
+## Nested rank intervals for many runs
+
+Put $\ell=r-t$. The two rank bounds for comparing entries $i,j$
+of runs of lengths $a,b$ reduce to
+
+$$
+\max(i,j)\le a+b-\ell-1,\qquad
+i\ge\ell-b,\qquad j\ge\ell-a.
+$$
+
+After clipping to the runs, the legal pairs are exactly the
+product of two intervals. The interval in the run of length
+$a$ is obtained by trimming $\max(0,\ell-b)$ entries from each
+end. The intervals are nested by the size of the partner run.
+Thus the first-layer rank conditions can be expressed just in
+terms of the number of comparisons between each pair of runs.
+For each run and each bound $b$, the comparisons to runs of
+size at most $b$ must fit in the interval for partner size $b$.
+Every run of length at most $\ell$ must use all its entries.
+These conditions suffice for realizing the chosen counts in
+the rank graph. Assign distinct endpoints within each run
+starting with its smallest partner interval, then pair the
+assigned endpoints between runs. Each such pair is legal
+by the product property.
+
+The [checker](merger_rank_capacity.py) uses a cheaper Hall
+consequence before any such assignment. For each group of
+mandatory runs of size at most $b$, count its possible distinct
+partners. In each destination run the largest other run in the
+group gives the whole union of eligible positions, provided
+both intervals are nonempty. It also checks that each
+mandatory run can compare its endpoints. The first-layer
+graph in [the interval descent](merger_interval_descent.py)
+now uses the same intervals. Its edges and required wires
+agree with direct rank calculations on 305 run families.
+
+### A wider parameter range
+
+Write $r=2t-q$ with $q\ge0$ and let $g\ge3$ be the number
+of runs. Put $h=\max(0,q-g+2)$. If
+
+$$
+\ell\ge2,\qquad q<2(g-2),\qquad
+h\le\ell-2,\qquad 3h\le\ell+1,
+$$
+
+then the first-layer rank conditions are impossible. In
+particular, for $t+2\le r\le2t$, at least
+$\max(3,2t-r+2)$ runs require $d+1$ layers. The wider
+conditions also exclude seven runs on 24 wires in five
+layers.
+
+Call a run long if its length is at least $\ell$.
+Three long runs would use at least $3\ell+g-3$ wires,
+more than $r=2\ell+q$. If there are two long runs then
+each has length at most $\ell+h\le2\ell-2$. The other
+$g-2$ runs have at most $q<2(g-2)$ wires between them,
+so one is a singleton. Its only possible partners are in
+long runs, where its interval trims $\ell-1$ entries off
+each end and is empty. With zero long runs an endpoint of
+any mandatory run has no partner of sufficient length.
+If the unique long run has length $\ell$, its own endpoints
+have the same problem. Thus there is exactly one long run
+and its length is at least $\ell+1$.
+
+Take two runs outside it, of sizes $a,b<\ell$. The long run
+and the other $g-3$ nonempty runs leave $a+b\le\ell+h$.
+For both partner intervals to be nonempty we need
+$a+b+\min(a,b)\ge2\ell+1$. In fact,
+$a+b+\min(a,b)\le3(\ell+h)/2<2\ell+1$.
+All $s$ outside entries therefore need partners in the
+long run. The largest outside size $b$ is at most $s-g+2$.
+The union of partner intervals has at most
+$\max(0,q-s+2b)<s$ entries. This proves the obstruction
+by the matching requirement.
 
 ## Consequences for sorting prefixes
 

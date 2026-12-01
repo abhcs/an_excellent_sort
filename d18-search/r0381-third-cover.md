@@ -3327,13 +3327,43 @@ cut-three image inclusions.
 | `n18-r0169/4667` | `n18-r0096`, `n18-r0097`, `n18-r0112`, `n18-r0113`, `n18-r0224`, `n18-r0343` | 12 |
 | `n18-r0169-third-4045` | `n18-r0382` | 1 |
 
-The [retained cut-two placements](results/r0169-cut-two-proof-placements.json)
-give 13 hitting requirements on 12 starts. The batch proof
+Retaining the first verified placement per proof and start
+gave thirteen new cut-three transfers. Together with the two
+additions above, that batch closed 15 fixed thirds.
+
+#### Multiple placements of the same hard image
+
+A bounded permutation search on the twelve starts with a
+placement of `n18-r0169/4667` found 1,563 distinct edge sets.
+Many are equivalent under cut-two image symmetries. Group the
+scopes by that symmetry before checking any third matching.
+In a separate test, allowing one mixed comparison on each of
+the 30 hard images gave one further transfer to a known
+obstruction, out of 3,819 tests. If that comparison is present,
+its remaining disjoint comparisons must hit the new hard
+image. This supplied four conditional scopes at cut two.
+
+The combined replay checked 8,400 labelled matchings from
+71 scope orbits. Sixty matchings passed the existing sentinel
+and augmentation screens, in 49 normalized classes. The
+previous proof bank covers 28 of those classes. The other
+21 are now excluded by strict image inclusions from
+`n18-r0169/4667`.
+
+| Start | Additional size-eight thirds | Additional size-nine thirds |
+| --- | ---: | ---: |
+| `n18-r0096` | 4 | 0 |
+| `n18-r0097` | 2 | 0 |
+| `n18-r0112` | 1 | 0 |
+| `n18-r0224` | 6 | 4 |
+| `n18-r0343` | 2 | 2 |
+
+All 21 new exclusions come from unconditional placements.
+The [retained cut-two maps](results/r0169-cut-two-proof-placements.json)
+give 31 hitting requirements on 12 starts. The batch proof
 bank checks each map on the full image before exporting its
-edge set. All thirteen new [cut-three transfers](results/r0381-fixed-image-inclusions.json)
-can also be checked directly by the standalone image cover.
-Together with the two additions above, this adds 15 fixed-third
-closures.
+edge set. The [cut-three witnesses](results/r0381-fixed-image-inclusions.json)
+also let the standalone image cover reuse all 21 exclusions.
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \

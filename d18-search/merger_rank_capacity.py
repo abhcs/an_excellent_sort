@@ -1,6 +1,7 @@
 """Uniform rank-capacity obstructions for merging independent sorted runs."""
 
 from argparse import ArgumentParser
+from functools import cache
 from itertools import combinations, combinations_with_replacement
 import json
 from pathlib import Path
@@ -10,9 +11,19 @@ from d17_fourth_compatibility import edges_in
 from two_run_connectivity import component_masks
 
 
+def rank_partner_interval(size, partner_size, excess):
+    """Eligible positions, with excess equal to real width minus rank capacity."""
+    trim = max(0, excess - partner_size)
+    return range(trim, size - trim)
+
+
 def rank_obstruction(run_sizes, remaining):
-    """Check a necessary first-matching condition for a merger."""
-    sizes = sorted(run_sizes)
+    """Check necessary first-matching conditions for a merger."""
+    return _rank_obstruction(tuple(sorted(run_sizes)), remaining)
+
+
+@cache
+def _rank_obstruction(sizes, remaining):
     if len(sizes) < 2:
         return False
     if remaining < 1:
@@ -23,24 +34,32 @@ def rank_obstruction(run_sizes, remaining):
         # Group all runs into two lists and apply the two-run bound.
         return True
 
-    largest = sizes[-1]
-    mandatory = total - capacity
-    if largest <= mandatory and (total % 2 or sizes[-2] < mandatory):
-        # All wires need comparison. Even an end of the largest run
-        # needs a partner in a run of size at least mandatory.
+    excess = total - capacity
+    mandatory = tuple(size for size in sizes if size <= excess)
+    if len(mandatory) == len(sizes) and total % 2:
         return True
-    if largest < capacity:
-        return False
 
-    # All other runs must compare into the largest. Their partner
-    # intervals are nested in increasing order of run size.
-    outside = total - largest
+    for index, size in enumerate(mandatory):
+        largest_other = sizes[-2] if index == len(sizes) - 1 else sizes[-1]
+        if (largest_other < excess
+                or not rank_partner_interval(largest_other, size, excess)):
+            return True
+
+    # For each initial segment of mandatory runs, use the nesting of
+    # eligible positions in every potential partner run.
     demand = 0
-    for size in sizes[:-1]:
+    for index, size in enumerate(mandatory):
         demand += size
-        first = max(0, total - size - capacity)
-        last = min(largest - 1, capacity - (outside - size) - 1)
-        if demand > max(0, last - first + 1):
+        if index + 1 < len(mandatory) and mandatory[index + 1] == size:
+            continue
+        supply = 0
+        for destination, target_size in enumerate(sizes):
+            if index == 0 and destination == 0:
+                continue
+            source = sizes[index - 1] if destination == index else size
+            if rank_partner_interval(source, target_size, excess):
+                supply += len(rank_partner_interval(target_size, source, excess))
+        if demand > supply:
             return True
     return False
 

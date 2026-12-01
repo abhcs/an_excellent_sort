@@ -6,6 +6,7 @@ from itertools import combinations, product
 
 from backward_rank import activity_support, final_quotas, sources_by_rank
 from fastcore import apply_layer
+from merger_rank_capacity import rank_partner_interval
 from rank_activity import bit_positions, rank_activity_filter, rank_columns, shared_final_activity
 
 
@@ -169,6 +170,22 @@ def rank_graph(width, image, after_layer, edges):
     return graph, [graph.incident[v] for v, column in enumerate(columns) if not possible(column)]
 
 
+def first_run_rank_graph(sizes, after_layer):
+    """Build the rank graph directly from the lengths of independent sorted runs."""
+    width = sum(sizes)
+    excess = width - (1 << after_layer)
+    runs = tuple(tuple(bit_positions(mask)) for mask in run_masks(sizes))
+    edges = (
+        (left[i], right[j])
+        for left, right in combinations(runs, 2)
+        for i, j in product(rank_partner_interval(len(left), len(right), excess),
+                            rank_partner_interval(len(right), len(left), excess))
+    )
+    graph = MatchingGraph(width, sorted(edges))
+    required = [graph.incident[v] for run in runs if len(run) <= excess for v in run]
+    return graph, required
+
+
 def second_graph(width, image, remaining, edges, *, rank_propagation, joint_rank):
     graph, scopes = rank_graph(width, image, remaining - 2, edges)
     if 0 in scopes:
@@ -207,17 +224,15 @@ def descent(sizes, remaining, *, second=False, rank_propagation=False, joint_ran
     if len(sizes) < 3 or sizes[0] < 1 or remaining < 3 or (second and remaining < 4):
         raise ValueError('Expected at least three nonempty runs and enough layers for the descent')
     width = sum(sizes)
-    image = run_image(sizes)
-    edges = tuple(combinations(range(width), 2))
-    owners = [i for i, size in enumerate(sizes) for _ in range(size)]
-    cross = ((a, b) for a, b in edges if owners[a] != owners[b])
-    first, required = rank_graph(width, image, remaining - 1, cross)
+    first, required = first_run_rank_graph(sizes, remaining - 1)
     for total, limit in component_limits(remaining - 1):
         for window in {row for row, _ in windows(sizes, total, limit + 1)}:
             required.extend(first.cuts(tuple(group for group in window if group), limit))
     if not second:
         return next(first.covering(required, extend=False), None) is None, 0
 
+    image = run_image(sizes)
+    edges = tuple(combinations(range(width), 2))
     views = [(windows(sizes, total, limit + 1), limit) for total, limit in component_limits(remaining - 2)]
     examined = 0
     for layer in first.layers(required):

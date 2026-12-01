@@ -33,6 +33,9 @@ is known. Six-run and ten-run hand certificates exclude example prefixes.
 The [uniform three-run merger bound](merger-rank-capacity.md) requires
 every 15- and 16-real restriction of a depth-ten sorter to have at most
 two components at cut six.
+The [nested rank intervals for many runs](merger-rank-capacity.md#nested-rank-intervals-for-many-runs)
+extend this first-layer obstruction to a wider range of widths and
+reduce the rank graph to intervals indexed by partner run lengths.
 The [seventeen-real merger descent](merger-interval-descent.md) moves
 the component rule back to cut five for the full prefix and every
 one-sentinel restriction. It uses the five- and nine-real hand bounds
@@ -164,7 +167,7 @@ excludes all suffixes for the fixed third `n18-r0169/4667`.
 Its [cut-two placements](r0381-third-cover.md#placing-hard-images-before-choosing-the-third-matching)
 require the third matching to act on a checked hard image.
 Together with direct image transfers, this fixed-third proof
-now excludes 30 other fixed thirds across eleven starts.
+now excludes 51 other fixed thirds across eleven starts.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
 transfers 292 of 694 thirds to earlier cases and excludes
 two retained thirds through signed views.
