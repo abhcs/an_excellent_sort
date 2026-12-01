@@ -166,6 +166,46 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 
+### Reusing each catalogue join across mate queries
+
+The catalogue state for a fourth now builds once. If no
+remaining row of a view permits an edge, delete it. If every
+remaining row requires that edge, select it and delete its
+conflicts. Repeat these implications before querying the
+remaining activities. Each query pins one edge or excludes
+all incident edges of one wire, then rewinds the same state.
+A failed edge query removes that edge from the base state
+for subsequent queries. For discovery with a mate-domain
+limit, the query can stop as soon as the supported activities
+already exceed the limit. The proof replay computes the
+complete domains.
+
+On 32 fourths with the same signed views, the mate queries
+took 1.60 seconds with the shared state and 13.17 seconds
+with separate joins. The returned domains agreed exactly.
+
+On two disjoint batches from the archived projected fourths
+of `n18-r0169/4047`, this gives 1,357 further exclusions
+before choosing a fifth matching. The batches omit the
+previously recorded fourth exclusions for this start.
+
+| Fourths scanned | Maximum mate and idle options checked by ranks | Closed by ranks | Retain a final matching | Above the option limit |
+| ---: | ---: | ---: | ---: | ---: |
+| 512 | 45 | 327 | 11 | 174 |
+| 2,048 | 32 | 1,030 | 6 | 1,012 |
+
+These are normalized fourth branches of one fixed third.
+The [archive](results/r0169-4047-rank-mate-frontier.json.gz)
+records the 1,357 branches and their mate-domain sizes. On
+959 of the branches, some wire has more than one possible
+fifth-layer activity.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/rank_layer_projection.py --frontier \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire

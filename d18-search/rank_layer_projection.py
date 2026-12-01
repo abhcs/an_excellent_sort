@@ -3,25 +3,25 @@
 from argparse import ArgumentParser
 import gzip
 from io import StringIO
-from itertools import combinations
+from itertools import combinations, islice
 import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
 from diamond_block_replay import compile_token
-from fifth_reference_deficits import ADAPTIVE_PREFIX, PREFIX, trigger_view
+from fifth_reference_deficits import ADAPTIVE_PREFIX, PREFIX
 from fifth_slice_families import checked_layers
 from r0381_sparse_thirds import HERE, WIDTH, image_lookup, write_atlas
 from rank_activity import bit_positions, covers_required_wires, final_support, rank_columns, shared_final_activity
 from signed_branch_replay import (
-    CERTIFICATE, VIEW_COUNTS, bounded_join_flags, compile_fiber_counter, merge_catalogue,
+    CERTIFICATE, VIEW_COUNTS, compile_fiber_counter, merge_catalogue,
     prepare_fifth_problems, read_fixed_third, replay_catalogues, view_priority, write_bounded_views,
 )
-from signed_fourth_cover import BITS
 
 
 PROOF = HERE / 'results' / 'r0169-4047-early-rank-fourths.json'
+FRONTIER_PROOF = HERE / 'results' / 'r0169-4047-rank-mate-frontier.json.gz'
 
 
 def matching_layer_mask(finals, idle, edges):
@@ -187,45 +187,41 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False):
     return finals
 
 
-def projected_mates(screen, atlas, problems):
+def projected_mates(screen, atlas, problems, *, max_options=None):
     """Get each permitted edge and idle wire from feasibility queries on the fifth catalogue."""
-    extended_atlas = list(atlas)
-    triggers = {}
-    for edge, bit in BITS.items():
-        view, row = trigger_view(bit, len(extended_atlas))
-        extended_atlas.append(row)
-        triggers[edge] = view
-    tautology, row = trigger_view(0, len(extended_atlas))
-    extended_atlas.append(row)
-    for start in range(0, len(problems), 16):
-        batch = problems[start:start + 16]
+    problems = iter(problems)
+    command = [str(screen)] if max_options is None else [str(screen), str(max_options)]
+    while batch := list(islice(problems, 64)):
         request = StringIO()
-        write_atlas(request, extended_atlas)
-        index = 0
-        for _, _, _, _, _, views, active in batch:
+        write_atlas(request, atlas)
+        for index, (_, _, _, _, _, views, active) in enumerate(batch):
             # Dropping surplus views only adds possible mates.
-            views = sorted(views, key=lambda view: view_priority(atlas, view))[:VIEW_COUNTS[-1] - 1]
-            views = tuple(views) or (tautology,)
-            for wire in range(WIDTH):
-                write_bounded_views(request, index, views, extended_atlas, [edge for edge in active if wire not in edge])
-                index += 1
-            for edge in active:
-                write_bounded_views(request, index, (*views, triggers[edge]), extended_atlas, active)
-                index += 1
-        decisions = iter(bounded_join_flags(screen, request, index))
-        for problem in batch:
-            domains = [{None} if next(decisions) else set() for _ in range(WIDTH)]
+            views = sorted(views, key=lambda view: view_priority(atlas, view))[:VIEW_COUNTS[-1]]
+            write_bounded_views(request, index, views, atlas, active)
+        result = subprocess.run(command, input=request.getvalue(), text=True, capture_output=True, check=True)
+        lines = result.stdout.splitlines()
+        for index, (problem, line) in enumerate(zip(batch, lines, strict=True)):
+            recorded, *masks = map(int, line.split())
+            if recorded == index and not masks and max_options is not None:
+                yield problem, None
+                continue
+            if recorded != index or len(masks) != WIDTH or any(not 0 <= mask < 1 << (WIDTH + 1) for mask in masks):
+                raise ValueError('Invalid mate domain from the catalogue join')
+            legal = [1 << WIDTH for _ in range(WIDTH)]
             for a, b in problem[-1]:
-                if next(decisions):
-                    domains[a].add(b)
-                    domains[b].add(a)
+                legal[a] |= 1 << b
+                legal[b] |= 1 << a
+            if any(mask & ~allowed for mask, allowed in zip(masks, legal, strict=True)):
+                raise ValueError('The mate domain contains an unavailable comparison')
+            domains = [{None if v == WIDTH else v for v in bit_positions(mask)} for mask in masks]
             yield problem, domains
 
 
-def replay(directory, checkpoints):
+def replay(directory, checkpoints, *, frontier=False):
     prefix, _ = read_fixed_third(PREFIX)
     third, = checked_layers(WIDTH, (json.loads(ADAPTIVE_PREFIX.read_bytes())['third'],), 1)
-    archived = json.loads(PROOF.read_bytes())
+    archived = (json.loads(gzip.decompress(FRONTIER_PROOF.read_bytes())) if frontier
+                else json.loads(PROOF.read_bytes()))
     expected = {}
     for row in archived:
         fourth, = checked_layers(WIDTH, (row['fourth'],), 1)
@@ -234,22 +230,26 @@ def replay(directory, checkpoints):
         expected[fourth] = row['options']
     proof = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
-    screen = directory / 'matching_atlas_screen'
+    screen = directory / 'matching_atlas_mates'
     subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
     counter = compile_fiber_counter(directory)
     templates, atlas = replay_catalogues(token, proof['templates'], 2, 1)
     mergers = {shape: merge_catalogue(token, shape, 1)[:2] for shape in (3, 4)}
     refs = {shape: len(atlas) + i for i, shape in enumerate(mergers)}
-    problems = list(prepare_fifth_problems(
+    problems = prepare_fifth_problems(
         prefix, [(third, fourth) for fourth in expected], counter, image_lookup(templates, allow_missing=True), refs,
         rich_slices=True, fixed_sixth_products=None, saved_fibers=None,
-    ))
-    for (_, fourth, image, *_), domains in projected_mates(screen, [*atlas, *mergers.values()], problems):
+    )
+    joined = projected_mates(screen, [*atlas, *mergers.values()], problems)
+    for checked, ((_, fourth, image, *_), domains) in enumerate(joined, 1):
         if not all(domains) or sum(map(len, domains)) != expected.pop(fourth):
             raise ValueError('The projected mate domains changed')
         if rank_mate_finals(WIDTH, image, domains, 6, maximal=True):
             raise ValueError('The rank projection still permits a final layer')
-        print(f'Closed normalized fourth {fourth} before choosing its fifth.', flush=True)
+        if frontier and checked % 256 == 0:
+            print(f'Checked {checked:,} of {len(archived):,} fourths.', flush=True)
+        elif not frontier:
+            print(f'Closed normalized fourth {fourth} before choosing its fifth.', flush=True)
     if expected:
         raise ValueError('Some recorded fourths were absent from the mate query')
     print(f'Checked {len(archived):,} normalized fourths without enumerating fifths.', flush=True)
@@ -258,9 +258,10 @@ def replay(directory, checkpoints):
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--fourth-checkpoints', type=Path, help='reuse checked narrow catalogues')
+    parser.add_argument('--frontier', action='store_true', help='replay the larger fourth-frontier certificate')
     args = parser.parse_args()
     with TemporaryDirectory(prefix='d18-rank-layer-projection-') as temp:
-        replay(Path(temp), args.fourth_checkpoints)
+        replay(Path(temp), args.fourth_checkpoints, frontier=args.frontier)
 
 
 if __name__ == '__main__':

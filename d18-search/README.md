@@ -74,6 +74,8 @@ transfers the same proofs to `n18-r0169/4047`. The transferred
 families and rank tests close 18 normalized fourths without SAT.
 The [rank test on mate domains](three-layer-endings.md#rank-constraints-before-choosing-the-first-matching)
 closes another 49 sampled fourths of that third before choosing the fifth.
+Sharing each [catalogue join across mate queries](three-layer-endings.md#reusing-each-catalogue-join-across-mate-queries)
+scales the rule to 1,357 further fourth exclusions on the archived frontier.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)
