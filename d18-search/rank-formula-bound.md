@@ -136,6 +136,53 @@ signed proofs open. On 172 small cases checked by exhaustive
 matching enumeration, it excluded all 130 without a suffix
 and accepted all 42 with a suffix.
 
+### Parity constraints on middle rows
+
+For the same proposed final pair, label each middle row by
+the first input of the comparator. The second input has the
+complementary label. Two rows can have equal labels only if
+both $00$ and $11$ are realizable by depth-$(t-1)$ formulas
+under the outer-rank requirements. They can have unequal
+labels only if both $01$ and $10$ are realizable.
+
+Thus a rejected two-row formula query can impose equality or
+inequality between the labels. An inconsistent cycle rules
+out the final pair. If the equalities connect all middle
+rows, the two input formulas must be constant there with
+opposite values. They would then compute the two rank
+thresholds individually one layer early. This rules out
+the pair whenever either threshold requires a final gate.
+The checker optionally tests a bounded number of row pairs
+and keeps their relative labels with a disjoint-set data
+structure.
+
+The seven-wire prefix below needs four more layers by this
+test. The test with one middle row at a time leaves a
+three-layer completion possible.
+
+~~~text
+0–1  2–3  4–5
+1–2  3–5  4–6
+1–4  2–5  3–6
+~~~
+
+Threshold 4 requires a final gate. The proposed pair
+$(4,5)$ already fails on row 120, whose weight is four
+and whose label cannot be one. For the other proposed
+pair $(3,4)$, the following assignments are impossible
+under the outer-rank requirements.
+
+| Middle rows | Rejected assignment | Forced relation |
+| --- | --- | --- |
+| 97 and 104 | $10$ | Equal |
+| 104 and 112 | $00$ | Unequal |
+| 112 and 97 | $01$ | Equal |
+
+All three rows have weight three. The two equalities
+contradict the inequality, so threshold 4 has no possible
+final partner. A bounded check of the two eighteen-wire
+cut-five controls still leaves five layers open.
+
 ## Finite checks
 
 At cut six of the following width-18 prefixes, the indicated

@@ -1,6 +1,6 @@
 """Lower-bound suffix depth by the formula depth of one output rank."""
 
-from itertools import combinations
+from itertools import combinations, islice
 
 from rank_activity import bit_positions
 
@@ -144,8 +144,60 @@ def obstructing_threshold(width, image, depth, *, frontier_limit=1_000):
     return None
 
 
-def paired_rank_obstruction(width, image, depth, *, frontier_limit=1_000):
-    """Give a certificate against a normalized final matching when possible."""
+def _middle_parity_conflict(low, middle, high, can_compute, pair_probe_limit):
+    """Find incompatible row labels when one of the ranks needs a final gate."""
+    parent = list(range(len(middle)))
+    parity = [0] * len(middle)
+    evidence = []
+
+    def root(row):
+        distance = 0
+        while parent[row] != row:
+            distance ^= parity[row]
+            row = parent[row]
+        return row, distance
+
+    pairs = combinations(range(len(middle)), 2)
+    for a, b in islice(pairs, pair_probe_limit):
+        first, first_parity = root(a)
+        second, second_parity = root(b)
+        rows = middle[a], middle[b]
+        for bits in ((1, 0), (0, 1), (0, 0), (1, 1)):
+            needed = 1 ^ bits[0] ^ bits[1]
+            relative = first_parity ^ second_parity
+            if first == second and relative == needed:
+                continue
+            positive = (*high, *(word for word, bit in zip(rows, bits, strict=True) if bit))
+            negative = (*low, *(word for word, bit in zip(rows, bits, strict=True) if not bit))
+            if can_compute(positive, negative):
+                continue
+            evidence.append((*rows, *bits))
+            if first == second:
+                return 'inconsistent parity', tuple(evidence)
+            parent[first] = second
+            parity[first] = relative ^ needed
+            if (len(evidence) == len(middle) - 1
+                    and all(left != right for _, _, left, right in evidence)):
+                # Both children would be constant on the middle rows.
+                # One of the two ranks was already proved to require a gate.
+                return 'constant middle rows', tuple(evidence)
+            break
+    return None
+
+
+def final_pairs_cover(width, required, blocked):
+    # A suffix of the rank path can leave its first bit idle or pair it with
+    # the next bit. All bits that require a final gate must be covered.
+    feasible = [False] * (width + 2)
+    feasible[width + 1] = True
+    for k in range(width, 0, -1):
+        feasible[k] = ((k not in required and feasible[k + 1])
+                       or (k < width and k not in blocked and feasible[k + 2]))
+    return feasible[1]
+
+
+def paired_rank_obstruction(width, image, depth, *, frontier_limit=1_000, pair_probe_limit=0):
+    """Give a final-layer obstruction. Use None to test all middle-row pairs."""
     if depth < 1:
         raise ValueError('The paired rank test needs a final layer')
     buckets = tuple(tuple(sorted(rows)) for rows in threshold_buckets(width, image))
@@ -169,13 +221,15 @@ def paired_rank_obstruction(width, image, depth, *, frontier_limit=1_000):
                 blocked[k] = word, 0
                 break
 
-    # A suffix of the rank path can leave its first bit idle or pair it with
-    # the next bit. All bits that require a final gate must be covered.
-    feasible = [False] * (width + 2)
-    feasible[width + 1] = True
-    for k in range(width, 0, -1):
-        feasible[k] = ((k not in required and feasible[k + 1])
-                       or (k < width and k not in blocked and feasible[k + 2]))
-    if not feasible[1]:
+    feasible = final_pairs_cover(width, required, blocked)
+    if feasible and pair_probe_limit != 0:
+        for k in sorted(candidates - blocked.keys()):
+            low, middle, high = buckets[k - 1:k + 2]
+            if conflict := _middle_parity_conflict(low, middle, high, can_compute, pair_probe_limit):
+                blocked[k] = conflict
+                feasible = final_pairs_cover(width, required, blocked)
+                if not feasible:
+                    break
+    if not feasible:
         return tuple(sorted(required)), tuple((k, *witness) for k, witness in blocked.items())
     return None
