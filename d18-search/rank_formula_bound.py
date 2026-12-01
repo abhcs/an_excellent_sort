@@ -1,0 +1,144 @@
+"""Lower-bound suffix depth by the formula depth of one output rank."""
+
+from itertools import combinations
+
+from rank_activity import bit_positions
+
+
+def threshold_buckets(width, image):
+    buckets = [set() for _ in range(width + 1)]
+    for word in image:
+        buckets[word.bit_count()].add(word)
+    return buckets
+
+
+def edge_certificate(width, image, depth, *, rounds=3):
+    """Find an integer norm witness that rules out depth on one threshold.
+
+    Return the one-count threshold and the numerator and denominator of a
+    squared-norm ratio above 2**depth, or None if no witness was found.
+    """
+    buckets = threshold_buckets(width, image)
+    capacity = 1 << depth
+    for k in range(1, width + 1):
+        negative = buckets[k - 1]
+        neighbors = [tuple(y for wire in bit_positions(x) if (y := x ^ (1 << wire)) in negative)
+                     for x in buckets[k]]
+        neighbors = [row for row in neighbors if row]
+        weights = {y: 1 for row in neighbors for y in row}
+        for _ in range(rounds):
+            positive_weights = [sum(weights[y] for y in row) for row in neighbors]
+            numerator = sum(w * w for w in positive_weights)
+            denominator = sum(w * w for w in weights.values())
+            if numerator > capacity * denominator:
+                return k, numerator, denominator
+            next_weights = dict.fromkeys(weights, 0)
+            for row, weight in zip(neighbors, positive_weights, strict=True):
+                for y in row:
+                    next_weights[y] += weight
+            weights = next_weights
+    return None
+
+
+def maximal_masks(values, row_count):
+    """Keep masks that are maximal by inclusion."""
+    by_row = [0] * row_count
+    retained = []
+    for value in sorted(values, key=int.bit_count, reverse=True):
+        candidates = (1 << len(retained)) - 1
+        for row in bit_positions(value):
+            candidates &= by_row[row]
+            if not candidates:
+                break
+        if candidates:
+            continue
+        bit = 1 << len(retained)
+        retained.append(value)
+        for row in bit_positions(value):
+            by_row[row] |= bit
+    return retained
+
+
+def two_cover(forms, union_rows, intersection_rows):
+    """Can two forms cover all rows under these two gate operations?"""
+    eligible = [form & union_rows for form in forms if form & intersection_rows == intersection_rows]
+    rows = tuple(bit_positions(union_rows))
+    by_row = {row: sum(1 << i for i, form in enumerate(eligible) if form >> row & 1) for row in rows}
+    full = (1 << len(eligible)) - 1
+    for form in eligible:
+        candidates = full
+        for row in bit_positions(union_rows ^ form):
+            candidates &= by_row[row]
+            if not candidates:
+                break
+        if candidates:
+            return True
+    return False
+
+
+def penultimate_covers(forms, union_rows, fixed_rows):
+    """Compute the attainable coverage after one more gate with all fixed rows correct."""
+    eligible = {form & union_rows for form in forms if form & fixed_rows == fixed_rows}
+    if two_cover(eligible, union_rows, 0):
+        return {union_rows}
+    coverage = eligible | {left | right for left, right in combinations(eligible, 2)}
+    full = (1 << len(forms)) - 1
+    by_row = {row: sum(1 << i for i, form in enumerate(forms) if form >> row & 1)
+              for row in bit_positions(fixed_rows)}
+    for i, form in enumerate(forms):
+        partners = full & ~((1 << i) - 1)
+        for row in bit_positions(fixed_rows & ~form):
+            partners &= by_row[row]
+            if not partners:
+                break
+        coverage.update(union_rows & form & forms[j] for j in bit_positions(partners))
+    return coverage
+
+
+def separates(width, positive, negative, depth, *, frontier_limit=1_000):
+    """Return whether a monotone formula of the given depth separates the rows.
+
+    The result is None if an intermediate frontier exceeds the limit. A limit
+    of None permits all frontier sizes. Constants are allowed at the leaves.
+    """
+    if depth < 0:
+        raise ValueError('Formula depth must be nonnegative')
+    rows = (*positive, *negative)
+    yes = (1 << len(positive)) - 1
+    no = ((1 << len(rows)) - 1) ^ yes
+    full = yes | no
+    correct = {yes, no}
+    for wire in range(width):
+        column = sum(1 << row for row, word in enumerate(rows) if word >> wire & 1)
+        correct.add(column ^ no)
+    for level in range(depth):
+        if full in correct:
+            return True
+        forms = maximal_masks(correct, len(rows))
+        if frontier_limit is not None and len(forms) > frontier_limit:
+            return None
+        if level == depth - 1:
+            return two_cover(forms, yes, no) or two_cover(forms, no, yes)
+        if level == depth - 2:
+            for union_rows, fixed_rows in ((yes, no), (no, yes)):
+                coverage = penultimate_covers(forms, union_rows, fixed_rows)
+                if union_rows in coverage or two_cover(maximal_masks(coverage, len(rows)), union_rows, 0):
+                    return True
+            return False
+        correct = set(forms)
+        for left, right in combinations(forms, 2):
+            both = left & right
+            either = left ^ right
+            correct.add(both | (either & yes))
+            correct.add(both | (either & no))
+    return full in correct
+
+
+def obstructing_threshold(width, image, depth, *, frontier_limit=1_000):
+    """Return a one-count threshold that provably needs more than depth layers."""
+    buckets = threshold_buckets(width, image)
+    thresholds = sorted(range(1, width + 1), key=lambda k: -min(len(buckets[k]), len(buckets[k - 1])))
+    for k in thresholds:
+        if separates(width, buckets[k], buckets[k - 1], depth, frontier_limit=frontier_limit) is False:
+            return k
+    return None

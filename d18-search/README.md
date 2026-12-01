@@ -33,6 +33,11 @@ is known. Six-run and ten-run hand certificates exclude example prefixes.
 The [uniform three-run merger bound](merger-rank-capacity.md) requires
 every 15- and 16-real restriction of a depth-ten sorter to have at most
 two components at cut six.
+The [single-rank formula bound](rank-formula-bound.md) rules out
+four-layer completions of eight saved cut-six prefixes without choosing
+the next matching. The [three-layer covering-matching rule](three-layer-endings.md)
+also excludes a saved-prefix perturbation that passes the rank-only
+and single-rank tests.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)
