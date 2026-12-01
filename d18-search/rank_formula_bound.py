@@ -102,20 +102,24 @@ def separates(width, positive, negative, depth, *, frontier_limit=1_000):
     The result is None if an intermediate frontier exceeds the limit. A limit
     of None permits all frontier sizes. Constants are allowed at the leaves.
     """
-    if depth < 0:
-        raise ValueError('Formula depth must be nonnegative')
     rows = (*positive, *negative)
     yes = (1 << len(positive)) - 1
     no = ((1 << len(rows)) - 1) ^ yes
+    columns = (sum(1 << i for i, word in enumerate(rows) if word >> wire & 1) for wire in range(width))
+    return separates_columns(columns, yes, no, depth, frontier_limit=frontier_limit)
+
+
+def separates_columns(columns, yes, no, depth, *, frontier_limit=1_000):
+    """Separate labeled rows using the supplied Boolean columns as leaves."""
+    if depth < 0:
+        raise ValueError('Formula depth must be nonnegative')
     full = yes | no
-    correct = {yes, no}
-    for wire in range(width):
-        column = sum(1 << row for row, word in enumerate(rows) if word >> wire & 1)
-        correct.add(column ^ no)
+    row_count = full.bit_length()
+    correct = {yes, no, *((column & full) ^ no for column in columns)}
     for level in range(depth):
         if full in correct:
             return True
-        forms = maximal_masks(correct, len(rows))
+        forms = maximal_masks(correct, row_count)
         if frontier_limit is not None and len(forms) > frontier_limit:
             return None
         if level == depth - 1:
@@ -123,7 +127,7 @@ def separates(width, positive, negative, depth, *, frontier_limit=1_000):
         if level == depth - 2:
             for union_rows, fixed_rows in ((yes, no), (no, yes)):
                 coverage = penultimate_covers(forms, union_rows, fixed_rows)
-                if union_rows in coverage or two_cover(maximal_masks(coverage, len(rows)), union_rows, 0):
+                if union_rows in coverage or two_cover(maximal_masks(coverage, row_count), union_rows, 0):
                     return True
             return False
         correct = set(forms)
@@ -256,6 +260,46 @@ def two_layer_rank_shape(width, image, depth, *, frontier_limit=1_000):
                 negative = (*negative, middle_word)
         return separates(width, positive, negative, available, frontier_limit=frontier_limit) is not False
 
+    return _rank_shape(width, depth, buckets, can_compute)
+
+
+def partial_first_rank_shape(width, image, depth, partial, *, idle=(), frontier_limit=1_000):
+    """Test a partial first matching followed by a suffix with two normalized last layers."""
+    if depth < 3:
+        raise ValueError('The partial-matching test requires a first and two final layers')
+    partial = tuple(partial)
+    used = {v for edge in partial for v in edge}
+    idle = set(idle)
+    wires = set(range(width))
+    if (len(used) != 2 * len(partial) or any(not 0 <= a < b < width for a, b in partial)
+            or used & idle or not idle <= wires):
+        raise ValueError('Invalid partial first matching')
+    untouched = tuple(sorted(wires - used))
+    choices = (*partial, *combinations(sorted(wires - used - idle), 2))
+    buckets = tuple(tuple(sorted(rows)) for rows in threshold_buckets(width, image))
+
+    @cache
+    def can_compute(low, high, available, middle_word=None, value=0):
+        positive, negative = buckets[high], buckets[low]
+        if middle_word is not None:
+            if value:
+                positive = (*positive, middle_word)
+            else:
+                negative = (*negative, middle_word)
+        rows = (*positive, *negative)
+        yes = (1 << len(positive)) - 1
+        no = ((1 << len(rows)) - 1) ^ yes
+        columns = tuple(sum(1 << i for i, word in enumerate(rows) if word >> wire & 1)
+                        for wire in range(width))
+        leaves = {columns[wire] for wire in untouched}
+        for a, b in choices:
+            leaves.update((columns[a] & columns[b], columns[a] | columns[b]))
+        return separates_columns(leaves, yes, no, available, frontier_limit=frontier_limit) is not False
+
+    return _rank_shape(width, depth - 1, buckets, can_compute)
+
+
+def _rank_shape(width, depth, buckets, can_compute):
     @cache
     def pair_possible(low, middle, high, available):
         if not can_compute(low, high, available):

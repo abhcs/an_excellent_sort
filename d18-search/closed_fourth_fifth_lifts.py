@@ -10,6 +10,7 @@ from fifth_slice_families import (
     DEFAULT_PROOFS, checked_family, checked_layers, counted_extensions, read_journal_fourths,
     replay_closed_fourth,
 )
+from local_fourth_switches import switch_rules
 from r0381_sparse_thirds import HERE, WIDTH, fastcore
 from signed_branch_replay import shifted_edges
 from signed_fourth_cover import BITS
@@ -37,6 +38,18 @@ def lift_rules(parent, closed_fourth, records):
         yield fourth, (target, mask, mask)
 
 
+def direct_image_transfers(parent, fourths, closed):
+    images = tuple(fastcore.apply_layer(WIDTH, parent, fourth) for fourth in closed)
+    if not images:
+        return set()
+    transferred = set()
+    for fourth in fourths - closed:
+        image = fastcore.apply_layer(WIDTH, parent, fourth)
+        if any(source <= image for source in images):
+            transferred.add(fourth)
+    return transferred
+
+
 def replay_two_edge_neighbors(journal, directory, token, seed, parent, closed, supports, proof_cache):
     """Replay every recorded perfect fourth differing by two edges from a closed one."""
     fourths = read_journal_fourths(journal)
@@ -62,18 +75,52 @@ def replay_two_edge_neighbors(journal, directory, token, seed, parent, closed, s
             print(str(error), flush=True)
     print(f'{len(neighbors) - len(unresolved)} of {len(neighbors)} neighboring fourths excluded.', flush=True)
     proved = closed | (set(neighbors) - set(unresolved))
-    images = [fastcore.apply_layer(WIDTH, parent, fourth) for fourth in proved]
-    transferred = []
-    for fourth in sorted(fourths - proved):
-        image = fastcore.apply_layer(WIDTH, parent, fourth)
-        if any(source <= image for source in images):
-            transferred.append(fourth)
+    transferred = direct_image_transfers(parent, fourths, proved)
     print(f'{len(transferred)} other journal fourths are excluded by direct image inclusion.', flush=True)
-    for fourth in transferred:
+    for fourth in sorted(transferred):
         print(json.dumps(fourth))
-    still_open = set(unresolved) - set(transferred)
+    still_open = set(unresolved) - transferred
     if still_open:
         raise SystemExit(f'{len(still_open)} neighboring fourths still have unexcluded suffix candidates.')
+    return fourths, proved, transferred
+
+
+def replay_switch_frontier(fourths, directory, token, seed, parent, closed, supports, proof_cache, limit):
+    count, direct, scoped = switch_rules(parent, fourths, closed)
+    total_rules = sum(map(len, scoped.values()))
+    print(f'{len(direct)} of {count} signed switch neighbors excluded outright, '
+          f'{total_rules} conditional fifth rules on {len(scoped)} others.', flush=True)
+    ranked = []
+    for fourth, rules in scoped.items():
+        supports.update(rules)
+        image = rules[0][0]
+        active = sum(BITS[edge] for edge in shifted_edges(image, fourth))
+        # Different trigger families may overlap. Count the largest one.
+        coverage = max(counted_extensions(active, scope, pattern) for _, scope, pattern in rules)
+        ranked.append((-coverage, fourth))
+    print(f'At least {-sum(count for count, _ in ranked):,} active fifth matchings excluded '
+          'before the projected join.', flush=True)
+
+    proved = set()
+    tried = 0
+    for tried, (_, fourth) in enumerate(sorted(ranked)[:limit], 1):
+        print(f'Switch target {tried} of {min(limit, len(ranked))}. {json.dumps(fourth)}', flush=True)
+        try:
+            replay_closed_fourth(directory, token, (*seed[:3], fourth, ()), supports, proof_cache)
+        except ValueError as error:
+            if not str(error).startswith('Retained fourth and fifth'):
+                raise
+            print(str(error), flush=True)
+        else:
+            proved.add(fourth)
+            print('All six-layer completions of the switch target are excluded.', flush=True)
+    print(f'{len(proved)} of {tried} replayed switch neighbors excluded.', flush=True)
+
+    transferred = direct_image_transfers(parent, fourths, proved | direct)
+    print(f'{len(transferred)} other journal fourths are excluded by direct image inclusion '
+          'from the switch targets.', flush=True)
+    for fourth in sorted(transferred):
+        print(json.dumps(fourth))
 
 
 def main():
@@ -85,7 +132,11 @@ def main():
                         help='index of a fourth to replay, repeatable')
     parser.add_argument('--neighbor-journal', type=Path,
                         help='replay recorded perfect fourths two edges from a proved perfect fourth')
+    parser.add_argument('--switch-replays', type=int,
+                        help='check signed switch transfers and replay up to this many target fourths')
     args = parser.parse_args()
+    if args.switch_replays is not None and (args.switch_replays < 0 or args.neighbor_journal is None):
+        parser.error('--switch-replays requires a nonnegative count and --neighbor-journal')
     with TemporaryDirectory() as directory:
         directory = Path(directory)
         token = compile_token(directory, replay_cache=args.narrow_replay_cache)
@@ -119,8 +170,12 @@ def main():
             else:
                 print(f'All normalized suffixes of target {index} are excluded.', flush=True)
         if args.neighbor_journal is not None:
-            replay_two_edge_neighbors(args.neighbor_journal, directory, token, seed, parent, closed, supports,
-                                      args.closed_fourth_cache)
+            fourths, closed, transferred = replay_two_edge_neighbors(
+                args.neighbor_journal, directory, token, seed, parent, closed, supports, args.closed_fourth_cache,
+            )
+            if args.switch_replays is not None:
+                replay_switch_frontier(fourths - transferred - closed, directory, token, seed, parent, closed, supports,
+                                       args.closed_fourth_cache, args.switch_replays)
 
 
 if __name__ == '__main__':

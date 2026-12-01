@@ -234,6 +234,33 @@ eleven-layer sorter at cuts six through nine, and agrees
 with exhaustive two-layer matching checks on 116 small
 images at widths two through six.
 
+### Excluding a partial first matching
+
+The same rank path can be tested before the first
+remaining matching is fixed. For each chosen comparison,
+put its minimum and maximum columns into the formula's
+leaf set. For every free wire, put in its unchanged column
+and all minimum and maximum columns from possible
+comparisons with other free wires. A wire known to be idle
+contributes only its unchanged column.
+
+This set contains all actual columns after any extension
+of the partial matching. Formula queries on a superset of
+leaves can only be easier. Comparisons preserve weight,
+so the queries use the rank buckets of the original image.
+An exclusion with these leaves proves that none of the
+extensions can reach a valid last two layers.
+
+On the 720-state cut-four image of
+[`n18-r0169/4667`](r0381-third-cover.md#five-layer-exclusions-on-twelve-and-thirteen-wires),
+the [checker](rank_formula_bound.py) fixes just
+`6–10 7–9 8–11 13–14 15–16` in layer five.
+It permits all comparisons among the eight free wires
+and still rules out the five-layer suffix. The certificate
+covers 513 active extensions of this partial fifth. The
+checker accepted 44 partial matchings taken from known
+sorting continuations.
+
 ## Finite checks
 
 At cut six of the following width-18 prefixes, the indicated

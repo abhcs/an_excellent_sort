@@ -55,6 +55,8 @@ adds the requirement that adjacent thresholds share the two inputs
 to a final comparator. A [rank-block recursion](rank-formula-bound.md#covering-the-rank-blocks-of-the-last-two-layers)
 couples the last two layers and independently excludes the two
 cut-five images previously handled by narrower signed proofs.
+The [partial-matching version](rank-formula-bound.md#excluding-a-partial-first-matching)
+rules out a family of fifths before choosing the full matching.
 The [three-layer covering-matching rule](three-layer-endings.md)
 also excludes a saved-prefix perturbation that passes the rank-only
 and single-rank tests.
@@ -146,6 +148,8 @@ closes five more of the same target's fourth branches.
 The [two-edge neighbor replay](r0381-third-cover.md#replaying-the-two-edge-neighbors-of-the-perfect-fourths)
 closes another 27 perfect fourths and one further fourth by
 direct image inclusion.
+A [four-wire switch transfer](r0381-third-cover.md#reusing-a-perfect-fourth-after-switching-two-comparisons)
+helps close 205 signed neighbors of these completed proofs.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
 transfers 292 of 694 thirds to earlier cases and excludes
 two retained thirds through signed views.

@@ -3034,6 +3034,52 @@ PYTHONPATH=thin-layers:thin-layers/hand \
 Set `journal` to the native fourth checkpoint for this
 fixed third.
 
+### Reusing a perfect fourth after switching two comparisons
+
+Let $X$ be a cut-four image with no six-layer completion,
+and let $Y$ be a neighboring cut-four image. Suppose a
+partial fifth $B$ on $X$ and a trigger $A$ on $Y$ satisfy
+$p(B(X))\subseteq A(Y)$ for an output permutation $p$.
+Require $p$ to map the occupied wires of $B$ onto those
+of $A$. Any remaining comparisons of a fifth containing
+$A$ are then disjoint from the trigger. Pulling them back
+through $p$ yields a matching disjoint from $B$, with each
+reversed comparator accounted for by a fixed output swap.
+A completion of this fifth on $Y$ would complete $X$.
+
+The [switch checker](local_fourth_switches.py) takes each
+closed perfect fourth and its images under verified signed
+symmetries of cut three. For a switch of two comparisons,
+the source and target fourths share all comparisons outside
+four wires. Apply those shared comparisons first and group
+the four-wire words by their outside assignments. The
+checker tests one permutation across all the resulting
+fibers, then verifies the inclusion on the complete
+eighteen-wire images. This permits different partial fifths
+on the source and target.
+
+The 30 proved perfect fourths have 147 literal switch
+neighbors and 300 recorded neighbors after signed
+symmetries. Checking all available source switches gives 399
+conditional rules at 205 of those neighbors. The largest
+rule at each neighbor excludes at least 347,803,848 active
+fifth matchings in aggregate before the projected join.
+The projected join can also exclude members of these
+families. The switch replays exclude all 205 fourths
+using the combined rule bank. Direct image inclusion from
+these proved fourths also excludes
+`0–1 2–4 3–5 8–11 9–10 12–14 13–16 15–17`.
+Together with the earlier proofs, this covers 242 of the
+14,149 recorded fourth candidates for this fixed third.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/closed_fourth_fifth_lifts.py \
+    --closed-fourth-cache /tmp/d18-fixed-fourths \
+    --replay-target 0 --replay-target 2 \
+    --neighbor-journal "$journal" --switch-replays 205
+~~~
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the
