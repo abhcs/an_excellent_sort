@@ -231,6 +231,58 @@ Their backward source sets omit wires 15 and 6 respectively.
 The two sets have an odd intersection of size fifteen, ruling
 out this first matching before choosing the second.
 
+### Joint backward rank quotas
+
+For a source set $S$ with an internal comparison quota $k$,
+at most $|S|-2k$ of its wires can be idle or paired outside
+$S$. Call this the budget of $S$. Label each wire by its
+membership bits in the source sets. An edge spends one unit
+in each coordinate where its endpoints differ, and an idle
+wire spends one in each coordinate of its own profile.
+
+With all comparisons and idles available, the joint budget
+test can keep only the nonzero profiles of odd multiplicity.
+In a proposed matching, contract each profile class to a
+vertex and give an idle wire an edge to the zero profile.
+Loops have zero cost. The remaining edges decompose into
+trails joining odd classes or ending at zero, and cycles.
+Shortcutting each trail to its endpoints cannot increase
+the cost in any coordinate. Conversely, assign a paired or
+idle representative in each odd class and pair the other
+wires within their classes. This realizes any matching of
+the odd profiles and any idles at zero cost within the
+classes. With a restricted comparison graph, the same
+calculation gives a necessary test for every partial matching.
+
+A short consequence uses the partition into membership
+classes of the saturated sets. Each matching edge stays
+inside one such class. If $S$ meets a class in an odd
+number of wires, it must spend at least one unit of its
+budget there.
+
+The six-layer [pair-graph control](results/pair-graph-probe.json)
+provides a separating rank check. With final pairs
+$5$–$6$, $7$–$8$ and $9$–$10$, the source sets for ranks
+3 and 11 are saturated. The source set for rank 2 has
+seven wires and a budget of one.
+
+| Rank | Source wires | Budget |
+| --- | --- | ---: |
+| 2 | 0, 1, 2, 3, 4, 5, 9 | 1 |
+| 3 | 0, 2, 3, 4, 5, 6, 9, 10 | 0 |
+| 11 | 5, 7, 8, 10, 11, 12, 13, 15 | 0 |
+
+The rank-2 set meets three classes in odd sizes 1, 5
+and 1. It needs three units. This test reduces the backward
+final matching count from 337 to 311 on each of two saved
+pair-graph cuts. Their forward rank check also excludes
+those 26 endings. On 64 one-layer changes to the
+[known eleven-layer sorter](results/dobbelaere18-78-11.json),
+[checking forward edge support and backward quotas on the
+same matching](backward_rank.py) reduces the aggregate final
+count from 7,668 to 6,890. All 30 changed cases retain a
+final matching. The known sorter retains its actual ending.
+
 ## Exact finite replay
 
 | Test | Shapes excluded |

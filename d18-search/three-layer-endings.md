@@ -63,6 +63,46 @@ An independent exhaustive enumeration of unconstrained suffix
 matchings agrees on all 216 small-prefix images checked at widths
 two through five.
 
+## Repeating the rank test at the next cut
+
+For a fixed comparator-prefix image, choose a sorting
+completion whose first remaining layer has as many
+nonredundant comparisons as possible. Every nonredundant
+comparison of the next layer must then meet a used wire.
+Otherwise it can move one layer earlier by commuting
+disjoint comparisons. The rank activities at the cut
+therefore constrain the first matching and its possible
+final matchings.
+
+Enumerate first matchings with their common final-layer
+mask. Intersect the mask as each comparison or idle wire
+is chosen. Apply the first matching to the image and repeat
+the shared rank check one layer closer to the end. The same
+final matching must satisfy both cuts. The checker also
+combines the resulting activity graph with all its
+[backward rank quotas](merger-interval-descent.md#joint-backward-rank-quotas).
+It can reject a first matching without enumerating the
+second matching.
+
+The [rank replay](rank_tail_replay.py) gives another proof
+for the two fifths of `n18-r0169/4667` used to construct
+the [signed families](r0381-third-cover.md#five-layer-exclusions-on-twelve-and-thirteen-wires).
+The same two-cut calculation applies to the narrower
+reference images. Every first matching that survives the
+initial rank test fails the repeated test at the next cut.
+
+| Cut image | Wires | Rows | First matchings with a common final layer | Rechecked at the next cut |
+| --- | ---: | ---: | ---: | ---: |
+| First fifth | 18 | 385 | 1,954 | 1 |
+| Second fifth | 18 | 405 | 2,099 | 40 |
+| First reference | 12 | 156 | 35,254 | 30,110 |
+| Second reference | 13 | 195 | 120,450 | 91,916 |
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/rank_tail_replay.py
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/rank_tail_replay.py --references
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire

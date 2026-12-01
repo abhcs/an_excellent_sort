@@ -63,6 +63,9 @@ rules out a family of fifths before choosing the full matching.
 The [three-layer covering-matching rule](three-layer-endings.md)
 also excludes a saved-prefix perturbation that passes the rank-only
 and single-rank tests.
+[Repeating the shared rank test at the next cut](three-layer-endings.md#repeating-the-rank-test-at-the-next-cut)
+gives an independent five-layer exclusion for both saved fifths of
+`n18-r0169/4667` and their two narrower reference images.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)
