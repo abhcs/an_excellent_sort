@@ -103,6 +103,69 @@ PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/rank_tail_replay.py
 PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/rank_tail_replay.py --references
 ~~~
 
+## Rank constraints before choosing the first matching
+
+Suppose $X$ has $d\ge4$ layers remaining. At each wire, keep
+a set of possible mates in the first layer, including idleness
+when allowed. An activity gives an exact output column on
+$X$ and a set of possible final matchings. This data can be
+prepared with a feasibility test for each single activity.
+
+For a possible comparison in the second layer, choose a
+compatible first-layer activity at each endpoint. Take the
+AND and OR of their columns. Attach the final matchings that
+support both columns and both first-layer activities. A wire
+idle in the second layer retains its first-layer column.
+An actual second-layer comparison contributes the same
+pair of columns at both endpoints.
+
+An event can keep a given final matching only if each of
+its columns can either idle in layer three or meet a column
+from a compatible second-layer event. In the latter case,
+check the rank bounds on their AND and OR. Use the same final
+matching in both events. Delete unsupported possibilities and
+repeat, intersecting the sets of final matchings available
+at every wire. For each retained final matching, the
+second and third layers must also each have a matching that
+covers all wires with no idle option in that layer.
+
+Every actual completion contributes the same final matching
+to every activity it uses. Its activities therefore survive
+all the deletions and its layers witness the covering tests.
+The relaxation allows some combinations of events whose
+first-layer mates cannot all coexist. An empty final set
+excludes the entire first-matching domain without choosing a
+first matching. The argument works at any width. With the
+left-shift normalization, two wires idle in a layer cannot
+be compared in the next layer, which gives an additional
+compatibility test.
+
+On `n18-r0169/4047`, use the signed nine-wire catalogue
+join for each possible fifth mate or idle wire, then apply
+these rank tests at cut four. The existing cut-four rank
+test alone retained thousands of final matchings on the
+18 previously closed adaptive-repair controls. The new
+checker closes four of those controls independently, using
+only the catalogue mate domains and the rank constraints.
+
+In a separate sample of 64 projected fourths, the first
+rank pass closes eleven. Repeating the activity and
+covering tests on 46 other cases with at most 75 supported
+mate or idle choices closes 38 more. Eight of the tested
+cases retain a final matching, and seven sampled cases were
+outside the second-pass limit. This gives
+49 additional complete normalized fourth exclusions, without
+the shared-track screen, hard-image repairs, SAT, or a list
+of their fifth matchings. A separate count confirms that the
+signed catalogues allow 535 fifths across those 49 fourths.
+Forty-one of the fourths have more than one such fifth.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/rank_layer_projection.py \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire
