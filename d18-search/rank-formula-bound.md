@@ -82,6 +82,60 @@ the intermediate frontier returns an inconclusive result. Formula
 success for every threshold alone gives no sorting completion,
 since the different threshold formulas still need a common network.
 
+## Coupling two ranks through the final comparator
+
+With $t$ layers left, an output at threshold $k$ must be
+paired in the final layer if a formula of depth $t-1$
+cannot compute its bit. The normalized final layer pairs
+only adjacent output ranks.
+
+For a proposed final pair of thresholds $k,k+1$, both
+inputs to the comparator must be zero at weight $k-1$
+and one at weight $k+1$. At any cut row $x$ of weight $k$,
+the two inputs must have opposite values. In particular,
+there must be a depth-$(t-1)$ formula for each value of
+$x$ under the same requirements at weights $k-1$ and
+$k+1$. A single row on which one value is impossible
+rules out the pair.
+
+The [checker](rank_formula_bound.py) reuses the single-rank
+formula test with one extra row at a time. The remaining
+problem is a matching on the output rank path covering all
+thresholds that require a final comparison. At each rank
+either leave it idle when permitted or pair it with the
+next rank across an allowed edge. This recursion proves
+an exclusion when neither choice can cover the path.
+
+On five wires, take the prefix below, with wire 0 the low
+bit in each binary mask.
+
+~~~text
+0–1  2–3
+0–2  3–4
+0–1  2–3
+~~~
+
+In threshold order, the formulas are $x_1\lor x_4$,
+$x_3\lor(x_1\land x_4)$, $(x_1\lor x_2)\land(x_3\land x_4)$,
+$x_0\lor(x_1\land x_2)$, and $x_0\land x_2$. Thresholds
+2, 3 and 4 require a final comparison because they have no
+depth-one formula. The two possible partners of threshold 3
+are both excluded.
+
+| Proposed pair | Weight-middle row | Depth-one formulas consistent on the outer weights |
+| --- | --- | --- |
+| 2 and 3 | 18 | $x_3$ or $x_3\land x_4$, both zero on row 18 |
+| 3 and 4 | 26 | $x_0\lor x_2$, zero on row 26 |
+
+The paired test therefore needs at least three more layers
+for this prefix, while each single-rank formula fits in two.
+It also rederives the four-layer exclusions on all eight
+eighteen-wire cut-six examples below. It leaves the two
+cut-five images treated by the twelve- and thirteen-wire
+signed proofs open. On 172 small cases checked by exhaustive
+matching enumeration, it excluded all 130 without a suffix
+and accepted all 42 with a suffix.
+
 ## Finite checks
 
 At cut six of the following width-18 prefixes, the indicated

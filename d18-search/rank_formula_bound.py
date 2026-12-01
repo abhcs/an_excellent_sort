@@ -142,3 +142,40 @@ def obstructing_threshold(width, image, depth, *, frontier_limit=1_000):
         if separates(width, buckets[k], buckets[k - 1], depth, frontier_limit=frontier_limit) is False:
             return k
     return None
+
+
+def paired_rank_obstruction(width, image, depth, *, frontier_limit=1_000):
+    """Give a certificate against a normalized final matching when possible."""
+    if depth < 1:
+        raise ValueError('The paired rank test needs a final layer')
+    buckets = tuple(tuple(sorted(rows)) for rows in threshold_buckets(width, image))
+
+    def can_compute(positive, negative):
+        return separates(width, positive, negative, depth - 1, frontier_limit=frontier_limit) is not False
+
+    required = {k for k in range(1, width + 1) if not can_compute(buckets[k], buckets[k - 1])}
+    if not required:
+        return None
+    candidates = (required | {k - 1 for k in required}) - {0, width}
+    blocked = {}
+    for k in sorted(candidates):
+        low, middle, high = buckets[k - 1:k + 2]
+        for word in middle:
+            # The pair's two inputs need opposite values on each middle row.
+            if not can_compute((*high, word), low):
+                blocked[k] = word, 1
+                break
+            if not can_compute(high, (*low, word)):
+                blocked[k] = word, 0
+                break
+
+    # A suffix of the rank path can leave its first bit idle or pair it with
+    # the next bit. All bits that require a final gate must be covered.
+    feasible = [False] * (width + 2)
+    feasible[width + 1] = True
+    for k in range(width, 0, -1):
+        feasible[k] = ((k not in required and feasible[k + 1])
+                       or (k < width and k not in blocked and feasible[k + 2]))
+    if not feasible[1]:
+        return tuple(sorted(required)), tuple((k, *witness) for k, witness in blocked.items())
+    return None
