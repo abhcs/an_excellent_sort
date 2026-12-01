@@ -179,7 +179,8 @@ raises it to 406 starts. The [replay for `n18-r0142`](r0381-third-cover.md#the-s
 raises it to 407 starts. The [replay for `n18-r0139`](r0381-third-cover.md#the-size-five-frontier-of-n18-r0139)
 raises it to 408 starts. The [replay for n18-r0015](r0381-third-cover.md#the-size-five-frontier-of-n18-r0015)
 raises it to 409 starts. The [replay for n18-r0016](r0381-third-cover.md#the-size-five-frontier-of-n18-r0016)
-raises it to **410 starts**, leaving n18-r0018 at size five.
+raises it to 410 starts. The [replay for n18-r0018](r0381-third-cover.md#the-size-five-frontier-of-n18-r0018)
+completes the size-five exclusions across **all 411 starts**.
 [Six-wire enlargements](r0381-third-cover.md#reusing-six-wire-enlargements-at-size-six)
 transfer size-six thirds of `n18-r0004` and `n18-r0105` to
 size-seven proof obligations. Eight [shared suffix proofs](r0381-third-cover.md#a-size-seven-proof-shared-by-size-six-thirds-of-n18-r0105)

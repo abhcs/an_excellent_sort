@@ -2351,6 +2351,23 @@ python3 d18-search/r0004_size_five_scopes.py --case n18-r0016 --carry-cut-two --
   --scoped-checkpoints /tmp/d18-r0016-scoped
 ```
 
+### The size-five frontier of n18-r0018
+
+Maximality leaves 1,976 of 3,000 labelled thirds in 494
+symmetry classes. All 494 survive the signed idle and replacement
+screens. The checked cut-two D(17) transport and projected join
+exclude all 25,941,756 fourth candidates. The audit regenerates the
+third census and matches every row to its normalized representative.
+No fifth-layer replay is needed.
+This completes the size-five exclusions for all 411 two-layer starts.
+The size-six and larger frontiers still need separate proofs.
+
+```sh
+python3 d18-search/r0004_size_five_scopes.py --case n18-r0018 --carry-cut-two --occupancy-join \
+  --scoped-checkpoints /tmp/d18-r0018-scoped \
+  --narrow-replay-cache /tmp/d18-narrow-replays
+```
+
 ### The size-six frontier of n18-r0004
 
 The static idle tests and local replacements leave 832,968
