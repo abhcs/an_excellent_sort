@@ -286,6 +286,27 @@ layer into its own layer. Every restriction that thins layers leaves at most 16 
 depth 10 (17 would have to be "tight", unlike every odd width up to 15) or the full computation,
 estimated at well over 100 times the D(17) proof.
 
+### 5.4 The direct odd-width descent at 19
+
+Theorem 1 gives
+$D(19)ge T_3(18,8)ge T_3(17,7)ge T_3(16,6)$.
+The last sparse-start statement cannot give a depth-eleven
+bound. Commute disjoint gates in the first three layers of
+[the depth-nine 16-wire sorter](hand/g16_d9_network.json)
+to put those same gates in these four layers.
+
+```text
+0–1 2–3 4–5 6–7 8–9 10–11
+0–2 1–3 4–6 5–7 12–13 14–15
+0–4 1–5 8–10 9–11 12–14 13–15
+2–6 3–7 8–12 9–13 10–14 11–15
+```
+
+Each wire sees its comparisons in the original order. The
+unchanged final six layers therefore give a ten-layer sorter
+with six comparisons in each of the first three layers.
+The rescheduled network passes all $2^{16}$ binary inputs.
+
 ## 6. The computer part
 
 A sparse-start statement SS(n, d, a, 3) is decided by `thinsat.py`, which reuses the encoder of

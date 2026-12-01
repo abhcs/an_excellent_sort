@@ -36,6 +36,57 @@ bound can also make a source wire mandatory or rule out an edge
 before the matching check. These conditions alone close eleven of
 the twenty-four unordered shapes at total width seventeen.
 
+## Replacing a middle interval
+
+Let $X$ be the image entering an interval $T$. A shorter
+network $R$ can replace the interval whenever $R(X)$ is
+contained in $X$ and $T$ fixes every word of $R(X)$.
+Then $R(X)\subseteq T(X)$, so the unchanged suffix still
+sorts. Several disjoint replacements compose by image
+inclusion, using their checks on the original incoming
+images.
+
+In particular, partition the wires into blocks so that
+all comparisons of $T$ are internal to a block and
+respect its order. If sorting the blocks preserves
+membership in $X$, their sorted words are fixed by $T$.
+Parallel block sorters can then replace the interval.
+Only the incoming order constraints need to be
+preserved. For example, if $X$ consists of the words
+satisfying specified order inequalities, a cross-block
+inequality from a block minimum coordinate to a block
+maximum coordinate survives sorting those blocks.
+
+Here is a depth-ten D(18) prefix excluded by this
+rule. Use the perfect first layer
+
+```text
+0–7 1–2 3–13 4–11 5–14 6–15 8–12 9–16 10–17
+```
+
+and five layers that run the following pattern
+simultaneously with offsets $0,4,8$. Wire 12 is idle
+in those layers.
+
+```text
+0–1
+1–2
+0–1 2–3
+1–2
+0–1
+```
+
+Fix positive sentinels on inputs 13 through 17.
+The first restricted layer imposes $x_0\le x_7$,
+$x_1\le x_2$, $x_4\le x_{11}$, and $x_8\le x_{12}$.
+Sorting the three four-wire blocks preserves these
+inequalities. Replace the five-layer interval by
+three layers sorting its blocks. The unchanged four
+suffix layers would give a sorter on thirteen inputs
+in $1+3+4=8$ layers, contradicting $D(13)=9$.
+The full effective prefix has one thirteen-wire
+component of height six on this restriction.
+
 ## Descending across the same second matching
 
 After a possible first matching, route the sentinels through it

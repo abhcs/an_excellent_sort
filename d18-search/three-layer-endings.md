@@ -62,3 +62,50 @@ and verifies them by applying all three layers to the image.
 An independent exhaustive enumeration of unconstrained suffix
 matchings agrees on all 216 small-prefix images checked at widths
 two through five.
+
+## Joining dependency paths across a signed cut
+
+Delete one signed sentinel and carry fixed routes as wire
+permutations. At a cut after layer $t$, let $h(w)$ be the
+longest retained comparison chain reaching real track $w$
+from the prefix. Let $g(w)$ be the longest such chain
+starting on $w$ in the suffix. The restricted network can
+be scheduled in exactly
+$\max_w(h(w)+g(w))$ layers under the dependency order.
+A chain crossing the cut splits at a real track. Conversely,
+a longest incoming and outgoing chain on the same track
+concatenate. Chains on either side alone are also bounded
+by this maximum.
+
+In a hypothetical depth-ten sorter on eighteen wires, each
+single-sentinel restriction leaves seventeen reals and
+must retain depth ten. Thus some track must satisfy both
+$h(w)=t$ and $g(w)=10-t$. For a necessary check one may
+retain ordered real comparisons in the suffix, which
+only gives more tracks with an outgoing chain.
+
+For a fixed adjacent final matching and a partial
+penultimate matching, try each permitted activity of the
+sentinel in the penultimate layer. Its landing identifies
+the final comparison to delete. A critical penultimate
+comparison must meet both a forward track of height $t$
+and an endpoint of a remaining final comparison. This
+gives a necessary scope on the allowed penultimate mates.
+
+For example, on six wires fix $+\infty$ on wire 5 in
+the five layers
+
+```text
+0–3
+3–4
+0–3
+1–2 3–4
+0–1 4–5
+```
+
+At cut three the height-three tracks are $\{0,3\}$ and
+the suffix's height-two tracks are $\{1,2\}$. Both sides
+individually need their full heights. Their dependency
+chains combine to height four on the restricted network.
+The rule has no measured additional exclusion on the four
+saved cut-eight controls tried so far.
