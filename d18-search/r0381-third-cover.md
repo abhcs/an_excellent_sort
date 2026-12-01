@@ -2971,6 +2971,61 @@ recompute the repair census. The hard-image exclusions can be
 checked with `python3 d18-search/rank_tail_replay.py --references`
 using the same Python path.
 
+### Learning and reusing short repairs across fourths
+
+For any partial matching $A$ whose pairs have a fixed order
+on $H$, a row $h\in H$ can be pulled back by swapping any
+subset of the pairs on which $h$ differs. The swaps commute.
+The repair succeeds exactly when one of these preimages
+belongs to $X$ for every $h$. In the bitset index, take the
+union of up to four preimage bitsets per row for a two-edge
+repair, then intersect across reference rows. Exclude indices
+where either of its single edges already suffices. The same
+preimage rule checks longer prescribed repairs.
+
+The 96 original placements on `n18-r0169/4667` give 895
+two-comparison repairs. They reach 276 fourths where no
+zero- or one-comparison repair from these placements applies.
+The [archive](results/r0169-4667-double-reference-deficits.json.gz)
+chooses one disjoint additional family on each of 319 fourths.
+It certifies 2,707 fifths after the signed join, and 1,322
+after the D(17) shared-track check. These are disjoint from
+the earlier archived families, which gave 6,706 at the same
+stage.
+
+On `n18-r0169/4047`, the original placements yield ten
+two-comparison families, all eliminated by the signed join.
+Start instead with fifths that survive both existing screens.
+Search their cut-five images for the same two narrow references.
+For each inclusion, keep a smallest subset of its fifth
+comparisons that restores every reference row. In a pilot of
+309 fifths from 103 fourths, twelve fifths supply such a
+placement. The smallest repair lengths range from one to
+five. Signed symmetries of the cut-three image expand the
+learned set to 32 placements. The fourth index checks these
+placements on all 24,807 archived projected fourths, finding
+566 families on 182 fourths, including families with longer
+prescribed repairs. [Stored families](results/r0169-4047-adaptive-reference-deficits.json.gz)
+
+The signed join leaves 1,141 distinct fifths in the union
+of those families. Of these, 928 pass the shared-track rule.
+They lie on 18 normalized fourths. The remaining 4,560 fifths
+across those fourths have 1,917 distinct cut-five images.
+The rank tests reject every one before choosing a sixth
+matching. Thus all 18 fourths close without SAT, and the
+fixed third still has other fourth obligations. The counts
+are for the archived projected sample at this third.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_reference_deficits.py --adaptive --projections \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
+Use `--two-comparisons` in place of `--adaptive` to replay
+the separate two-comparison certificate for `4667`. Its
+`--fourth-journal` mode reproduces the two-comparison census.
+
 ### Transferring exclusions within a signed orbit
 
 At any cut, a signed symmetry $g$ of a Boolean image
