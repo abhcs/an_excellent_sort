@@ -2784,17 +2784,23 @@ The six fourths of the last third admit 14 fifth matchings.
 Each has a two-view sixth-layer mate contradiction, using
 only the catalogues numbered 8 and 78.
 
-The [first third in the table](results/r0169-fixed-size-seven-third-631.json)
-also has a proof with all three layers fixed. Signed nine-wire
-catalogues leave a single fourth,
+All three thirds also have proofs with all three prefix
+layers fixed. The replays check 424 fourth partitions per
+third and save reusable suffix exclusions. The image cover
+matches all three results to their size-seven obligations.
+
+| Fixed third | Canonical fourth candidates | Survive projected fifth test | Survive signed cut-four exclusion and fifth matching test |
+| --- | ---: | ---: | ---: |
+| [631](results/r0169-fixed-size-seven-third-631.json) | 54,358 | 1 | 0 |
+| [2017](results/r0169-fixed-size-seven-third-2017.json) | 142,325 | 0 | 0 |
+| [2096](results/r0169-fixed-size-seven-third-2096.json) | 121,564 | 12 | 0 |
+
+For 631, signed nine-wire catalogues leave a single fourth,
 `0–1 2–3 4–5 6–8 7–13 9–16 10–11 12–14 15–17`.
 Its cut-four image contains the six-layer D(17) obstruction
 209. Put ones on wires 10, 11 and 16, zeros on wires 0, 4, 7
 and 12, and put the eleven reference wires in order on
-`6, 1, 5, 2, 3, 14, 8, 15, 17, 13, 9`. The fixed replay
-checks all 424 fourth partitions, covering 54,358 candidates
-after the fourth-layer bounds. It records the checked suffix
-exclusion for reuse by the image cover.
+`6, 1, 5, 2, 3, 14, 8, 15, 17, 13, 9`.
 
 ```sh
 python3 d18-search/dense_third_census.py --case n18-r0169 --earlier-seven-frontier
@@ -2802,6 +2808,8 @@ python3 d18-search/signed_branch_replay.py --rich-seven n18-r0169
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/signed_branch_replay.py \
     --fixed-third d18-search/results/r0169-fixed-size-seven-third-631.json \
+    --fixed-third d18-search/results/r0169-fixed-size-seven-third-2017.json \
+    --fixed-third d18-search/results/r0169-fixed-size-seven-third-2096.json \
     --fourth-checkpoints /tmp/d18-fixed-thirds --jobs 1
 ```
 

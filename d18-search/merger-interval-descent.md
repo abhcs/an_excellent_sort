@@ -312,3 +312,41 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/sparse_merger_scope_replay.py \
     --narrow-replay-cache /tmp/d18-fixed-thirds/narrow-replays
 ~~~
+
+### Reusing a sparse deadline proof at cut four
+
+The [deadline rule from D(17)](../thin-layers/late-layer-rules.md)
+also applies directly to a D(18) fourth matching. For a signed
+restriction, schedule the first three layers' effective gates
+into three slots of capacity $k$. Each effective comparison of
+the fourth must follow the last gate on each of its two tracks.
+These comparisons are disjoint, so the available capacity from
+each slot onward suffices exactly when it can accommodate all
+fourth comparisons released that late. A successful schedule
+on $r$ reals contradicts $T_3(r,k)\ge10$ with the six-layer
+suffix still in place. The [screen](sparse_deadline_cuts.py)
+uses the same deadline and matching index as the D(17) replay.
+
+The screen excludes four of the 24,807 archived projected
+fourths for target `4047`, whose first two layers are
+`n18-r0169`. Set inputs 0 and 14 low and inputs 5, 7, 9 and
+17 high. All four matchings give the same 520-state image on
+twelve wires after a fixed relabelling. Its preparation is
+
+~~~text
+1–2  6–7   8–9
+0–1  5–7  10–11
+1–3  2–4   9–11
+~~~
+
+The [certificate](results/r0169-4047-sparse-deadlines.json)
+checks all four transfers into this single sparse-start lemma.
+The prepared image also contains archived eleven-wire D(17)
+reference 41. Fix local wire 0 low, complement the reference,
+and place its wires on `11, 8, 9, 3, 10, 4, 2, 7, 5, 1, 6` in
+order. The four fourths were therefore already covered by the
+existing eleven-wire cut bank.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/sparse_deadline_cuts.py
+~~~
