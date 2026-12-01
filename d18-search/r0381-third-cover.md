@@ -3199,6 +3199,71 @@ without enumerating fifths. The combined coverage is now
 To check these proofs, use the same command with the
 48-target file, `--early-join`, and `--switch-replays 0`.
 
+### Complete fixed-third exclusion for n18-r0169/4667
+
+The exhaustive fourth screen checks 479 partitions and
+387,918 candidates, leaving 14,149 projected fourths. The
+7,293 prior exclusions, 48 early local joins, and 6,808
+fourths handled by the grouped suffix replay are disjoint
+and cover this entire list. The grouped replay closed all
+6,808 in about six minutes without a new SAT solve.
+This excludes a seven-layer suffix for the fixed third
+[4667](results/r0169-fixed-size-nine-rep4667.json).
+
+The [standalone verifier](batch_fixed_third_replay.py)
+checks the full fourth screen and both narrow fifth
+supports. The D(17) preimages exclude 4,156 fourths.
+The verifier checks one perfect seed fourth before using
+its conditional fifth exclusions. It then checks the
+remaining 9,992 fourths in batches. In a batch, one
+surviving fifth stands for other surviving fifths in
+the same cut-four image orbit. Rechecked narrow proofs
+and shared suffix tests serve multiple fourths.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/batch_fixed_third_replay.py \
+    d18-search/results/r0169-fixed-size-nine-rep4667.json \
+    --fourth-checkpoints /tmp/d18-fixed-thirds \
+    --projection-proof d18-search/results/r0169-4667-fourth-preimage-families.json \
+    --fifth-support d18-search/results/r0169-4667-first-fifth-slice.json \
+    --fifth-support d18-search/results/r0169-4667-second-fifth-slice.json \
+    --seed-lifts d18-search/results/r0169-4667-closed-fourth-fifth-lifts.json
+~~~
+
+#### Reusing the proof through the six-wire factor
+
+The cut-three image is a product of a twelve-wire image
+and a six-wire image. On another start with the same
+twelve-wire preparation, keep that factor fixed and
+test the six-wire third matchings locally. If the
+reference six-wire image embeds in a candidate factor
+by an output permutation, the product contains the
+full reference image. A seven-layer sorter for the
+candidate would then also sort the reference.
+
+The six-wire scan found 120 labelled matchings across
+five starts. After quotienting by verified cut-two
+symmetries and applying the existing augmentation
+screens, the seed exclusion covers the following
+additional thirds.
+
+| Start | Size eight | Size nine |
+| --- | ---: | ---: |
+| `n18-r0169` | 1 | 0 |
+| `n18-r0170` | 3 | 0 |
+| `n18-r0171` | 2 | 0 |
+| `n18-r0381` | 3 | 1 |
+| `n18-r0382` | 4 | 2 |
+| Total | 13 | 3 |
+
+These 16 thirds have 15 distinct signed cut-three
+images. All 16 [inclusion witnesses](results/r0381-fixed-image-inclusions.json)
+replay on the full eighteen-wire images. The reference
+has 2,352 rows, and the target images have 2,744 to
+3,332. The additional proof reuse closes individual
+thirds within these starts.
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the

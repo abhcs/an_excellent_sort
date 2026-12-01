@@ -87,6 +87,69 @@ in $1+3+4=8$ layers, contradicting $D(13)=9$.
 The full effective prefix has one thirteen-wire
 component of height six on this restriction.
 
+### Replacement using the ending
+
+Let $Y$ be the words sorted by a fixed suffix $Q$. Suppose the
+comparisons of an earlier interval $T$ stay within disjoint
+blocks and $S$ sorts those blocks in parallel. If $S(Y)\subseteq Y$,
+then $S$ can replace $T$. For every incoming word $x$ that
+completes through $T$ and $Q$, the word $T(x)$ belongs to $Y$.
+The block multisets are unchanged by $T$, so
+$S(x)=S(T(x))\in Y$. The condition on $Y$ works for correlated
+incoming blocks and for any choices of comparisons inside the
+blocks.
+
+For contiguous blocks, every adjacent-only suffix has this
+property. Let $P_c(x)$ count ones on the wires strictly left of
+cut $c$. An adjacent compare at that cut changes only $P_c$,
+to $\max(P_{c-1},P_{c+1}-1)$. It preserves the pointwise order
+on the prefix counts. Therefore, among words of a given weight,
+if $y\in Y$ and $P_c(x)\le P_c(y)$ for every cut, then $x\in Y$.
+Sorting contiguous blocks only decreases those counts.
+
+For a normalized two-layer suffix, full closure under this order
+holds exactly when the penultimate comparisons are also adjacent.
+If a nonadjacent penultimate edge crosses a boundary between final
+blocks, choose the sorted word whose zeros end at that boundary.
+The last layer has just one preimage of that word. The two-layer
+preimages are obtained by reversing subsets of the disjoint
+penultimate edges crossing the boundary. Reverse the nonadjacent
+edge and then move one of its two displaced bits one position
+toward the boundary, staying on the same side. This lowers the
+prefix counts and leaves a displaced pair that cannot come from
+any subset of those edges. Closure for one specified block sort
+is weaker. Of the 1,655 normalized eight-wire endings, 577 have
+full closure and 1,352 preserve sorting the two four-wire halves.
+
+The same order can compare a proposed replacement $R$ with every
+unknown matching $F$ following a fixed interval $T_0$. For
+$z=T_0(x)$ and a cut $c$, retain the allowed edges of $F$ connecting
+a left one to a right zero. Over all matchings on the allowed
+graph, the smallest possible $P_c(F(z))$ is $P_c(z)$ minus the
+maximum matching size of those retained edges. If $P_c(R(x))$ is
+at most this minimum for every incoming word and cut, any
+completion through $T_0,F$ and a downward-closed ending also
+completes through $R$. The proof needs no list of full matchings.
+It also applies when further matching restrictions are known.
+
+For example, on five wires start with `01 24 | 23`, take
+$T_0=\texttt{13}$ and allow $F$ to use either `01` or `02`.
+The one-layer replacement `02 13` has no greater prefix-one
+counts than either choice on all 15 incoming words. If `01`
+acts after `13`, wire 2 is zero, so `02` moves the same one
+farther right. With wire 0 the low bit, the replacement maps
+row 3 to row 12, which is absent from the image after
+`13 | 01`. The adjacent suffix `12 34 | 01 23 | 12` sorts the
+result for both choices and the replacement. The dominance
+check also passes for idle $F$, whose original image contains
+an unsorted row after this suffix.
+
+On a one-sentinel restriction of a putative ten-layer sorter
+on eighteen wires, saving a layer this way contradicts
+$D(17)=10$. The five-wire example and ending census check the
+rule. Its coverage on the open eighteen-wire frontier remains
+unmeasured.
+
 ## Descending across the same second matching
 
 After a possible first matching, route the sentinels through it

@@ -183,6 +183,41 @@ contradict the inequality, so threshold 4 has no possible
 final partner. A bounded check of the two eighteen-wire
 cut-five controls still leaves five layers open.
 
+### Spectral quotas for the same middle labels
+
+Let $L,M,H$ be the cut rows of weights $k-1,k,k+1$ for
+a proposed final pair. Let $B$ and $C$ be the Hamming-one
+incidence matrices from $L$ to $M$ and from $M$ to $H$.
+Partition $M$ by the value of the first comparator input.
+For each class $W$ of that partition, the edge-count bound gives
+$\|B[:,W]\|_2^2\le 2^{t-1}$ and
+$\|C[W,:]\|_2^2\le 2^{t-1}$.
+For the lower incidence use the comparator input that is one on
+$W$. For the upper incidence use the input that is zero there.
+They have the required common values on the outer rows.
+
+For a nonnegative integer vector $b$ on an outer bucket,
+give each middle row the weight $(\sum_{u\sim m} b_u)^2$.
+Each class must have total weight at most $2^{t-1}\sum_u b_u^2$.
+These integer quotas can be tested on the same labels as the
+formula parity constraints. For a synthetic strict example,
+take eight singleton lower rows, split their wires into
+parts of sizes three and five, and take as middle rows the
+15 pairs crossing the parts. Put 5 on each lower row of
+degree five and 3 on each lower row of degree three.
+Each middle row weighs 64, and at predecessor depth two each
+class has capacity 480. Two classes can fit at most 14 such
+rows. Exact single-rank formula search already detects this
+synthetic obstruction.
+
+The quotas gave no further exclusions on the 720-state cut-four
+image, the 223-row support, or the two 385- and 405-state
+cut-five controls below. On the cut-four image and the support,
+even the full incidence matrices fit the quotas. On the cut-five
+controls, every penultimate boundary still allowed by the
+single-row and pairwise formula label checks had either vacuous
+quotas or a feasible labeling.
+
 ## Covering the rank blocks of the last two layers
 
 Partition the output thresholds into the singleton and
