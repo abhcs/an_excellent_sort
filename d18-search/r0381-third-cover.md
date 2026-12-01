@@ -3132,6 +3132,73 @@ Pass the certificate to `closed_fourth_fifth_lifts.py`
 with `--fourth-projection-proof` to use the perfect fourths it
 closes as sources for further switches.
 
+### Local edits and fourths with idle wires
+
+The local transfer also applies when the fourths differ
+on two, three, or four wires, including wires idle on
+either side. The fourths share all comparisons outside
+the edited wires. The fifth triggers can have different
+sizes as well. In the inclusion
+$p(B(X))\subseteq A(Y)$, it suffices that every wire used
+by $B$ maps to a wire used by $A$. The rest of a fifth
+containing $A$ avoids all these wires when pulled back
+through $p$. Its comparisons can therefore share a layer
+with $B$. This version needs an unconditional exclusion
+of $X$, which the eleven-wire projection proofs provide
+even when the source fourth has idle wires.
+
+There is a recursive way to get more such source proofs.
+A normalized replay tests fifths whose comparisons touch
+a wire used by the fourth. If an omitted comparison on
+two idle wires is redundant, delete it. Otherwise move it
+to the fourth, which it is disjoint from. An unconditional
+exclusion of every fourth augmented by one such comparison
+therefore makes the normalized proof unconditional. A
+verified signed image of an augmented fourth suffices too.
+Process larger matchings before smaller ones to reuse
+these exclusions.
+
+On the 8,389 open fourths remaining after the projection
+proofs and earlier replays, the local edit verifier finds
+3,569 conditional fifth rules on 2,656 fourths, including
+1,533 with eight comparisons. The replay closes all
+[1,533 eight-comparison targets](results/r0169-4667-size-eight-local-edit-targets.json.gz).
+For 622 of them every omitted comparison is redundant.
+Checking the augmented fourths against the earlier
+unconditional proofs, including signed relabelings,
+raises the unconditional total to 1,056. The combined
+coverage is **7,293 of 14,149** fourths, leaving 6,856.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/closed_fourth_fifth_lifts.py \
+    --closed-fourth-cache /tmp/d18-fixed-fourths \
+    --replay-target 0 --replay-target 2 --neighbor-journal "$journal" \
+    --fourth-projection-proof d18-search/results/r0169-4667-fourth-preimage-families.json \
+    --switch-targets d18-search/results/r0169-4667-size-eight-local-edit-targets.json.gz \
+    --local-edits --switch-replays 1533
+~~~
+
+### Joining local exclusions before enumerating fifths
+
+For a one- or two-edge fifth trigger, add a narrow
+catalogue of the proper submatchings of that trigger.
+This requires the same projection to omit at least one
+trigger edge. Its join with the transported cut-three
+catalogues can have an empty domain without listing
+any fifth matching.
+
+On the 1,123 scoped open perfect fourths from the local
+edit census, the cut-three catalogues alone retain a
+fifth in every case. Adding the local trigger catalogues
+excludes [48 fourths](results/r0169-4667-local-edit-early-join-targets.json)
+on the full nonredundant edge graph. All 48 proofs replay
+without enumerating fifths. The combined coverage is now
+**7,341 of 14,149**, leaving **6,808** for this fixed third.
+
+To check these proofs, use the same command with the
+48-target file, `--early-join`, and `--switch-replays 0`.
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the

@@ -1,7 +1,7 @@
-"""Lift closed perfect fourths through local fifth comparisons."""
+"""Lift unconditional fourth exclusions through local fifth comparisons."""
 
 from collections import defaultdict
-from functools import cache
+from functools import cache, lru_cache
 from itertools import combinations
 
 from late_layer_rules import matchings
@@ -12,11 +12,27 @@ from signed_fourth_cover import BITS
 from two_layer_path_shift import apply_local_layer, local_output_inclusion
 
 
-LOCAL_MATCHINGS = tuple(matchings(list(range(4))))
+LOCAL_MATCHINGS = {width: tuple(matchings(list(range(width)))) for width in (2, 3, 4)}
 
 
 def relabel_matching(matching, order):
     return tuple(sorted(tuple(sorted((order[a], order[b]))) for a, b in matching))
+
+
+def relabel_output(matching, order, dual):
+    after = list(order)
+    for a, b in matching:
+        if (order[a] > order[b]) != dual:
+            after[a], after[b] = after[b], after[a]
+    return tuple(after)
+
+
+@lru_cache(maxsize=4)
+def checked_cut_three_group(parent):
+    found, complete = fastcore.automorphisms(parent, WIDTH, maxg=512, budget=200_000)
+    group = set(found) if complete else {(tuple(range(WIDTH)), False)}
+    validate_generators(parent, generators(group), group)
+    return tuple(sorted(group))
 
 
 def switched_matchings(fourth):
@@ -26,6 +42,32 @@ def switched_matchings(fourth):
         rest = set(fourth) - {first, second}
         for replacement in (((a, c), (b, d)), ((a, d), (b, c))):
             yield tuple(sorted(rest | {tuple(sorted(edge)) for edge in replacement}))
+
+
+@cache
+def local_replacements(width, layer):
+    old_wires = occupied(layer)
+    old = set(layer)
+    return tuple(replacement for replacement in LOCAL_MATCHINGS[width]
+                 if (old_wires | occupied(replacement)) == (1 << width) - 1
+                 and old.isdisjoint(replacement))
+
+
+def edited_matching_masks(fourth):
+    """Change the matching on at most four wires, counting wires idle on one side."""
+    mask = sum(BITS[edge] for edge in fourth)
+    idle = tuple(sorted(set(range(WIDTH)) - {v for edge in fourth for v in edge}))
+    for removed_count in range(3):
+        for removed in combinations(fourth, removed_count):
+            retained = mask ^ sum(BITS[edge] for edge in removed)
+            endpoints = tuple(v for edge in removed for v in edge)
+            for idle_count in range(max(0, 2 - len(endpoints)), 5 - len(endpoints)):
+                for extra in combinations(idle, idle_count):
+                    wires = tuple(sorted(endpoints + extra))
+                    positions = {v: i for i, v in enumerate(wires)}
+                    local = tuple((positions[a], positions[b]) for a, b in removed)
+                    for replacement in local_replacements(len(wires), local):
+                        yield retained | sum(BITS[wires[a], wires[b]] for a, b in replacement)
 
 
 def local_fibers(image, wires):
@@ -42,19 +84,21 @@ def occupied(layer):
 
 
 @cache
-def local_inclusions(fibers, source_fourth, target_fourth, triggers):
-    source = tuple(apply_local_layer(4, rows, source_fourth) for rows in fibers)
-    target = tuple(apply_local_layer(4, rows, target_fourth) for rows in fibers)
+def local_inclusions(width, fibers, source_fourth, target_fourth, triggers, allow_idle_source):
+    source = tuple(apply_local_layer(width, rows, source_fourth) for rows in fibers)
+    target = tuple(apply_local_layer(width, rows, target_fourth) for rows in fibers)
     inclusions = []
     for trigger in triggers:
-        target_fifth = tuple(apply_local_layer(4, rows, trigger) for rows in target)
-        for before in LOCAL_MATCHINGS:
-            if len(before) != len(trigger):
+        target_fifth = tuple(apply_local_layer(width, rows, trigger) for rows in target)
+        used = occupied(trigger)
+        allowed = (sum(1 << mask for mask in range(1 << width) if not mask & ~used)
+                   if allow_idle_source else 1 << used)
+        for before in LOCAL_MATCHINGS[width]:
+            if len(before) > len(trigger) or (not allow_idle_source and len(before) != len(trigger)):
                 continue
-            source_fifth = tuple(apply_local_layer(4, rows, before) for rows in source)
-            same_occupied_wires = (1 << occupied(trigger), 1 << occupied(before))
-            domains = (*zip(target_fifth, source_fifth, strict=True), same_occupied_wires)
-            if order := local_output_inclusion(4, domains):
+            source_fifth = tuple(apply_local_layer(width, rows, before) for rows in source)
+            domains = (*zip(target_fifth, source_fifth, strict=True), (allowed, 1 << occupied(before)))
+            if order := local_output_inclusion(width, domains):
                 inclusions.append((trigger, before, order))
                 break
         if inclusions and not trigger:
@@ -62,30 +106,27 @@ def local_inclusions(fibers, source_fourth, target_fourth, triggers):
     return tuple(inclusions)
 
 
-def switch_rules(parent, fourths, closed):
+def switch_rules(parent, fourths, closed, *, local_edits=False):
     """Find and verify local signed-inclusion rules against all closed fourths."""
-    if any(len(fourth) * 2 != WIDTH for fourth in closed):
+    if not local_edits and any(len(fourth) * 2 != WIDTH for fourth in closed):
         raise ValueError('Switch transfers require unconditional perfect-fourth proofs')
-    group, complete = fastcore.automorphisms(parent, WIDTH, maxg=512, budget=200_000)
+    group = checked_cut_three_group(parent)
     identity = tuple(range(WIDTH))
-    group = set(group) if complete else {(identity, False)}
-    validate_generators(parent, generators(group), group)
     shadows = {}
     for fourth in sorted(closed):
-        for order, dual in sorted(group):
+        for order, dual in group:
             shadow = relabel_matching(fourth, order)
-            after = list(order)
-            for a, b in fourth:
-                if (order[a] > order[b]) != dual:
-                    after[a], after[b] = after[b], after[a]
-            shadows.setdefault(shadow, (fourth, tuple(after), dual))
+            shadows.setdefault(shadow, (fourth, relabel_output(fourth, order, dual), dual))
 
-    candidates = {fourth for fourth in fourths - closed if len(fourth) * 2 == WIDTH}
-    neighbors = defaultdict(list)
-    for shadow in sorted(shadows):
-        for fourth in switched_matchings(shadow):
-            if fourth in candidates:
-                neighbors[fourth].append(shadow)
+    candidates = fourths - closed
+    if local_edits:
+        by_mask = {sum(BITS[edge] for edge in shadow): shadow for shadow in shadows}
+        neighbors = ((fourth, [by_mask[mask] for mask in edited_matching_masks(fourth) if mask in by_mask])
+                     for fourth in sorted(candidates))
+    else:
+        candidates = {fourth for fourth in candidates if len(fourth) * 2 == WIDTH}
+        neighbors = ((fourth, sorted(shadow for shadow in switched_matchings(fourth) if shadow in shadows))
+                     for fourth in sorted(candidates))
 
     @cache
     def checked_shadow(shadow):
@@ -98,19 +139,27 @@ def switch_rules(parent, fourths, closed):
 
     direct = set()
     scoped = defaultdict(dict)
-    for fourth, options in sorted(neighbors.items()):
+    count = 0
+    for fourth, options in neighbors:
+        if not options:
+            continue
+        count += 1
         target = fastcore.apply_layer(WIDTH, parent, fourth)
         active = set(shifted_edges(target, fourth))
         for shadow in options:
-            shared = tuple(sorted(set(shadow) & set(fourth)))
-            wires = tuple(sorted(v for edge in set(shadow) - set(shared) for v in edge))
+            source_edges, target_edges = set(shadow), set(fourth)
+            shared = tuple(sorted(source_edges & target_edges))
+            wires = tuple(sorted({v for edge in source_edges ^ target_edges for v in edge}))
             positions = {v: i for i, v in enumerate(wires)}
             local_shadow = tuple((positions[a], positions[b]) for a, b in shadow if a in positions)
             local_fourth = tuple((positions[a], positions[b]) for a, b in fourth if a in positions)
-            triggers = tuple(layer for layer in LOCAL_MATCHINGS
+            width = len(wires)
+            triggers = tuple(layer for layer in LOCAL_MATCHINGS[width]
                              if all((wires[a], wires[b]) in active for a, b in layer))
             fibers = local_fibers(fastcore.apply_layer(WIDTH, parent, shared), wires)
-            for trigger, before, permutation in local_inclusions(fibers, local_shadow, local_fourth, triggers):
+            for trigger, before, permutation in local_inclusions(
+                width, fibers, local_shadow, local_fourth, triggers, local_edits,
+            ):
                 sources = tuple((wires[a], wires[b]) for a, b in before)
                 comparisons = tuple((wires[a], wires[b]) for a, b in trigger)
                 if any(set(known) <= set(comparisons) for known in scoped[fourth]):
@@ -118,8 +167,8 @@ def switch_rules(parent, fourths, closed):
                 order = list(identity)
                 for i, v in enumerate(wires):
                     order[v] = wires[permutation[i]]
-                if {order[v] for edge in sources for v in edge} != {v for edge in comparisons for v in edge}:
-                    raise ValueError('The source and target triggers do not occupy the same wires after relabeling')
+                if not {order[v] for edge in sources for v in edge} <= {v for edge in comparisons for v in edge}:
+                    raise ValueError('A source trigger wire remains free in the target fifth')
                 source_fifth = fastcore.apply_layer(WIDTH, checked_shadow(shadow), sources)
                 target_fifth = fastcore.apply_layer(WIDTH, target, comparisons)
                 if not map_image(source_fifth, tuple(order), False) <= target_fifth:
@@ -135,4 +184,4 @@ def switch_rules(parent, fourths, closed):
                 scoped[fourth][comparisons] = target, mask, mask
             if fourth in direct:
                 break
-    return len(neighbors), direct, {fourth: tuple(rules.values()) for fourth, rules in scoped.items() if rules}
+    return count, direct, {fourth: tuple(rules.values()) for fourth, rules in scoped.items() if rules}

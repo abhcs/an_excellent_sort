@@ -153,6 +153,12 @@ helps close 1,810 fourths in three rounds by using newly
 proved neighbors as sources for further transfers.
 The [eleven-wire preimage families](r0381-third-cover.md#excluding-whole-fourths-from-eleven-wire-preimages)
 exclude another 3,912 fourths before entering layer five.
+[Local edits on idle wires](r0381-third-cover.md#local-edits-and-fourths-with-idle-wires)
+close 1,533 more fourths with eight comparisons. Moving an
+omitted fifth comparison into an already excluded larger
+fourth makes 1,056 of these exclusions unconditional.
+An [early catalogue join](r0381-third-cover.md#joining-local-exclusions-before-enumerating-fifths)
+closes another 48 fourths before enumerating fifths.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
 transfers 292 of 694 thirds to earlier cases and excludes
 two retained thirds through signed views.
