@@ -261,6 +261,34 @@ covers 513 active extensions of this partial fifth. The
 checker accepted 44 partial matchings taken from known
 sorting continuations.
 
+For reuse, keep only the rows needed by the failed formula
+queries. Their union gives a
+[223-state support](results/r0169-4667-partial-fifth-rank-support.json)
+that the full rank path test also excludes. Any cut-four
+image containing these rows inherits the same obstruction
+for the specified five comparisons. Three recorded fourth
+images of this fixed third contain the support and admit
+the trigger, giving 1,539 active extensions in aggregate.
+The earlier replay proofs already close all three fourths.
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers python3 - <<'PY'
+import json
+from pathlib import Path
+from rank_formula_bound import partial_first_rank_shape
+
+record = json.loads(Path(
+    'd18-search/results/r0169-4667-partial-fifth-rank-support.json'
+).read_text())
+assert partial_first_rank_shape(
+    record['width'],
+    record['support'],
+    record['remaining_depth'],
+    record['required_fifth'],
+) is None
+PY
+~~~
+
 ## Finite checks
 
 At cut six of the following width-18 prefixes, the indicated
