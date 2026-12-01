@@ -2862,6 +2862,60 @@ PYTHONPATH=thin-layers:thin-layers/hand \
     --reuse-fixed-lemmas --fourth-checkpoints /tmp/d18-fixed-thirds
 ```
 
+### A five-layer exclusion on twelve wires
+
+The size-nine destination `n18-r0169/4667` has 14,149
+fourth matchings after the projected fourth screen. Its
+suffix replay reaches a fifth whose cut-five image contains
+no sixth-layer view in the replay's catalogues. The five
+fixed layers leave the two groups of 12 and six wires
+independent. The image contains a signed restriction to seven
+reals in the first group and five in the second.
+
+The [reference](results/r0169-4667-first-fifth-slice.json)
+has 156 states, the product of a 26-state seven-wire image
+and a sorted run of five. The five-layer token replay on
+these 12 wires visits 22,653 first and 427,603 second suffix
+matchings. None reaches a third suffix matching. The
+signed placement uses wires `2, 4, 3, 5, 6, 7, 8, 13, 14,
+15, 16, 17` in order, with ones on 9, 10, and 11 and
+zeros on 0, 1, and 12.
+
+Pull one preimage per reference state through the fifth
+matching to get a cut-four support. A pair is unordered
+on that support if both strict orders occur. Two fifth
+matchings with identical projections to the unordered pairs
+produce the same support image up to fixed output swaps.
+Thus the exclusion applies whenever the cut-four image
+contains the support and the fifth has the prescribed
+projection. The seed projection has one required edge,
+`3–5`, among 49 unordered pairs. Its other fifth
+comparisons leave the support unchanged or act as fixed
+swaps. This one placement excludes 6,191 of the 1,496,173
+fifths of the seed fourth that pass the projected join and
+the shared-track test.
+
+The [replay](fifth_slice_families.py) checks the narrow
+exclusion once and transports the support under 48 signed
+symmetries of the cut-three image. Together the placements
+exclude 34,505 of the projected fifths of the seed fourth.
+They apply to 191 of the 14,149 recorded fourths and exclude
+at least 53,059,707 active fifth matchings before the
+projected join. The earlier count takes one family per
+fourth to avoid counting overlaps and may overlap with
+the projected exclusions. The fixed-third proof still has
+open suffix obligations.
+
+```sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_slice_families.py
+```
+
+Pass `--fourth-journal` the native fourth checkpoint for
+this fixed third to replay the coverage count. Use
+`--replay-seed-fourth` to run the existing suffix screens
+on the seed fourth with the new signed rule included.
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the
