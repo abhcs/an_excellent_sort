@@ -138,6 +138,8 @@ rule out families of fifth matchings under 191 fourths of one
 of those size-nine targets. [Signed orbit transfers](r0381-third-cover.md#transferring-exclusions-within-a-signed-orbit)
 and the older D(17) checks exclude one full fourth and two
 more fourths through its cut-four image.
+Reusing that image [after shared fifth comparisons](r0381-third-cover.md#applying-the-closed-fourth-after-a-shared-fifth-comparison)
+closes five more of the same target's fourth branches.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
 transfers 292 of 694 thirds to earlier cases and excludes
 two retained thirds through signed views.

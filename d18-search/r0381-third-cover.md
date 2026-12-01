@@ -2959,6 +2959,54 @@ two additional image inclusions. Omit `--replay-seed-fourth`
 to verify just the two narrow exclusions and their support
 rules.
 
+### Applying the closed fourth after a shared fifth comparison
+
+The [swap-orbit transfer](#transferring-after-one-fourth-comparison)
+also applies when the earlier cut has a completed proof.
+Let $X$ be the closed cut-four image, $Y$ another cut-four
+image, and $A$ a partial fifth matching. If $A(X)\subseteq A(Y)$,
+every fifth containing $A$ is excluded on $Y$. Its other
+comparisons are disjoint from $A$. Applying them to both
+sides preserves the inclusion, and any completion would
+also complete $X$.
+
+The [checker](closed_fourth_fifth_lifts.py) reuses the
+completed six-layer exclusion on $X$ and verifies five
+inclusions by applying the shared comparisons to the full
+images. The two individual comparisons and three pairs
+exclude 17,655,920 matchings in the active fifth graphs
+before the projected join. This count includes matchings
+the projected join can also exclude.
+
+The perfect fourth
+`0–1 2–3 4–8 5–9 6–7 10–11 12–14 13–16 15–17`
+uses `5–8` as the trigger. Of its 992 fifths after the
+projected and shared-track screens, the signed families
+and the trigger exclude 176. The signed orbit rule excludes
+another 75 and reduces the rest to 201 representatives.
+The existing D(17) checks exclude all 201. Three other
+fourths with eight comparisons also close in the normalized
+replay.
+
+The other perfect fourth replaces `8–9 10–11` in the
+seed by `8–10 9–11` and uses `8–11 9–10` as the
+two-comparison trigger. The signed families exclude 4,269
+of its 540,833 projected fifths. The signed orbit rule
+transfers another 182,581 to earlier exclusions and leaves
+99,509 representatives. The D(17) checks exclude them
+all. Both perfect fourths have no six-layer completion.
+Together with the seed and its two direct image transfers,
+the checked proofs cover eight recorded fourths of
+`n18-r0169/4667`.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/closed_fourth_fifth_lifts.py \
+    --closed-fourth-cache /tmp/d18-fixed-fourths \
+    --replay-target 0 --replay-target 1 --replay-target 2 \
+    --replay-target 3 --replay-target 4
+~~~
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the
