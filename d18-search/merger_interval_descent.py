@@ -14,6 +14,12 @@ def threshold_three_runs(depth):
     return {2: 3, 3: 5, 4: 9, 5: 17}.get(depth, (1 << depth) - 1)
 
 
+def component_limits(depth):
+    """Pairs of real width and maximum component count at that cut."""
+    limits = ((1 + (1 << depth), 1), (threshold_three_runs(depth), 2))
+    return (*limits, (13, 3)) if depth == 5 else limits
+
+
 def run_masks(sizes):
     start = 0
     for size in sizes:
@@ -24,9 +30,9 @@ def run_masks(sizes):
 @cache
 def windows(sizes, total, nonempty):
     """Keep a contiguous real interval per run and fix the other positions."""
-    starts = (0, sizes[0], sizes[0] + sizes[1])
     choices = []
-    for start, size, block in zip(starts, sizes, run_masks(sizes), strict=True):
+    for size, block in zip(sizes, run_masks(sizes), strict=True):
+        start = (block & -block).bit_length() - 1
         choices.append(tuple((length, ((1 << length) - 1) << (start + left),
                               block & ~((1 << (start + left + length)) - 1))
                              for length in range(size + 1)
@@ -70,6 +76,18 @@ def minimal_scopes(scopes):
     return minimal
 
 
+@cache
+def partition_cuts(groups, limit):
+    """Crossing edge indices for partitions into one more group than allowed."""
+    pairs = tuple(combinations(range(groups), 2))
+    cuts = set()
+    for labels in product(range(limit + 1), repeat=groups - 1):
+        parts = (0, *labels)
+        if len(set(parts)) == limit + 1:
+            cuts.add(tuple(i for i, (a, b) in enumerate(pairs) if parts[a] != parts[b]))
+    return tuple(sorted(cuts))
+
+
 class MatchingGraph:
     """A graph whose matchings must use an edge from each required scope."""
 
@@ -79,16 +97,13 @@ class MatchingGraph:
         self.incident = [sum(bit for edge, bit in self.bits.items() if v in edge) for v in range(width)]
         self.conflicts = [self.incident[a] | self.incident[b] for a, b in self.edges]
 
-    def cuts(self, groups, connected):
+    def cuts(self, groups, limit):
+        if len(groups) <= limit:
+            return ()
         cross = [sum(self.bits.get(tuple(sorted((u, v))), 0)
                      for u in bit_positions(a) for v in bit_positions(b))
                  for a, b in combinations(groups, 2)]
-        if connected and len(cross) == 3:
-            # With three groups, connection means that none is isolated.
-            return [a | b for a, b in combinations(cross, 2)]
-        if len(cross) == 3 or (connected and len(cross) == 1):
-            return [sum(cross)]
-        return []
+        return tuple(sum(cross[i] for i in indices) for indices in partition_cuts(len(groups), limit))
 
     def covering(self, scopes, *, extend):
         scopes = minimal_scopes(scopes)
@@ -154,18 +169,21 @@ def rank_graph(width, image, after_layer, edges):
     return graph, [graph.incident[v] for v, column in enumerate(columns) if not possible(column)]
 
 
-def second_graph(width, image, remaining, edges, *, joint_rank):
+def second_graph(width, image, remaining, edges, *, rank_propagation, joint_rank):
     graph, scopes = rank_graph(width, image, remaining - 2, edges)
     if 0 in scopes:
         return graph, scopes
     sources = sources_by_rank(width, image)
     if next(final_quotas(sources, remaining - 1), None) is None:
         return graph, [0]
-    if not joint_rank:
+    if not rank_propagation and not joint_rank:
         return graph, scopes
     active, need, _, isolated = rank_activity_filter(width, image, graph.edges, remaining=remaining - 3)
     if isolated is not None:
         return graph, [0]
+    if not joint_rank:
+        graph = MatchingGraph(width, active)
+        return graph, [graph.incident[v] for v in need]
     finals, choices = shared_final_activity(width, image, active, remaining=remaining - 3,
                                             required=need, matching_check=True)
     if not finals:
@@ -178,7 +196,7 @@ def second_graph(width, image, remaining, edges, *, joint_rank):
     return graph, [graph.incident[v] for v, support in enumerate(choices) if not support.get(None, 0) & idle[v]]
 
 
-def descent(sizes, remaining, *, second=False, joint_rank=False, first_limit=None):
+def descent(sizes, remaining, *, second=False, rank_propagation=False, joint_rank=False, first_limit=None):
     """Return an exclusion and the number of first matchings examined.
 
     An exclusion uses only previously proved smaller merger bounds and
@@ -186,37 +204,34 @@ def descent(sizes, remaining, *, second=False, joint_rank=False, first_limit=Non
     or to the first-matching limit.
     """
     sizes = tuple(sorted(sizes))
-    if len(sizes) != 3 or sizes[0] < 1 or remaining < 3 or (second and remaining < 4):
-        raise ValueError('Expected three nonempty runs and enough layers for the descent')
+    if len(sizes) < 3 or sizes[0] < 1 or remaining < 3 or (second and remaining < 4):
+        raise ValueError('Expected at least three nonempty runs and enough layers for the descent')
     width = sum(sizes)
     image = run_image(sizes)
     edges = tuple(combinations(range(width), 2))
     owners = [i for i, size in enumerate(sizes) for _ in range(size)]
     cross = ((a, b) for a, b in edges if owners[a] != owners[b])
     first, required = rank_graph(width, image, remaining - 1, cross)
-    restrictions = ((1 + (1 << (remaining - 1)), 2, True),
-                    (threshold_three_runs(remaining - 1), 3, False))
-    for total, count, connected in restrictions:
-        for window in {row for row, _ in windows(sizes, total, count)}:
-            required.extend(first.cuts(tuple(group for group in window if group), connected))
+    for total, limit in component_limits(remaining - 1):
+        for window in {row for row, _ in windows(sizes, total, limit + 1)}:
+            required.extend(first.cuts(tuple(group for group in window if group), limit))
     if not second:
         return next(first.covering(required, extend=False), None) is None, 0
 
-    restrictions = ((1 + (1 << (remaining - 2)), 2, True),
-                    (threshold_three_runs(remaining - 2), 3, False))
-    views = [(windows(sizes, total, count), connected) for total, count, connected in restrictions]
+    views = [(windows(sizes, total, limit + 1), limit) for total, limit in component_limits(remaining - 2)]
     examined = 0
     for layer in first.layers(required):
         if first_limit is not None and examined == first_limit:
             return False, examined
         examined += 1
         cut = apply_layer(width, image, layer)
-        graph, scopes = second_graph(width, cut, remaining, edges, joint_rank=joint_rank)
-        for rows, connected in views:
+        graph, scopes = second_graph(width, cut, remaining, edges,
+                                     rank_propagation=rank_propagation, joint_rank=joint_rank)
+        for rows, limit in views:
             if 0 in scopes:
                 break
             for window, high in rows:
-                scopes.extend(graph.cuts(merged_groups(window, high, layer), connected))
+                scopes.extend(graph.cuts(merged_groups(window, high, layer), limit))
                 if 0 in scopes:
                     break
         if 0 not in scopes and next(graph.covering(scopes, extend=False), None) is not None:
@@ -240,13 +255,32 @@ def verify_seventeen():
             print(sizes, count, 'first matchings excluded by two-layer scopes', flush=True)
 
 
+def verify_thirteen():
+    """Replay the five-layer bound for four runs on thirteen wires."""
+    for a in range(1, 13 // 4 + 1):
+        for b in range(a, (13 - a) // 3 + 1):
+            for c in range(b, (13 - a - b) // 2 + 1):
+                sizes = a, b, c, 13 - a - b - c
+                if sizes[-1] <= 4:
+                    print(sizes, 'preparation in three layers contradicts D(13) >= 9', flush=True)
+                    continue
+                excluded, count = descent(sizes, 5, second=True, rank_propagation=True,
+                                          joint_rank=sizes == (1, 1, 1, 10))
+                if not excluded:
+                    raise ValueError(f'A five-layer relaxation survived for {sizes}')
+                print(sizes, count, 'first matchings excluded by two-layer scopes', flush=True)
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--verify-seventeen', action='store_true')
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument('--verify-seventeen', action='store_true')
+    group.add_argument('--verify-thirteen', action='store_true')
     args = parser.parse_args()
-    if not args.verify_seventeen:
-        parser.error('Select --verify-seventeen to replay the seventeen-wire bound')
-    verify_seventeen()
+    if args.verify_seventeen:
+        verify_seventeen()
+    else:
+        verify_thirteen()
 
 
 if __name__ == '__main__':

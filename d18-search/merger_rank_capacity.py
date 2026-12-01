@@ -81,10 +81,12 @@ def power_near_placements(first, width, remaining):
 
 def merger_placements(first, width, remaining):
     if remaining == 5:
-        # The interval-descent replay certifies width seventeen. Truncation
-        # within the three runs also gives the width-eighteen condition.
-        yield from normalized_placements(first, width, (17, 18))
+        yield from normalized_placements(first, width, (17, 18, 13))
     yield from power_near_placements(first, width, remaining)
+
+
+def component_limit(signs, remaining):
+    return 3 if remaining == 5 and signs.count(0) == 13 else 2
 
 
 def obstruction(prefix, width, remaining):
@@ -92,7 +94,7 @@ def obstruction(prefix, width, remaining):
     first = prefix[0] if prefix else ()
     for signs in merger_placements(first, width, remaining):
         groups = component_masks(prefix, signs)
-        if (remaining == 5 and len(groups) >= 3
+        if (remaining == 5 and len(groups) > component_limit(signs, remaining)
                 or rank_obstruction((group.bit_count() for group in groups), remaining)):
             return signs, groups
     return None
@@ -106,7 +108,7 @@ def crossing_requirements(prefix, width, remaining_after_next):
     first = prefix[0] if prefix else ()
     for signs in merger_placements(first, width, remaining_after_next):
         groups = component_masks(prefix, signs)
-        minimum = len(groups) - 2
+        minimum = len(groups) - component_limit(signs, remaining_after_next)
         if minimum <= 0 or groups in seen:
             continue
         seen.add(groups)

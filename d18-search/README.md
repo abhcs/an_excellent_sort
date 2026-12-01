@@ -38,6 +38,11 @@ the component rule back to cut five for the full prefix and every
 one-sentinel restriction. It uses the five- and nine-real hand bounds
 in a shared matching test, and checks backward rank quotas before
 choosing another layer.
+The [four-run extension](merger-interval-descent.md#four-runs-on-thirteen-inputs)
+limits every restriction to at least thirteen real inputs to three
+components at cut five. It adds fifth-layer requirements on 18 of
+65 sampled fourth matchings. The projected join already enforces
+those requirements on the sampled fifth candidates.
 The [single-rank formula bound](rank-formula-bound.md) rules out
 four-layer completions of eight saved cut-six prefixes without choosing
 the next matching. The [three-layer covering-matching rule](three-layer-endings.md)

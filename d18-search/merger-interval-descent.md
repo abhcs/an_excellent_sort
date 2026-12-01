@@ -1,4 +1,4 @@
-# Three runs on seventeen inputs need six merger layers
+# Five-layer merger bounds from smaller restrictions
 
 Any comparator network that merges three nonempty sorted runs of
 total length at least seventeen needs at least six layers. The
@@ -153,3 +153,70 @@ Its five layers on 0 through 15 are below.
 0–14 1–9  2–6  3–10 4–15 5–11 7–13 8–12
 0–1  2–3  4–12 5–13 6–7  8–10 9–15 11–14
 ~~~
+
+## Four runs on thirteen inputs
+
+Merging four nonempty sorted runs on thirteen or more inputs
+also needs six layers. If every run has length at most four,
+prepare the four sorted runs in three layers. A five-layer
+merger would then contradict the established bound $D(13)\ge9$.
+This disposes of three of the eighteen shapes at width thirteen.
+
+For the other fifteen shapes, use the same contiguous
+restrictions. The first matching must reduce every nine-real
+restriction to at most two groups, and the second must satisfy
+the nine-real connectivity and five-real two-group bounds.
+For an arbitrary number of current groups, the rule is exact
+at the level of group connectivity. The retained matching
+leaves at most $b$ components exactly when it crosses every
+partition of the current groups into $b+1$ nonempty parts.
+The requirement for each partition is a single hitting scope.
+The checker therefore reuses the same matching search when
+the smaller restriction meets four groups.
+
+The local rank activity test and the signed scopes exclude
+14 shapes. The remaining shape $1+1+1+10$ needs the shared
+rank activity test. Of its 180 first matchings, 132 fail the
+initial rank checks and 48 fail the shared check. Across the
+fifteen shapes the checker processes 18,366 first matchings.
+The group partition rule agrees with direct component counts
+on 4,306 small graph and bound pairs.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/merger_interval_descent.py --verify-thirteen
+~~~
+
+Grouping and truncation extend this to any restriction with
+at least thirteen reals. At cut five of a depth-ten sorter,
+such a restriction can have at most three components. At cut
+four, a restriction with $c$ components needs at least $c-3$
+cross-component comparisons in the fifth layer. The earlier
+bound of two components continues to apply to seventeen or
+more reals.
+
+### Replay on D(18) frontiers
+
+The [component collector](merge_component_states.cpp) tests
+thirteen-reals with the arguments `four all 13` after the
+input file. On 65 saved fourth matchings from six fixed-third
+replays, 18 fourths have one or more of the new requirements.
+On the [rank-only fifth control](results/r0381-23761-rank-only-fifth.json)
+from representative 23761, the first four layers give 28
+normalized placements and five distinct cut component sets
+with four or more groups. One places low sentinels on inputs
+4 and 5 and high sentinels on 3, 7 and 17. The real groups
+at cut four are $\{3\}$, $\{2,4,5\}$, $\{6\}$ and
+$\{8,9,10,11,12,13,14,15\}$ with zero-based wires.
+
+On that cut, one requirement excludes 893,588 of 112,098,138
+matchings on the active fifth-edge graph before its nine-wire
+catalogue join. The counts use a matching recurrence on the
+unassigned wires, with a counter for how many required edges
+have been used. Taking one scoped requirement per fourth,
+the nineteen cuts with a requirement exclude 24,719,223 of
+2,844,840,218 such pre-join matchings. The usual projected
+join leaves 69,114 fifth matchings across these cuts. All of
+those satisfy the new requirements, including the group
+partition scopes, so this sample gives no extra pruning after
+the join.

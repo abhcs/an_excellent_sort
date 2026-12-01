@@ -1,26 +1,39 @@
-// Find nine-real restrictions whose retained interaction components pack
+// Find signed restrictions whose retained interaction components pack
 // into forbidden merger blocks: '432', 'both' (432 or333), or 'max4'
 // (also441, hence every interaction component has size at most four),
-// 'three' (at least three components), or 'disconnected' (at least two).
+// 'three', 'four', or 'disconnected' (respectively at least three, four,
+// or two components). The default real width is nine.
 // No SAT; witnesses are checked independently.
 #include <algorithm>
 #include <array>
+#include <exception>
 #include <fstream>
 #include <functional>
 #include <iostream>
 #include <map>
+#include <string>
 #include <vector>
 using namespace std;
 struct Witness { vector<int> initial,final_labels; vector<vector<int>> components; };
 int main(int argc,char**argv){
-    if(argc<2||argc>4)return 2;
+    if(argc<2||argc>5)return 2;
     bool both=argc>=3&&string(argv[2])=="both";
     bool max4=argc>=3&&string(argv[2])=="max4";
     bool three=argc>=3&&string(argv[2])=="three";
+    bool four=argc>=3&&string(argv[2])=="four";
     const bool disconnected=argc>=3&&string(argv[2])=="disconnected";
     bool all=argc>=4&&string(argv[3])=="all";
-    ifstream in(argv[1]);int n,d;in>>n>>d;
+    ifstream in(argv[1]);int n,d;
+    if(!(in>>n>>d))return 4;
     if(n<9||n>24||d<1)return 3;
+    int reals=9;
+    if(argc>=5){
+        size_t end=0;
+        try {reals=stoi(argv[4],&end);}
+        catch(const exception&) {return 3;}
+        if(end!=string(argv[4]).size())return 3;
+    }
+    if(reals<1||reals>n)return 3;
     vector<vector<pair<int,int>>> layers(d);
     vector<vector<int>> mates(d,vector<int>(n));
     for(int t=0;t<d;++t)for(int a=0;a<n;++a)in>>mates[t][a];
@@ -51,6 +64,7 @@ int main(int argc,char**argv){
                 for(int s:size){bad|=s>4;fours+=s==4;threes+=s==3;components+=s>0;}
                 bool rejects;
                 if (disconnected) rejects = components == 1;
+                else if (four) rejects = components < 4;
                 else if (three) rejects = components < 3;
                 else rejects = bad || (!max4 && fours >= 2) || (!max4 && !both && threes >= 3);
                 if(rejects){++rejected[t];return;}
@@ -71,8 +85,8 @@ int main(int argc,char**argv){
         }
     };
     function<void(int,int)> generate=[&](int i,int real){
-        if(real>9||real+remaining[i]<9)return;
-        if(i==int(blocks.size())){if(real==9)evaluate();return;}
+        if(real>reals||real+remaining[i]<reals)return;
+        if(i==int(blocks.size())){if(real==reals)evaluate();return;}
         auto block=blocks[i];
         if(block.size()==1){
             for(int x=-1;x<=1;++x){initial[block[0]]=x;generate(i+1,real+(x==0));}
@@ -85,9 +99,9 @@ int main(int argc,char**argv){
     };
     generate(0,0);
     auto vec=[&](const auto&xs){cout<<'[';bool first=true;for(auto x:xs){if(!first)cout<<',';first=false;cout<<x;}cout<<']';};
-    cout<<"{\"n\":"<<n<<",\"cut\":"<<d<<",\"reals\":9,\"normalized_placements\":"<<placements
+    cout<<"{\"n\":"<<n<<",\"cut\":"<<d<<",\"reals\":"<<reals<<",\"normalized_placements\":"<<placements
         <<",\"accepted_placements\":"<<accepted<<",\"criterion\":\""
-        <<(disconnected?"at-least-two-components":three?"at-least-three-components":max4?"max-component-4":both?"432-or-333":"432")
+        <<(disconnected?"at-least-two-components":four?"at-least-four-components":three?"at-least-three-components":max4?"max-component-4":both?"432-or-333":"432")
         <<"\",\"all_unique_states_stored\":"<<(all?"true":"false")<<",\"rejected_by_layer\":";vec(rejected);
     cout<<",\"witnesses\":[";
     bool first=true;
