@@ -5,10 +5,12 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from d17_cut_four import D17CutBank, fourth_family_screen
 from diamond_block_replay import compile_token
 from fifth_slice_families import (
     DEFAULT_PROOFS, FixedFourthReplay, checked_family, checked_layers, counted_extensions, read_journal_fourths,
 )
+from fourth_preimage_families import checked_families, cut_three_image
 from local_fourth_switches import switch_rules
 from r0381_sparse_thirds import HERE, WIDTH, fastcore
 from signed_branch_replay import shifted_edges
@@ -132,6 +134,8 @@ def main():
                         help='index of a fourth to replay, repeatable')
     parser.add_argument('--neighbor-journal', type=Path,
                         help='replay recorded perfect fourths two edges from a proved perfect fourth')
+    parser.add_argument('--fourth-projection-proof', type=Path,
+                        help='reuse checked fourth projections before the signed switch rounds')
     parser.add_argument('--switch-replays', type=int,
                         help='check signed switch transfers and replay up to this many target fourths per round')
     parser.add_argument('--switch-rounds', type=int, default=1,
@@ -139,6 +143,8 @@ def main():
     args = parser.parse_args()
     if args.switch_replays is not None and (args.switch_replays < 0 or args.neighbor_journal is None):
         parser.error('--switch-replays requires a nonnegative count and --neighbor-journal')
+    if args.fourth_projection_proof is not None and args.neighbor_journal is None:
+        parser.error('--fourth-projection-proof requires --neighbor-journal')
     if args.switch_rounds < 1 or (args.switch_rounds > 1 and args.switch_replays is None):
         parser.error('Multiple positive switch rounds require --switch-replays')
     with TemporaryDirectory() as directory:
@@ -178,8 +184,23 @@ def main():
             fourths, closed, transferred = replay_two_edge_neighbors(
                 args.neighbor_journal, replay, seed, parent, closed, supports,
             )
+            remaining = fourths - closed - transferred
+            if args.fourth_projection_proof is not None:
+                proof = json.loads(args.fourth_projection_proof.read_bytes())
+                if cut_three_image(proof) != parent:
+                    raise ValueError('The fourth projection proof describes another cut-three image')
+                projection_directory = directory / 'fourth_projection'
+                projection_directory.mkdir()
+                references = D17CutBank(projection_directory).images
+                families = checked_families(parent, proof['sources'], references)
+                excludes = fourth_family_screen(families)
+                projected = {fourth for fourth in remaining if excludes(fourth)}
+                remaining.difference_update(projected)
+                new_perfect = {fourth for fourth in projected if len(fourth) * 2 == WIDTH}
+                closed.update(new_perfect)
+                print(f'{len(projected):,} additional fourths excluded by checked projections. '
+                      f'{len(new_perfect):,} are perfect and can seed the switch replay.', flush=True)
             if args.switch_replays is not None:
-                remaining = fourths - closed - transferred
                 for round_index in range(args.switch_rounds):
                     print(f'Signed switch round {round_index + 1} of {args.switch_rounds}.', flush=True)
                     proved = replay_switch_frontier(remaining, replay, seed, parent, closed, supports,

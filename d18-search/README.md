@@ -149,8 +149,10 @@ The [two-edge neighbor replay](r0381-third-cover.md#replaying-the-two-edge-neigh
 closes another 27 perfect fourths and one further fourth by
 direct image inclusion.
 A [four-wire switch transfer](r0381-third-cover.md#reusing-a-perfect-fourth-after-switching-two-comparisons)
-helps close 830 fourths in two rounds by using newly
+helps close 1,810 fourths in three rounds by using newly
 proved neighbors as sources for further transfers.
+The [eleven-wire preimage families](r0381-third-cover.md#excluding-whole-fourths-from-eleven-wire-preimages)
+exclude another 3,912 fourths before entering layer five.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
 transfers 292 of 694 thirds to earlier cases and excludes
 two retained thirds through signed views.

@@ -3081,6 +3081,13 @@ bank closes all 625 targets, and direct inclusion also
 excludes `0–1 2–3 4–5 6–7 10–12 11–17 13–14 15–16`.
 This brings the total to 868 of the 14,149 recorded fourths.
 
+The third round uses those 625 perfect fourths as sources.
+Their signed switches reach 2,407 more candidates and give
+2,131 rules on 980 of them. The largest rules cover at least
+792,144,632 active fifth matchings before the projected join.
+The replays close all 980 fourths. The three rounds and
+their direct transfers bring the total to 1,848 of 14,149.
+
 One replay process shares the compiled screens, checked
 narrow catalogues, and signed witnesses across the fourths.
 Completed replay receipts are reused with the same proof
@@ -3092,8 +3099,38 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/closed_fourth_fifth_lifts.py \
     --closed-fourth-cache /tmp/d18-fixed-fourths \
     --replay-target 0 --replay-target 2 \
-    --neighbor-journal "$journal" --switch-replays 625 --switch-rounds 2
+    --neighbor-journal "$journal" --switch-replays 980 --switch-rounds 3
 ~~~
+
+### Excluding whole fourths from eleven-wire preimages
+
+Take a checked eleven-wire exclusion in the image of a
+fourth and pull back one representative of each witness
+word through that fourth. Let $S$ be the resulting support
+in the cut-three image. Record the fourth's projection to
+the pairs that occur in both strict orders on $S$. On
+every other pair the comparison acts by a fixed identity
+or swap. A fourth with the same projection therefore has
+the same image on $S$ up to fixed output swaps and inherits
+the six-layer exclusion. The same argument applies after
+a signed relabeling of $S$ contained in the cut-three image.
+
+The [certificate](results/r0169-4667-fourth-preimage-families.json)
+keeps 153 eleven-wire witnesses. Their checked preimages
+give 5,082 forbidden fourth projections in 3,219 scopes.
+These exclude 4,156 of the 14,149 recorded fourths without
+entering layer five. The count includes 244 fourths from
+the earlier closures. The combined coverage is 5,760
+fourths of `n18-r0169/4667`, leaving 8,389.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fourth_preimage_families.py "$journal"
+~~~
+
+Pass the certificate to `closed_fourth_fifth_lifts.py`
+with `--fourth-projection-proof` to use the perfect fourths it
+closes as sources for further switches.
 
 ### Reducing the six-comparison frontier of n18-r0040
 
