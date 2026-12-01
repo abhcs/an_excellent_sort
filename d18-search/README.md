@@ -43,6 +43,11 @@ limits every restriction to at least thirteen real inputs to three
 components at cut five. It adds fifth-layer requirements on 18 of
 65 sampled fourth matchings. The projected join already enforces
 those requirements on the sampled fifth candidates.
+The [sparse preparation rule](merger-interval-descent.md#sparse-preparation-before-the-fourth-matching)
+uses the sparse-start bounds from the D(17) descent to require
+fourth comparisons on signed restrictions to 11 through 14 reals.
+Its component partitions can be prepared at cut two and reused
+through different third matchings.
 The [single-rank formula bound](rank-formula-bound.md) rules out
 four-layer completions of eight saved cut-six prefixes without choosing
 the next matching. The [three-layer covering-matching rule](three-layer-endings.md)

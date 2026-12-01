@@ -220,3 +220,95 @@ join leaves 69,114 fifth matchings across these cuts. All of
 those satisfy the new requirements, including the group
 partition scopes, so this sample gives no extra pruning after
 the join.
+
+## Sparse preparation before the fourth matching
+
+The [D(17) descent](../thin-layers/d17-residual-cover.md#assembling-the-descent)
+proves $T_3(r,k)\ge10$ for $(r,k)=(11,2),(12,3),(13,4),(14,5)$.
+On a signed restriction to $r$ reals, the cut image contains
+the product of sorted runs indexed by the interaction components.
+If those runs can be prepared in three layers with at most $k$
+comparisons per layer, a six-layer merger would contradict the
+corresponding $T_3$ bound. Thus this rule applies at cut four
+of a proposed depth-ten sorter.
+
+For components of size at most four, let $a,b,c$ count the
+components of size four, three, and two. The four-wire sorter
+uses $(2,2,1)$ comparisons, the three-wire sorter uses $(1,1,1)$,
+and each pair can use any slot. These sorters fit together
+exactly when
+
+$$
+2a+b\le k,\qquad 5a+3b+c\le3k.
+$$
+
+Before choosing the fourth matching, coarsen the components
+of each restriction into blocks that still satisfy these
+preparation inequalities. The fourth must cross every such
+partition. Otherwise, after routing sentinels through that
+layer, each new interaction component would stay inside a block.
+The cut image would still contain the product of the block runs.
+Only the maximal preparable partitions are needed. A refinement
+of a preparable partition remains preparable because splitting
+a run of size at most four cannot increase either left-hand
+side. Any fourth whose induced component partition is preparable
+therefore fails a scope of one of its maximal coarsenings.
+The [scope generator](sparse_merger_scopes.py) caches those
+coarsenings by component sizes and cap. Each signed placement
+supplies the physical wires for the same calculation.
+
+The same partitions can be prepared once at cut two. If a third
+comparison crosses a partition, it has already satisfied its
+requirement. Otherwise the groups remain within its blocks and
+sentinel routing gives the physical wires for the fourth-layer
+scope. Following the real tracks back through the third takes
+every preparable coarsening at cut three to a coarsening of the
+cut-two components. This gives the same scopes as computing
+them afresh for each third. A comparison between two different
+components is effective because they vary independently and
+each wire can be zero or one. Removing deterministic real
+comparisons therefore preserves the routed component masks.
+The transport agrees with direct reconstruction on 286 signed
+placements across 119 thirds. The scope test also agrees with
+directly merging the components on 238,976 small quotient graphs.
+
+On the third layers of the 411 [comparison-bound controls](nine-wire-two-layer.md#application-to-the-d18-cover),
+the test finds a placement giving a fourth requirement in 287
+starts. For the complete `n18-r0169` frontier, the calculation
+reuses one bank of 13,466 signed partition placements. An index
+by crossing edge removes the placements whose requirements the
+third already meets. These counts refer to thirds for which the
+bank supplies at least one fourth requirement.
+
+| Third comparisons | Normalized thirds | Thirds with a sparse preparation requirement |
+| ---: | ---: | ---: |
+| 7 | 2,648 | 2,647 |
+| 8 | 23,325 | 18,160 |
+| 9 | 4,917 | 1,916 |
+
+For the four `n18-r0169` thirds below, the replay keeps all
+existing fourth count rules, symmetries and cut-three scopes
+from the D(17) bank. It then adds the subset-minimal sparse
+preparation scopes beyond those already required. The [record](results/r0169-sparse-merger-scopes.json)
+gives the expected counts and one signed transport control for
+each third.
+
+| Size-seven representative | Additional scopes | Fourths before | Fourths after |
+| ---: | ---: | ---: | ---: |
+| 5 | 23 | 16,620,151 | 16,619,261 |
+| 8 | 34 | 10,557,846 | 10,537,852 |
+| 23 | 31 | 22,181,640 | 22,155,837 |
+| 75 | 27 | 16,261,722 | 16,254,761 |
+
+The scopes exclude 53,648 canonical fourths before the
+projected fifth test. All 26,371 archived fourths surviving
+the existing projection filters in six fixed-third samples
+from `n18-r0169` and `n18-r0381` also satisfy the transported
+scopes. So do all 422,978 projected fourths from 140 saved
+partitions of `23761` and 49 saved partitions of `9560`.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/sparse_merger_scope_replay.py \
+    --narrow-replay-cache /tmp/d18-fixed-thirds/narrow-replays
+~~~
