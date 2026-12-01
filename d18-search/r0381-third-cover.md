@@ -2862,7 +2862,7 @@ PYTHONPATH=thin-layers:thin-layers/hand \
     --reuse-fixed-lemmas --fourth-checkpoints /tmp/d18-fixed-thirds
 ```
 
-### A five-layer exclusion on twelve wires
+### Five-layer exclusions on twelve and thirteen wires
 
 The size-nine destination `n18-r0169/4667` has 14,149
 fourth matchings after the projected fourth screen. Its
@@ -2895,26 +2895,69 @@ swaps. This one placement excludes 6,191 of the 1,496,173
 fifths of the seed fourth that pass the projected join and
 the shared-track test.
 
-The [replay](fifth_slice_families.py) checks the narrow
+The [first replay](fifth_slice_families.py) checks the narrow
 exclusion once and transports the support under 48 signed
-symmetries of the cut-three image. Together the placements
-exclude 34,505 of the projected fifths of the seed fourth.
-They apply to 191 of the 14,149 recorded fourths and exclude
-at least 53,059,707 active fifth matchings before the
-projected join. The earlier count takes one family per
-fourth to avoid counting overlaps and may overlap with
-the projected exclusions. The fixed-third proof still has
-open suffix obligations.
+symmetries of the cut-three image. Its placements exclude
+34,505 of the projected fifths of the seed fourth. They
+apply to 191 of the 14,149 recorded fourths and exclude at
+least 53,059,707 active fifth matchings before the projected
+join. The earlier count takes one family per fourth to
+avoid counting overlaps and may overlap with the projected
+exclusions.
+
+The next surviving fifth has a
+[195-state signed restriction on thirteen wires](results/r0169-4667-second-fifth-slice.json).
+Its token replay reaches 62,869 first and 28,857 second
+suffix matchings, then excludes them all. Together the
+twelve- and thirteen-wire families exclude 48,116 of the
+1,496,173 fifths that passed the projected and shared-track
+tests for the seed fourth.
+
+### Transferring exclusions within a signed orbit
+
+At any cut, a signed symmetry $g$ of a Boolean image
+carries a matching $F$ on its unordered wire pairs to
+another matching $gF$. Sorting each pair in min-first
+order introduces at most a fixed swap of that pair's
+outputs. Thus the images after $F$ and $gF$ differ
+by a signed wire permutation and have the same remaining
+depth requirement.
+
+If a necessary screen has checked every matching on an
+active graph, restrict to symmetries of the cut image that
+also preserve that graph. Whenever an orbit has a member
+missing from the screen's survivor list, that member's
+exclusion applies to the whole orbit. For every other
+orbit, the remaining tail needs to be checked once. The
+rule also applies after an additional checked slice screen.
+
+The seed cut-four image has 24 such signed symmetries.
+They transfer 581,783 of its 1,448,057 remaining fifths
+to earlier exclusions. The other 866,274 give 62,248
+representatives. The older D(17) banks and sixth-layer
+checks exclude all of these representatives. The seed
+fourth is perfect, so its fifth matching has no edges
+forbidden by the layer-shift convention. Its cut-four
+image needs at least seven further layers.
+
+Its 720-state image is contained directly in two other
+journal fourths, with images of 873 and 1,026 states. Their
+fourths omit `10–11` and `4–5 6–7` respectively from the
+seed matching. The six-layer exclusion transfers to both.
+Other fourth-matching obligations of `n18-r0169/4667`
+remain open.
 
 ```sh
 PYTHONPATH=thin-layers:thin-layers/hand \
-  python3 d18-search/fifth_slice_families.py
+  python3 d18-search/fifth_slice_families.py \
+    --replay-seed-fourth --closed-fourth-cache /tmp/d18-fixed-fourths
 ```
 
 Pass `--fourth-journal` the native fourth checkpoint for
-this fixed third to replay the coverage count. Use
-`--replay-seed-fourth` to run the existing suffix screens
-on the seed fourth with the new signed rule included.
+this fixed third to replay the coverage count and check the
+two additional image inclusions. Omit `--replay-seed-fourth`
+to verify just the two narrow exclusions and their support
+rules.
 
 ### Reducing the six-comparison frontier of n18-r0040
 

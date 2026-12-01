@@ -4,7 +4,9 @@ from argparse import ArgumentParser
 from collections import defaultdict
 from functools import cache
 import gzip
+from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
@@ -17,13 +19,15 @@ from diamond_block_replay import compile_token, run_prefix
 from diamond_slice_replay import check_layers
 from fifth_matching_screen import baseline
 from r0381_obligation_cover import layers_key, map_image
-from r0381_sparse_thirds import COVER, HERE, WIDTH, fastcore
+from r0381_sparse_thirds import COVER, HERE, WIDTH, cut_three_symmetry_orders, fastcore
 from signed_fourth_cover import BITS, decode_fourth_matchings, edges_in
 
 
-DEFAULT_PROOF = HERE / 'results' / 'r0169-4667-first-fifth-slice.json'
+DEFAULT_PROOFS = tuple(HERE / 'results' / f'r0169-4667-{ordinal}-fifth-slice.json'
+                       for ordinal in ('first', 'second'))
 REMAINING = 5
 EDGES = tuple(BITS)
+EDGE_INDICES = {edge: i for i, edge in enumerate(EDGES)}
 
 
 def checked_layers(width, raw, depth):
@@ -127,6 +131,38 @@ def screen_fifths(image, fifths, supports):
     return [fifth for fifth in fifths if not excludes(fifth)]
 
 
+def fifth_orbit_representatives(image, fifths, *, screened_edges=None):
+    """Keep one matching per orbit. A complete screen also rules out missing orbit members."""
+    orders = cut_three_symmetry_orders(image)
+    if not orders:
+        return fifths, 0
+    lifts = tuple(tuple(BITS[tuple(sorted((order[a], order[b])))] for a, b in EDGES)
+                  for order in orders)
+    if screened_edges is not None:
+        active = tuple(EDGE_INDICES[edge] for edge in screened_edges)
+        available = sum(BITS[EDGES[edge]] for edge in active)
+        lifts = tuple(lift for lift in lifts if sum(lift[edge] for edge in active) == available)
+        if not lifts:
+            return fifths, 0
+    pending = {sum(BITS[edge] for edge in fifth): fifth for fifth in fifths}
+    if screened_edges is not None and any(mask & ~available for mask in pending):
+        raise ValueError('A projected fifth uses an edge outside the screened graph')
+    survivors = set(pending) if screened_edges is not None else None
+    representatives = []
+    excluded = 0
+    while pending:
+        mask, fifth = pending.popitem()
+        selected = tuple(EDGE_INDICES[edge] for edge in fifth)
+        orbit = {sum(lift[edge] for edge in selected) for lift in lifts}
+        if survivors is not None and not orbit <= survivors:
+            excluded += 1 + sum(pending.pop(other, None) is not None for other in orbit if other != mask)
+            continue
+        representatives.append(fifth)
+        for other in orbit:
+            pending.pop(other, None)
+    return representatives, excluded
+
+
 def counted_extensions(active, scope, pattern):
     if pattern & ~active:
         return 0
@@ -134,12 +170,15 @@ def counted_extensions(active, scope, pattern):
     return baseline(active & ~scope & ~edges_incident_to(occupied))
 
 
-def journal_coverage(path, parent, supports):
-    from signed_branch_replay import shifted_edges
-
+def read_journal_fourths(path):
     with path.open('rb') as stream:
         records = (json.loads(line) for line in stream if line.endswith(b'\n'))
-        fourths = set(decode_fourth_matchings(row for _, _, batch in records for row in batch))
+        return set(decode_fourth_matchings(row for _, _, batch in records for row in batch))
+
+
+def journal_coverage(fourths, parent, supports):
+    from signed_branch_replay import shifted_edges
+
     covered = exclusions = 0
     for fourth in sorted(fourths):
         image = fastcore.apply_layer(WIDTH, parent, fourth)
@@ -155,15 +194,24 @@ def journal_coverage(path, parent, supports):
 
 
 class D17BankWithFiveLayerSlices(D17CutBank):
-    def __init__(self, directory, supports):
+    def __init__(self, directory, supports, fourth):
         super().__init__(directory)
         self.supports = supports
+        self.fourth = fourth
 
     def screen_fifths(self, counter, image, fifths):
+        from signed_branch_replay import shifted_edges
+
         remaining = screen_fifths(image, fifths, self.supports)
         print(f'Signed slice families exclude {len(fifths) - len(remaining):,} of '
               f'{len(fifths):,} projected fifths.', flush=True)
-        return super().screen_fifths(counter, image, remaining)
+        representatives, excluded = fifth_orbit_representatives(
+            image, remaining, screened_edges=shifted_edges(image, self.fourth),
+        )
+        print(f'Cut-four symmetries transfer {excluded:,} fifths to earlier exclusions '
+              f'and reduce the other {len(remaining) - excluded:,} '
+              f'to {len(representatives):,} representatives.', flush=True)
+        return super().screen_fifths(counter, image, representatives)
 
 
 def replay_seed_fourth(directory, token, layers, supports):
@@ -180,9 +228,9 @@ def replay_seed_fourth(directory, token, layers, supports):
     choice = directory / 'matching_atlas_screen'
     subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'), '-o', str(choice)],
                    check=True)
-    bank = D17BankWithFiveLayerSlices(directory, supports)
-    inclusions = NineWireCatalogueInclusions(bank.search, counter, templates, atlas)
     prefix, third, fourth = layers[:2], layers[2], layers[3]
+    bank = D17BankWithFiveLayerSlices(directory, supports, fourth)
+    inclusions = NineWireCatalogueInclusions(bank.search, counter, templates, atlas)
     image, _, _, states = cut_three(prefix, third, counter, rich_slices=True)
 
     @cache
@@ -193,30 +241,84 @@ def replay_seed_fourth(directory, token, layers, supports):
 
     replay_fixed_fourths(prefix, third, counter, choice, templates, atlas, mergers, sixth_catalogues,
                          bank, True, image, states, [fourth], report=True, nine_inclusions=inclusions)
-    print('All normalized suffixes of the seed fourth are excluded.')
+
+
+def replay_closed_fourth(directory, token, layers, supports, proof_cache):
+    if proof_cache is None:
+        replay_seed_fourth(directory, token, layers, supports)
+        return
+
+    from fcntl import LOCK_EX, flock
+    from signed_branch_replay import CERTIFICATE, fixed_third_receipt_directory
+
+    stock = fixed_third_receipt_directory(proof_cache, sha256(CERTIFICATE.read_bytes()).hexdigest()).name
+    key = sha256(f'd18-fixed-fourth-v1 {stock}'.encode())
+    key.update(sha256(Path(__file__).read_bytes()).digest())
+    rules = sorted((sorted(source), scope, pattern) for source, scope, pattern in supports)
+    options = sorted((name, value) for name, value in os.environ.items() if name.startswith('TOK_'))
+    key.update(json.dumps((layers[:4], rules, options)).encode())
+    receipts = proof_cache / 'fixed-fourths'
+    receipts.mkdir(parents=True, exist_ok=True)
+    with (receipts / (key.hexdigest() + '.receipt')).open('a+b') as receipt:
+        flock(receipt, LOCK_EX)
+        receipt.seek(0)
+        if receipt.read() == b'checked\n':
+            print('Reused the completed seed fourth replay.', flush=True)
+            return
+        replay_seed_fourth(directory, token, layers, supports)
+        receipt.truncate(0)
+        receipt.write(b'checked\n')
+
+
+def fourth_inclusions(fourths, parent, closed):
+    """Transfer an unconditional six-layer exclusion by direct image inclusion."""
+    if len(closed) * 2 != WIDTH:
+        raise ValueError('The replay requires a perfect fourth for unconditional image transfers')
+    source = fastcore.apply_layer(WIDTH, parent, closed)
+    return [fourth for fourth in sorted(fourths - {closed})
+            if source <= fastcore.apply_layer(WIDTH, parent, fourth)]
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('proof', nargs='?', type=Path, default=DEFAULT_PROOF)
+    parser.add_argument('proofs', nargs='*', type=Path, default=DEFAULT_PROOFS)
     parser.add_argument('--fourth-journal', type=Path)
     parser.add_argument('--narrow-replay-cache', type=Path)
+    parser.add_argument('--closed-fourth-cache', type=Path)
     parser.add_argument('--replay-seed-fourth', action='store_true')
     args = parser.parse_args()
-    record = json.loads(args.proof.read_bytes())
     with TemporaryDirectory() as directory:
         directory = Path(directory)
         token = compile_token(directory, replay_cache=args.narrow_replay_cache)
-        layers, parent, supports = checked_family(token, record)
-        image = fastcore.apply_layer(WIDTH, parent, layers[3])
-        if screen_fifths(image, [layers[4]], supports):
-            raise ValueError('The fifth matching failed the signed support screen')
-        print(f'Checked a {record["image_size"]}-state {record["width"]}-wire exclusion and '
-              f'{len(supports):,} signed support placements.', flush=True)
+        seed = None
+        supports = set()
+        for path in args.proofs:
+            record = json.loads(path.read_bytes())
+            layers, parent, family = checked_family(token, record)
+            image = fastcore.apply_layer(WIDTH, parent, layers[3])
+            if screen_fifths(image, [layers[4]], family):
+                raise ValueError('The fifth matching failed the signed support screen')
+            if seed is None:
+                seed = layers, parent
+            supports.update(family)
+            print(f'Checked a {record["image_size"]}-state {record["width"]}-wire exclusion and '
+                  f'{len(family):,} signed support placements.', flush=True)
+        layers, parent = seed
+        fourths = None
         if args.fourth_journal is not None:
-            journal_coverage(args.fourth_journal, parent, supports)
+            fourths = read_journal_fourths(args.fourth_journal)
+            journal_coverage(fourths, parent, supports)
         if args.replay_seed_fourth:
-            replay_seed_fourth(directory, token, layers, supports)
+            replay_closed_fourth(directory, token, layers, supports, args.closed_fourth_cache)
+            if len(layers[3]) * 2 == WIDTH:
+                print('All six-layer completions of the seed fourth are excluded.', flush=True)
+                if fourths is not None:
+                    transfers = fourth_inclusions(fourths, parent, layers[3])
+                    print(f'{len(transfers):,} other journal fourths are excluded by direct image inclusion.')
+                    for fourth in transfers:
+                        print(json.dumps(fourth))
+            else:
+                print('All normalized suffixes of the seed fourth are excluded.', flush=True)
 
 
 if __name__ == '__main__':

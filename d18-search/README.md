@@ -131,9 +131,11 @@ The replay is independent of earlier starts.
 An [isolated six-wire exchange](r0381-third-cover.md#enlarging-a-third-on-an-isolated-component)
 reduces 29 size-eight thirds of `n18-r0169` to existing
 size-nine proof obligations.
-A [twelve-wire signed exclusion](r0381-third-cover.md#a-five-layer-exclusion-on-twelve-wires)
-rules out families of fifth matchings under 191 fourths of
-one of those size-nine targets.
+[Twelve- and thirteen-wire signed exclusions](r0381-third-cover.md#five-layer-exclusions-on-twelve-and-thirteen-wires)
+rule out families of fifth matchings under 191 fourths of one
+of those size-nine targets. [Signed orbit transfers](r0381-third-cover.md#transferring-exclusions-within-a-signed-orbit)
+and the older D(17) checks exclude one full fourth and two
+more fourths through its cut-four image.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
 transfers 292 of 694 thirds to earlier cases and excludes
 two retained thirds through signed views.
