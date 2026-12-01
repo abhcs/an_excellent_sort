@@ -3072,12 +3072,27 @@ these proved fourths also excludes
 Together with the earlier proofs, this covers 242 of the
 14,149 recorded fourth candidates for this fixed third.
 
+The second round uses the 205 newly proved perfect fourths
+as sources. Their signed switches reach 1,174 more recorded
+fourths and give 1,315 rules on 625 of them. The largest
+rule per target covers 698,668,936 active fifth matchings
+in aggregate before the projected join. The combined rule
+bank closes all 625 targets, and direct inclusion also
+excludes `0–1 2–3 4–5 6–7 10–12 11–17 13–14 15–16`.
+This brings the total to 868 of the 14,149 recorded fourths.
+
+One replay process shares the compiled screens, checked
+narrow catalogues, and signed witnesses across the fourths.
+Completed replay receipts are reused with the same proof
+inputs. New receipts depend on the fifth rules that apply
+to the specific cut-four image.
+
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/closed_fourth_fifth_lifts.py \
     --closed-fourth-cache /tmp/d18-fixed-fourths \
     --replay-target 0 --replay-target 2 \
-    --neighbor-journal "$journal" --switch-replays 205
+    --neighbor-journal "$journal" --switch-replays 625 --switch-rounds 2
 ~~~
 
 ### Reducing the six-comparison frontier of n18-r0040

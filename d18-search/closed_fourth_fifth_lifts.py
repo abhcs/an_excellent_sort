@@ -7,8 +7,7 @@ from tempfile import TemporaryDirectory
 
 from diamond_block_replay import compile_token
 from fifth_slice_families import (
-    DEFAULT_PROOFS, checked_family, checked_layers, counted_extensions, read_journal_fourths,
-    replay_closed_fourth,
+    DEFAULT_PROOFS, FixedFourthReplay, checked_family, checked_layers, counted_extensions, read_journal_fourths,
 )
 from local_fourth_switches import switch_rules
 from r0381_sparse_thirds import HERE, WIDTH, fastcore
@@ -50,7 +49,7 @@ def direct_image_transfers(parent, fourths, closed):
     return transferred
 
 
-def replay_two_edge_neighbors(journal, directory, token, seed, parent, closed, supports, proof_cache):
+def replay_two_edge_neighbors(journal, replay, seed, parent, closed, supports):
     """Replay every recorded perfect fourth differing by two edges from a closed one."""
     fourths = read_journal_fourths(journal)
     root_edges = tuple(set(fourth) for fourth in closed)
@@ -67,7 +66,7 @@ def replay_two_edge_neighbors(journal, directory, token, seed, parent, closed, s
     for index, fourth in enumerate(neighbors, 1):
         print(f'Neighbor {index} of {len(neighbors)}. {json.dumps(fourth)}', flush=True)
         try:
-            replay_closed_fourth(directory, token, (*seed[:3], fourth, ()), supports, proof_cache)
+            replay((*seed[:3], fourth, ()), supports)
         except ValueError as error:
             if not str(error).startswith('Retained fourth and fifth'):
                 raise
@@ -85,7 +84,7 @@ def replay_two_edge_neighbors(journal, directory, token, seed, parent, closed, s
     return fourths, proved, transferred
 
 
-def replay_switch_frontier(fourths, directory, token, seed, parent, closed, supports, proof_cache, limit):
+def replay_switch_frontier(fourths, replay, seed, parent, closed, supports, limit):
     count, direct, scoped = switch_rules(parent, fourths, closed)
     total_rules = sum(map(len, scoped.values()))
     print(f'{len(direct)} of {count} signed switch neighbors excluded outright, '
@@ -106,7 +105,7 @@ def replay_switch_frontier(fourths, directory, token, seed, parent, closed, supp
     for tried, (_, fourth) in enumerate(sorted(ranked)[:limit], 1):
         print(f'Switch target {tried} of {min(limit, len(ranked))}. {json.dumps(fourth)}', flush=True)
         try:
-            replay_closed_fourth(directory, token, (*seed[:3], fourth, ()), supports, proof_cache)
+            replay((*seed[:3], fourth, ()), supports)
         except ValueError as error:
             if not str(error).startswith('Retained fourth and fifth'):
                 raise
@@ -121,6 +120,7 @@ def replay_switch_frontier(fourths, directory, token, seed, parent, closed, supp
           'from the switch targets.', flush=True)
     for fourth in sorted(transferred):
         print(json.dumps(fourth))
+    return direct | proved | transferred
 
 
 def main():
@@ -133,18 +133,23 @@ def main():
     parser.add_argument('--neighbor-journal', type=Path,
                         help='replay recorded perfect fourths two edges from a proved perfect fourth')
     parser.add_argument('--switch-replays', type=int,
-                        help='check signed switch transfers and replay up to this many target fourths')
+                        help='check signed switch transfers and replay up to this many target fourths per round')
+    parser.add_argument('--switch-rounds', type=int, default=1,
+                        help='use newly closed perfect fourths as sources for the next round')
     args = parser.parse_args()
     if args.switch_replays is not None and (args.switch_replays < 0 or args.neighbor_journal is None):
         parser.error('--switch-replays requires a nonnegative count and --neighbor-journal')
+    if args.switch_rounds < 1 or (args.switch_rounds > 1 and args.switch_replays is None):
+        parser.error('Multiple positive switch rounds require --switch-replays')
     with TemporaryDirectory() as directory:
         directory = Path(directory)
         token = compile_token(directory, replay_cache=args.narrow_replay_cache)
+        replay = FixedFourthReplay(directory, token, args.closed_fourth_cache).check
         seed, parent, supports = checked_family(token, json.loads(DEFAULT_PROOFS[0].read_bytes()))
         for path in DEFAULT_PROOFS[1:]:
             _, _, additional = checked_family(token, json.loads(path.read_bytes()))
             supports.update(additional)
-        replay_closed_fourth(directory, token, seed, supports, args.closed_fourth_cache)
+        replay(seed, supports)
 
         targets = tuple(lift_rules(parent, seed[3], records))
         by_fourth = set()
@@ -163,7 +168,7 @@ def main():
         closed = {seed[3]}
         for index in dict.fromkeys(args.replay_target):
             fourth, _ = targets[index]
-            replay_closed_fourth(directory, token, (*seed[:3], fourth, ()), supports, args.closed_fourth_cache)
+            replay((*seed[:3], fourth, ()), supports)
             if len(fourth) * 2 == WIDTH:
                 closed.add(fourth)
                 print(f'All six-layer completions of target {index} are excluded.', flush=True)
@@ -171,11 +176,18 @@ def main():
                 print(f'All normalized suffixes of target {index} are excluded.', flush=True)
         if args.neighbor_journal is not None:
             fourths, closed, transferred = replay_two_edge_neighbors(
-                args.neighbor_journal, directory, token, seed, parent, closed, supports, args.closed_fourth_cache,
+                args.neighbor_journal, replay, seed, parent, closed, supports,
             )
             if args.switch_replays is not None:
-                replay_switch_frontier(fourths - transferred - closed, directory, token, seed, parent, closed, supports,
-                                       args.closed_fourth_cache, args.switch_replays)
+                remaining = fourths - closed - transferred
+                for round_index in range(args.switch_rounds):
+                    print(f'Signed switch round {round_index + 1} of {args.switch_rounds}.', flush=True)
+                    proved = replay_switch_frontier(remaining, replay, seed, parent, closed, supports,
+                                                    args.switch_replays)
+                    remaining.difference_update(proved)
+                    closed = {fourth for fourth in proved if len(fourth) * 2 == WIDTH}
+                    if not closed:
+                        break
 
 
 if __name__ == '__main__':

@@ -2,7 +2,7 @@
 
 from argparse import ArgumentParser
 from collections import defaultdict
-from functools import cache
+from functools import cache, cached_property, lru_cache
 import gzip
 from hashlib import sha256
 import json
@@ -25,6 +25,8 @@ from signed_fourth_cover import BITS, decode_fourth_matchings, edges_in
 
 DEFAULT_PROOFS = tuple(HERE / 'results' / f'r0169-4667-{ordinal}-fifth-slice.json'
                        for ordinal in ('first', 'second'))
+# The last v1 checker used these same exclusions with fresh screens for every fourth.
+LEGACY_REPLAY_SHA256 = 'f918a955b3486787fd246855904973a10edde7b41bffd7117654c369ac0ba4e7'
 REMAINING = 5
 EDGES = tuple(BITS)
 EDGE_INDICES = {edge: i for i, edge in enumerate(EDGES)}
@@ -214,7 +216,7 @@ class D17BankWithFiveLayerSlices(D17CutBank):
         return super().screen_fifths(counter, image, representatives)
 
 
-def replay_seed_fourth(directory, token, layers, supports):
+def prepare_fourth_replay(directory, token):
     from nine_wire_catalogue_inclusions import NineWireCatalogueInclusions
     from signed_branch_replay import (
         CERTIFICATE, SINGLETON_MATCHING, SINGLETON_PREFIX, compile_fiber_counter, cut_three, edge_bits,
@@ -228,10 +230,8 @@ def replay_seed_fourth(directory, token, layers, supports):
     choice = directory / 'matching_atlas_screen'
     subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / 'matching_atlas_screen.cpp'), '-o', str(choice)],
                    check=True)
-    prefix, third, fourth = layers[:2], layers[2], layers[3]
-    bank = D17BankWithFiveLayerSlices(directory, supports, fourth)
+    bank = D17BankWithFiveLayerSlices(directory, (), ())
     inclusions = NineWireCatalogueInclusions(bank.search, counter, templates, atlas)
-    image, _, _, states = cut_three(prefix, third, counter, rich_slices=True)
 
     @cache
     def sixth_catalogues():
@@ -239,35 +239,100 @@ def replay_seed_fourth(directory, token, layers, supports):
         records = [*proof['sixth_templates'], (SINGLETON_PREFIX, [singleton])]
         return replay_catalogues(token, records, 3, 1)
 
-    replay_fixed_fourths(prefix, third, counter, choice, templates, atlas, mergers, sixth_catalogues,
-                         bank, True, image, states, [fourth], report=True, nine_inclusions=inclusions)
+    def replay(layers, supports):
+        prefix, third, fourth = layers[:2], layers[2], layers[3]
+        image, _, _, states = cut_three(prefix, third, counter, rich_slices=True)
+        bank.supports, bank.fourth = supports, fourth
+        replay_fixed_fourths(prefix, third, counter, choice, templates, atlas, mergers, sixth_catalogues,
+                             bank, True, image, states, [fourth], report=True, nine_inclusions=inclusions)
+
+    return replay
+
+
+@lru_cache(maxsize=1)
+def legacy_rules_json(supports):
+    return json.dumps(sorted((sorted(source), scope, pattern) for source, scope, pattern in supports))
+
+
+class FixedFourthReplay:
+    """Keep checked catalogues, compiled screens, and signed witnesses for a replay sequence."""
+
+    def __init__(self, directory, token, proof_cache):
+        self.directory = directory
+        self.token = token
+        self.proof_cache = proof_cache
+        self.parent_layers = None
+        self.parent = None
+
+    @cached_property
+    def replay(self):
+        return prepare_fourth_replay(self.directory, self.token)
+
+    @cached_property
+    def receipt_context(self):
+        from signed_branch_replay import CERTIFICATE, fixed_third_receipt_directory
+
+        stock = fixed_third_receipt_directory(self.proof_cache, sha256(CERTIFICATE.read_bytes()).hexdigest()).name
+        current = sha256(f'd18-fixed-fourth-v2 {stock}'.encode())
+        current.update(sha256(Path(__file__).read_bytes()).digest())
+        legacy = sha256(f'd18-fixed-fourth-v1 {stock}'.encode())
+        legacy.update(bytes.fromhex(LEGACY_REPLAY_SHA256))
+        return current, legacy
+
+    def checked_legacy_receipt(self, receipts, layers, supports, options):
+        from fcntl import LOCK_SH, flock
+
+        key = self.receipt_context[1].copy()
+        rules = legacy_rules_json(supports)
+        # Match the v1 JSON encoding of (layers, rules, options).
+        key.update(f'[{json.dumps(layers[:4])}, {rules}, {json.dumps(options)}]'.encode())
+        try:
+            with (receipts / (key.hexdigest() + '.receipt')).open('rb') as receipt:
+                flock(receipt, LOCK_SH)
+                return receipt.read() == b'checked\n'
+        except FileNotFoundError:
+            return False
+
+    def check(self, layers, supports):
+        if self.proof_cache is None:
+            self.replay(layers, supports)
+            return
+
+        from fcntl import LOCK_EX, flock
+
+        parent_layers = layers_key(layers[:3])
+        if parent_layers != self.parent_layers:
+            self.parent_layers = parent_layers
+            self.parent = fastcore.outputs(WIDTH, self.parent_layers)
+        image = fastcore.apply_layer(WIDTH, self.parent, layers[3])
+        supports = frozenset(supports)
+        effective = tuple(rule for rule in supports if rule[0] <= image)
+        rules = sorted((sorted(source), scope, pattern) for source, scope, pattern in effective)
+        options = sorted((name, value) for name, value in os.environ.items() if name.startswith('TOK_'))
+        key = self.receipt_context[0].copy()
+        key.update(json.dumps((layers[:4], rules, options)).encode())
+        receipts = self.proof_cache / 'fixed-fourths'
+        receipts.mkdir(parents=True, exist_ok=True)
+        with (receipts / (key.hexdigest() + '.receipt')).open('a+b') as receipt:
+            flock(receipt, LOCK_EX)
+            receipt.seek(0)
+            if receipt.read() == b'checked\n':
+                print('Reused the completed seed fourth replay.', flush=True)
+                return
+            if self.checked_legacy_receipt(receipts, layers, supports, options):
+                print('Reused the completed seed fourth replay.', flush=True)
+            else:
+                self.replay(layers, effective)
+            receipt.truncate(0)
+            receipt.write(b'checked\n')
+
+
+def replay_seed_fourth(directory, token, layers, supports):
+    prepare_fourth_replay(directory, token)(layers, supports)
 
 
 def replay_closed_fourth(directory, token, layers, supports, proof_cache):
-    if proof_cache is None:
-        replay_seed_fourth(directory, token, layers, supports)
-        return
-
-    from fcntl import LOCK_EX, flock
-    from signed_branch_replay import CERTIFICATE, fixed_third_receipt_directory
-
-    stock = fixed_third_receipt_directory(proof_cache, sha256(CERTIFICATE.read_bytes()).hexdigest()).name
-    key = sha256(f'd18-fixed-fourth-v1 {stock}'.encode())
-    key.update(sha256(Path(__file__).read_bytes()).digest())
-    rules = sorted((sorted(source), scope, pattern) for source, scope, pattern in supports)
-    options = sorted((name, value) for name, value in os.environ.items() if name.startswith('TOK_'))
-    key.update(json.dumps((layers[:4], rules, options)).encode())
-    receipts = proof_cache / 'fixed-fourths'
-    receipts.mkdir(parents=True, exist_ok=True)
-    with (receipts / (key.hexdigest() + '.receipt')).open('a+b') as receipt:
-        flock(receipt, LOCK_EX)
-        receipt.seek(0)
-        if receipt.read() == b'checked\n':
-            print('Reused the completed seed fourth replay.', flush=True)
-            return
-        replay_seed_fourth(directory, token, layers, supports)
-        receipt.truncate(0)
-        receipt.write(b'checked\n')
+    FixedFourthReplay(directory, token, proof_cache).check(layers, supports)
 
 
 def fourth_inclusions(fourths, parent, closed):
