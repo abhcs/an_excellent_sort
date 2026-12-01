@@ -10,18 +10,21 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from diamond_block_replay import compile_token
-from fifth_reference_deficits import ADAPTIVE_PREFIX, PREFIX
+from fifth_reference_deficits import ADAPTIVE_PREFIX, PREFIX, trigger_view
 from fifth_slice_families import checked_layers
 from r0381_sparse_thirds import HERE, WIDTH, image_lookup, write_atlas
 from rank_activity import bit_positions, covers_required_wires, final_support, rank_columns, shared_final_activity
+from rank_activity_join import joint_activity_finals
 from signed_branch_replay import (
     CERTIFICATE, VIEW_COUNTS, compile_fiber_counter, merge_catalogue,
     prepare_fifth_problems, read_fixed_third, replay_catalogues, view_priority, write_bounded_views,
 )
+from signed_fourth_cover import BITS
 
 
 PROOF = HERE / 'results' / 'r0169-4047-early-rank-fourths.json'
 FRONTIER_PROOF = HERE / 'results' / 'r0169-4047-rank-mate-frontier.json.gz'
+JOINT_PROOF = HERE / 'results' / 'r0169-4047-joint-rank-fourths.json.gz'
 
 
 def matching_layer_mask(finals, idle, edges):
@@ -43,7 +46,24 @@ def matching_layer_mask(finals, idle, edges):
     return retained
 
 
-def rank_mate_finals(width, image, mates, depth, *, maximal=False):
+def second_layer_events(width, after_first, remaining, interval, pair_support, *, maximal):
+    """Yield output columns and their local first-layer histories."""
+    for wire, options in enumerate(after_first):
+        for first, column, prior in options:
+            if mask := prior & final_support(width, remaining + 1, *interval(column)):
+                yield (wire, None, column, 0), mask, first, None
+    for a, b in combinations(range(width), 2):
+        for mate, left, prior in after_first[a]:
+            for partner, right, other_prior in after_first[b]:
+                if (mate == b) != (partner == a) or (mate is not None and mate == partner):
+                    continue
+                if maximal and mate is None and partner is None:
+                    continue
+                if left & ~right and (mask := prior & other_prior & pair_support(left, right, remaining + 1)):
+                    yield (a, b, left & right, left | right), mask, mate, partner
+
+
+def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False):
     """Return final matchings consistent with relaxed local activities in the first three layers."""
     if depth < 4:
         raise ValueError('The rank projection needs three layers before the final matching')
@@ -68,21 +88,10 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False):
 
     # A comparison contributes one event shared by both of its endpoints.
     events = {}
-    for wire, options in enumerate(after_first):
-        for _, column, prior in options:
-            if mask := prior & final_support(width, remaining + 1, *interval(column)):
-                event = (wire, None, column, 0)
-                events[event] = events.get(event, 0) | mask
-    for a, b in combinations(range(width), 2):
-        for mate, left, prior in after_first[a]:
-            for partner, right, other_prior in after_first[b]:
-                if (mate == b) != (partner == a) or (mate is not None and mate == partner):
-                    continue
-                if maximal and mate is None and partner is None:
-                    continue
-                if left & ~right and (mask := prior & other_prior & pair_support(left, right, remaining + 1)):
-                    event = (a, b, left & right, left | right)
-                    events[event] = events.get(event, 0) | mask
+    for event, mask, _, _ in second_layer_events(
+        width, after_first, remaining, interval, pair_support, maximal=maximal,
+    ):
+        events[event] = events.get(event, 0) | mask
 
     def span(column):
         lo, hi = interval(column)
@@ -184,6 +193,13 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False):
             finals = narrowed
             revised = {event: mask & finals for event, mask in revised.items() if mask & finals}
         events = revised
+    if joint and finals:
+        constructions = second_layer_events(
+            width, after_first, remaining, interval, pair_support, maximal=maximal,
+        )
+        return joint_activity_finals(
+            width, finals, events, constructions, remaining, interval, pair_support, maximal=maximal,
+        )
     return finals
 
 
@@ -217,17 +233,52 @@ def projected_mates(screen, atlas, problems, *, max_options=None):
             yield problem, domains
 
 
-def replay(directory, checkpoints, *, frontier=False):
+def replay_mate_tree(screen, atlas, problem, domains, row):
+    """Check a complete split on one wire's possible mates at each internal node."""
+    if sum(map(len, domains)) != row['options']:
+        raise ValueError('The projected mate domains changed')
+    if 'wire' not in row:
+        if all(domains) and rank_mate_finals(WIDTH, problem[2], domains, 6, maximal=True, joint=True):
+            raise ValueError('The joint rank cases still permit a final layer')
+        return 1
+    wire = row['wire']
+    if type(wire) is not int or not 0 <= wire < WIDTH or not all(domains):
+        raise ValueError('Invalid wire in the mate case split')
+    children = row['children']
+    mates = [child['mate'] for child in children]
+    if (any(mate is not None and type(mate) is not int for mate in mates)
+            or len(mates) != len(domains[wire]) or set(mates) != domains[wire]):
+        raise ValueError('The mate case split does not cover exactly the possible activities')
+    views, active = problem[-2:]
+    extended = list(atlas)
+    restricted = []
+    for mate in mates:
+        if mate is None:
+            restricted.append((*problem[:-2], views, [edge for edge in active if wire not in edge]))
+        else:
+            edge = tuple(sorted((wire, mate)))
+            trigger, catalogue = trigger_view(BITS[edge], len(extended))
+            extended.append(catalogue)
+            allowed = [pair for pair in active if pair == edge or (wire not in pair and mate not in pair)]
+            restricted.append((*problem[:-2], (*views, trigger), allowed))
+    return sum(replay_mate_tree(screen, extended, job, narrowed, child)
+               for (job, narrowed), child in zip(projected_mates(screen, extended, restricted), children, strict=True))
+
+
+def replay(directory, checkpoints, *, frontier=False, joint=False):
     prefix, _ = read_fixed_third(PREFIX)
     third, = checked_layers(WIDTH, (json.loads(ADAPTIVE_PREFIX.read_bytes())['third'],), 1)
-    archived = (json.loads(gzip.decompress(FRONTIER_PROOF.read_bytes())) if frontier
-                else json.loads(PROOF.read_bytes()))
+    if frontier or joint:
+        proof_path = JOINT_PROOF if joint else FRONTIER_PROOF
+        archived = json.loads(gzip.decompress(proof_path.read_bytes()))
+    else:
+        archived = json.loads(PROOF.read_bytes())
     expected = {}
     for row in archived:
         fourth, = checked_layers(WIDTH, (row['fourth'],), 1)
         if fourth in expected:
             raise ValueError('Repeated fourth in the rank projection proof')
-        expected[fourth] = row['options']
+        expected[fourth] = row
     proof = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
     screen = directory / 'matching_atlas_mates'
@@ -240,28 +291,42 @@ def replay(directory, checkpoints, *, frontier=False):
         prefix, [(third, fourth) for fourth in expected], counter, image_lookup(templates, allow_missing=True), refs,
         rich_slices=True, fixed_sixth_products=None, saved_fibers=None,
     )
-    joined = projected_mates(screen, [*atlas, *mergers.values()], problems)
-    for checked, ((_, fourth, image, *_), domains) in enumerate(joined, 1):
-        if not all(domains) or sum(map(len, domains)) != expected.pop(fourth):
-            raise ValueError('The projected mate domains changed')
-        if rank_mate_finals(WIDTH, image, domains, 6, maximal=True):
-            raise ValueError('The rank projection still permits a final layer')
-        if frontier and checked % 256 == 0:
+    atlas = [*atlas, *mergers.values()]
+    joined = projected_mates(screen, atlas, problems)
+    split_cases = split_leaves = 0
+    for checked, (problem, domains) in enumerate(joined, 1):
+        _, fourth, image, *_ = problem
+        row = expected.pop(fourth)
+        if joint:
+            leaves = replay_mate_tree(screen, atlas, problem, domains, row)
+            if 'wire' in row:
+                split_cases += 1
+                split_leaves += leaves
+        else:
+            if not all(domains) or sum(map(len, domains)) != row['options']:
+                raise ValueError('The projected mate domains changed')
+            if rank_mate_finals(WIDTH, image, domains, 6, maximal=True):
+                raise ValueError('The rank projection still permits a final layer')
+        if (frontier or joint) and checked % 256 == 0:
             print(f'Checked {checked:,} of {len(archived):,} fourths.', flush=True)
-        elif not frontier:
+        elif not (frontier or joint):
             print(f'Closed normalized fourth {fourth} before choosing its fifth.', flush=True)
     if expected:
         raise ValueError('Some recorded fourths were absent from the mate query')
     print(f'Checked {len(archived):,} normalized fourths without enumerating fifths.', flush=True)
+    if split_cases:
+        print(f'Checked {split_leaves:,} rank leaves across {split_cases:,} mate case splits.', flush=True)
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--fourth-checkpoints', type=Path, help='reuse checked narrow catalogues')
-    parser.add_argument('--frontier', action='store_true', help='replay the larger fourth-frontier certificate')
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--frontier', action='store_true', help='replay the larger fourth-frontier certificate')
+    selection.add_argument('--joint', action='store_true', help='replay the joint matching certificate')
     args = parser.parse_args()
     with TemporaryDirectory(prefix='d18-rank-layer-projection-') as temp:
-        replay(Path(temp), args.fourth_checkpoints, frontier=args.frontier)
+        replay(Path(temp), args.fourth_checkpoints, frontier=args.frontier, joint=args.joint)
 
 
 if __name__ == '__main__':

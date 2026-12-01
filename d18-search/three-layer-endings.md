@@ -206,6 +206,62 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 
+### Requiring the rank activities to agree on earlier matchings
+
+The column at either endpoint of a third-layer activity has
+a witness consisting of the two earlier layers' local choices.
+Keep the selected and forbidden edges of these partial
+matchings along with the column. An idle wire forbids all
+incident edges in its layer. A prescribed comparison forbids
+the other edges incident to its endpoints.
+
+For one final matching, take the third-layer rank activities
+that survive the earlier test. A comparison uses two witnesses
+with compatible choices. An idle wire uses one. Choose a
+matching of these activities, including idles, that covers every
+wire. Each time an activity is chosen, take the union of its
+earlier selected and forbidden edges with those already chosen.
+Reject whenever an edge is both selected and forbidden in one
+of the first two layers. Each comparison uses the same witness
+at its two endpoints. A state consists of the unassigned wires
+and the two partial matchings with their forbidden edges, so
+different activity orders can reuse a failed state.
+
+Every actual completion provides compatible witnesses for all
+its activities. Conversely, a successful join gives three
+consistent matchings satisfying the checked rank restrictions.
+The test therefore checks consistency of those local rank
+requirements across whole matchings, before enumerating the
+first matching or its image. Its rule applies at any width
+and with any depth supported by the earlier rank test.
+
+For `n18-r0169/4047`, the join excludes all eight branches
+that survived the earlier rank test in the 64-branch sample.
+It also excludes all 17 branches that reached the earlier rank
+test and remained open in the two larger batches. In an
+80-branch sample from the wider cases left in those batches,
+it excludes all 51 branches within the new limit of 75
+mate and idle choices. The other 29 exceed that limit.
+
+For wider domains, split on all possible activities at one
+fifth-layer wire. A paired branch fixes its edge in the
+catalogue join. An idle branch removes all edges incident
+to that wire. Recompute the permitted mate domains and use
+the same rank check or split again. This excludes a branch
+with 103 options using 12 leaves, and one with 130 options
+using 30 leaves. A 246-option branch still has a child with
+more than 100 options after two splits.
+
+The [certificate](results/r0169-4047-joint-rank-fourths.json.gz)
+replays all 78 additional exclusions without SAT or
+enumerating fifth matchings.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/rank_layer_projection.py --joint \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire
