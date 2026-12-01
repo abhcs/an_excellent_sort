@@ -213,16 +213,19 @@ block's wires are already used by comparisons to the
 previous block. At an allowed boundary it can use any
 number of available wires on each side, up to the smaller
 capacity. A block whose wires cannot be idle must use all
-its wires across its two boundaries. The recursion also
-checks the depth-$t-1$ requirements of each final block.
-It explores block sizes and comparison counts while the
-formula table shares queries across all occurrences of the
-same boundary. If no path is possible, there is no completion.
+its wires across its two boundaries. The recursion first
+tries the penultimate conditions alone and adds the
+depth-$t-1$ requirements of the final blocks if a path
+survives. It explores block sizes and comparison counts
+while the formula table shares queries across all
+occurrences of the same boundary. If no path is possible,
+there is no completion.
 
 This test excludes five-layer completions of both the
 385-state and the 405-state eighteen-wire cut-five
 images treated by the
 [twelve- and thirteen-wire signed proofs](r0381-third-cover.md#five-layer-exclusions-on-twelve-and-thirteen-wires).
+Both exclusions use only depth-three formula queries.
 The final-layer test alone leaves both open. At the
 preceding cut, the common 720-state image still admits
 a block path for six layers. The checker also reproduces

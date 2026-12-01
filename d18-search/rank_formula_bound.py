@@ -272,13 +272,13 @@ def two_layer_rank_shape(width, image, depth, *, frontier_limit=1_000):
                 or pair_possible(start - 1, start, start + 1, depth - 1))
 
     @cache
-    def shape(start, size, used):
+    def shape(start, size, used, check_final):
         end = start + size - 1
         idle = can_compute(start - 1, end, depth - 2)
         if end == width:
             return ((start, size, 0),) if idle or used == size else None
         for next_size in range(1, min(2, width - end) + 1):
-            if not final_allowed(end + 1, next_size):
+            if check_final and not final_allowed(end + 1, next_size):
                 continue
             next_idle = can_compute(end, end + next_size, depth - 2)
             for crossings in range(min(size - used, next_size) + 1):
@@ -287,11 +287,18 @@ def two_layer_rank_shape(width, image, depth, *, frontier_limit=1_000):
                 if (crossings and not (idle and next_idle)
                         and not pair_possible(start - 1, end, end + next_size, depth - 2)):
                     continue
-                if (tail := shape(end + 1, next_size, crossings)) is not None:
+                if (tail := shape(end + 1, next_size, crossings, check_final)) is not None:
                     return ((start, size, crossings), *tail)
         return None
 
-    for first_size in range(1, min(2, width) + 1):
-        if final_allowed(1, first_size) and (result := shape(1, first_size, 0)) is not None:
-            return result
-    return None
+    def find_shape(check_final):
+        for first_size in range(1, min(2, width) + 1):
+            if check_final and not final_allowed(1, first_size):
+                continue
+            if (result := shape(1, first_size, 0, check_final)) is not None:
+                return result
+        return None
+
+    if find_shape(False) is None:
+        return None
+    return find_shape(True)

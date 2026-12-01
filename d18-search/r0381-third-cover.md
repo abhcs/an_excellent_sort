@@ -3007,6 +3007,33 @@ PYTHONPATH=thin-layers:thin-layers/hand \
     --replay-target 3 --replay-target 4
 ~~~
 
+### Replaying the two-edge neighbors of the perfect fourths
+
+The journal has 27 other perfect fourths that differ in
+exactly two comparisons from at least one of the three
+closed perfect fourths. The [checker](closed_fourth_fifth_lifts.py)
+replays all 27 using the same checked slices, shared fifth
+comparisons, and signed orbit rules. All 27 are excluded,
+and a second run reuses their completed receipts.
+
+The 30 proved perfect images have direct inclusions into
+three other journal images. Two were already covered by
+the first seed. The new inclusion excludes the fourth
+`0–1 2–4 3–5 8–10 9–11 12–14 13–16 15–17`.
+Including the three normalized eight-comparison replays,
+this proof bank now covers 36 recorded fourths of
+`n18-r0169/4667`.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/closed_fourth_fifth_lifts.py \
+    --closed-fourth-cache /tmp/d18-fixed-fourths \
+    --replay-target 0 --replay-target 2 --neighbor-journal "$journal"
+~~~
+
+Set `journal` to the native fourth checkpoint for this
+fixed third.
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the
