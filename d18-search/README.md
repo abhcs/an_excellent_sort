@@ -128,6 +128,9 @@ removed fourth matchings in 58 of 66 size-eight branches and
 The [size-six replay for `n18-r0169`](r0381-third-cover.md#the-six-comparison-frontier-of-n18-r0169-in-the-ordered-cover)
 excludes all 32 thirds using signed nine-wire catalogues.
 The replay is independent of earlier starts.
+An [isolated six-wire exchange](r0381-third-cover.md#enlarging-a-third-on-an-isolated-component)
+reduces 29 size-eight thirds of `n18-r0169` to existing
+size-nine proof obligations.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
 transfers 292 of 694 thirds to earlier cases and excludes
 two retained thirds through signed views.

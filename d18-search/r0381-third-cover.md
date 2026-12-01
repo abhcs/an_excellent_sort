@@ -2813,6 +2813,55 @@ PYTHONPATH=thin-layers:thin-layers/hand \
     --fourth-checkpoints /tmp/d18-fixed-thirds --jobs 1
 ```
 
+### Enlarging a third on an isolated component
+
+The cut-two image is a product over the components of the
+first two layers. If a third matching stays inside one such
+component on all its wires, its effect there is independent
+of its effect on the other wires. A local image inclusion,
+after a permutation on the component, therefore gives an
+inclusion on the full eighteen-wire image. A seven-layer
+suffix proof for the smaller image excludes the original
+third as well.
+
+The [local catalogue](local_third_image_cover.py) checks the
+third matchings on each component of up to six wires once.
+It prefers a replacement with more comparisons and then a
+smaller image. It checks the full image inclusion again after
+identifying the destination among the normalized thirds.
+
+The six-wire cycle in `n18-r0169` has first layers
+`0–1 2–3 4–5` and `0–5 1–2 3–4` in local coordinates.
+Replace the third `1–3 4–5` by `0–1 2–3 4–5`, and map the
+new outputs in order to `1, 3, 0, 2, 4, 5`. The comparison
+`4–5` is common to both choices. The table gives the binary
+masks on wires 0 through 3, with wire 0 as the low bit, after
+fixing the two outputs of that shared comparison.
+
+| Outputs on 4 and 5 | Original third image | Mapped enlarged third image |
+| --- | --- | --- |
+| 00 | 0, 4 | 0, 4 |
+| 01 | 0, 4, 5, 12 | 0, 4, 12 |
+| 11 | 0, 4, 5, 8, 12, 13, 14, 15 | 0, 4, 5, 12, 13, 14, 15 |
+
+This sends 29 of the 23,325 normalized size-eight thirds of
+`n18-r0169` to size-nine thirds already in its frontier.
+The destinations are distinct, and their suffix exclusions
+are proof obligations. The same six-wire factor occurs 56
+times in 50 starts of the two-layer cover. The exchange
+applies whenever the third uses the displayed comparisons
+on an isolated copy of the factor.
+
+```sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/local_third_image_cover.py \
+    /tmp/r0169-dense-third-frontiers.json /tmp/r0169-component-cover.json
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/r0381_obligation_cover.py \
+    /tmp/r0169-component-cover.json /tmp/r0169-component-checked.json \
+    --reuse-fixed-lemmas --fourth-checkpoints /tmp/d18-fixed-thirds
+```
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the
