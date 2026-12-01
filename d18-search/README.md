@@ -159,6 +159,12 @@ omitted fifth comparison into an already excluded larger
 fourth makes 1,056 of these exclusions unconditional.
 An [early catalogue join](r0381-third-cover.md#joining-local-exclusions-before-enumerating-fifths)
 closes another 48 fourths before enumerating fifths.
+The [complete batched replay](r0381-third-cover.md#complete-fixed-third-exclusion-for-n18-r01694667)
+excludes all suffixes for the fixed third `n18-r0169/4667`.
+Its [cut-two placements](r0381-third-cover.md#placing-hard-images-before-choosing-the-third-matching)
+require the third matching to act on a checked hard image.
+Together with direct image transfers, this fixed-third proof
+now excludes 30 other fixed thirds across eleven starts.
 The [size-six replay for `n18-r0040`](r0381-third-cover.md#reducing-the-six-comparison-frontier-of-n18-r0040)
 transfers 292 of 694 thirds to earlier cases and excludes
 two retained thirds through signed views.

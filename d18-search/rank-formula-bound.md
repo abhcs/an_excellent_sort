@@ -52,6 +52,24 @@ one output rank. On the [known eighteen-wire sorter](results/dobbelaere18-78-11.
 at cut seven the rank with $k=7$ gives $6864/784>8$, proving
 that its seven-layer prefix still requires four layers.
 
+One can weight arbitrary pairs of positive and negative rows.
+For a real weight matrix $A$, let $A_i$ keep only entries
+where the positive row has a one on wire $i$ and the negative
+row has a zero. The same rectangle partition proves
+$\|A\|_2^2\le L\max_i\|A_i\|_2^2$. Apply Cauchy–Schwarz
+to singular vectors over the leaf rectangles. A rectangle
+labelled $i$ is a submatrix of $A_i$, including when the weights
+have mixed signs. The Hamming-one incidence is the special
+case in which every masked matrix is a matching.
+[Spectral rectangle bound](https://www.ucw.cz/~robert/papers/madv.pdf#page=10)
+
+A numerical pilot tested nine distance-based weight choices
+on 27 eighteen-wire images at cuts four through six.
+It used the number of positive-one/negative-zero positions
+to assign weights out to three such positions. The best
+rank ratio on every image came from the Hamming-one matrix.
+The pilot leaves other weight choices open.
+
 ## Recursing on formula depth
 
 Represent a formula by the rows on which it gives the desired bit.

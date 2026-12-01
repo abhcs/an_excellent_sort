@@ -3264,6 +3264,83 @@ has 2,352 rows, and the target images have 2,744 to
 3,332. The additional proof reuse closes individual
 thirds within these starts.
 
+#### Reusing the batched proof in the standalone cover
+
+A bounded permutation scan tried the reference on 43,158
+distinct fixed prefixes from the standalone `n18-r0381`
+cover and the size-seven through size-nine frontiers of
+`n18-r0169`. All three returned maps were checked on the
+full Boolean images. The new match is target `1849` in the
+standalone cover. Its image is the reference image after
+swapping wires 13 and 14. Combining this map with the
+three existing source maps closes one size-nine third and
+two size-eight thirds of `n18-r0381`. The size-nine third
+is already among the sixteen transfers above. The two
+size-eight thirds add strict inclusions into 3,136- and
+3,332-row images. Thus the proof covers eighteen additional
+fixed thirds in total.
+
+The [batch proof bank](batch_fixed_third_bank.py) records a
+fixed-third receipt only after the full checker succeeds.
+It keeps these receipts under the batch verifier and witness
+hashes, alongside the ordinary replay cache. The first pass
+with populated checkpoints reused all 9,992 suffix checks.
+Subsequent image covers can use the completed receipt and
+recheck only the image maps. On the standalone `n18-r0381`
+inventory with 12,322 targets, registering this proof raised
+the reuse count from 18 to 19 targets and from 20 to 23
+source thirds.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/batch_fixed_third_bank.py \
+    --fourth-checkpoints /tmp/d18-fixed-thirds \
+    --cover "$standalone_cover" --output "$checked_cover"
+~~~
+
+#### Placing hard images before choosing the third matching
+
+Let $H$ be an image that admits no seven-layer suffix.
+If a relabelled copy of $H$ already lies in the cut-two
+image, mark the wire pairs on which both strict Boolean
+orders occur in $H$. A third matching that avoids the
+marked pairs acts on $H$ by fixed swaps. The cut-three
+image then contains a relabelled copy of $H$, which cannot
+be sorted in the seven remaining layers. Every allowable
+third matching must therefore hit the marked edge set.
+This argument works at any cut where the new layer would
+leave exactly the forbidden suffix depth.
+
+A bounded search using 30 checked fixed-third images found
+176 placements across 86 of the 411 starts. On the recorded
+placements, the rule excludes 6,063 labelled third matchings
+with at least five comparisons, all of which pass the
+single-sentinel scopes. Existing augmentation and exchange
+screens leave 29 labelled matchings in 24 symmetry classes.
+Eleven of those classes already match the earlier proof
+bank, including the two transfers just added through target
+`1849`. The other thirteen have new, directly verified
+cut-three image inclusions.
+
+| Reference proof | Starts with additional exclusions | Additional size-eight thirds |
+| --- | --- | ---: |
+| `n18-r0169/4667` | `n18-r0096`, `n18-r0097`, `n18-r0112`, `n18-r0113`, `n18-r0224`, `n18-r0343` | 12 |
+| `n18-r0169-third-4045` | `n18-r0382` | 1 |
+
+The [retained cut-two placements](results/r0169-cut-two-proof-placements.json)
+give 13 hitting requirements on 12 starts. The batch proof
+bank checks each map on the full image before exporting its
+edge set. All thirteen new [cut-three transfers](results/r0381-fixed-image-inclusions.json)
+can also be checked directly by the standalone image cover.
+Together with the two additions above, this adds 15 fixed-third
+closures.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/batch_fixed_third_bank.py \
+    --fourth-checkpoints /tmp/d18-fixed-thirds --third-scopes "$scopes"
+~~~
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the

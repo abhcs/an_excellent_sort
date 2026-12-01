@@ -150,6 +150,29 @@ $D(17)=10$. The five-wire example and ending census check the
 rule. Its coverage on the open eighteen-wire frontier remains
 unmeasured.
 
+### A pointwise shortcut on a signed restriction
+
+Pointwise equality suffices without choosing an ending.
+After fixing a sentinel, write each real wire as a Boolean
+column on the original real inputs. Compare the multiset of
+real columns after a two-layer interval with the multiset
+produced by a proposed single matching from the incoming
+columns. Equality gives a fixed output permutation, so the
+interval can be shortened even when the later layers are unknown.
+To find a matching, each idle activity emits its input column
+and each paired activity emits the minimum and maximum columns.
+Require disjoint activities that use exactly the output
+multiplicities. A column absent from all allowed activities
+immediately certifies that this shortcut fails.
+
+This test found no shortcut across 1,728 single-sentinel
+intervals. The sample uses layers three onward of the two
+saved fifths under `n18-r0169/4667` and eight other saved
+eighteen-wire prefixes, including the known eleven-layer sorter.
+All tested intervals retained depth two. This measures the
+pointwise equality condition. The previous suffix-side rule
+can also replace intervals with different output columns.
+
 ## Descending across the same second matching
 
 After a possible first matching, route the sentinels through it
