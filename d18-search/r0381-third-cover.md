@@ -2913,6 +2913,64 @@ twelve- and thirteen-wire families exclude 48,116 of the
 1,496,173 fifths that passed the projected and shared-track
 tests for the seed fourth.
 
+### Repairing missing rows with one fifth comparison
+
+Let $H$ be a signed placement of a checked hard image and let
+$X$ be the cut-four image. A partial fifth matching $A$ rules
+out all its extensions that avoid additional unordered pairs
+of $H$ if $A(X)$ contains $H$ up to swaps within $A$. Every
+other selected pair is disjoint from $A$ and has a fixed order
+on $H$, so it acts on the contained copy as a fixed wire
+permutation. The same smaller reference proof applies to the
+whole family.
+
+If $H\subseteq X$, the partial matching can be empty. Otherwise,
+consider an edge $e$ on which $H$ has a fixed order. Comparing
+$e$ repairs the inclusion exactly when every row of $H\setminus X$
+differs on $e$ and its endpoint swap belongs to $X$. These are
+the two possible preimages of that row up to orienting $e$ to
+agree with $H$. Each fourth image can supply different preimages.
+
+The [checker](fifth_reference_deficits.py) indexes the fourths
+containing each row as a bitset. For a fixed placement and edge,
+each reference row gives the union of its bitset and the bitset
+of its swapped preimage if that swap changes the row. Intersect
+those unions and require that the edge is active. One index of
+the 14,149 recorded fourths of `n18-r0169/4667` gives 464
+repairs on 242 fourths from 96 signed placements of the two
+narrow references. The index took about seven seconds to build,
+and the repair queries took about 0.02 seconds after indexing
+in the timing run.
+
+On 200 of these fourths, neither of the older fixed-preimage
+support banks applies. The [archive](results/r0169-4667-fifth-reference-deficits.json.gz)
+stores one family per fourth, with required and forbidden edges
+chosen so the family is disjoint from all earlier exclusions
+from those two banks. These families contain 99,990,392 extra
+active fifth matchings before joining signed catalogue views.
+The join retains 9,688, of which 6,706 also pass the existing
+D(17) shared-track rule. The checker replays the full projected
+fifth set for 45 of the fourths. One has a single fifth left
+after the older checks. Its repair excludes that fifth and
+closes the normalized fourth without a suffix replay.
+
+This is an independent exclusion within the already closed
+fixed third `n18-r0169/4667`. On a sample of 24,807 projected
+fourths of `n18-r0169/4047`, the same placements give one
+additional family before the signed catalogue join, which
+leaves zero fifths from that family.
+
+```sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_reference_deficits.py --projections \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+```
+
+Pass `--fourth-journal` the fourth checkpoint for `4667` to
+recompute the repair census. The hard-image exclusions can be
+checked with `python3 d18-search/rank_tail_replay.py --references`
+using the same Python path.
+
 ### Transferring exclusions within a signed orbit
 
 At any cut, a signed symmetry $g$ of a Boolean image

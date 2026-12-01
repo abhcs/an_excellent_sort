@@ -66,6 +66,9 @@ and single-rank tests.
 [Repeating the shared rank test at the next cut](three-layer-endings.md#repeating-the-rank-test-at-the-next-cut)
 gives an independent five-layer exclusion for both saved fifths of
 `n18-r0169/4667` and their two narrower reference images.
+The [missing-row rule](r0381-third-cover.md#repairing-missing-rows-with-one-fifth-comparison)
+reuses those two reference proofs across 242 fourths by identifying
+partial fifth matchings that restore the hard image.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)
