@@ -53,9 +53,8 @@ def local_catalogues(bank):
     return checked_view
 
 
-def archive_jobs(directory, checkpoints, proof):
+def checked_archive_start(proof, stock):
     cover = COVER.read_bytes()
-    stock = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     if sha256(cover).hexdigest() != stock['cover_sha256']:
         raise ValueError('The checked two-layer cover changed')
     raw = next((row['layers'] for row in map(json.loads, cover.splitlines())
@@ -64,6 +63,12 @@ def archive_jobs(directory, checkpoints, proof):
         raise ValueError('The two-layer start is absent from the cover')
     prefix = checked_layers(WIDTH, raw, 2)
     third, = checked_layers(WIDTH, (proof['third'],), 1)
+    return prefix, third
+
+
+def archive_jobs(directory, checkpoints, proof):
+    stock = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
+    prefix, third = checked_archive_start(proof, stock)
     fourths = checked_layers_for_fifths(proof['branches'])
     token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
     counter = compile_fiber_counter(directory)

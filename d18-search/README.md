@@ -84,6 +84,8 @@ closes another 17 wider fourth branches.
 Replaying [nine-wire projections and rank bounds](three-layer-endings.md#reusing-nine-wire-proofs-on-projected-fifth-comparisons)
 closes thirteen more fourths of `n18-r0169/4047` without SAT, including the
 246-option branch, and completes the thirty-branch pilot.
+[Transporting whole catalogues from cut three](three-layer-endings.md#transporting-an-entire-catalogue-from-cut-three)
+reuses those fibres to close 3,942 further fourths before choosing a fifth matching.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)

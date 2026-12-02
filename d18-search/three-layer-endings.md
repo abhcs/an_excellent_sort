@@ -381,6 +381,60 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 
+### Transporting an entire catalogue from cut three
+
+Let a seed fourth $Q_0$ produce a signed fibre $Y$ on nine
+tracks. For each row of $Y$, choose one preimage in the
+cut-three image, and let $S$ be the resulting support. Let
+$U(S)$ contain the pairs that occur in both strict orders on
+$S$. Any fourth $Q$ satisfying $Q\cap U(S)=Q_0\cap U(S)$
+produces $Y$ up to a fixed permutation. On $S$, each compared
+pair outside $U(S)$ acts as the identity or a fixed swap. The
+swaps are disjoint from the common effective matching. Routing
+the nine tracks through the two sets of swaps therefore gives
+the destination of every wire in the seed catalogue.
+
+Use the full nine-wire catalogue for the seed. Its entries
+cover every local fifth projection independently of the
+legal ambient edges of $Q_0$. After transport, the checker
+uses the view with the legal edges of $Q$. Reversing
+the physical order of two transported tracks changes only
+the output permutation of their fifth comparison, so it
+preserves the narrower exclusion.
+
+Any smaller support that still maps onto $Y$ can only shrink
+$U(S)$. Every previously applicable fourth still satisfies
+the projection test, and further fourths may satisfy it.
+The replay chooses a nearest preimage of each row, breaking
+ties by the integer encoding of the row.
+
+No cut-four images are needed on the receiving branches.
+Pack the Boolean columns of the cut-three image once. For
+each fourth, take the AND and OR of the columns at each
+compared pair. A fifth edge is nonredundant exactly when the
+lower-index column has a one in some position where the
+higher-index column has a zero. Keeping repeated rows in the
+column calculation leaves this existence condition unchanged.
+The replay joins the transported tables with the ordinary
+signed views already available from cut three.
+
+On 23,342 saved fourths of `n18-r0169/4047`, the 832 seed
+fibres yield 562 distinct transported tables. Full preimages
+give at least one view on 1,636 fourths. Choosing just one
+preimage per row raises coverage to 14,577. Adding these
+views makes the fifth join infeasible on 3,959 fourths that
+pass the ordinary cut-three join. The new certificate omits
+17 fourths with earlier archived proofs and closes the
+other 3,942 without choosing a fifth matching. The branch
+archives now cover 5,478 of the 24,807 fourths in this saved frontier.
+[Transport certificate](results/r0169-4047-transported-fourths.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_catalogue_transport.py \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire
