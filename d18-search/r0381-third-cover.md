@@ -3484,6 +3484,41 @@ PYTHONPATH=thin-layers:thin-layers/hand \
     --fourth-checkpoints /tmp/d18-fixed-thirds --third-scopes "$scopes"
 ~~~
 
+#### Carrying hard images through a partial third matching
+
+Let $X$ be a cut-two image and let $P$ be a specified subset
+of the third matching. Suppose $P(X)$ contains a signed copy
+of an image $H$ with no seven-layer completion. Every
+completion of $P$ must use a comparison between two unoccupied
+wires that take both orders on the copy of $H$. Indeed, $P$
+commutes with all other comparisons of the third. If those
+comparisons are ordered on $H$, they carry it by fixed swaps
+to the cut-three image, where only seven layers remain.
+The same argument works at any cut with the corresponding
+remaining depth.
+
+This gives a recursive test. After choosing a comparison
+that meets the current requirement, apply it to the partial
+image and look for another known hard image. Each successful
+placement constrains the rest of the same matching. The
+placement can use any proof in the bank.
+
+A bounded search with one and two specified comparisons
+tested six starts. In `n18-r0382`, five seven-comparison thirds
+give new strict inclusions after the two-comparison test.
+The same test gives one eight-comparison inclusion in
+`n18-r0244`. Four transfers in `n18-r0381` lead to two
+targets already excluded in the standalone cover. A second
+pass adds one effective comparison to the successful
+two-comparison placements and checks the resulting images.
+This gives eight more seven-comparison exclusions in
+`n18-r0382`. All fourteen new image maps were checked on
+the full cut-three images. An independent ordered census
+confirmed that the thirteen `n18-r0382` maps remove distinct
+representatives from its smallest open tier, leaving 22,640
+of the 22,653 seven-comparison thirds that survived the
+augmentation tests. [Checked image maps](results/r0381-fixed-image-inclusions.json)
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the
