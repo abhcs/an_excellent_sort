@@ -173,6 +173,72 @@ All tested intervals retained depth two. This measures the
 pointwise equality condition. The previous suffix-side rule
 can also replace intervals with different output columns.
 
+### Convex intervals in the comparison dependencies
+
+Order the retained comparisons by their order on each logical
+track. For comparable gates $p\le q$, take the interval of
+gates $I=\{g:p\le g\le q\}$. Let $A$ be the ancestors of
+$q$ outside $I$, and $B$ the remaining gates. Executing
+$A,I,B$ in that order, with the relative order inside each
+part preserved, gives the original prefix map. Every
+predecessor of a gate in $I$ lies in $A$ or $I$. A predecessor
+of a gate in $A$ cannot be in $I$, since it would put that
+gate between $p$ and $q$. Therefore the reordered gates
+preserve the order on every track.
+
+Check a replacement $R$ on the signed image $X_A$ after $A$.
+If $R(X_A)\subseteq I(X_A)$, the revised prefix $A,R,B$
+gives a subset at the original cut, with the same track names.
+The replacement can involve only a few tracks even when the
+union of the physical layers is connected. Several such checks
+can be composed and the result scheduled by dependency height.
+
+A partial reduction also gives a next-layer requirement.
+Let $t$ be the old prefix length and let $H$ be the tracks
+of height $t$ in the revised prefix, scheduled within $t$
+layers. On a single-sentinel restriction of a depth-ten
+18-wire candidate, the next matching must compare an unordered
+real pair touching $H$. Otherwise that matching and the revised
+prefix fit in $t$ layers, so the 17-wire restriction fits
+in nine. Test the two orders on the revised image to obtain
+the exact scope for that rewrite. Testing on the original cut
+image also gives a necessary scope, since a fixed order still
+holds on a subset. Requirements from different verified
+replacements apply to the same next matching.
+
+For a four-track example take inputs $a\le b$ on tracks 0
+and 1, and free inputs $c,d$ on tracks 2 and 3. The interval
+`(2,3) | (1,2) | (0,1)` can be replaced by
+`(3,2) | (0,3) (1,2)`, with the first listed endpoint of
+each comparison receiving the minimum. Put $u=\min(c,d)$ and
+$v=\max(c,d)$. Write the replacement output as
+$(z_0,z_1,z_2,z_3)$, where $(z_0,z_3)$ sorts $(a,u)$ and
+$(z_1,z_2)$ sorts $(b,v)$. The input $(z_1,z_2,z_0,z_3)$
+respects the incoming order and produces the same output under
+the original interval, since $z_0\le z_1\le z_2$ and $z_0\le z_3$.
+
+The [checker](convex_prefix_rewrite.py) applies this rewrite
+to four copies in an eighteen-wire prefix. Fixing input 17 high
+leaves a two-layer preparation of the other seventeen wires.
+There is a fourth matching that satisfies every original
+single-sentinel scope. After the four rewrites the scope from
+input 17 is empty, excluding the entire fixed third.
+
+On nine saved fixed thirds, a bounded search of convex
+intervals on at most four tracks found 114 depth-preserving
+rewrites and three scopes beyond the original requirements.
+These excluded none of the 26,199 tested fourths. The same
+experiment found no extra scope for one fixed fourth with
+12,800 saved fifths. An earlier whole-window pilot on 84
+saved four-layer prefixes found no two-layer window that
+shortened the prefix. In the three-layer windows, each
+restriction had a critical component wider than the six-track
+search limit.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/convex_prefix_rewrite.py
+~~~
+
 ## Descending across the same second matching
 
 After a possible first matching, route the sentinels through it
