@@ -706,6 +706,18 @@ frontier, this gives 134 available transfers among 856
 fifths left by activity isolation. On three of those
 fourths the grouped replay reuses 84 of 185 rank checks.
 
+The same equality can also share a proof across different
+fourth matchings. On 48 sampled fourths with complete fifth
+lists under the 512 cap, activity isolation left 1,599 fifths.
+The verifier found 416 equivalences within a fourth and
+70 more between fourths, reducing the distinct checks from
+1,183 to 1,113 in this sample. A larger image also inherits an
+exclusion from a strictly contained hard image. Taking the
+remaining images in increasing order of size, exact labelled
+inclusions account for 182 more reuses within a fourth and
+five across fourths. This leaves 926 representative checks
+in the sample.
+
 Four successive caps close the last 753 saved fourths.
 The caps of 512, 4,096, 32,768, and 131,072 close 525,
 203, 24, and one respectively. Together their complete
@@ -797,6 +809,13 @@ completed proof group. The transported proof groups share their
 verified narrow catalogues and preimages when they use the same
 seed data, receiving image and transport options.
 
+All five groups have been replayed. Their checked union has
+24,807 fourth exclusions, including the 23,271 checked by the
+transported-catalogue replay. The top-level verifier then checked
+the reduced fourth frontier and recorded the fixed-third proof
+for `n18-r0169/4047`. A repeat invocation reuses that proof
+and checks the image placements again.
+
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/archived_fixed_third.py \
@@ -804,8 +823,8 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --third-scopes /tmp/r0169-4047-third-scopes.json
 ~~~
 
-There are [23 verified cut-two placements](results/r0169-cut-two-proof-placements.json)
-of the 2,359-row cut-three image of `4047`. Each requires the third
+There are [27 verified cut-two placements](results/r0169-cut-two-proof-placements.json)
+of the 2,359-row cut-three image of `4047` in 23 starts. Each requires the third
 matching to compare one of its 126 unordered pairs. If a candidate
 third misses those pairs, it carries the hard image forward by a
 wire permutation and would have only seven layers left to sort it.
@@ -824,6 +843,25 @@ inclusion on the full images. It found the other nine cut-two
 placements. Their scopes exclude 775 labelled third matchings of
 size at least five that pass the single-sentinel constraints. The
 actual-image augmentation rule also eliminates all 775.
+
+A broader search on these 23 starts found 302 distinct scopes.
+It checked the union of 29,878 labelled matchings that avoid
+at least one of those scopes and pass the sentinel requirements.
+Of these, 213 passed the augmentation and local exchange checks.
+Quotienting by the checked start symmetries and comparing with
+the earlier transfers gave four further strict inclusions. All
+four have eight third comparisons, one in `n18-r0381` and three
+in `n18-r0382`. The archive retains the four placements used
+in these proofs.
+
+In the 12,322-target standalone cover of `n18-r0381`, the
+new source third points to target `9388`. Its 2,359-row image
+equals the `4047` image up to a wire permutation. Both source
+thirds assigned to that target therefore inherit the proof.
+Composing the existing cover map gives a fifth additional
+strict inclusion, bringing the archive to thirteen. Applying
+the verified receipt to the cover closes both source thirds
+and reduces its referenced open targets from 12,303 to 12,302.
 
 ## Joining dependency paths across a signed cut
 
