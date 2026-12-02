@@ -63,6 +63,13 @@ def replace(gates, first, last, replacement, signed_inputs, columns):
     return (*before, *replacement, *after)
 
 
+def track_heights(gates, width):
+    height = [0] * width
+    for a, b in gates:
+        height[a] = height[b] = 1 + max(height[a], height[b])
+    return height
+
+
 def next_scope(prefix, signs, rewrites):
     """Find physical next comparisons that can extend the rewritten prefix's height."""
     width = len(signs)
@@ -71,9 +78,7 @@ def next_scope(prefix, signs, rewrites):
     signed_inputs = signed_rows(signs, columns)
     for first, last, replacement in rewrites:
         gates = replace(gates, first, last, replacement, signed_inputs, columns)
-    height = [0] * width
-    for a, b in gates:
-        height[a] = height[b] = 1 + max(height[a], height[b])
+    height = track_heights(gates, width)
     if max(height) > len(prefix):
         raise ValueError('The rewritten prefix exceeds the original depth')
     image = apply_gates(signed_inputs, gates, columns)
@@ -111,8 +116,8 @@ def main():
         replacement = ((v + 3, v + 2), (v, v + 3), (v + 1, v + 2))
         rewrites.append((first, last, replacement))
         gates = replace(gates, first, last, replacement, signed_inputs, columns)
-    if next_scope(prefix, signs, rewrites):
-        raise ValueError('The separating control still has a height-three track')
+    if max(track_heights(gates, len(signs))) != 2 or next_scope(prefix, signs, rewrites):
+        raise ValueError('The separating control does not give a two-layer preparation')
     print('Four convex rewrites reduce the 17-wire prefix to two layers.')
 
 

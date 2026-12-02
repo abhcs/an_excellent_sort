@@ -94,7 +94,8 @@ Checked eleven-wire slices directly exclude another 826.
 [Joining effective shared-track scopes with the nine-wire catalogues](three-layer-endings.md#joining-effective-eleven-wire-scopes-with-the-transported-catalogues)
 closes 3,929 further fourths on `4047` before choosing a fifth matching.
 [Replaying the complete fifth lists by rank](three-layer-endings.md#replaying-bounded-fifth-lists-by-rank)
-closes another 234 fourths on `4047` without SAT.
+closes another 6,210 fourths on `4047` without SAT across two passes.
+The combined archives cover 20,567 of its 24,807 saved fourths.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)

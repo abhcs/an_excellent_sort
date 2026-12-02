@@ -603,8 +603,14 @@ Among 256 sampled fourths outside the earlier archives for
 `n18-r0169/4047`, 234 have complete lists under the limit of
 128 fifths. Rank replay excludes all 3,665 listed fifths,
 including the fifths of all 138 fourths with at most eight.
-The other 22 sampled fourths exceed the limit. This brings
-the archived coverage to 14,591 of 24,807 saved fourths.
+The other 22 sampled fourths exceed the limit.
+
+A pass with a limit of eight checks the remaining 10,216
+saved fourths. It excludes all 19,338 fifths in the 5,976
+complete lists. The other 4,240 fourths exceed the limit.
+The archive combines the two passes, giving 23,003 fifth
+exclusions in 6,210 fourth branches. Together with the
+earlier archives this covers 20,567 of 24,807 saved fourths.
 [Bounded rank replay certificate](results/r0169-shared-track-rank-fourths.json.gz)
 
 ~~~sh

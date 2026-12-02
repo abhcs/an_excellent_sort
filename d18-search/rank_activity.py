@@ -44,8 +44,8 @@ def rank_columns(width, image):
 
     @lru_cache(maxsize=65_536)
     def pair_support(left, right, depth):
-        return (final_support(width, depth, *interval(left & right))
-                & final_support(width, depth, *interval(left | right)))
+        low = final_support(width, depth, *interval(left & right))
+        return low and (low & final_support(width, depth, *interval(left | right)))
 
     return columns, interval, pair_support
 
@@ -104,7 +104,10 @@ def filter_rank_columns(packed, active, *, remaining, required=(), maximal_first
                     continue
                 if maximal_first and mate is None and partner is None:
                     continue
-                if pair_support(ones, values, remaining):
+                # AND and OR are symmetric in the input columns. Share cached
+                # results when the same pair is reached from the other wire.
+                left, right = (ones, values) if ones <= values else (values, ones)
+                if pair_support(left, right, remaining):
                     return True
         return False
 
