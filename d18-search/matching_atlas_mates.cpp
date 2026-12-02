@@ -78,9 +78,71 @@ bool propagate(CatalogueJoin& join, EdgeSet& available, EdgeSet& selected) {
     }
 }
 
+// A one-hit requirement allows any number of its edges, provided at least one
+// is selected. Once every requirement is hit, the ordinary join can finish.
+class ScopedSearch {
+    CatalogueJoin& join;
+    const std::vector<EdgeSet>& scopes;
+
+public:
+    ScopedSearch(CatalogueJoin& join, const std::vector<EdgeSet>& scopes) : join(join), scopes(scopes) {}
+
+    bool search(EdgeSet available, const EdgeSet& selected) {
+        EdgeSet required;
+        unsigned smallest = ambient_edges + 1;
+        for (const auto& scope : scopes) {
+            if ((scope & selected).any()) continue;
+            const auto next = scope & available;
+            const unsigned count = next.count();
+            if (!count) return false;
+            if (count < smallest) {
+                smallest = count;
+                required = next;
+            }
+        }
+        if (required.none()) return join.search(available, selected);
+
+        // When a catalogue view has fewer remaining rows, branch on that view.
+        for (const auto& view : join.views) {
+            if (smallest <= 1) break;
+            const auto size = (view.scope & selected).count();
+            if (join.intersects(view.offset, view.rows->by_size[size])) continue;
+            unsigned count = 0;
+            for (std::size_t i = 0; i < view.rows->all.size(); ++i)
+                count += __builtin_popcountll(join.domain[view.offset + i]);
+            if (count >= smallest) continue;
+            smallest = count;
+            required.reset();
+            for (const auto& [edge, support] : view.choices)
+                if (available[edge] && join.intersects(view.offset, *support)) required.set(edge);
+            if (required.none()) return false;
+        }
+        const auto mark = join.undo.size();
+        for (int edge = 0; edge < ambient_edges; ++edge) {
+            if (!required[edge]) continue;
+            auto chosen = selected;
+            chosen.set(edge);
+            const auto removed = available & conflicts[edge].mask;
+            auto adjacent = removed;
+            adjacent.reset(edge);
+            const auto branch = join.undo.size();
+            if (join.restrict_edge(edge, true) && exclude(join, adjacent) && search(available & ~removed, chosen)) {
+                join.rewind(mark);
+                return true;
+            }
+            join.rewind(branch);
+            // Choose the first edge of the tight scope present in a completion.
+            available.reset(edge);
+            if (!join.restrict_edge(edge, false)) break;
+        }
+        join.rewind(mark);
+        return false;
+    }
+};
+
 std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& views,
                                               const std::vector<MatchRows>& atlas, EdgeSet available,
-                                              unsigned limit) {
+                                              unsigned limit, const std::vector<EdgeSet>& scopes) {
     CatalogueJoin join(conflicts, 0, false);
     EdgeSet forbidden;
     for (const auto& [reference, destination] : views) {
@@ -110,7 +172,8 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
         std::sort(view.choices.begin(), view.choices.end(), [&](const auto& a, const auto& b) {
             return join.updates[a.first].size() > join.updates[b.first].size();
         });
-    if (!join.search(available, mandatory)) return result;
+    ScopedSearch search(join, scopes);
+    if (!search.search(available, mandatory)) return result;
 
     // A successful unconstrained join already gives one activity per wire.
     // Each additional independently supported activity increases this lower bound.
@@ -131,7 +194,7 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
             auto adjacent = removed;
             adjacent.reset(edge);
             possible = join.restrict_edge(edge, true) && exclude(join, adjacent)
-                && join.search(available & ~removed, selected);
+                && search.search(available & ~removed, selected);
             join.rewind(0);
         }
         if (possible) {
@@ -149,7 +212,7 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
     for (unsigned wire = 0; wire < width; ++wire) {
         if ((incident[wire] & mandatory).any()) continue;
         const auto removed = available & incident[wire];
-        if (exclude(join, removed) && join.search(available & ~removed, mandatory))
+        if (exclude(join, removed) && search.search(available & ~removed, mandatory))
             add(wire, width);
         join.rewind(0);
         if (lower > limit) return std::nullopt;
@@ -160,8 +223,10 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
 
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
-    if (argc > 2) return 1;
-    const auto limit = argc == 2 ? std::stoul(argv[1]) : width * width;
+    const bool scoped = argc > 1 && std::string(argv[1]) == "--one-hit";
+    const int limit_index = scoped ? 2 : 1;
+    if (argc > limit_index + 1) return 1;
+    const auto limit = argc > limit_index ? std::stoul(argv[limit_index]) : width * width;
     if (limit > width * width) return 1;
     int atlas_size;
     if (!(std::cin >> atlas_size) || atlas_size <= 0) return 1;
@@ -202,7 +267,20 @@ int main(int argc, char** argv) {
             if (!(std::cin >> a >> b) || a < 0 || a >= b || b >= width) return 1;
             available.set(numbering[a][b]);
         }
-        const auto domains = mates(views, atlas, available, static_cast<unsigned>(limit));
+        std::vector<EdgeSet> scopes;
+        if (scoped) {
+            if (!(std::cin >> count) || count < 0) return 1;
+            scopes.resize(count);
+            for (auto& scope : scopes) {
+                int size;
+                if (!(std::cin >> size) || size < 0 || size > ambient_edges) return 1;
+                for (int i = 0, number; i < size; ++i) {
+                    if (!(std::cin >> number) || number < 0 || number >= ambient_edges) return 1;
+                    scope.set(number);
+                }
+            }
+        }
+        const auto domains = mates(views, atlas, available, static_cast<unsigned>(limit), scopes);
         std::cout << id;
         if (domains)
             for (Wires options : *domains) std::cout << ' ' << options;

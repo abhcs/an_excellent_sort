@@ -79,6 +79,8 @@ scales the rule to 1,357 further fourth exclusions on the archived frontier.
 Requiring [consistent earlier matchings](three-layer-endings.md#requiring-the-rank-activities-to-agree-on-earlier-matchings)
 closes 78 further fourths, including all 17 branches that reached
 the prior rank test and remained open in those batches.
+Joining [checked D(17) requirements before querying mates](three-layer-endings.md#joining-d17-requirements-before-querying-mates)
+closes another 17 wider fourth branches.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)

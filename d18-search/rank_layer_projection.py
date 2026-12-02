@@ -1,6 +1,8 @@
 """Check rank constraints across three layers using only the first layer's mate domains."""
 
 from argparse import ArgumentParser
+from contextlib import closing
+from functools import lru_cache
 import gzip
 from io import StringIO
 from itertools import combinations, islice
@@ -10,9 +12,12 @@ import subprocess
 from tempfile import TemporaryDirectory
 
 from diamond_block_replay import compile_token
+from d17_cut_four import (
+    D17CutBank, FIFTH_SCOPE_WITNESSES, edges_incident_to, edges_within, shared_track_positions,
+)
 from fifth_reference_deficits import ADAPTIVE_PREFIX, PREFIX, trigger_view
 from fifth_slice_families import checked_layers
-from r0381_sparse_thirds import HERE, WIDTH, image_lookup, write_atlas
+from r0381_sparse_thirds import HERE, WIDTH, fastcore, image_lookup, write_atlas
 from rank_activity import bit_positions, covers_required_wires, final_support, rank_columns, shared_final_activity
 from rank_activity_join import joint_activity_finals
 from signed_branch_replay import (
@@ -25,6 +30,7 @@ from signed_fourth_cover import BITS
 PROOF = HERE / 'results' / 'r0169-4047-early-rank-fourths.json'
 FRONTIER_PROOF = HERE / 'results' / 'r0169-4047-rank-mate-frontier.json.gz'
 JOINT_PROOF = HERE / 'results' / 'r0169-4047-joint-rank-fourths.json.gz'
+SCOPED_PROOF = HERE / 'results' / 'r0169-4047-scoped-rank-fourths.json.gz'
 
 
 def matching_layer_mask(finals, idle, edges):
@@ -203,17 +209,30 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False):
     return finals
 
 
-def projected_mates(screen, atlas, problems, *, max_options=None):
+def projected_mates(screen, atlas, problems, *, max_options=None, one_hit_scopes=None):
     """Get each permitted edge and idle wire from feasibility queries on the fifth catalogue."""
     problems = iter(problems)
-    command = [str(screen)] if max_options is None else [str(screen), str(max_options)]
+    command = [str(screen)]
+    if one_hit_scopes is not None:
+        command.append('--one-hit')
+    if max_options is not None:
+        command.append(str(max_options))
     while batch := list(islice(problems, 64)):
         request = StringIO()
         write_atlas(request, atlas)
-        for index, (_, _, _, _, _, views, active) in enumerate(batch):
+        for index, problem in enumerate(batch):
+            _, _, _, _, _, views, active = problem
             # Dropping surplus views only adds possible mates.
             views = sorted(views, key=lambda view: view_priority(atlas, view))[:VIEW_COUNTS[-1]]
             write_bounded_views(request, index, views, atlas, active)
+            if one_hit_scopes is not None:
+                scopes = list(one_hit_scopes(problem))
+                print(len(scopes), file=request)
+                for scope in scopes:
+                    if type(scope) is not int or scope < 0 or scope >> len(BITS):
+                        raise ValueError('Invalid one-hit scope in the mate query')
+                    edges = tuple(bit_positions(scope))
+                    print(len(edges), *edges, file=request)
         result = subprocess.run(command, input=request.getvalue(), text=True, capture_output=True, check=True)
         lines = result.stdout.splitlines()
         for index, (problem, line) in enumerate(zip(batch, lines, strict=True)):
@@ -233,7 +252,34 @@ def projected_mates(screen, atlas, problems, *, max_options=None):
             yield problem, domains
 
 
-def replay_mate_tree(screen, atlas, problem, domains, row):
+def fifth_track_scopes(bank, counter, parent):
+    """Combine shared-track and cut-five hard-image requirements for each fourth."""
+    hard_slices = bank.hard_slices(counter, parent)
+    five_layer = bank.five_layer_bank(9)
+
+    @lru_cache(maxsize=16)
+    def root_scopes(fourth, image):
+        scopes = {edges_within(real) & edges_incident_to(used)
+                  for real, used in shared_track_positions(fourth, hard_slices)}
+        with closing(five_layer.discover(counter, image, stream=True)) as witnesses:
+            scopes.update(five_layer.mapped_scope(witness[0], witness[3])
+                          for witness, _ in islice(witnesses, FIFTH_SCOPE_WITNESSES))
+        return scopes
+
+    def applicable(problem):
+        _, fourth, image, *_ = problem
+        active = sum(BITS[edge] for edge in problem[-1])
+        minimal = []
+        for scope in sorted({scope & active for scope in root_scopes(fourth, image)},
+                            key=lambda mask: (mask.bit_count(), mask)):
+            if not any(prior & scope == prior for prior in minimal):
+                minimal.append(scope)
+        return minimal
+
+    return applicable
+
+
+def replay_mate_tree(screen, atlas, problem, domains, row, *, scopes=None):
     """Check a complete split on one wire's possible mates at each internal node."""
     if sum(map(len, domains)) != row['options']:
         raise ValueError('The projected mate domains changed')
@@ -261,15 +307,16 @@ def replay_mate_tree(screen, atlas, problem, domains, row):
             extended.append(catalogue)
             allowed = [pair for pair in active if pair == edge or (wire not in pair and mate not in pair)]
             restricted.append((*problem[:-2], (*views, trigger), allowed))
-    return sum(replay_mate_tree(screen, extended, job, narrowed, child)
-               for (job, narrowed), child in zip(projected_mates(screen, extended, restricted), children, strict=True))
+    projected = projected_mates(screen, extended, restricted, one_hit_scopes=scopes)
+    return sum(replay_mate_tree(screen, extended, job, narrowed, child, scopes=scopes)
+               for (job, narrowed), child in zip(projected, children, strict=True))
 
 
-def replay(directory, checkpoints, *, frontier=False, joint=False):
+def replay(directory, checkpoints, *, frontier=False, joint=False, scoped=False):
     prefix, _ = read_fixed_third(PREFIX)
     third, = checked_layers(WIDTH, (json.loads(ADAPTIVE_PREFIX.read_bytes())['third'],), 1)
-    if frontier or joint:
-        proof_path = JOINT_PROOF if joint else FRONTIER_PROOF
+    if frontier or joint or scoped:
+        proof_path = SCOPED_PROOF if scoped else JOINT_PROOF if joint else FRONTIER_PROOF
         archived = json.loads(gzip.decompress(proof_path.read_bytes()))
     else:
         archived = json.loads(PROOF.read_bytes())
@@ -292,13 +339,14 @@ def replay(directory, checkpoints, *, frontier=False, joint=False):
         rich_slices=True, fixed_sixth_products=None, saved_fibers=None,
     )
     atlas = [*atlas, *mergers.values()]
-    joined = projected_mates(screen, atlas, problems)
+    scopes = fifth_track_scopes(D17CutBank(directory), counter, fastcore.outputs(WIDTH, (*prefix, third))) if scoped else None
+    joined = projected_mates(screen, atlas, problems, one_hit_scopes=scopes)
     split_cases = split_leaves = 0
     for checked, (problem, domains) in enumerate(joined, 1):
         _, fourth, image, *_ = problem
         row = expected.pop(fourth)
-        if joint:
-            leaves = replay_mate_tree(screen, atlas, problem, domains, row)
+        if joint or scoped:
+            leaves = replay_mate_tree(screen, atlas, problem, domains, row, scopes=scopes)
             if 'wire' in row:
                 split_cases += 1
                 split_leaves += leaves
@@ -307,9 +355,9 @@ def replay(directory, checkpoints, *, frontier=False, joint=False):
                 raise ValueError('The projected mate domains changed')
             if rank_mate_finals(WIDTH, image, domains, 6, maximal=True):
                 raise ValueError('The rank projection still permits a final layer')
-        if (frontier or joint) and checked % 256 == 0:
+        if (frontier or joint or scoped) and checked % 256 == 0:
             print(f'Checked {checked:,} of {len(archived):,} fourths.', flush=True)
-        elif not (frontier or joint):
+        elif not (frontier or joint or scoped):
             print(f'Closed normalized fourth {fourth} before choosing its fifth.', flush=True)
     if expected:
         raise ValueError('Some recorded fourths were absent from the mate query')
@@ -324,9 +372,10 @@ def main():
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--frontier', action='store_true', help='replay the larger fourth-frontier certificate')
     selection.add_argument('--joint', action='store_true', help='replay the joint matching certificate')
+    selection.add_argument('--scoped', action='store_true', help='replay the rank certificate using checked one-hit scopes')
     args = parser.parse_args()
     with TemporaryDirectory(prefix='d18-rank-layer-projection-') as temp:
-        replay(Path(temp), args.fourth_checkpoints, frontier=args.frontier, joint=args.joint)
+        replay(Path(temp), args.fourth_checkpoints, frontier=args.frontier, joint=args.joint, scoped=args.scoped)
 
 
 if __name__ == '__main__':

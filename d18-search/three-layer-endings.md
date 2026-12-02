@@ -262,6 +262,50 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 
+### Joining D(17) requirements before querying mates
+
+The shared-track rule from a checked D(17) slice supplies
+a set of fifth comparisons of which at least one must occur.
+The set consists of pairs on the routed real tracks that touch
+a track used by an effective fourth comparison. If a checked
+nine-wire image needs six further layers and already embeds
+at the cut, its unordered pairs supply another such set.
+A fifth missing that set only routes the image unchanged
+up to a signed placement, leaving it with five layers.
+
+The native catalogue join checks these requirements while
+answering mate and idle queries. If a required set has no
+selected edge, branch on its first selected edge in a fixed
+order, or on a smaller outstanding catalogue view. When all
+sets have an edge, the regular catalogue join completes the
+query. A requirement containing another required set can be
+discarded. The ranks then use the mate domains of this
+combined problem. The same scopes apply in each branch of
+a mate split, intersected with that branch's allowed edges.
+
+The pilot uses the 29 fourths that exceeded the earlier
+75-option limit and the separate 246-option fourth. The
+checked scopes lower 14 of the 30 to at most 75 options.
+The joined rank test closes all 14. Three more fourths close
+by splitting on a single wire. Their 107, 119 and 148 options
+reduce to eight, nine and thirteen rank subcases, respectively.
+The [archive](results/r0169-4047-scoped-rank-fourths.json.gz)
+records all 17 exclusions.
+
+The 246-option fourth retains all its individual mate and idle
+options after these scope queries. Its ordinary signed catalogue
+admits 236,927 fifth matchings. Counting with the shared-track
+requirements leaves 107,874, and adding the nine-wire hard-image
+requirements leaves 45,113. Its largest thirteen-real fibre
+contains 418 rows. The smallest checked D(13) two-layer reference
+has 432 rows, so that cut-four inclusion cannot apply there.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/rank_layer_projection.py --scoped \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire
