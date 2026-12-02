@@ -435,6 +435,65 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 
+#### Learning supports and transporting them under signed relabelling
+
+A seed can come from an open fourth. Its catalogue is checked
+using the narrower cut-five proof bank. The only facts needed
+about the wide seed are that the support lies in its cut-three
+image and maps to the recorded fibre after the seed fourth.
+If a different cut-three image contains that support, the
+same catalogue and fourth projection condition apply there.
+
+A signed symmetry of the cut-three image takes each support
+to another checked support in that image. To transport its
+catalogue, relabel the effective fourth projection. A pair's
+orientation reverses when its endpoints reverse order under
+the permutation, with this test toggled under complementation.
+For the effective comparisons in the seed projection, route
+those reversed outputs by swapping the transported tracks.
+On the fixed-order pairs, use the same orientation test to
+determine which comparisons act as fixed swaps. The catalogue
+rows themselves are reused, since the relabelled fibre has the
+same image on its routed tracks up to complementation.
+
+For `n18-r0169/4047`, take fibres at cut three and from 28
+probe fourths. The scout retains 758 placements that reach
+at least one receiving fourth. These placements supply 583
+additional catalogue tables. All 28 probe fourths are outside
+the 19,301 receiving branches. The new tables reach 9,109 of
+those branches and make the fifth join infeasible on 1,468
+that passed the previous joined catalogue.
+
+The three nonidentity symmetries supply additional views to
+12,926 of the remaining 17,833 receiving branches. The enlarged
+join excludes 1,527 more using the same tables. Together these
+two passes add 2,995 excluded fourths and bring the archived
+coverage to 8,473 of the 24,807 saved fourths of `4047`.
+
+For a cross-third control on the already resolved `n18-r0169/4045`,
+check support inclusion directly in its cut-three image. The same
+seeds reach 380 fourths and close 82 of them at the fifth catalogue
+join. The archived replay checks both the additional `4047` proofs
+and the 82 exclusions on `4045`.
+[Adaptive transport certificate](results/r0169-adaptive-transported-fourths.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_catalogue_transport.py \
+  --proof d18-search/results/r0169-adaptive-transported-fourths.json.gz \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
+The receiving image can also determine which preimage to keep
+for each seed row. A shared support exists exactly when
+$Y\subseteq Q_0(X_3\cap X'_3)$. For a batch of receiving thirds,
+take the union of the containing thirds over each row's
+preimages, then intersect across the rows of $Y$. A census on
+`n18-r0169` uses the 512 thirds with the fewest differing
+comparisons and 512 sampled from the rest. Shared supports reach
+151 thirds in the first group and one in the second. The previously
+chosen supports reach 76 thirds in the first group.
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire

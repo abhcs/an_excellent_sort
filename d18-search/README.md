@@ -86,6 +86,8 @@ closes thirteen more fourths of `n18-r0169/4047` without SAT, including the
 246-option branch, and completes the thirty-branch pilot.
 [Transporting whole catalogues from cut three](three-layer-endings.md#transporting-an-entire-catalogue-from-cut-three)
 reuses those fibres to close 3,942 further fourths before choosing a fifth matching.
+[Learning and relabelling supports](three-layer-endings.md#learning-supports-and-transporting-them-under-signed-relabelling)
+closes 2,995 more and transfers the same tables across fixed thirds.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)

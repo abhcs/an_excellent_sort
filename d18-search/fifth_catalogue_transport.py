@@ -12,11 +12,12 @@ from tempfile import TemporaryDirectory
 
 from d17_cut_four import D17CutBank
 from diamond_block_replay import compile_token
-from fastcore import apply_layer, nonredundant
+from fastcore import apply_layer, automorphisms, nonredundant, outputs
 from fifth_fiber_rank_replay import PROOF as SEEDS, checked_archive_start, local_catalogues
 from fifth_slice_families import checked_layers
+from r0381_obligation_cover import map_image
 from r0381_sparse_thirds import CERTIFICATE, HERE, WIDTH, image_lookup, signed_views
-from rank_activity import rank_columns
+from rank_activity import bit_positions, rank_columns
 from signed_branch_replay import (
     VIEW_COUNTS, atlas_header, atlas_key, bounded_join_flags, compile_fiber_counter, cut_three,
     replay_catalogues, view_priority, write_bounded_views,
@@ -33,12 +34,42 @@ class CatalogueTransport:
     projection: int
     swaps: int
     tracks: tuple
+    ordered: int
 
     def destination(self, fourth, mask):
         if mask & self.scope != self.projection:
             return None
         route = dict(moved_tracks(fourth, self.swaps))
         return tuple(route.get(wire, wire) for wire in self.tracks)
+
+
+def checked_symmetries(parent):
+    """Check the signed wire maps before reusing any support along them."""
+    found, _ = automorphisms(parent, WIDTH, maxg=512, budget=400_000)
+    identity = tuple(range(WIDTH))
+    actions = []
+    for order, dual in sorted(set(found) - {(identity, False)}):
+        if tuple(sorted(order)) != identity or map_image(parent, order, dual) != parent:
+            raise ValueError('A cut-three symmetry does not preserve its checked image')
+        bits = tuple(BITS[tuple(sorted((order[a], order[b])))] for a, b in BITS)
+        flips = sum(BITS[a, b] for a, b in BITS if (order[a] > order[b]) != dual)
+        actions.append((order, bits, flips))
+    return actions
+
+
+def relabel_transport(transport, order, bits, flips):
+    """Relabel a support and route the outputs of reoriented seed comparisons."""
+    def relabel(mask):
+        return sum(bits[i] for i in bit_positions(mask))
+
+    edges = tuple(BITS)
+    route = list(order)
+    for i in bit_positions(transport.projection & flips):
+        a, b = edges[i]
+        route[a], route[b] = route[b], route[a]
+    swaps = transport.swaps ^ (transport.ordered & flips)
+    return CatalogueTransport(relabel(transport.scope), relabel(transport.projection), relabel(swaps),
+                              tuple(route[v] for v in transport.tracks), relabel(transport.ordered))
 
 
 def moved_tracks(fourth, swaps):
@@ -61,7 +92,7 @@ def fourth_preimages(parent, fourth):
     return preimages
 
 
-def catalogue_seed(fourth, preimages, checked_view, place):
+def catalogue_seed(fourth, preimages, checked_view, place, *, receiving=None):
     """Check a whole nine-wire catalogue and a support at the preceding cut."""
     real, fixed = place['real'], place['fixed']
     fibre = frozenset(output for output in preimages if output & ~real == fixed)
@@ -71,6 +102,8 @@ def catalogue_seed(fourth, preimages, checked_view, place):
                        for output in fibre)
     if not source or apply_layer(WIDTH, source, fourth) != fibre:
         raise ValueError('The cut-three support does not produce the seed fibre')
+    if receiving is not None and not source <= receiving:
+        return None
     forward = set(nonredundant(WIDTH, source))
     inverted = {((1 << WIDTH) - 1) ^ word for word in source}
     backward = set(nonredundant(WIDTH, inverted))
@@ -78,16 +111,17 @@ def catalogue_seed(fourth, preimages, checked_view, place):
     scope = sum(BITS[edge] for edge in unordered)
     selected = sum(BITS[edge] for edge in fourth if edge in unordered)
     swaps = sum(BITS[edge] for edge in forward - backward)
+    ordered = sum(BITS[edge] for edge in forward ^ backward)
     seed_route = dict(moved_tracks(fourth, swaps))
 
     # Build the full table. Another fourth can allow fifth edges that this seed
     # would omit under the left-shift normalization.
     wires, catalogue = checked_view(fibre, (1 << len(BITS)) - 1, real, fixed)
-    transport = CatalogueTransport(scope, selected, swaps, tuple(seed_route.get(wire, wire) for wire in wires))
+    transport = CatalogueTransport(scope, selected, swaps, tuple(seed_route.get(wire, wire) for wire in wires), ordered)
     return transport, catalogue
 
 
-def transport_atlas(parent, atlas, branches, checked_view):
+def transport_atlas(parent, atlas, branches, checked_view, *, receiving=None, symmetries=()):
     """Reconstruct the seed tables once and index their fourth projections."""
     atlas = list(atlas_key(atlas))
     references = {table: i for i, table in enumerate(atlas)}
@@ -96,13 +130,20 @@ def transport_atlas(parent, atlas, branches, checked_view):
         fourth, = checked_layers(WIDTH, (branch['fourth'],), 1)
         preimages = fourth_preimages(parent, fourth)
         for place in branch['slices']:
-            transport, table = catalogue_seed(fourth, preimages, checked_view, place)
+            seed = catalogue_seed(fourth, preimages, checked_view, place, receiving=receiving)
+            if seed is None:
+                continue
+            transport, table = seed
             if not table[1]:
                 raise ValueError('An archived transport seed has an empty uncapped catalogue')
             if table not in references:
                 references[table] = len(atlas)
                 atlas.append(table)
-            projections[transport.scope][transport.projection].add((transport, references[table]))
+            ref = references[table]
+            projections[transport.scope][transport.projection].add((transport, ref))
+            for action in symmetries:
+                mapped = relabel_transport(transport, *action)
+                projections[mapped.scope][mapped.projection].add((mapped, ref))
     return atlas, projections
 
 
@@ -134,26 +175,34 @@ def joined_views(fourth, columns, states, locate, atlas, projections):
 
 def replay(directory, checkpoints, certificate, seeds):
     stock = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
-    prefix, third = checked_archive_start(certificate, stock)
-    if (prefix, third) != checked_archive_start(seeds, stock):
-        raise ValueError('The fourth families and transport seeds must use the same cut-three image')
-    fourths = [checked_layers(WIDTH, (raw,), 1)[0] for raw in certificate['fourths']]
-    if not fourths or len(set(fourths)) != len(fourths):
-        raise ValueError('Expected distinct fourths in the transport certificate')
+    seed_prefix, seed_third = checked_archive_start(seeds, stock)
+    source = outputs(WIDTH, (*seed_prefix, seed_third))
+    branches = [*seeds['branches'], *certificate.get('additional_seeds', ())]
 
     token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
     counter = compile_fiber_counter(directory)
     screen = directory / 'matching_atlas_screen'
     subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
     templates, base = replay_catalogues(token, stock['templates'], 2, 1)
-    parent, _, _, states = cut_three(prefix, third, counter, rich_slices=True)
-    columns, _, _ = rank_columns(WIDTH, parent)
     locate = image_lookup(templates, allow_missing=True)
-    bank = D17CutBank(directory).five_layer_bank(9)
-    atlas, projections = transport_atlas(parent, base, seeds['branches'], local_catalogues(bank))
-    header = atlas_header(atlas_key(atlas))
-    print(f'Rebuilt {len(atlas) - len(base):,} distinct transported catalogues.', flush=True)
+    checked_view = local_catalogues(D17CutBank(directory).five_layer_bank(9))
+    for frontier in certificate.get('frontiers', (certificate,)):
+        prefix, third = checked_archive_start(frontier, stock)
+        fourths = [checked_layers(WIDTH, (raw,), 1)[0] for raw in frontier['fourths']]
+        if not fourths or len(set(fourths)) != len(fourths):
+            raise ValueError('Expected distinct fourths in the transport certificate')
+        parent, _, _, states = cut_three(prefix, third, counter, rich_slices=True)
+        symmetries = checked_symmetries(source) if frontier.get('symmetries') and parent == source else ()
+        atlas, projections = transport_atlas(source, base, branches, checked_view, receiving=parent,
+                                             symmetries=symmetries)
+        columns, _, _ = rank_columns(WIDTH, parent)
+        print(f'{frontier["case"]} with third {third}. '
+              f'Rebuilt {len(atlas) - len(base):,} distinct transported catalogues.', flush=True)
+        replay_fourths(screen, atlas, projections, fourths, columns, states, locate)
 
+
+def replay_fourths(screen, atlas, projections, fourths, columns, states, locate):
+    header = atlas_header(atlas_key(atlas))
     batch_size = 512
     for start in range(0, len(fourths), batch_size):
         batch = fourths[start:start + batch_size]
@@ -172,10 +221,11 @@ def replay(directory, checkpoints, certificate, seeds):
 
 def main():
     parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--proof', type=Path, default=PROOF, help='replay a transported fourth certificate')
     parser.add_argument('--fourth-checkpoints', type=Path, help='reuse checked narrow catalogues')
     args = parser.parse_args()
     with TemporaryDirectory(prefix='d18-fifth-transport-') as temp:
-        replay(Path(temp), args.fourth_checkpoints, json.loads(gzip.decompress(PROOF.read_bytes())),
+        replay(Path(temp), args.fourth_checkpoints, json.loads(gzip.decompress(args.proof.read_bytes())),
                json.loads(SEEDS.read_bytes()))
 
 
