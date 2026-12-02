@@ -63,6 +63,129 @@ An independent exhaustive enumeration of unconstrained suffix
 matchings agrees on all 216 small-prefix images checked at widths
 two through five.
 
+## Closing gaps between reachable output ranks
+
+In a standard sorting network, a comparison that receives one zero
+and one one on every input at two distinct weights is redundant.
+The sum of its two input bits is one throughout the intermediate
+weights, by monotonicity. Across an inclusion edge between two of
+these weights both bits are monotone and their sum is constant, so
+neither changes. The input subsets on two adjacent weight levels
+form a connected graph under inclusion. The two bits therefore have
+fixed, opposite values on these levels. The sorted input fixes their
+order. Monotonicity extends that order to every input at a smaller
+or larger weight.
+
+Take a comparison $(a,b)$ with $a<b$ and write $R_a,R_b$ for the
+output positions structurally reachable from its minimum and maximum
+outputs through the later suffix. If $\min R_b > 1+\max R_a$, at
+least two distinct sorted zero counts place all of $R_a$ among the
+zeros and all of $R_b$ among the ones. Thus the comparison is
+redundant. Consequently, after redundant comparisons are removed,
+each individual backward reach set is an interval. It starts as a
+singleton and can only merge with an overlapping or adjacent
+interval. With $t$ layers left its length is at most $2^t$.
+
+This sharpens the same-or-adjacent-block condition, even inside a
+single connected block of the remaining layers. For example, use
+final pairs `0–1 2–3 4–5` and penultimate comparisons `1–2 3–4`.
+All six wires are in one block. The reach sets of wires 0 and 5
+are $\{0,1\}$ and $\{4,5\}$, so their proposed comparison is
+redundant. [Sorting Networks: To the End and Back Again, Theorem 2](https://arxiv.org/pdf/1507.01428#page=10)
+
+The census groups co-saturated endings by the number of penultimate
+comparisons across each adjacent pair of final blocks. Within each
+group, permutations of the ports give the multiplicity and preserve
+the edge counts. The baseline permits edges in one connected block
+or between adjacent connected blocks of the two-layer ending. Counts
+refer to pairs of an ending and a proposed third-to-last comparison.
+
+| Width | Two-layer endings | Baseline choices | Excluded by the gap | Excluded inside one block |
+| ---: | ---: | ---: | ---: | ---: |
+| 13 | 2,892 | 183,224 | 67,040 | 10,880 |
+| 17 | 45,664 | 4,337,920 | 1,820,480 | 282,048 |
+| 18 | 90,976 | 9,353,552 | 4,004,480 | 618,016 |
+
+### An inversion bound with three layers remaining
+
+At any boundary of a binary word in a sortable prefix image,
+count the ones on its left and the zeros on its right. With three
+layers remaining, if both counts are positive their sum is at most
+eight. For instance, `000111110100000111` on 18 wires meets the
+individual seven-position displacement bounds around its sorted
+boundary. Its middle cut has five ones on the left and five zeros
+on the right, so three layers cannot finish a prefix containing it.
+
+For the finite verification at arbitrary width, let the sorted
+boundary be after $z$ zeros. The reach-interval bound forces the
+input word to agree with the sorted word outside the seven positions
+on either side of that boundary. Any third-to-last comparison that
+swaps on this row lies in that window. Its two reach intervals
+through the last two layers extend at most three positions from
+their starting wires. Keep ten positions on either side, truncating
+at the ends and adding leading zeros or trailing ones to reach
+twenty positions. All comparisons with exterior values are ordered
+on the row. The reach intervals used by its swaps are contained in
+the retained window.
+
+Inside the window the last two layers still have adjacent final
+pairs and penultimate edges across adjacent final blocks. Fill in
+adjacent idle final wires and delete any penultimate comparison
+duplicated by a new final comparison. The duplicate only sorts
+the same pair twice. Next fill in disjoint comparisons between
+idle penultimate wires in consecutive final blocks. Such wires are
+ordered because the final layer sorts the row while keeping each
+value in its own block. These operations preserve the row's sorted
+result and can only enlarge its retained reach intervals. The
+two conditions on idle wires follow by adding edges until neither
+operation applies. This argument keeps each swapping third-to-last
+edge within the allowed rank gaps.
+
+On the twenty-wire window with ten ones, reverse the last two
+layers over all endings satisfying those conditions. For each
+preceding word, reversing the third layer selects disjoint swaps
+from a zero to a one along allowed rank gaps. The checker shares
+that swap calculation whenever both the word and its swap graph
+agree. Across 580,240 endings it checks 5,754 distinct swap
+domains. The union consists of exactly 1,430 words. They have
+three leading zeros and three trailing ones. In the central
+fourteen positions the first $p$ bits contain at most
+$\lceil p/2\rceil$ ones. At a cut after $c$ bits of the twenty-wire
+word, the total of left ones and right zeros is $2a+10-c$ where
+$a$ is the number of left ones. The verified prefix-count bound
+makes this total at most eight throughout the central window.
+Outside that window one of the two counts is zero. Removing the
+padding preserves the two counts at all corresponding cuts.
+
+~~~sh
+c++ -std=c++20 -O3 d18-search/three_layer_rank_envelope.cpp -o /tmp/rank-envelope
+PYTHONPATH=thin-layers python3 d18-search/suffix_rank_gaps.py 20 --emit-endings \
+  | /tmp/rank-envelope
+~~~
+
+### Quotas on the first of four remaining layers
+
+If a cut row has $a$ ones on the left and $b$ zeros on the right,
+each comparison that moves a one across the cut reduces both counts
+by one. With four layers remaining the first matching must include
+at least
+
+$$
+\min\{a,b,\max(0,\lceil(a+b-8)/2\rceil)\}
+$$
+
+comparisons between these specified ones and zeros. The same matching
+must meet the quotas from every row and boundary. The checker counts
+matchings by their free wires and unmet quotas, sharing that state
+across different partial matchings.
+
+Across the eight saved eighteen-wire cut-six controls in the
+[single-rank study](rank-formula-bound.md#finite-checks), the rule
+reduces 15,859,175 labelled matchings made of nonredundant
+comparisons to 7,303,927. Seven controls gain a restriction. Each
+retains at least one matching. These counts measure the new filter
+alone and refer to controls already excluded by other rank proofs.
+
 ## Repeating the rank test at the next cut
 
 For a fixed comparator-prefix image, choose a sorting
