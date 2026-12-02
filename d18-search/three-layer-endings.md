@@ -620,6 +620,74 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 
+#### Rank isolation on families of fifth matchings
+
+A family gives a set of possible fifth activities at each
+wire. Each activity supplies one Boolean column on the
+cut-four rows. Construct a sixth activity from its endpoints'
+possible columns and keep the fifth activities that were used
+to construct it. They must be consistent with a matching.
+A sixth comparison still gives one event shared by both of
+its endpoints.
+
+Label each event by the families that admit its fifth
+activities. To support a seventh comparison, intersect the
+labels of its two sixth activities, check that their fifth
+assignments can coexist, and apply the rank interval bound to
+the two output columns. The same label must support both
+endpoints of a sixth comparison. Also require every paired
+fifth activity still used at one endpoint to have support in
+some sixth activity at the other endpoint, within that family.
+Iterate these deletions. A family missing all sixth activities
+at one wire has no completion.
+
+Any putative completion supplies consistent fifth activities
+in its family. After its fifth, choose a maximal sixth
+matching, so a seventh pair cannot join two sixth-idle wires.
+The actual sixth and seventh activities keep the family label
+at both endpoints in every round. The argument uses a single
+ordinary rank bound for all labels and applies at any width.
+
+The [checker](rank_family_isolation.cpp) represents up to
+64 labels in one mask. The initial domains can come from
+the checked catalogue and shared-track requirements. If
+these domains remain too loose, assign each activity at one
+wire in its own family and delete incompatible activities
+on the other wires. The children cover every possible fifth
+matching.
+
+When a complete fifth list is available, give each matching
+its own label. Then the isolation check agrees with the
+scalar two-layer rank activity test. All 480 checked
+matchings of one hard fourth and 1,092 varied controls
+agreed, including widths through nineteen. A feasible tail
+of the known eleven-layer eighteen-wire sorter also passed.
+On the 480-match control, checking groups of 64 took
+about 0.08 seconds instead of about 4 seconds in the
+scalar implementation.
+
+On the 4,240 saved fourths of `n18-r0169/4047` left by
+the eight-fifth pass, the joined mate domains close 20
+fourths directly and another five after a one-wire split.
+A trial using only catalogue and shared-track propagation
+produced domains above the 75-activity limit in every
+remaining case checked in that pass.
+
+Of the fourths sent to enumeration, 3,462 have complete
+lists under a limit of 128 fifths. The lists contain
+118,285 fifths. Rank isolation excludes 109,175 and the
+remaining rank checks exclude all 9,110 others. The
+combined archives now cover 24,054 of 24,807 saved
+fourths. The remaining 753 exceed the new enumeration limit.
+[Rank-family certificate](results/r0169-rank-family-fourths.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_catalogue_transport.py \
+  --proof d18-search/results/r0169-rank-family-fourths.json.gz \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire

@@ -20,8 +20,13 @@ from fifth_slice_families import checked_layers
 from r0381_obligation_cover import map_image
 from r0381_sparse_thirds import CERTIFICATE, HERE, WIDTH, image_lookup, signed_views
 from rank_activity import bit_positions, rank_columns
+from rank_family_isolation import (
+    compile_rank_isolation, fifths_needing_replay, live_rank_families, split_matching_domains,
+)
 from rank_tail_replay import rank_tail
-from shared_track_join import shared_track_fifths, shared_track_header, shared_track_join_flags, write_track_problem
+from shared_track_join import (
+    shared_track_fifths, shared_track_header, shared_track_join_flags, shared_track_mates, write_track_problem,
+)
 from signed_branch_replay import (
     VIEW_COUNTS, atlas_header, atlas_key, bounded_join_flags, compile_fiber_counter, cut_three,
     replay_catalogues, view_priority, write_bounded_views,
@@ -281,17 +286,21 @@ def replay(directory, checkpoints, certificate, seeds):
     locate = image_lookup(templates, allow_missing=True)
     bank = D17CutBank(directory)
     checked_view = local_catalogues(bank.five_layer_bank(9))
+    isolation = None
     for frontier in certificate.get('frontiers', (certificate,)):
         prefix, third = checked_archive_start(frontier, stock)
         fourths = [checked_layers(WIDTH, (raw,), 1)[0] for raw in frontier.get('fourths', ())]
         direct = [checked_layers(WIDTH, (raw,), 1)[0] for raw in frontier.get('direct_fourths', ())]
-        combined = fourths + direct
+        families = [(checked_layers(WIDTH, (raw,), 1)[0], wire) for raw, wire in frontier.get('mate_fourths', ())]
+        if any(wire is not None and (type(wire) is not int or not 0 <= wire < WIDTH) for _, wire in families):
+            raise ValueError('Invalid wire in a mate-family split')
+        combined = fourths + direct + [fourth for fourth, _ in families]
         if not combined or len(set(combined)) != len(combined):
             raise ValueError('Expected distinct fourths in the transport certificate')
         parent, _, _, states = cut_three(prefix, third, counter, rich_slices=True)
         if direct:
             replay_direct_fourths(counter, bank, parent, direct)
-        if not fourths:
+        if not (fourths or families):
             continue
         symmetries = checked_symmetries(source) if frontier.get('symmetries') and parent == source else ()
         atlas, projections = transport_atlas(source, base, branches, checked_view, receiving=parent,
@@ -304,14 +313,28 @@ def replay(directory, checkpoints, certificate, seeds):
         print(f'{frontier["case"]} with third {third}. '
               f'Rebuilt {len(atlas) - len(base):,} distinct transported catalogues.', flush=True)
         fifth_limit = frontier.get('rank_fifth_limit')
+        isolate_fifths = frontier.get('isolate_fifths', False)
         if fifth_limit is not None and (tracks is None or type(fifth_limit) is not int or fifth_limit < 0):
             raise ValueError('Rank replay requires shared tracks and a nonnegative fifth limit')
-        count = replay_fourths(screen, atlas, projections, fourths, columns, states, locate, tracks=tracks,
-                               parent=parent, fifth_limit=fifth_limit)
+        if (families and tracks is None) or (isolate_fifths and fifth_limit is None):
+            raise ValueError('Rank isolation requires shared-track mate domains or complete fifth lists')
+        if (families or isolate_fifths) and isolation is None:
+            isolation = compile_rank_isolation(directory)
+        header = atlas_header(atlas_key(atlas)) + (tracks or '')
+        if families:
+            replay_mate_families(screen, isolation, header, atlas, projections, families, columns, states, locate,
+                                 tracks, parent)
+        count, rechecked = replay_fourths(screen, header, atlas, projections, fourths, columns, states, locate, tracks=tracks,
+                                         parent=parent, fifth_limit=fifth_limit,
+                                         isolation=isolation if isolate_fifths else None)
         if fifth_limit is not None:
             if count != frontier['rank_fifths']:
                 raise ValueError(f'Expected {frontier["rank_fifths"]} rank replays, got {count}')
             print(f'Excluded all {count:,} fifth matchings by rank checks.', flush=True)
+        if isolate_fifths:
+            if rechecked != frontier['rank_fifths_rechecked']:
+                raise ValueError(f'Expected {frontier["rank_fifths_rechecked"]} fifth rechecks, got {rechecked}')
+            print(f'Rank activity isolation left {rechecked:,} fifths for the remaining checks.', flush=True)
 
 
 def replay_direct_fourths(counter, bank, parent, fourths):
@@ -324,25 +347,45 @@ def replay_direct_fourths(counter, bank, parent, fourths):
     print(f'Excluded {len(fourths):,} fourth branches directly by their eleven-wire slices.', flush=True)
 
 
-def replay_fourths(screen, atlas, projections, fourths, columns, states, locate, *,
-                   tracks=None, parent=None, fifth_limit=None):
-    header = atlas_header(atlas_key(atlas))
-    if tracks is not None:
-        header += tracks
-    batch_size = 512
-    count = 0
+def transport_request(header, atlas, projections, fourths, columns, states, locate, tracks):
+    request = StringIO()
+    request.write(header)
+    for index, fourth in enumerate(fourths):
+        _, transported, views, active = joined_views(fourth, columns, states, locate, atlas, projections)
+        if tracks is None:
+            if not transported:
+                raise ValueError(f'No checked catalogue transports to {fourth}')
+            write_bounded_views(request, index, views, atlas, active)
+        else:
+            write_track_problem(request, index, views, atlas, active, fourth)
+    return request
+
+
+def replay_mate_families(screen, isolation, header, atlas, projections, families, columns, states, locate, tracks, parent):
+    for start in range(0, len(families), 128):
+        batch = families[start:start + 128]
+        fourths = [fourth for fourth, _ in batch]
+        request = transport_request(header, atlas, projections, fourths, columns, states, locate, tracks)
+        domains = shared_track_mates(screen, request, len(batch))
+        problems, checked = [], []
+        for (fourth, wire), mates in zip(batch, domains, strict=True):
+            grouped = [mates] if wire is None else split_matching_domains(mates, wire)
+            if grouped:
+                checked.append(fourth)
+                problems.append((apply_layer(WIDTH, parent, fourth), grouped))
+        for fourth, live in zip(checked, live_rank_families(isolation, WIDTH, problems), strict=True):
+            if live:
+                raise ValueError(f'A joined mate family survives after {fourth}')
+        print(f'Excluded {start + len(batch):,} of {len(families):,} fourths before listing fifths.', flush=True)
+
+
+def replay_fourths(screen, header, atlas, projections, fourths, columns, states, locate, *,
+                   tracks=None, parent=None, fifth_limit=None, isolation=None):
+    batch_size = 128 if isolation is not None else 512
+    count = rechecked = 0
     for start in range(0, len(fourths), batch_size):
         batch = fourths[start:start + batch_size]
-        request = StringIO()
-        request.write(header)
-        for index, fourth in enumerate(batch):
-            _, transported, views, active = joined_views(fourth, columns, states, locate, atlas, projections)
-            if tracks is None:
-                if not transported:
-                    raise ValueError(f'No checked catalogue transports to {fourth}')
-                write_bounded_views(request, index, views, atlas, active)
-            else:
-                write_track_problem(request, index, views, atlas, active, fourth)
+        request = transport_request(header, atlas, projections, batch, columns, states, locate, tracks)
         if fifth_limit is None:
             check = bounded_join_flags if tracks is None else shared_track_join_flags
             for fourth, live in zip(batch, check(screen, request, len(batch)), strict=True):
@@ -350,16 +393,19 @@ def replay_fourths(screen, atlas, projections, fourths, columns, states, locate,
                     raise ValueError(f'The replay still permits a fifth after {fourth}')
         else:
             fifths = shared_track_fifths(screen, request, len(batch), fifth_limit)
-            for fourth, matchings in zip(batch, fifths, strict=True):
-                if matchings is None:
-                    raise ValueError(f'The fifth enumeration is incomplete after {fourth}')
-                image = apply_layer(WIDTH, parent, fourth)
+            if any(matchings is None for matchings in fifths):
+                raise ValueError('A fifth enumeration is incomplete')
+            count += sum(map(len, fifths))
+            images = [apply_layer(WIDTH, parent, fourth) for fourth in batch]
+            if isolation is not None:
+                fifths = fifths_needing_replay(isolation, WIDTH, images, fifths)
+            for fourth, image, matchings in zip(batch, images, fifths, strict=True):
                 for fifth in matchings:
                     if not rank_tail(WIDTH, apply_layer(WIDTH, image, fifth), 5).excludes:
                         raise ValueError(f'The rank checks retain {fourth} followed by {fifth}')
-                count += len(matchings)
+                rechecked += len(matchings)
         print(f'Excluded {start + len(batch):,} of {len(fourths):,} fourth branches.', flush=True)
-    return count
+    return count, rechecked
 
 
 def main():

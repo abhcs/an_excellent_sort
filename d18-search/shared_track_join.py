@@ -4,7 +4,7 @@ from io import StringIO
 import subprocess
 
 from r0381_sparse_thirds import WIDTH, read_enumerated_matchings
-from rank_activity import rank_columns
+from rank_activity import bit_positions, rank_columns
 from signed_branch_replay import write_bounded_views
 
 
@@ -51,3 +51,17 @@ def shared_track_fifths(screen, requests, size, limit):
     if any(len(row) > limit + 1 for row in rows):
         raise ValueError('The shared-track enumeration exceeded its search limit')
     return [row if len(row) <= limit else None for row in rows]
+
+
+def shared_track_mates(screen, requests, size):
+    """Query each permitted fifth activity under the joined requirements."""
+    result = subprocess.run([str(screen), '--shared-tracks'], input=requests.getvalue(),
+                            text=True, capture_output=True, check=True)
+    rows = [tuple(map(int, line.split())) for line in result.stdout.splitlines()]
+    if len(rows) != size or any(len(row) != WIDTH + 1 or row[0] != i
+                                or any(not 0 <= mask < 1 << (WIDTH + 1) or mask >> wire & 1
+                                       for wire, mask in enumerate(row[1:]))
+                                for i, row in enumerate(rows)):
+        raise ValueError('Invalid shared-track mate domains')
+    return [tuple(tuple(wire if mate == WIDTH else mate for mate in bit_positions(mask))
+                  for wire, mask in enumerate(row[1:])) for row in rows]
