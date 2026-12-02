@@ -98,7 +98,9 @@ closes another 6,210 fourths on `4047` without SAT across two passes.
 The combined archives cover 20,567 of its 24,807 saved fourths.
 [Rank isolation on fifth-matching families](three-layer-endings.md#rank-isolation-on-families-of-fifth-matchings)
 closes 3,487 further fourths, 25 of them before listing fifth matchings.
-This leaves 753 of the saved fourths open.
+[Sharing rank replays by cut-five image](three-layer-endings.md#sharing-the-remaining-rank-replays-by-cut-five-image)
+closes the remaining 753. The archive union matches the
+[full residual of the fixed-third screen](three-layer-endings.md#scope-of-the-fixed-third-fourth-frontier).
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)

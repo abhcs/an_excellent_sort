@@ -20,10 +20,11 @@ import fastcore
 
 @lru_cache(maxsize=1024)
 def permutation_tables(permutation):
+    middle = len(permutation) // 2
     tables = []
-    for start in (0, 7):
+    for part in (permutation[:middle], permutation[middle:]):
         table = [0]
-        for wire in permutation[start:start + 7]:
+        for wire in part:
             table += [mask | (1 << wire) for mask in table]
         tables.append(table)
     return tables
@@ -31,8 +32,10 @@ def permutation_tables(permutation):
 
 def mapped_image(source, permutation, complement):
     low, high = permutation_tables(tuple(permutation))
+    middle = len(permutation) // 2
+    mask = (1 << middle) - 1
     flip = (1 << len(permutation)) - 1 if complement else 0
-    return {low[(word ^ flip) & 127] | high[(word ^ flip) >> 7] for word in source}
+    return {low[(word ^ flip) & mask] | high[(word ^ flip) >> middle] for word in source}
 
 
 def check_map(source, target, permutation, complement):

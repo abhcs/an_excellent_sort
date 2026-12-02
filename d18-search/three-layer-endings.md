@@ -688,6 +688,85 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 
+#### Sharing the remaining rank replays by cut-five image
+
+After rank isolation, two fifth matchings can give equal
+cut-five images up to a signed wire permutation. A completion
+of either image transports to the other by relabelling and
+untangling the suffix. Complementation exchanges minima with
+maxima and reverses the output ranks. Each prefix image
+contains every sorted binary word, which forces the final
+output routing of the untangled sorter. Thus one checked
+five-layer exclusion serves the entire class.
+
+The rank replay uses an invariant to select possible
+references and checks the full signed image equality before
+reusing a result. For eight fourths from the large-fifth
+frontier, this gives 134 available transfers among 856
+fifths left by activity isolation. On three of those
+fourths the grouped replay reuses 84 of 185 rank checks.
+
+Four successive caps close the last 753 saved fourths.
+The caps of 512, 4,096, 32,768, and 131,072 close 525,
+203, 24, and one respectively. Together their complete
+lists contain 625,112 fifths. Rank activity isolation leaves
+42,544 fifths for the remaining rank checks. The last
+fourth has 37,948 fifths and 3,832 pass activity isolation.
+Sharing rank replays by image equivalence saves 324 of those
+last checks.
+[Final rank certificate](results/r0169-rank-family-tail-fourths.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_catalogue_transport.py \
+  --proof d18-search/results/r0169-rank-family-tail-fourths.json.gz \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
+#### Scope of the fixed-third fourth frontier
+
+The 24,807 saved fourths for `n18-r0169/4047` are the
+full residual of its original fixed-third screen. That
+run counted 10,633,292 normalized fourths, retained 25,451
+after the projected test, and retained 24,807 after the
+additional cut-four views. The structural count has been
+reproduced independently with 126 legal fourth edges,
+66 scopes, and three nonidentity cut-three symmetries.
+The [manifest](results/r0169-4047-fourth-frontier.json)
+records the counts and an order-independent digest of the
+residual. The union of the fourths in the proof archives now
+matches that digest exactly.
+
+The following command reproduces the structural census.
+Omit `--structural-only` to also replay the projected and
+cut-four screens and check the residual digest. The latter
+run rebuilds the original frontier before the subsequent
+fifth-layer proof archives apply.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/replay_fourth_frontier.py \
+  d18-search/results/r0169-4047-fourth-frontier.json \
+  --structural-only --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
+Use `--archives-only` to check the union of the archived
+fourth exclusions against the residual digest and replay the
+recorded image transfers.
+
+#### Reusing the fixed cut-three image
+
+A bounded search places the 2,359-row cut-three image of
+`4047` in [14 cut-two images](results/r0169-cut-two-proof-placements.json).
+Each placement gives a required third comparison among its
+126 unordered pairs. There are 1,950 labelled third matchings
+of size at least five that avoid these pairs and pass the
+single-sentinel constraints, counted once per placement.
+Actual-image augmentation and quotienting by the checked
+cut-two symmetries give nine candidates. Eight give
+[strict cut-three inclusions](results/r0381-fixed-image-inclusions.json)
+in five starts.
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire

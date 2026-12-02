@@ -1,0 +1,160 @@
+{
+  "case": "n18-r0169",
+  "third": [
+    [
+      0,
+      1
+    ],
+    [
+      2,
+      4
+    ],
+    [
+      3,
+      5
+    ],
+    [
+      6,
+      8
+    ],
+    [
+      7,
+      9
+    ],
+    [
+      10,
+      12
+    ],
+    [
+      13,
+      15
+    ],
+    [
+      14,
+      17
+    ]
+  ],
+  "structural_fourths": 10633292,
+  "projected_fourths": 25451,
+  "residual_fourths": 24807,
+  "residual_sha256": "f0103ddd06014f2fdb9e8a24bea46173c7d6830739cf5328e4b6a46ef742fb0a",
+  "archives": [
+    {
+      "file": "r0169-4047-dense-fourths-rank.json",
+      "rows": [
+        "branches"
+      ],
+      "matching": "fourth"
+    },
+    {
+      "file": "r0169-4047-early-rank-fourths.json",
+      "matching": "fourth"
+    },
+    {
+      "file": "r0169-4047-rank-mate-frontier.json.gz",
+      "matching": "fourth"
+    },
+    {
+      "file": "r0169-4047-joint-rank-fourths.json.gz",
+      "matching": "fourth"
+    },
+    {
+      "file": "r0169-4047-scoped-rank-fourths.json.gz",
+      "matching": "fourth"
+    },
+    {
+      "file": "r0169-4047-adaptive-reference-deficits.json.gz",
+      "matching": "fourth",
+      "require": "rank_tails"
+    },
+    {
+      "file": "r0169-4047-sparse-deadlines.json",
+      "rows": [
+        "checks"
+      ],
+      "matching": "fourth"
+    },
+    {
+      "file": "r0169-4047-transported-fourths.json.gz",
+      "rows": [
+        "fourths"
+      ]
+    },
+    {
+      "file": "r0169-adaptive-transported-fourths.json.gz",
+      "rows": [
+        "frontiers",
+        0,
+        "fourths"
+      ]
+    },
+    {
+      "file": "r0169-adaptive-transported-fourths.json.gz",
+      "rows": [
+        "frontiers",
+        1,
+        "fourths"
+      ]
+    },
+    {
+      "file": "r0169-oriented-transported-fourths.json.gz",
+      "rows": [
+        "frontiers",
+        0,
+        "fourths"
+      ]
+    },
+    {
+      "file": "r0169-oriented-transported-fourths.json.gz",
+      "rows": [
+        "frontiers",
+        0,
+        "direct_fourths"
+      ]
+    },
+    {
+      "file": "r0169-shared-track-fourths.json.gz",
+      "rows": [
+        "frontiers",
+        0,
+        "fourths"
+      ]
+    },
+    {
+      "file": "r0169-shared-track-rank-fourths.json.gz",
+      "rows": [
+        "frontiers",
+        0,
+        "fourths"
+      ]
+    },
+    {
+      "file": "r0169-rank-family-fourths.json.gz",
+      "rows": [
+        "frontiers",
+        0,
+        "fourths"
+      ]
+    },
+    {
+      "file": "r0169-rank-family-tail-fourths.json.gz",
+      "rows": [
+        "frontiers",
+        0,
+        "fourths"
+      ]
+    },
+    {
+      "file": "r0169-rank-family-fourths.json.gz",
+      "rows": [
+        "frontiers",
+        0,
+        "mate_fourths"
+      ],
+      "matching": 0
+    }
+  ],
+  "lemma": "n18-r0169/4047",
+  "cut_two_placements": 14,
+  "cut_three_inclusions": 8
+}

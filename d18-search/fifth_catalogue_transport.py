@@ -23,7 +23,7 @@ from rank_activity import bit_positions, rank_columns
 from rank_family_isolation import (
     compile_rank_isolation, fifths_needing_replay, live_rank_families, split_matching_domains,
 )
-from rank_tail_replay import rank_tail
+from rank_tail_replay import rank_tail_list
 from shared_track_join import (
     shared_track_fifths, shared_track_header, shared_track_join_flags, shared_track_mates, write_track_problem,
 )
@@ -324,9 +324,10 @@ def replay(directory, checkpoints, certificate, seeds):
         if families:
             replay_mate_families(screen, isolation, header, atlas, projections, families, columns, states, locate,
                                  tracks, parent)
-        count, rechecked = replay_fourths(screen, header, atlas, projections, fourths, columns, states, locate, tracks=tracks,
-                                         parent=parent, fifth_limit=fifth_limit,
-                                         isolation=isolation if isolate_fifths else None)
+        count, rechecked, reused = replay_fourths(
+            screen, header, atlas, projections, fourths, columns, states, locate, tracks=tracks,
+            parent=parent, fifth_limit=fifth_limit, isolation=isolation if isolate_fifths else None,
+        )
         if fifth_limit is not None:
             if count != frontier['rank_fifths']:
                 raise ValueError(f'Expected {frontier["rank_fifths"]} rank replays, got {count}')
@@ -335,6 +336,8 @@ def replay(directory, checkpoints, certificate, seeds):
             if rechecked != frontier['rank_fifths_rechecked']:
                 raise ValueError(f'Expected {frontier["rank_fifths_rechecked"]} fifth rechecks, got {rechecked}')
             print(f'Rank activity isolation left {rechecked:,} fifths for the remaining checks.', flush=True)
+        if reused:
+            print(f'Reused {reused:,} rank exclusions by exact image equivalence.', flush=True)
 
 
 def replay_direct_fourths(counter, bank, parent, fourths):
@@ -382,7 +385,7 @@ def replay_mate_families(screen, isolation, header, atlas, projections, families
 def replay_fourths(screen, header, atlas, projections, fourths, columns, states, locate, *,
                    tracks=None, parent=None, fifth_limit=None, isolation=None):
     batch_size = 128 if isolation is not None else 512
-    count = rechecked = 0
+    count = rechecked = reused = 0
     for start in range(0, len(fourths), batch_size):
         batch = fourths[start:start + batch_size]
         request = transport_request(header, atlas, projections, batch, columns, states, locate, tracks)
@@ -400,12 +403,13 @@ def replay_fourths(screen, header, atlas, projections, fourths, columns, states,
             if isolation is not None:
                 fifths = fifths_needing_replay(isolation, WIDTH, images, fifths)
             for fourth, image, matchings in zip(batch, images, fifths, strict=True):
-                for fifth in matchings:
-                    if not rank_tail(WIDTH, apply_layer(WIDTH, image, fifth), 5).excludes:
-                        raise ValueError(f'The rank checks retain {fourth} followed by {fifth}')
+                repeated, survivor = rank_tail_list(WIDTH, image, matchings, 5)
+                if survivor is not None:
+                    raise ValueError(f'The rank checks retain {fourth} followed by {survivor}')
+                reused += repeated
                 rechecked += len(matchings)
         print(f'Excluded {start + len(batch):,} of {len(fourths):,} fourth branches.', flush=True)
-    return count, rechecked
+    return count, rechecked, reused
 
 
 def main():
