@@ -20,7 +20,8 @@ from fifth_slice_families import checked_layers
 from r0381_obligation_cover import map_image
 from r0381_sparse_thirds import CERTIFICATE, HERE, WIDTH, image_lookup, signed_views
 from rank_activity import bit_positions, rank_columns
-from shared_track_join import shared_track_header, shared_track_join_flags, write_track_problem
+from rank_tail_replay import rank_tail
+from shared_track_join import shared_track_fifths, shared_track_header, shared_track_join_flags, write_track_problem
 from signed_branch_replay import (
     VIEW_COUNTS, atlas_header, atlas_key, bounded_join_flags, compile_fiber_counter, cut_three,
     replay_catalogues, view_priority, write_bounded_views,
@@ -302,7 +303,15 @@ def replay(directory, checkpoints, certificate, seeds):
             subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
         print(f'{frontier["case"]} with third {third}. '
               f'Rebuilt {len(atlas) - len(base):,} distinct transported catalogues.', flush=True)
-        replay_fourths(screen, atlas, projections, fourths, columns, states, locate, tracks=tracks)
+        fifth_limit = frontier.get('rank_fifth_limit')
+        if fifth_limit is not None and (tracks is None or type(fifth_limit) is not int or fifth_limit < 0):
+            raise ValueError('Rank replay requires shared tracks and a nonnegative fifth limit')
+        count = replay_fourths(screen, atlas, projections, fourths, columns, states, locate, tracks=tracks,
+                               parent=parent, fifth_limit=fifth_limit)
+        if fifth_limit is not None:
+            if count != frontier['rank_fifths']:
+                raise ValueError(f'Expected {frontier["rank_fifths"]} rank replays, got {count}')
+            print(f'Excluded all {count:,} fifth matchings by rank checks.', flush=True)
 
 
 def replay_direct_fourths(counter, bank, parent, fourths):
@@ -315,11 +324,13 @@ def replay_direct_fourths(counter, bank, parent, fourths):
     print(f'Excluded {len(fourths):,} fourth branches directly by their eleven-wire slices.', flush=True)
 
 
-def replay_fourths(screen, atlas, projections, fourths, columns, states, locate, *, tracks=None):
+def replay_fourths(screen, atlas, projections, fourths, columns, states, locate, *,
+                   tracks=None, parent=None, fifth_limit=None):
     header = atlas_header(atlas_key(atlas))
     if tracks is not None:
         header += tracks
     batch_size = 512
+    count = 0
     for start in range(0, len(fourths), batch_size):
         batch = fourths[start:start + batch_size]
         request = StringIO()
@@ -332,11 +343,23 @@ def replay_fourths(screen, atlas, projections, fourths, columns, states, locate,
                 write_bounded_views(request, index, views, atlas, active)
             else:
                 write_track_problem(request, index, views, atlas, active, fourth)
-        check = bounded_join_flags if tracks is None else shared_track_join_flags
-        for fourth, live in zip(batch, check(screen, request, len(batch)), strict=True):
-            if live:
-                raise ValueError(f'The replay still permits a fifth after {fourth}')
+        if fifth_limit is None:
+            check = bounded_join_flags if tracks is None else shared_track_join_flags
+            for fourth, live in zip(batch, check(screen, request, len(batch)), strict=True):
+                if live:
+                    raise ValueError(f'The replay still permits a fifth after {fourth}')
+        else:
+            fifths = shared_track_fifths(screen, request, len(batch), fifth_limit)
+            for fourth, matchings in zip(batch, fifths, strict=True):
+                if matchings is None:
+                    raise ValueError(f'The fifth enumeration is incomplete after {fourth}')
+                image = apply_layer(WIDTH, parent, fourth)
+                for fifth in matchings:
+                    if not rank_tail(WIDTH, apply_layer(WIDTH, image, fifth), 5).excludes:
+                        raise ValueError(f'The rank checks retain {fourth} followed by {fifth}')
+                count += len(matchings)
         print(f'Excluded {start + len(batch):,} of {len(fourths):,} fourth branches.', flush=True)
+    return count
 
 
 def main():

@@ -3,7 +3,7 @@
 from io import StringIO
 import subprocess
 
-from r0381_sparse_thirds import WIDTH
+from r0381_sparse_thirds import WIDTH, read_enumerated_matchings
 from rank_activity import rank_columns
 from signed_branch_replay import write_bounded_views
 
@@ -41,3 +41,13 @@ def shared_track_join_flags(screen, requests, size):
     if len(rows) != size or any(row not in ((i,), (i, *([0] * WIDTH))) for i, row in enumerate(rows)):
         raise ValueError('Invalid shared-track join results')
     return [len(row) == 1 for row in rows]
+
+
+def shared_track_fifths(screen, requests, size, limit):
+    """Return each complete list, or None if it exceeds the enumeration limit."""
+    result = subprocess.run([str(screen), '--enumerate-shared-tracks', str(limit)], input=requests.getvalue(),
+                            text=True, capture_output=True, check=True)
+    rows = read_enumerated_matchings(result.stdout, size, require_match=False)
+    if any(len(row) > limit + 1 for row in rows):
+        raise ValueError('The shared-track enumeration exceeded its search limit')
+    return [row if len(row) <= limit else None for row in rows]

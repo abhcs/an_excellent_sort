@@ -96,6 +96,7 @@ struct CatalogueJoin {
     int id;
     bool enumerate;
     std::uint64_t solutions = 0;
+    std::uint64_t solution_limit = std::numeric_limits<std::uint64_t>::max();
 
     CatalogueJoin(const std::array<MatchingConflicts, ambient_edges>& conflicts, int id, bool enumerate)
         : conflicts(conflicts), id(id), enumerate(enumerate) {}
@@ -166,6 +167,7 @@ struct CatalogueJoin {
         if (!tight) {
             if (!enumerate) return true;
             emit(selected);
+            if (solutions == solution_limit) return true;
             // Unscoped edges can still matter to a later layer.
             for (int edge = 0; edge < ambient_edges; ++edge)
                 if (available[edge]) extensions.emplace_back(edge, nullptr);

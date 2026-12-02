@@ -50,7 +50,25 @@ def rank_columns(width, image):
     return columns, interval, pair_support
 
 
+def compare_rank_columns(packed, layer):
+    """Carry the same weighted rows through one matching, retaining repetitions."""
+    columns, interval, pair_support = packed
+    result = list(columns)
+    for a, b in layer:
+        result[a], result[b] = columns[a] & columns[b], columns[a] | columns[b]
+    return tuple(result), interval, pair_support
+
+
+def nonredundant_columns(columns):
+    return [(a, b) for a, b in combinations(range(len(columns)), 2) if columns[a] & ~columns[b]]
+
+
 def rank_activity_filter(width, image, active, *, remaining, required=(), maximal_first=False):
+    return filter_rank_columns(rank_columns(width, image), active, remaining=remaining, required=required,
+                               maximal_first=maximal_first)
+
+
+def filter_rank_columns(packed, active, *, remaining, required=(), maximal_first=False):
     """Return surviving first edges, mandatory wires, and rounds of rejected activities.
 
     After the first matching there is one more unknown matching and then
@@ -60,7 +78,8 @@ def rank_activity_filter(width, image, active, *, remaining, required=(), maxima
     """
     if remaining < 1:
         raise ValueError('Rank activity bounds require a final matching')
-    columns, interval, pair_support = rank_columns(width, image)
+    columns, interval, pair_support = packed
+    width = len(columns)
     activities = [{} for _ in range(width)]
     for wire, ones in enumerate(columns):
         if wire not in required and final_support(width, remaining + 1, *interval(ones)):
@@ -108,8 +127,16 @@ def rank_activity_filter(width, image, active, *, remaining, required=(), maxima
 
 def shared_final_activity(width, image, active, *, remaining, required=(), maximal_first=False,
                           matching_check=False, first_compatible=None):
+    return shared_final_columns(rank_columns(width, image), active, remaining=remaining, required=required,
+                                maximal_first=maximal_first, matching_check=matching_check,
+                                first_compatible=first_compatible)
+
+
+def shared_final_columns(packed, active, *, remaining, required=(), maximal_first=False,
+                         matching_check=False, first_compatible=None):
     """Keep the final matchings that support a sixth activity at every wire."""
-    columns, interval, pair_support = rank_columns(width, image)
+    columns, interval, pair_support = packed
+    width = len(columns)
     values = [{} for _ in range(width)]
     support = [{} for _ in range(width)]
     for wire, ones in enumerate(columns):

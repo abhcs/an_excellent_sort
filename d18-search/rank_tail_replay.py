@@ -5,12 +5,13 @@ from dataclasses import dataclass
 from functools import lru_cache
 import json
 
-from backward_rank import joint_quota_finals
-from fastcore import apply_layer, nonredundant, outputs
+from backward_rank import joint_quota_columns
+from fastcore import outputs
 from fifth_slice_families import DEFAULT_PROOFS, checked_layers
 from r0381_sparse_thirds import COVER, WIDTH
 from rank_activity import (
-    bit_positions, rank_activity_filter, rank_columns, rank_next_layer, shared_final_activity,
+    bit_positions, compare_rank_columns, filter_rank_columns, nonredundant_columns,
+    rank_columns, rank_next_layer, shared_final_columns,
 )
 
 
@@ -53,40 +54,42 @@ def matchings_with_common_final(activities, finals):
 
 def rank_tail(width, image, depth):
     """Test the repeated rank constraints on a full comparator-prefix image."""
+    return rank_tail_columns(rank_columns(width, frozenset(image)), depth)
+
+
+def rank_tail_columns(packed, depth):
+    """Replay the rank tail using columns that can be shared across many prefixes."""
     if depth < 4:
         raise ValueError('The repeated rank test needs at least four suffix layers')
-    image = frozenset(image)
     remaining = depth - 2
-    active, required, _, isolated = rank_activity_filter(
-        width, image, nonredundant(width, image), remaining=remaining, maximal_first=True,
+    active, required, _, isolated = filter_rank_columns(
+        packed, nonredundant_columns(packed[0]), remaining=remaining, maximal_first=True,
     )
     if isolated is not None:
         return RankTailResult(0, 0, None)
-    last, activities = shared_final_activity(
-        width, image, active, remaining=remaining, required=required,
+    last, activities = shared_final_columns(
+        packed, active, remaining=remaining, required=required,
         maximal_first=True, matching_check=True,
     )
     if not last:
         return RankTailResult(0, 0, None)
-    columns = rank_columns(width, image)
-
     @lru_cache(maxsize=2048)
     def child_activities(child):
-        return shared_final_activity(
-            width, child, nonredundant(width, child), remaining=remaining - 1, matching_check=True,
+        return shared_final_columns(
+            child, nonredundant_columns(child[0]), remaining=remaining - 1, matching_check=True,
         )
 
     checked = survivors = 0
     for matching, finals in matchings_with_common_final(activities, last):
         checked += 1
-        if rank_next_layer(*columns, remaining=remaining, previous=matching,
+        if rank_next_layer(*packed, remaining=remaining, previous=matching,
                            maximal_previous=True, final_candidates=finals) is None:
             continue
         survivors += 1
-        child = apply_layer(width, image, matching)
+        child = compare_rank_columns(packed, matching)
         candidates, choices = child_activities(child)
         common = candidates & finals
-        if common and joint_quota_finals(width, child, depth - 1, candidates=common, activities=choices)[1]:
+        if common and joint_quota_columns(child, depth - 1, candidates=common, activities=choices)[1]:
             return RankTailResult(checked, survivors, matching)
     return RankTailResult(checked, survivors, None)
 

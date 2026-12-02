@@ -269,11 +269,19 @@ public:
     }
 };
 
+struct Enumeration {
+    int id;
+    std::uint64_t limit;
+    std::uint64_t solutions = 0;
+};
+
 std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& views,
                                               const std::vector<MatchRows>& atlas, EdgeSet available,
                                               unsigned limit, std::vector<EdgeSet> scopes,
-                                              const SharedTrackScopes* tracks = nullptr, const Fourth& fourth = {}) {
-    CatalogueJoin join(conflicts, 0, false);
+                                              const SharedTrackScopes* tracks = nullptr, const Fourth& fourth = {},
+                                              Enumeration* enumeration = nullptr) {
+    CatalogueJoin join(conflicts, enumeration ? enumeration->id : 0, enumeration != nullptr);
+    if (enumeration) join.solution_limit = enumeration->limit;
     EdgeSet forbidden;
     for (const auto& [reference, destination] : views) {
         const auto& rows = atlas[reference];
@@ -304,6 +312,11 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
         });
     if (tracks) scopes = tracks->scopes(fourth, available, mandatory);
     ScopedSearch search(join, scopes);
+    if (enumeration) {
+        search.search(available, mandatory);
+        enumeration->solutions = join.solutions;
+        return result;
+    }
     if (!search.search(available, mandatory)) return result;
 
     // A successful unconstrained join already gives one activity per wire.
@@ -356,11 +369,12 @@ int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     const std::string option = argc > 1 ? argv[1] : "";
     const bool scoped = option == "--one-hit";
-    const bool track_mode = option == "--shared-tracks";
+    const bool enumerate = option == "--enumerate-shared-tracks";
+    const bool track_mode = option == "--shared-tracks" || enumerate;
     const int limit_index = scoped || track_mode ? 2 : 1;
     if (argc > limit_index + 1) return 1;
-    const auto limit = argc > limit_index ? std::stoul(argv[limit_index]) : width * width;
-    if (limit > width * width) return 1;
+    const auto limit = argc > limit_index ? std::stoull(argv[limit_index]) : width * width;
+    if ((!enumerate && limit > width * width) || limit == std::numeric_limits<std::uint64_t>::max()) return 1;
     int atlas_size;
     if (!(std::cin >> atlas_size) || atlas_size <= 0) return 1;
     std::vector<MatchRows> atlas;
@@ -426,6 +440,13 @@ int main(int argc, char** argv) {
                 used |= wires;
                 fourth.emplace_back(a, b);
             }
+        }
+        if (enumerate) {
+            // One excess solution distinguishes exhaustion at the limit from truncation.
+            Enumeration listing{id, limit + 1};
+            mates(views, atlas, available, 0, {}, &tracks, fourth, &listing);
+            std::cout << "s " << id << ' ' << listing.solutions << '\n';
+            continue;
         }
         const auto domains = mates(views, atlas, available, static_cast<unsigned>(limit), std::move(scopes),
                                    track_mode ? &tracks : nullptr, fourth);

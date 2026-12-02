@@ -13,10 +13,14 @@ def final_indices(width):
 
 
 def sources_by_rank(width, image):
-    columns, interval, _ = rank_columns(width, image)
+    return column_sources_by_rank(rank_columns(width, image))
+
+
+def column_sources_by_rank(packed):
+    columns, interval, _ = packed
     spans = [interval(column) for column in columns]
     return tuple(sum(1 << wire for wire, (low, high) in enumerate(spans) if low <= rank <= high)
-                 for rank in range(width))
+                 for rank in range(len(columns)))
 
 
 def final_quotas(sources, depth):
@@ -160,11 +164,16 @@ def quota_matching(neighbors, required, quotas):
 
 
 def joint_quota_finals(width, image, depth, *, candidates=None, activities=None):
+    return joint_quota_columns(rank_columns(width, image), depth, candidates=candidates, activities=activities)
+
+
+def joint_quota_columns(packed, depth, *, candidates=None, activities=None):
     """Return final-layer masks before and after joining edge support with quotas."""
     if depth < 2:
         raise ValueError('Backward matching quotas require two remaining layers')
+    columns, interval, pair_support = packed
+    width = len(columns)
     if activities is None:
-        columns, interval, pair_support = rank_columns(width, image)
         allowed_idle = [final_support(width, depth - 1, *interval(col)) for col in columns]
         allowed_edges = {(a, b): pair_support(columns[a], columns[b], depth - 1)
                          for a, b in combinations(range(width), 2) if columns[a] & ~columns[b]}
@@ -173,7 +182,7 @@ def joint_quota_finals(width, image, depth, *, candidates=None, activities=None)
         allowed_edges = {(a, b): mask for a, row in enumerate(activities)
                          for b, mask in row.items() if b is not None and a < b}
     before = after = 0
-    for index, quotas in final_quotas(sources_by_rank(width, image), depth):
+    for index, quotas in final_quotas(column_sources_by_rank(packed), depth):
         bit = 1 << index
         if candidates is not None and not candidates & bit:
             continue

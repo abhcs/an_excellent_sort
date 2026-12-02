@@ -583,6 +583,37 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 
+#### Replaying bounded fifth lists by rank
+
+The same joint test can list the fifth matchings that pass
+all its checked requirements. Request one more matching than
+the limit to distinguish a complete list from a truncated one.
+For a complete list, apply each fifth to the full cut-four
+image and check the remaining five layers by rank. An exclusion
+for every listed fifth closes the fourth.
+
+The rank check packs the cut-five rows once. A comparison
+transforms the two wire columns by AND and OR while preserving
+row weights. Repeated output rows give the same rank extrema
+and nonredundancy tests as the deduplicated image, so rank
+activities and backward quotas can use the transformed columns
+at cut six.
+
+Among 256 sampled fourths outside the earlier archives for
+`n18-r0169/4047`, 234 have complete lists under the limit of
+128 fifths. Rank replay excludes all 3,665 listed fifths,
+including the fifths of all 138 fourths with at most eight.
+The other 22 sampled fourths exceed the limit. This brings
+the archived coverage to 14,591 of 24,807 saved fourths.
+[Bounded rank replay certificate](results/r0169-shared-track-rank-fourths.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_catalogue_transport.py \
+  --proof d18-search/results/r0169-shared-track-rank-fourths.json.gz \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire
