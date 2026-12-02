@@ -542,6 +542,47 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 
+#### Joining effective eleven-wire scopes with the transported catalogues
+
+A checked eleven-wire reference at cut three must have a
+shared track between its effective fourth and fifth
+comparisons. Comparators whose order is fixed on the
+restricted image act by fixed routes. If the two effective
+matchings use disjoint tracks, they fit into one layer, and
+the remaining five layers would give the reference a
+six-layer completion.
+
+For each reference, tabulate which pairs of columns take both
+orders. The table uses its eleven original columns and the
+AND and OR columns for each pair. Every column after the
+fourth is already in this table. The checker routes the
+sentinels, marks the tracks of its effective fourth
+comparisons and looks up which fifth edges can reuse a
+marked track effectively. Each resulting set must contain
+a comparison of the same fifth matching that satisfies
+the transported nine-wire catalogues.
+
+On 256 sampled fourths of `n18-r0169/4047`, the transported
+catalogues and the original shared-track requirements each
+admit a fifth on all 256 when applied separately. Joining
+them excludes 58 fourths. Looking up effective fifth edges
+on the restricted images gives nine more exclusions. The
+native replay reproduces the set of 67 excluded fourths
+from the separate Python scope calculation.
+
+On the 14,379 saved fourths outside the earlier archives,
+the joint test rules out 3,929 before listing fifth matchings.
+Of those, 3,926 pass the nine-wire join by itself. This brings
+the archived coverage to 14,357 of 24,807 saved fourths for
+this fixed third. [Shared-track certificate](results/r0169-shared-track-fourths.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_catalogue_transport.py \
+  --proof d18-search/results/r0169-shared-track-fourths.json.gz \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire

@@ -4,6 +4,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 
 namespace {
 using namespace matching_catalogue;
@@ -78,6 +79,134 @@ bool propagate(CatalogueJoin& join, EdgeSet& available, EdgeSet& selected) {
     }
 }
 
+constexpr unsigned track_width = 11;
+constexpr unsigned track_columns = track_width * track_width;
+const auto track_pairs = ordered_pairs<track_width>();
+const auto track_minimum = [] {
+    std::array<std::array<unsigned, track_width>, track_width> index{};
+    for (unsigned k = 0; k < track_pairs.size(); ++k) {
+        const auto [a, b] = track_pairs[k];
+        index[a][b] = index[b][a] = track_width + 2 * k;
+    }
+    return index;
+}();
+
+struct TrackReference {
+    std::array<std::bitset<track_columns>, track_columns> unordered{};
+
+    bool read(std::istream& input) {
+        constexpr unsigned max_words = (1 << track_width) / 64;
+        unsigned words;
+        if (!(input >> words) || words == 0 || words > max_words) return false;
+        std::array<std::array<Mask, max_words>, track_columns> columns{};
+        for (unsigned i = 0; i < track_width; ++i)
+            for (unsigned word = 0; word < words; ++word)
+                if (!(input >> columns[i][word])) return false;
+        // Every output of the projected fourth is an input column, an AND or an OR.
+        for (const auto [a, b] : track_pairs) {
+            const auto lo = track_minimum[a][b];
+            for (unsigned word = 0; word < words; ++word) {
+                columns[lo][word] = columns[a][word] & columns[b][word];
+                columns[lo + 1][word] = columns[a][word] | columns[b][word];
+            }
+        }
+        for (unsigned a = 0; a < track_columns; ++a) {
+            for (unsigned b = a + 1; b < track_columns; ++b) {
+                Mask below = 0, above = 0;
+                for (unsigned word = 0; word < words && !(below && above); ++word) {
+                    below |= columns[b][word] & ~columns[a][word];
+                    above |= columns[a][word] & ~columns[b][word];
+                }
+                if (below && above) {
+                    unordered[a].set(b);
+                    unordered[b].set(a);
+                }
+            }
+        }
+        return true;
+    }
+};
+
+struct TrackPlacement {
+    unsigned reference;
+    Wires high;
+    bool dual;
+    std::array<unsigned, track_width> wires;
+    std::array<int, width> label;
+};
+
+using Fourth = std::vector<std::pair<unsigned, unsigned>>;
+
+class SharedTrackScopes {
+    std::vector<TrackReference> references;
+    std::vector<TrackPlacement> placements;
+
+public:
+    bool read(std::istream& input) {
+        unsigned count;
+        if (!(input >> count) || !count) return false;
+        references.resize(count);
+        for (auto& ref : references)
+            if (!ref.read(input)) return false;
+        if (!(input >> count)) return false;
+        placements.resize(count);
+        for (auto& place : placements) {
+            unsigned dual;
+            if (!(input >> place.reference >> place.high >> dual) || place.reference >= references.size()
+                || place.high >> width || dual > 1) return false;
+            place.dual = dual;
+            place.label.fill(-1);
+            for (unsigned i = 0; i < track_width; ++i) {
+                unsigned wire;
+                if (!(input >> wire) || wire >= width || place.label[wire] >= 0 || (place.high >> wire & 1))
+                    return false;
+                place.wires[i] = wire;
+                place.label[wire] = i;
+            }
+        }
+        return true;
+    }
+
+    std::vector<EdgeSet> scopes(const Fourth& fourth, const EdgeSet& available, const EdgeSet& selected) const {
+        const auto legal = available | selected;
+        std::vector<EdgeSet> result;
+        std::unordered_set<EdgeSet> seen;
+        for (const auto& place : placements) {
+            const auto& unordered = references[place.reference].unordered;
+            auto routed = place.wires;
+            std::array<unsigned, track_width> columns;
+            for (unsigned i = 0; i < track_width; ++i) columns[i] = i;
+            Wires marked = 0;
+            for (const auto [a, b] : fourth) {
+                const auto i = place.label[a], j = place.label[b];
+                if (i >= 0 && j >= 0) {
+                    if (unordered[i][j]) marked |= (Wires(1) << i) | (Wires(1) << j);
+                    const auto lo = track_minimum[i][j];
+                    columns[i] = lo + place.dual;
+                    columns[j] = lo + !place.dual;
+                } else if (i >= 0 && !(place.high >> b & 1)) {
+                    routed[i] = b;
+                } else if (j >= 0 && (place.high >> a & 1)) {
+                    routed[j] = a;
+                }
+            }
+            EdgeSet scope;
+            for (; marked; marked &= marked - 1) {
+                const unsigned i = __builtin_ctz(marked);
+                for (unsigned j = 0; j < track_width; ++j) {
+                    if (!unordered[columns[i]][columns[j]]) continue;
+                    const auto edge = numbering[routed[i]][routed[j]];
+                    if (legal[edge]) scope.set(edge);
+                }
+            }
+            if ((scope & selected).any()) continue;
+            if (scope.none()) return {scope};
+            if (seen.insert(scope).second) result.push_back(scope);
+        }
+        return result;
+    }
+};
+
 // A one-hit requirement allows any number of its edges, provided at least one
 // is selected. Once every requirement is hit, the ordinary join can finish.
 class ScopedSearch {
@@ -142,7 +271,8 @@ public:
 
 std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& views,
                                               const std::vector<MatchRows>& atlas, EdgeSet available,
-                                              unsigned limit, const std::vector<EdgeSet>& scopes) {
+                                              unsigned limit, std::vector<EdgeSet> scopes,
+                                              const SharedTrackScopes* tracks = nullptr, const Fourth& fourth = {}) {
     CatalogueJoin join(conflicts, 0, false);
     EdgeSet forbidden;
     for (const auto& [reference, destination] : views) {
@@ -172,6 +302,7 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
         std::sort(view.choices.begin(), view.choices.end(), [&](const auto& a, const auto& b) {
             return join.updates[a.first].size() > join.updates[b.first].size();
         });
+    if (tracks) scopes = tracks->scopes(fourth, available, mandatory);
     ScopedSearch search(join, scopes);
     if (!search.search(available, mandatory)) return result;
 
@@ -223,8 +354,10 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
 
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
-    const bool scoped = argc > 1 && std::string(argv[1]) == "--one-hit";
-    const int limit_index = scoped ? 2 : 1;
+    const std::string option = argc > 1 ? argv[1] : "";
+    const bool scoped = option == "--one-hit";
+    const bool track_mode = option == "--shared-tracks";
+    const int limit_index = scoped || track_mode ? 2 : 1;
     if (argc > limit_index + 1) return 1;
     const auto limit = argc > limit_index ? std::stoul(argv[limit_index]) : width * width;
     if (limit > width * width) return 1;
@@ -248,6 +381,8 @@ int main(int argc, char** argv) {
         }
         atlas.emplace_back(scope, rows);
     }
+    SharedTrackScopes tracks;
+    if (track_mode && !tracks.read(std::cin)) return 1;
     int id, size;
     while (std::cin >> id >> size) {
         if (size < 0 || size > max_choice_views) return 1;
@@ -280,7 +415,20 @@ int main(int argc, char** argv) {
                 }
             }
         }
-        const auto domains = mates(views, atlas, available, static_cast<unsigned>(limit), scopes);
+        Fourth fourth;
+        if (track_mode) {
+            if (!(std::cin >> count) || count < 0 || count > width / 2) return 1;
+            Wires used = 0;
+            for (int i = 0, a, b; i < count; ++i) {
+                if (!(std::cin >> a >> b) || a < 0 || a >= b || b >= width) return 1;
+                const Wires wires = (Wires(1) << a) | (Wires(1) << b);
+                if (used & wires) return 1;
+                used |= wires;
+                fourth.emplace_back(a, b);
+            }
+        }
+        const auto domains = mates(views, atlas, available, static_cast<unsigned>(limit), std::move(scopes),
+                                   track_mode ? &tracks : nullptr, fourth);
         std::cout << id;
         if (domains)
             for (Wires options : *domains) std::cout << ' ' << options;

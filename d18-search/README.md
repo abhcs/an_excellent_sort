@@ -91,6 +91,8 @@ closes 2,995 more and transfers the same tables across fixed thirds.
 [Fixing seed comparison directions across the preimages](three-layer-endings.md#fixing-seed-comparison-directions-across-all-preimages)
 reuses the same tables to close 1,129 more fourths on `4047`.
 Checked eleven-wire slices directly exclude another 826.
+[Joining effective shared-track scopes with the nine-wire catalogues](three-layer-endings.md#joining-effective-eleven-wire-scopes-with-the-transported-catalogues)
+closes 3,929 further fourths on `4047` before choosing a fifth matching.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)

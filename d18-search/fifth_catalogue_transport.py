@@ -20,6 +20,7 @@ from fifth_slice_families import checked_layers
 from r0381_obligation_cover import map_image
 from r0381_sparse_thirds import CERTIFICATE, HERE, WIDTH, image_lookup, signed_views
 from rank_activity import bit_positions, rank_columns
+from shared_track_join import shared_track_header, shared_track_join_flags, write_track_problem
 from signed_branch_replay import (
     VIEW_COUNTS, atlas_header, atlas_key, bounded_join_flags, compile_fiber_counter, cut_three,
     replay_catalogues, view_priority, write_bounded_views,
@@ -275,8 +276,6 @@ def replay(directory, checkpoints, certificate, seeds):
 
     token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
     counter = compile_fiber_counter(directory)
-    screen = directory / 'matching_atlas_screen'
-    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
     templates, base = replay_catalogues(token, stock['templates'], 2, 1)
     locate = image_lookup(templates, allow_missing=True)
     bank = D17CutBank(directory)
@@ -297,9 +296,13 @@ def replay(directory, checkpoints, certificate, seeds):
         atlas, projections = transport_atlas(source, base, branches, checked_view, receiving=parent,
                                              symmetries=symmetries, max_unfixed=frontier.get('max_unfixed'))
         columns, _, _ = rank_columns(WIDTH, parent)
+        tracks = shared_track_header(bank, counter, parent) if frontier.get('shared_tracks') else None
+        screen = directory / ('matching_atlas_mates' if tracks is not None else 'matching_atlas_screen')
+        if not screen.exists():
+            subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
         print(f'{frontier["case"]} with third {third}. '
               f'Rebuilt {len(atlas) - len(base):,} distinct transported catalogues.', flush=True)
-        replay_fourths(screen, atlas, projections, fourths, columns, states, locate)
+        replay_fourths(screen, atlas, projections, fourths, columns, states, locate, tracks=tracks)
 
 
 def replay_direct_fourths(counter, bank, parent, fourths):
@@ -312,8 +315,10 @@ def replay_direct_fourths(counter, bank, parent, fourths):
     print(f'Excluded {len(fourths):,} fourth branches directly by their eleven-wire slices.', flush=True)
 
 
-def replay_fourths(screen, atlas, projections, fourths, columns, states, locate):
+def replay_fourths(screen, atlas, projections, fourths, columns, states, locate, *, tracks=None):
     header = atlas_header(atlas_key(atlas))
+    if tracks is not None:
+        header += tracks
     batch_size = 512
     for start in range(0, len(fourths), batch_size):
         batch = fourths[start:start + batch_size]
@@ -321,10 +326,14 @@ def replay_fourths(screen, atlas, projections, fourths, columns, states, locate)
         request.write(header)
         for index, fourth in enumerate(batch):
             _, transported, views, active = joined_views(fourth, columns, states, locate, atlas, projections)
-            if not transported:
-                raise ValueError(f'No checked catalogue transports to {fourth}')
-            write_bounded_views(request, index, views, atlas, active)
-        for fourth, live in zip(batch, bounded_join_flags(screen, request, len(batch)), strict=True):
+            if tracks is None:
+                if not transported:
+                    raise ValueError(f'No checked catalogue transports to {fourth}')
+                write_bounded_views(request, index, views, atlas, active)
+            else:
+                write_track_problem(request, index, views, atlas, active, fourth)
+        check = bounded_join_flags if tracks is None else shared_track_join_flags
+        for fourth, live in zip(batch, check(screen, request, len(batch)), strict=True):
             if live:
                 raise ValueError(f'The replay still permits a fifth after {fourth}')
         print(f'Excluded {start + len(batch):,} of {len(fourths):,} fourth branches.', flush=True)
