@@ -26,26 +26,28 @@ def frontier_digest(fourths):
     return sha256(json.dumps(rows, separators=(',', ':')).encode()).hexdigest()
 
 
+def archive_fourths(manifest, directory, source):
+    path = directory / source['file']
+    raw = path.read_bytes()
+    records = json.loads(gzip.decompress(raw) if path.suffix == '.gz' else raw)
+    context = records
+    for key in source.get('rows', ()):
+        context = records
+        records = records[key]
+    if isinstance(context, dict) and 'case' in context:
+        if any(context[field] != manifest[field] for field in ('case', 'third')):
+            raise ValueError(f'{path.name} describes another fixed third')
+    for row in records:
+        if 'require' in source and source['require'] not in row:
+            continue
+        data = row[source['matching']] if 'matching' in source else row
+        fourth, = checked_layers(WIDTH, (data,), 1)
+        yield fourth
+
+
 def check_archive_coverage(manifest, directory):
     """Check the union of the recorded closures against the residual digest."""
-    covered = set()
-    for source in manifest['archives']:
-        path = directory / source['file']
-        raw = path.read_bytes()
-        records = json.loads(gzip.decompress(raw) if path.suffix == '.gz' else raw)
-        context = records
-        for key in source.get('rows', ()):
-            context = records
-            records = records[key]
-        if isinstance(context, dict) and 'case' in context:
-            if any(context[field] != manifest[field] for field in ('case', 'third')):
-                raise ValueError(f'{path.name} describes another fixed third')
-        for row in records:
-            if 'require' in source and source['require'] not in row:
-                continue
-            data = row[source['matching']] if 'matching' in source else row
-            fourth, = checked_layers(WIDTH, (data,), 1)
-            covered.add(fourth)
+    covered = {fourth for source in manifest['archives'] for fourth in archive_fourths(manifest, directory, source)}
     if (len(covered), frontier_digest(covered)) != (manifest['residual_fourths'], manifest['residual_sha256']):
         raise ValueError(f'The archive union of {len(covered):,} fourths differs from the residual frontier')
     print(f'The proof archives cover the complete saved residual of {len(covered):,} fourths.')

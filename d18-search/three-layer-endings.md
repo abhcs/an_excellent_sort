@@ -790,16 +790,40 @@ fourths, it reproduced all 522 projected survivors.
 
 #### Reusing the fixed cut-three image
 
-A bounded search places the 2,359-row cut-three image of
-`4047` in [14 cut-two images](results/r0169-cut-two-proof-placements.json).
-Each placement gives a required third comparison among its
-126 unordered pairs. There are 1,950 labelled third matchings
-of size at least five that avoid these pairs and pass the
-single-sentinel constraints, counted once per placement.
-Actual-image augmentation and quotienting by the checked
-cut-two symmetries give nine candidates. Eight give
+The [archive replay](archived_fixed_third.py) checks the actual suffix
+proofs and verifies that their union covers the saved frontier before
+replaying the reduced fourth search. It records a receipt for each
+completed proof group. The transported proof groups share their
+verified narrow catalogues and preimages when they use the same
+seed data, receiving image and transport options.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/archived_fixed_third.py \
+  --fourth-checkpoints /tmp/d18-fixed-thirds \
+  --third-scopes /tmp/r0169-4047-third-scopes.json
+~~~
+
+There are [23 verified cut-two placements](results/r0169-cut-two-proof-placements.json)
+of the 2,359-row cut-three image of `4047`. Each requires the third
+matching to compare one of its 126 unordered pairs. If a candidate
+third misses those pairs, it carries the hard image forward by a
+wire permutation and would have only seven layers left to sort it.
+
+The first fourteen placements have 1,950 labelled third matchings of
+size at least five that miss their scope and pass the single-sentinel
+constraints. Actual-image augmentation and the checked cut-two
+symmetries reduce these to nine candidates. Eight give
 [strict cut-three inclusions](results/r0381-fixed-image-inclusions.json)
 in five starts.
+
+A second search requires every ordered pair of the receiving image
+to be ordered in the placement of the hard image. It enumerates wire
+bijections subject to those inequalities and checks each proposed
+inclusion on the full images. It found the other nine cut-two
+placements. Their scopes exclude 775 labelled third matchings of
+size at least five that pass the single-sentinel constraints. The
+actual-image augmentation rule also eliminates all 775.
 
 ## Joining dependency paths across a signed cut
 

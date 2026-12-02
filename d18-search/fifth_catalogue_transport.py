@@ -3,7 +3,7 @@
 from argparse import ArgumentParser
 from collections import defaultdict
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 import gzip
 from io import StringIO
 from itertools import combinations
@@ -275,10 +275,14 @@ def joined_views(fourth, columns, states, locate, atlas, projections):
 
 
 def replay(directory, checkpoints, certificate, seeds):
+    return replay_transports(directory, checkpoints, (certificate,), seeds)
+
+
+def replay_transports(directory, checkpoints, certificates, seeds):
+    """Replay several archives, sharing the checked narrow views and their transports."""
     stock = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     seed_prefix, seed_third = checked_archive_start(seeds, stock)
     source = outputs(WIDTH, (*seed_prefix, seed_third))
-    branches = [*seeds['branches'], *certificate.get('additional_seeds', ())]
 
     token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
     counter = compile_fiber_counter(directory)
@@ -286,8 +290,23 @@ def replay(directory, checkpoints, certificate, seeds):
     locate = image_lookup(templates, allow_missing=True)
     bank = D17CutBank(directory)
     checked_view = local_catalogues(bank.five_layer_bank(9))
+    symmetries = cache(checked_symmetries)
+
+    @lru_cache(maxsize=2)
+    def catalogue_atlas(parent, extra, symmetric, max_unfixed):
+        branches = [*seeds['branches'], *json.loads(extra)]
+        return transport_atlas(source, base, branches, checked_view, receiving=parent,
+                               symmetries=symmetries(source) if symmetric else (), max_unfixed=max_unfixed)
+
+    @lru_cache(maxsize=2)
+    def track_header(parent):
+        return shared_track_header(bank, counter, parent)
+
+    proved = defaultdict(set)
     isolation = None
-    for frontier in certificate.get('frontiers', (certificate,)):
+    frontiers = ((frontier, json.dumps(certificate.get('additional_seeds', ()), sort_keys=True))
+                 for certificate in certificates for frontier in certificate.get('frontiers', (certificate,)))
+    for frontier, extra in frontiers:
         prefix, third = checked_archive_start(frontier, stock)
         fourths = [checked_layers(WIDTH, (raw,), 1)[0] for raw in frontier.get('fourths', ())]
         direct = [checked_layers(WIDTH, (raw,), 1)[0] for raw in frontier.get('direct_fourths', ())]
@@ -300,18 +319,20 @@ def replay(directory, checkpoints, certificate, seeds):
         parent, _, _, states = cut_three(prefix, third, counter, rich_slices=True)
         if direct:
             replay_direct_fourths(counter, bank, parent, direct)
+            proved[(*prefix, third)].update(direct)
         if not (fourths or families):
             continue
-        symmetries = checked_symmetries(source) if frontier.get('symmetries') and parent == source else ()
-        atlas, projections = transport_atlas(source, base, branches, checked_view, receiving=parent,
-                                             symmetries=symmetries, max_unfixed=frontier.get('max_unfixed'))
+        symmetric = bool(frontier.get('symmetries') and parent == source)
+        hits = catalogue_atlas.cache_info().hits
+        atlas, projections = catalogue_atlas(parent, extra, symmetric, frontier.get('max_unfixed'))
+        action = 'Reused' if catalogue_atlas.cache_info().hits > hits else 'Rebuilt'
         columns, _, _ = rank_columns(WIDTH, parent)
-        tracks = shared_track_header(bank, counter, parent) if frontier.get('shared_tracks') else None
+        tracks = track_header(parent) if frontier.get('shared_tracks') else None
         screen = directory / ('matching_atlas_mates' if tracks is not None else 'matching_atlas_screen')
         if not screen.exists():
             subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
         print(f'{frontier["case"]} with third {third}. '
-              f'Rebuilt {len(atlas) - len(base):,} distinct transported catalogues.', flush=True)
+              f'{action} {len(atlas) - len(base):,} distinct transported catalogues.', flush=True)
         fifth_limit = frontier.get('rank_fifth_limit')
         isolate_fifths = frontier.get('isolate_fifths', False)
         if fifth_limit is not None and (tracks is None or type(fifth_limit) is not int or fifth_limit < 0):
@@ -338,6 +359,9 @@ def replay(directory, checkpoints, certificate, seeds):
             print(f'Rank activity isolation left {rechecked:,} fifths for the remaining checks.', flush=True)
         if reused:
             print(f'Reused {reused:,} rank exclusions by exact image equivalence.', flush=True)
+        proved[(*prefix, third)].update(fourths)
+        proved[(*prefix, third)].update(fourth for fourth, _ in families)
+    return proved
 
 
 def replay_direct_fourths(counter, bank, parent, fourths):
@@ -414,12 +438,12 @@ def replay_fourths(screen, header, atlas, projections, fourths, columns, states,
 
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--proof', type=Path, default=PROOF, help='replay a transported fourth certificate')
+    parser.add_argument('--proof', type=Path, action='append', help='replay a transported fourth certificate')
     parser.add_argument('--fourth-checkpoints', type=Path, help='reuse checked narrow catalogues')
     args = parser.parse_args()
     with TemporaryDirectory(prefix='d18-fifth-transport-') as temp:
-        replay(Path(temp), args.fourth_checkpoints, json.loads(gzip.decompress(args.proof.read_bytes())),
-               json.loads(SEEDS.read_bytes()))
+        certificates = [json.loads(gzip.decompress(path.read_bytes())) for path in args.proof or (PROOF,)]
+        replay_transports(Path(temp), args.fourth_checkpoints, certificates, json.loads(SEEDS.read_bytes()))
 
 
 if __name__ == '__main__':

@@ -288,6 +288,7 @@ def replay_projections(rows, prefix, third, directory, checkpoints):
             shared[fourth].update(retained)
 
     totals = Counter(projected=sum(map(len, projected.values())), shared_track=sum(map(len, shared.values())))
+    rank_closed = set()
     for offset in range(0, len(exact), 16):
         batch = exact[offset:offset + 16]
         exact_rows = enumerate_shifted_fifths_batch(screen, signed_atlas, [job[3] for job in batch])
@@ -315,8 +316,10 @@ def replay_projections(rows, prefix, third, directory, checkpoints):
                     raise ValueError('A rank tail still permits a five-layer completion')
                 totals['rank_leaves'] += len(unresolved)
                 totals['rank_closed_fourths'] += 1
+                rank_closed.add(fourth)
                 print(f'Closed normalized fourth {fourth} with {len(unresolved):,} rank tails.', flush=True)
     print(dict(totals), flush=True)
+    return rank_closed
 
 
 def main():

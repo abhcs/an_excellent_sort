@@ -382,6 +382,7 @@ def replay(directory, checkpoints, *, frontier=False, joint=False, scoped=False)
     scopes = fifth_track_scopes(D17CutBank(directory), counter, fastcore.outputs(WIDTH, (*prefix, third))) if scoped else None
     joined = projected_mates(screen, atlas, problems, one_hit_scopes=scopes)
     split_cases = split_leaves = 0
+    proved = set()
     for checked, (problem, domains) in enumerate(joined, 1):
         _, fourth, image, *_ = problem
         row = expected.pop(fourth)
@@ -395,6 +396,7 @@ def replay(directory, checkpoints, *, frontier=False, joint=False, scoped=False)
                 raise ValueError('The projected mate domains changed')
             if rank_mate_finals(WIDTH, image, domains, 6, maximal=True):
                 raise ValueError('The rank projection still permits a final layer')
+        proved.add(fourth)
         if (frontier or joint or scoped) and checked % 256 == 0:
             print(f'Checked {checked:,} of {len(archived):,} fourths.', flush=True)
         elif not (frontier or joint or scoped):
@@ -404,6 +406,7 @@ def replay(directory, checkpoints, *, frontier=False, joint=False, scoped=False)
     print(f'Checked {len(archived):,} normalized fourths without enumerating fifths.', flush=True)
     if split_cases:
         print(f'Checked {split_leaves:,} rank leaves across {split_cases:,} mate case splits.', flush=True)
+    return (*prefix, third), proved
 
 
 def main():

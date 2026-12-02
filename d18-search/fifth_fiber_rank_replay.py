@@ -167,6 +167,34 @@ def replay_early(screen, row, job, atlas, checked_view, one_hits):
     print(f'Fourth {row["fourth"]}. Excluded from {options} fifth mate and idle options.', flush=True)
 
 
+def replay(directory, checkpoints, proof, *, early_ranks=False, catalogues_only=False):
+    """Return the fourths whose complete suffix exclusion was checked."""
+    proved = set()
+    screen = directory / ('matching_atlas_mates' if early_ranks else 'matching_atlas_screen')
+    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
+    for record, job, atlas, checked_view, one_hits in archive_jobs(directory, checkpoints, proof):
+        if early_ranks:
+            if 'early_options' in record:
+                replay_early(screen, record, job, atlas, checked_view, one_hits)
+                proved.add(job[1])
+            continue
+        projected, remaining = residual_fifths(job, atlas, screen, checked_view, one_hits, record['slices'])
+        if (projected, len(remaining), fifth_identity(remaining)) != (
+            record['projected'], record['remaining'], record['fifths_sha256'],
+        ):
+            raise ValueError('The projected fifth census changed')
+        print(f'Fourth {record["fourth"]}. {len(record["slices"])} checked nine-wire catalogues leave '
+              f'{projected:,} fifths. {len(remaining):,} pass the one-hit requirements.', flush=True)
+        if not catalogues_only:
+            inspected = replay_ranks(job[2], remaining)
+            if inspected != record['candidate_sixths']:
+                raise ValueError('The number of inspected sixth matchings changed')
+            print(f'Excluded all {len(remaining):,} fifth branches. '
+                  f'The rank tests inspected {inspected:,} candidate sixth matchings.', flush=True)
+            proved.add(job[1])
+    return proved
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--fourth-checkpoints', type=Path, help='reuse checked narrow catalogues')
@@ -176,27 +204,8 @@ def main():
     args = parser.parse_args()
     proof = json.loads(PROOF.read_bytes())
     with TemporaryDirectory(prefix='d18-fifth-fiber-rank-') as temp:
-        directory = Path(temp)
-        screen = directory / ('matching_atlas_mates' if args.early_ranks else 'matching_atlas_screen')
-        subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
-        for record, job, atlas, checked_view, one_hits in archive_jobs(directory, args.fourth_checkpoints, proof):
-            if args.early_ranks:
-                if 'early_options' in record:
-                    replay_early(screen, record, job, atlas, checked_view, one_hits)
-                continue
-            projected, remaining = residual_fifths(job, atlas, screen, checked_view, one_hits, record['slices'])
-            if (projected, len(remaining), fifth_identity(remaining)) != (
-                record['projected'], record['remaining'], record['fifths_sha256'],
-            ):
-                raise ValueError('The projected fifth census changed')
-            print(f'Fourth {record["fourth"]}. {len(record["slices"])} checked nine-wire catalogues leave '
-                  f'{projected:,} fifths. {len(remaining):,} pass the one-hit requirements.', flush=True)
-            if not args.catalogues_only:
-                inspected = replay_ranks(job[2], remaining)
-                if inspected != record['candidate_sixths']:
-                    raise ValueError('The number of inspected sixth matchings changed')
-                print(f'Excluded all {len(remaining):,} fifth branches. '
-                      f'The rank tests inspected {inspected:,} candidate sixth matchings.', flush=True)
+        replay(Path(temp), args.fourth_checkpoints, proof,
+               early_ranks=args.early_ranks, catalogues_only=args.catalogues_only)
 
 
 if __name__ == '__main__':

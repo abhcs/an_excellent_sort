@@ -69,6 +69,7 @@ def verify(prefix, record):
         check_signed(image, ((reals, preparation),), (0, real, fixed, False, permutation))
     print(f"{len(fourths)} fourths transfer to one {reals}-wire image with "
           f"{record['image_size']} states and no six-layer completion.")
+    return set(fourths)
 
 
 def main():
