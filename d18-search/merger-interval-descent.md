@@ -173,6 +173,36 @@ All tested intervals retained depth two. This measures the
 pointwise equality condition. The previous suffix-side rule
 can also replace intervals with different output columns.
 
+### Extreme ranks of a shorter preparation
+
+An image that contains the result of a three-layer preparation
+on 17 wires contains two three-dimensional Boolean cubes. One
+varies three coordinates starting from the all-zero word. The
+other varies three coordinates starting from the all-one word.
+Their varying coordinates can be chosen to overlap in at most
+one wire.
+
+In a depth-$t$ preparation, each output that can carry the lone
+one is reached from at most $2^t$ inputs. Choose one such input
+for each of a set of output positions. Setting any subset of
+those inputs to one gives exactly the corresponding output
+subset, by monotonicity and weight conservation. The dual
+argument applies to a lone zero. A wire used by a comparison
+cannot carry both extrema at the end. Its last comparison
+permits only the lone one at its maximum output or only the
+lone zero at its minimum output. If $u$ wires stay idle, each
+extremum therefore has at least $\lceil(17-u)/8\rceil$ positions
+on the active wires, and those two sets are disjoint. Complete
+each set to three using idle wires. The number of idle places
+needed in each set is at most $\lceil u/8\rceil$, so the two sets
+can share at most one place.
+
+The test examines the two cubes inside a signed cut-four view
+before attempting a depth-three replacement. All 5,306 views
+from a seed-527731 sample of 512 saved `n18-r0169/4047` fourths
+pass, as do the eight views of the saved `4667` fourth. The
+test gives no new exclusion on those branches.
+
 ### Convex intervals in the comparison dependencies
 
 Order the retained comparisons by their order on each logical
@@ -238,6 +268,46 @@ search limit.
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/convex_prefix_rewrite.py
 ~~~
+
+### A limit on replacing components at both ends
+
+After pruning signed sentinels and deterministic comparisons,
+let $g_1,\ldots,g_h$ be a longest path in the dependency graph.
+A cut into an initial gate ideal, a middle segment and a
+terminal gate filter splits the path into lengths $a$, $h-a-c$
+and $c$. For $a>0$, let $A$ be the union of tracks of $g_a$ and
+its ancestors. For $c>0$, let $Z$ be the union of tracks of
+$g_{h-c+1}$ and its descendants. The initial component containing
+$g_a$ contains $A$ and has height at least $a$. The terminal
+component containing $g_{h-c+1}$ contains $Z$ and has height at
+least $c$.
+
+Schedule the three segments in sequence. In each end segment,
+charge each component the lesser of its dependency height and
+a nondecreasing full-sorter depth bound $U$ for its width.
+Even allowing all such replacements, the depth charged is at
+least
+
+$$
+\min(a,U(|A|))+(h-a-c)+\min(c,U(|Z|)),
+$$
+
+with zero for an empty end. The middle term holds under any
+schedule that preserves its dependencies. A path whose bound
+reaches the known smaller-width depth for every split certifies
+that this test cannot save enough layers to contradict that bound.
+
+On the ten-layer [comparison-budget witness](results/budget-counterexample18.json),
+exact Boolean-column pruning followed by this path test
+certifies all 27,322 signed placements at widths 13 through
+18, normalized by swaps within first-layer pairs. The counts
+from width 18 down to 13 are 1, 18, 171, 1,104, 5,364 and
+20,664. The test uses exact depths up to 17 and the depth-11
+upper bound at 18. Twelve width-13 placements have height
+nine. All others have height ten. The witness fails to sort,
+so this establishes a limit of the two-end replacement test
+even with arbitrary gate cuts. The test uses one pass of exact
+pruning and schedules the three segments in sequence.
 
 ## Descending across the same second matching
 
