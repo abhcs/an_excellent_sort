@@ -306,6 +306,44 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 
+### Reusing nine-wire proofs on projected fifth comparisons
+
+Fix a signed nine-wire fibre of the cut-four image, and
+consider only fifth edges whose endpoints both lie in that
+fibre and take both relative orders there. Every other edge
+in a fifth matching acts on the fibre by a fixed permutation
+of tracks. After applying a projected matching on the nine
+wires, check whether its image contains a D(17) reference
+that requires at least six more layers. If it does, ban that
+projection for every ambient fifth matching. The positive
+catalogue consists of all projections left by this test.
+Identical narrow images and legal scopes reuse the same
+catalogue.
+
+For each of four open fourths of `n18-r0169/4047`, add 64
+checked nine-wire projection catalogues to the ordinary signed
+catalogue, then join the one-hit requirements. The five-layer
+rank replay checks every remaining fifth and excludes all
+four normalized fourths without SAT.
+
+| Prior mate and idle options | Ordinary fifths | After nine-wire projections | After one-hit rules | Sixth matchings inspected by ranks |
+| ---: | ---: | ---: | ---: | ---: |
+| 246 | 236,927 | 24,107 | 12,800 | 1,492 |
+| 176 | 874 | 147 | 66 | 0 |
+| 210 | 11,545 | 1,798 | 792 | 0 |
+| 216 | 4,531 | 348 | 170 | 0 |
+
+The 12,800 fifths of the 246-option branch give distinct
+cut-five images. The other three branches close from rank
+constraints at cut five before enumerating any sixth matching.
+[Stored fibre placements and census](results/r0169-4047-dense-fourths-rank.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_fiber_rank_replay.py \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire

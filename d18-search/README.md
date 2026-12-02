@@ -81,6 +81,9 @@ closes 78 further fourths, including all 17 branches that reached
 the prior rank test and remained open in those batches.
 Joining [checked D(17) requirements before querying mates](three-layer-endings.md#joining-d17-requirements-before-querying-mates)
 closes another 17 wider fourth branches.
+Replaying [nine-wire projections and rank bounds](three-layer-endings.md#reusing-nine-wire-proofs-on-projected-fifth-comparisons)
+closes four more fourths of `n18-r0169/4047` without SAT, including the
+246-option branch.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)
