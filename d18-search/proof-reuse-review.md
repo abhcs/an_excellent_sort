@@ -3682,6 +3682,15 @@ as standard receipts. A second native run with the current source
 reproduced the same lists and reused all 13 nonempty tail receipts.
 This gives at least 178 of the 442 partitions with complete proofs
 for this fixed third.
+
+Reusing the same native journal, the next 20 smallest unchecked
+partitions cover 447,574 fourth candidates, with 1,413 projected
+fourths and 1,119 after the cut-four views. The suffix replay
+excludes all 4,226 generated fifths and writes 20 new receipts.
+This brings the verified total to at least 198 of 442. The second
+batch reuses the recorded native fourth lists after matching the
+reconstructed request and plan. The archive includes their digests
+for independent native replay.
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh

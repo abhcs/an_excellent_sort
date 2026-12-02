@@ -239,6 +239,59 @@ three layers remain. The compression checker also agreed with
 exhaustive matching enumeration in 240 controls at widths four
 through eight.
 
+### Using one exact two-layer capacity profile
+
+The five-row bound treats each rank as if it could be an interior
+final pair. The same ending must instead provide one capacity
+profile across all ranks. Its comparison components are paths or
+four-cycles. Reading the capacities between component boundaries,
+a singleton has the empty sequence and a lone final pair has
+capacity 2. A path using both layers has an optional initial 3,
+then 2, then any number of copies of 5 followed by 2, then an
+optional terminal 3. A four-cycle has capacities 4, 4, 4. Each
+component ends at a cut of capacity 1. Each transition also records
+whether the final matching crosses its cut. These sequences give
+a six-state calculation that accepts a proposed lower bound on
+the profile in time linear in width. Given a set of admissible
+final matchings, each state carries their bit mask and intersects
+it with the final crossing flag at the current cut.
+
+A singleton bucket after the first matching forces a component
+boundary in the last two layers. A full standard prefix contains
+the sorted row at each weight. If the bucket contains only that
+row, monotonicity makes every later comparison across its cut
+redundant. Conversely, a component boundary permits just one
+accepted row at its weight. Thus a bucket with several groups in
+the compression search must actually retain at least two rows.
+Choose its first original row as reference. Some other row must
+differ from it after the matching. This requires either a selected
+edge that violates one of the reference equalities, or an idle
+wire where the two rows differ. The covering-matching search
+checks these requirements together with the within-group
+equalities. Extra coincidences among two or more groups are
+allowed because the capacities are upper bounds.
+
+The row-group search carries the same profile and matching domains
+across all weights. It returns the supported subset of the final
+matchings in one traversal. On the eight cut-seven images above,
+the profile excludes all eight, including the four that pass the
+uniform cap of five. An exhaustive check of normalized endings at
+widths two through seven agreed on 7,228 capacity queries and 270
+full prefix images, including the exact subsets of admissible final
+matchings under the profile test.
+
+With four layers left, the test can be joined directly to the
+existing rank checks by passing their common final mask from the
+preceding matching. On the known width-18 sorter with four layers
+left, the existing tests retain 49 pairs of the first and last
+remaining matchings. The profile reduces these to nine, with the
+same four possible first matchings. At widths 13 and 17 the
+corresponding positive controls go from two to one and three to
+three pairs. The bounded 48-beam pilot reached 86 cut-six images
+whose existing local rank check already excluded every continuation
+with four layers left. It supplied no new exclusion at that earlier
+cut.
+
 ## Repeating the rank test at the next cut
 
 For a fixed comparator-prefix image, choose a sorting
