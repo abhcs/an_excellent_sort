@@ -559,7 +559,7 @@ def screen_rich_third(third, archived_families=(), *, prefix, counter, mate_scre
                       sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
                       fixed_views=False, fourth_bans=(), fourth_pair_bans=(), fixed_third=False,
                       early_cut_bank=None, saved_fibers=None, checkpoint_dir=None, checkpoint_workers=1,
-                      catalogue_join=True):
+                      catalogue_join=True, archived_fourths=()):
     image, states, count, _, fourths = screen_third(third, prefix=prefix, counter=counter,
                                                     mate_screen=mate_screen, header=header,
                                                     catalogue_join=catalogue_join, path_shift=not fixed_third,
@@ -577,6 +577,11 @@ def screen_rich_third(third, archived_families=(), *, prefix, counter, mate_scre
         from d17_cut_four import screen_fourth_families
 
         fourths = screen_fourth_families(fourths, archived_families)
+    if archived_fourths:
+        before = len(fourths)
+        fourths = [fourth for fourth in fourths if fourth not in archived_fourths]
+        print(f'{before - len(fourths):,} projected fourths have archived exclusions. '
+              f'{len(fourths):,} need the cut-four check.', flush=True)
     if not fourths and saved_fibers is None:
         return count, projected, []
     refs = {k: len(atlas) + i for i, k in enumerate(mergers)}

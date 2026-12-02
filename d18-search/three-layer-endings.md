@@ -754,6 +754,33 @@ Use `--archives-only` to check the union of the archived
 fourth exclusions against the residual digest and replay the
 recorded image transfers.
 
+#### Reusing exclusions before the cut-four check
+
+The checked eleven-wire D(17) images give 1,574 additional
+requirements at cut three for `4047`. Each image has no
+six-layer completion. Its fourth matching must therefore
+compare at least one unordered pair of real tracks. The
+requirements reduce the structural count from 10,633,292 to
+6,442,182 while retaining the same cut-three symmetry test.
+
+Use `--d17-scopes` on the frontier replay to enforce these
+requirements before the projected fifth test. A projected
+survivor with an archived fourth exclusion can use that
+proof immediately. The expensive cut-four views only need
+to exclude projected survivors outside the archive. This
+mode checks archive coverage against the manifest and
+rebuilds the projected cover. The archive replayers above
+check the suffix exclusions themselves.
+
+For a fresh request, `--project-cut-two` also carries D(17)
+images through the third, reusing the signed fibers of the
+common two-layer prefix. On `4047` this gives 398 additional
+requirements after filtering and reduces the structural count
+to 5,690,457. The equivalent `--occupancy-join` can use
+completed partitions of a request made by the ordinary join.
+On two completed `4047` partitions with 82,190 structural
+fourths, it reproduced all 522 projected survivors.
+
 #### Reusing the fixed cut-three image
 
 A bounded search places the 2,359-row cut-three image of
