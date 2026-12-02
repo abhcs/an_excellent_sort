@@ -107,7 +107,7 @@ def rank_activity_filter(width, image, active, *, remaining, required=(), maxima
 
 
 def shared_final_activity(width, image, active, *, remaining, required=(), maximal_first=False,
-                          matching_check=False):
+                          matching_check=False, first_compatible=None):
     """Keep the final matchings that support a sixth activity at every wire."""
     columns, interval, pair_support = rank_columns(width, image)
     values = [{} for _ in range(width)]
@@ -132,7 +132,8 @@ def shared_final_activity(width, image, active, *, remaining, required=(), maxim
                     continue
                 if maximal_first and mate is None and other is None:
                     continue
-                if left & ~right and (last := pair_support(left, right, remaining)):
+                if (left & ~right and (last := pair_support(left, right, remaining))
+                        and (first_compatible is None or first_compatible(a, mate, b, other))):
                     partners[a][mate].append((b, other, last))
                     partners[b][other].append((a, mate, last))
 

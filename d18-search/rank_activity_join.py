@@ -3,7 +3,7 @@
 from functools import cache
 from itertools import combinations
 
-from rank_activity import bit_positions, final_support
+from rank_activity import bit_positions, final_matchings, final_support
 
 
 def agree(left, right):
@@ -16,51 +16,94 @@ def merge(left, right):
     return tuple(a | b for a, b in zip(left, right, strict=True))
 
 
-def guarded_matching(options):
+@cache
+def activity_guards(width):
+    """Encode a comparator or idle choice as selected and forbidden edges."""
+    pair_bits = {edge: 1 << i for i, edge in enumerate(combinations(range(width), 2))}
+    incident = [0] * width
+    for (a, b), bit in pair_bits.items():
+        incident[a] |= bit
+        incident[b] |= bit
+    guards = [{None: (0, mask)} for mask in incident]
+    for (a, b), bit in pair_bits.items():
+        guard = bit, (incident[a] | incident[b]) & ~bit
+        guards[a][b] = guards[b][a] = guard
+    return guards
+
+
+def guarded_matching(options, budget, quota_bits, first_feasible=None):
     """Cover every wire with a disjoint activity and consistent earlier choices."""
     @cache
-    def extend(free, earlier):
+    def extend(free, earlier, slack):
+        if first_feasible is not None and not first_feasible(*earlier[:2]):
+            return False
         if not free:
             return True
         smallest = None
         for wire in bit_positions(free):
-            choices = [(used, guard) for used, guard in options[wire]
-                       if used & free == used and agree(guard, earlier)]
+            choices = []
+            for used, guard, cost in options[wire]:
+                if used & free != used or not agree(guard, earlier):
+                    continue
+                remaining = slack - cost
+                if remaining & quota_bits == quota_bits:
+                    choices.append((used, guard, remaining))
             if not choices:
                 return False
             if smallest is None or len(choices) < len(smallest):
                 smallest = choices
                 if len(smallest) == 1:
                     break
-        return any(extend(free ^ used, merge(guard, earlier)) for used, guard in smallest)
+        return any(extend(free ^ used, merge(guard, earlier), remaining)
+                   for used, guard, remaining in smallest)
 
-    return extend((1 << len(options)) - 1, (0, 0, 0, 0))
+    return extend((1 << len(options)) - 1, (0, 0, 0, 0), budget)
 
 
-def joint_activity_finals(width, finals, events, constructions, remaining, interval, pair_support, *, maximal):
+def block_rank_budget(width, ending, depth):
+    """Pack a source quota per final-layer block, with a bit to detect overspending."""
+    capacity = 1 << (depth - 1)
+    # The high bit in each field pays for a local underflow without borrowing
+    # from the next field. A cleared high bit signals an overspent quota.
+    stride = width.bit_length() + 1
+    quota_bit = 1 << (stride - 1)
+    blocks = []
+    budget = quota_bits = 0
+    for rank in range(width):
+        if rank and ending >> (rank - 1) & 1:
+            continue
+        last = rank + (ending >> rank & 1)
+        limit = (last - rank + 1) * capacity
+        if limit >= width:
+            continue
+        offset = len(blocks) * stride
+        quota_bits |= quota_bit << offset
+        budget |= (quota_bit | limit) << offset
+        blocks.append((rank, last, 1 << offset))
+
+    @cache
+    def charge(lo, hi):
+        return sum(unit for start, end, unit in blocks if start <= hi and lo <= end)
+
+    return budget, quota_bits, charge
+
+
+def joint_activity_finals(width, finals, events, constructions, remaining, interval, pair_support, *, maximal,
+                          first_feasible=None):
     """Check whether the surviving rank activities realize three simultaneous matchings."""
-    pair_bits = {edge: 1 << i for i, edge in enumerate(combinations(range(width), 2))}
-    incident = [0] * width
-    for (a, b), bit in pair_bits.items():
-        incident[a] |= bit
-        incident[b] |= bit
-
-    def constraints(wire, mate):
-        if mate is None:
-            return 0, incident[wire]
-        pair = pair_bits[min(wire, mate), max(wire, mate)]
-        return pair, (incident[wire] | incident[mate]) & ~pair
-
+    guards = activity_guards(width)
     witnesses = {}
     for event, mask, first_a, first_b in constructions:
         mask &= events.get(event, 0) & finals
         if not mask:
             continue
         a, b, _, _ = event
-        first = constraints(a, first_a)
+        first = guards[a][first_a]
         if b is not None:
-            first = merge(first, constraints(b, first_b))
-        guard = (*first, *constraints(a, b))
+            first = merge(first, guards[b][first_b])
+        if first_feasible is not None and not first_feasible(*first):
+            continue
+        guard = (*first, *guards[a][b])
         key = event, guard
         witnesses[key] = witnesses.get(key, 0) | mask
 
@@ -73,13 +116,15 @@ def joint_activity_finals(width, finals, events, constructions, remaining, inter
     retained = 0
     for i in bit_positions(finals):
         final = 1 << i
+        budget, quota_bits, charge = block_rank_budget(width, final_matchings(width)[i], remaining)
         domains = [[(mate, column, guard) for mate, column, guard, mask in choices if mask & final]
                    for choices in available]
         options = [set() for _ in range(width)]
         for wire, choices in enumerate(domains):
             for _, column, guard in choices:
-                if final_support(width, remaining, *interval(column)) & final:
-                    options[wire].add((1 << wire, guard))
+                span = interval(column)
+                if final_support(width, remaining, *span) & final:
+                    options[wire].add((1 << wire, guard, charge(*span)))
         for a, b in combinations(range(width), 2):
             used = (1 << a) | (1 << b)
             for mate, left, guard in domains[a]:
@@ -90,9 +135,10 @@ def joint_activity_finals(width, finals, events, constructions, remaining, inter
                         continue
                     if (left & ~right and agree(guard, other_guard)
                             and pair_support(left, right, remaining) & final):
-                        activity = used, merge(guard, other_guard)
+                        cost = charge(*interval(left & right)) + charge(*interval(left | right))
+                        activity = used, merge(guard, other_guard), cost
                         options[a].add(activity)
                         options[b].add(activity)
-        if guarded_matching(options):
+        if guarded_matching(options, budget, quota_bits, first_feasible):
             retained |= final
     return retained

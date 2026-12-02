@@ -320,11 +320,12 @@ catalogue consists of all projections left by this test.
 Identical narrow images and legal scopes reuse the same
 catalogue.
 
-For each of four open fourths of `n18-r0169/4047`, add 64
+For each of thirteen open fourths of `n18-r0169/4047`, add 64
 checked nine-wire projection catalogues to the ordinary signed
 catalogue, then join the one-hit requirements. The five-layer
-rank replay checks every remaining fifth and excludes all
-four normalized fourths without SAT.
+rank replay checks every remaining fifth and excludes all thirteen
+normalized fourths without SAT. Together with the seventeen
+earlier exclusions, this finishes the thirty-branch pilot.
 
 | Prior mate and idle options | Ordinary fifths | After nine-wire projections | After one-hit rules | Sixth matchings inspected by ranks |
 | ---: | ---: | ---: | ---: | ---: |
@@ -332,15 +333,51 @@ four normalized fourths without SAT.
 | 176 | 874 | 147 | 66 | 0 |
 | 210 | 11,545 | 1,798 | 792 | 0 |
 | 216 | 4,531 | 348 | 170 | 0 |
+| 76–171, nine branches | 1,696 | 473 | 296 | 0 |
 
 The 12,800 fifths of the 246-option branch give distinct
-cut-five images. The other three branches close from rank
-constraints at cut five before enumerating any sixth matching.
+cut-five images. The other twelve branches close without enumerating
+any sixth matching. On three of them, no fifth reaches the rank replay.
 [Stored fibre placements and census](results/r0169-4047-dense-fourths-rank.json)
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/fifth_fiber_rank_replay.py \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
+### Checking projected choices and rank quotas in the same matching
+
+An activity witness can fix a fifth comparison or idle wire even
+when the full fifth is still unknown. When combining two witnesses,
+check that every signed view has a catalogue row containing the
+selected local comparisons and avoiding the forbidden ones. Each
+one-hit scope must also contain a selected or still-available edge.
+Apply the same tests to the union of choices as the activity cover
+grows. Every true fifth supplies a row for each view throughout the
+cover, so a failed check excludes the partial choice and all of its
+extensions.
+
+The same cover can enforce backward source quotas. With $r$ layers
+remaining and final block $B$, at most $|B|2^{r-1}$ wires can reach
+$B$. The last matching stays within its own blocks, and each of the
+other $r-1$ layers at most doubles the backward cone. Charge an
+activity one unit for each of its output columns whose attainable
+rank interval intersects $B$. An idle charges at most one unit and a
+comparison at most two. A cover uses every wire once, so the total
+charge must fit every block's quota simultaneously. This condition
+applies at any cut with a normalized final layer, and here it is
+checked at the outputs of the third unknown matching.
+
+The early replay excludes eight of the thirteen archived fourths.
+Three have empty mate domains. For the other five, the merged
+tests exclude all final matchings with 20, 30, 72, 80 and 81
+fifth mate and idle options. Their ordinary rank replay checked
+150 residual fifths. The merged proof uses no fifth list.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_fiber_rank_replay.py --early-ranks \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~
 

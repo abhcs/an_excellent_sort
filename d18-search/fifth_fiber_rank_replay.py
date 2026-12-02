@@ -16,7 +16,7 @@ from fifth_slice_families import checked_layers
 from late_layer_rules import matchings
 from r0381_sparse_thirds import CERTIFICATE, COVER, HERE, WIDTH, edge_bits, image_lookup
 from rank_activity import bit_positions
-from rank_layer_projection import fifth_track_scopes
+from rank_layer_projection import fifth_track_scopes, partial_catalogue_check, projected_mates, rank_mate_finals
 from rank_tail_replay import rank_tail
 from signed_branch_replay import (
     compile_fiber_counter, enumerate_shifted_fifths, merge_catalogue, prepare_fifth_problems, replay_catalogues,
@@ -53,7 +53,7 @@ def local_catalogues(bank):
     return checked_view
 
 
-def replay_fifths(directory, checkpoints, proof):
+def archive_jobs(directory, checkpoints, proof):
     cover = COVER.read_bytes()
     stock = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     if sha256(cover).hexdigest() != stock['cover_sha256']:
@@ -67,8 +67,6 @@ def replay_fifths(directory, checkpoints, proof):
     fourths = checked_layers_for_fifths(proof['branches'])
     token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
     counter = compile_fiber_counter(directory)
-    screen = directory / 'matching_atlas_screen'
-    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
     templates, atlas = replay_catalogues(token, stock['templates'], 2, 1)
     mergers = {shape: merge_catalogue(token, shape, 1)[:2] for shape in (3, 4)}
     refs = {shape: len(atlas) + i for i, shape in enumerate(mergers)}
@@ -82,8 +80,7 @@ def replay_fifths(directory, checkpoints, proof):
     for (fourth, row), job in zip(fourths.items(), jobs, strict=True):
         if job[1] != fourth:
             raise ValueError('The prepared fourth matching changed')
-        projected, remaining = residual_fifths(job, atlas, screen, checked_view, one_hits, row['slices'])
-        yield row, job[2], projected, remaining
+        yield row, job, atlas, checked_view, one_hits
 
 
 def checked_layers_for_fifths(branches):
@@ -97,6 +94,22 @@ def checked_layers_for_fifths(branches):
 
 
 def residual_fifths(job, atlas, screen, checked_view, one_hits, slices):
+    attached = fiber_catalogues(job, atlas, checked_view, slices)
+    if attached is None:
+        return 0, []
+    atlas, job = attached
+    projected = enumerate_shifted_fifths(screen, atlas, *job[-2:])
+    scopes = one_hits(job)
+    remaining = []
+    for fifth in projected:
+        mask = sum(BITS[edge] for edge in fifth)
+        if all(mask & scope for scope in scopes):
+            remaining.append(mask)
+    return len(projected), sorted(remaining)
+
+
+def fiber_catalogues(job, atlas, checked_view, slices):
+    """Attach the checked narrow projections to the ambient matching problem."""
     _, _, image, _, _, views, edges = job
     atlas = list(atlas)
     views = set(views)
@@ -106,17 +119,10 @@ def residual_fifths(job, atlas, screen, checked_view, one_hits, slices):
         if len(catalogue[1]) != row['allowed']:
             raise ValueError('The narrow rank replay catalogue changed')
         if not catalogue[1]:
-            return 0, []
+            return None
         views.add((len(atlas), wires))
         atlas.append(catalogue)
-    projected = enumerate_shifted_fifths(screen, atlas, views, edges)
-    scopes = one_hits(job)
-    remaining = []
-    for fifth in projected:
-        mask = sum(BITS[edge] for edge in fifth)
-        if all(mask & scope for scope in scopes):
-            remaining.append(mask)
-    return len(projected), sorted(remaining)
+    return atlas, (*job[:-2], views, edges)
 
 
 def fifth_identity(remaining):
@@ -139,14 +145,41 @@ def replay_ranks(image, remaining):
     return checked
 
 
+def replay_early(screen, row, job, atlas, checked_view, one_hits):
+    attached = fiber_catalogues(job, atlas, checked_view, row['slices'])
+    if attached is None:
+        options = 0
+    else:
+        atlas, job = attached
+        (_, domains), = projected_mates(screen, atlas, [job], one_hit_scopes=one_hits)
+        options = sum(map(len, domains))
+        if all(domains):
+            check = partial_catalogue_check(WIDTH, atlas, *job[-2:], one_hits(job))
+            if rank_mate_finals(WIDTH, job[2], domains, 6, maximal=True, joint=True, first_feasible=check):
+                raise ValueError('The joined catalogue and rank constraints still retain a final layer')
+    if options != row['early_options']:
+        raise ValueError('The early rank mate domains changed')
+    print(f'Fourth {row["fourth"]}. Excluded from {options} fifth mate and idle options.', flush=True)
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--fourth-checkpoints', type=Path, help='reuse checked narrow catalogues')
-    parser.add_argument('--catalogues-only', action='store_true', help='verify the residual fifth set')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--catalogues-only', action='store_true', help='verify the residual fifth set')
+    mode.add_argument('--early-ranks', action='store_true', help='replay the joined proofs before enumerating fifths')
     args = parser.parse_args()
     proof = json.loads(PROOF.read_bytes())
     with TemporaryDirectory(prefix='d18-fifth-fiber-rank-') as temp:
-        for record, image, projected, remaining in replay_fifths(Path(temp), args.fourth_checkpoints, proof):
+        directory = Path(temp)
+        screen = directory / ('matching_atlas_mates' if args.early_ranks else 'matching_atlas_screen')
+        subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
+        for record, job, atlas, checked_view, one_hits in archive_jobs(directory, args.fourth_checkpoints, proof):
+            if args.early_ranks:
+                if 'early_options' in record:
+                    replay_early(screen, record, job, atlas, checked_view, one_hits)
+                continue
+            projected, remaining = residual_fifths(job, atlas, screen, checked_view, one_hits, record['slices'])
             if (projected, len(remaining), fifth_identity(remaining)) != (
                 record['projected'], record['remaining'], record['fifths_sha256'],
             ):
@@ -154,7 +187,7 @@ def main():
             print(f'Fourth {record["fourth"]}. {len(record["slices"])} checked nine-wire catalogues leave '
                   f'{projected:,} fifths. {len(remaining):,} pass the one-hit requirements.', flush=True)
             if not args.catalogues_only:
-                inspected = replay_ranks(image, remaining)
+                inspected = replay_ranks(job[2], remaining)
                 if inspected != record['candidate_sixths']:
                     raise ValueError('The number of inspected sixth matchings changed')
                 print(f'Excluded all {len(remaining):,} fifth branches. '

@@ -11,15 +11,16 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
+from d17_fourth_compatibility import lift
 from diamond_block_replay import compile_token
 from d17_cut_four import (
     D17CutBank, FIFTH_SCOPE_WITNESSES, edges_incident_to, edges_within, shared_track_positions,
 )
 from fifth_reference_deficits import ADAPTIVE_PREFIX, PREFIX, trigger_view
 from fifth_slice_families import checked_layers
-from r0381_sparse_thirds import HERE, WIDTH, fastcore, image_lookup, write_atlas
+from r0381_sparse_thirds import HERE, WIDTH, edge_bits, fastcore, image_lookup, write_atlas
 from rank_activity import bit_positions, covers_required_wires, final_support, rank_columns, shared_final_activity
-from rank_activity_join import joint_activity_finals
+from rank_activity_join import activity_guards, joint_activity_finals
 from signed_branch_replay import (
     CERTIFICATE, VIEW_COUNTS, compile_fiber_counter, merge_catalogue,
     prepare_fifth_problems, read_fixed_third, replay_catalogues, view_priority, write_bounded_views,
@@ -52,7 +53,7 @@ def matching_layer_mask(finals, idle, edges):
     return retained
 
 
-def second_layer_events(width, after_first, remaining, interval, pair_support, *, maximal):
+def second_layer_events(width, after_first, remaining, interval, pair_support, *, maximal, first_compatible=None):
     """Yield output columns and their local first-layer histories."""
     for wire, options in enumerate(after_first):
         for first, column, prior in options:
@@ -65,20 +66,29 @@ def second_layer_events(width, after_first, remaining, interval, pair_support, *
                     continue
                 if maximal and mate is None and partner is None:
                     continue
-                if left & ~right and (mask := prior & other_prior & pair_support(left, right, remaining + 1)):
+                if (left & ~right and (mask := prior & other_prior & pair_support(left, right, remaining + 1))
+                        and (first_compatible is None or first_compatible(a, mate, b, partner))):
                     yield (a, b, left & right, left | right), mask, mate, partner
 
 
-def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False):
+def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False, first_feasible=None):
     """Return final matchings consistent with relaxed local activities in the first three layers."""
     if depth < 4:
         raise ValueError('The rank projection needs three layers before the final matching')
     remaining = depth - 3
     active = [(a, b) for a, options in enumerate(mates) for b in options if b is not None and a < b]
     required = [wire for wire, options in enumerate(mates) if None not in options]
+    first_compatible = None
+    if first_feasible is not None:
+        guards = activity_guards(width)
+
+        def first_compatible(a, mate, b, partner):
+            left, right = guards[a][mate], guards[b][partner]
+            return first_feasible(left[0] | right[0], left[1] | right[1])
+
     finals, activities = shared_final_activity(
         width, image, active, remaining=remaining + 1, required=required,
-        maximal_first=maximal, matching_check=True,
+        maximal_first=maximal, matching_check=True, first_compatible=first_compatible,
     )
     if not finals:
         return 0
@@ -95,7 +105,7 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False):
     # A comparison contributes one event shared by both of its endpoints.
     events = {}
     for event, mask, _, _ in second_layer_events(
-        width, after_first, remaining, interval, pair_support, maximal=maximal,
+        width, after_first, remaining, interval, pair_support, maximal=maximal, first_compatible=first_compatible,
     ):
         events[event] = events.get(event, 0) | mask
 
@@ -201,10 +211,11 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False):
         events = revised
     if joint and finals:
         constructions = second_layer_events(
-            width, after_first, remaining, interval, pair_support, maximal=maximal,
+            width, after_first, remaining, interval, pair_support, maximal=maximal, first_compatible=first_compatible,
         )
         return joint_activity_finals(
             width, finals, events, constructions, remaining, interval, pair_support, maximal=maximal,
+            first_feasible=first_feasible,
         )
     return finals
 
@@ -277,6 +288,35 @@ def fifth_track_scopes(bank, counter, parent):
         return minimal
 
     return applicable
+
+
+def partial_catalogue_check(width, atlas, views, active, one_hits):
+    """Check whether a partial matching still has a row in every projected view."""
+    bits = edge_bits(width)
+    legal = sum(bits[edge] for edge in active)
+    tables = set()
+    for ref, wires in views:
+        scope, lifted = lift(*atlas[ref], wires, ambient=width)
+        rows = tuple(sorted({mask for mask, _ in lifted if not mask & ~legal}))
+        tables.add((scope & legal, rows))
+    ordered = sorted(tables, key=lambda table: (len(table[1]), -table[0].bit_count(), table))
+    one_hits = tuple(scope & legal for scope in one_hits)
+
+    @lru_cache(maxsize=32768)
+    def has_row(index, selected, forbidden):
+        return any(row & selected == selected and not row & forbidden for row in ordered[index][1])
+
+    @lru_cache(maxsize=16384)
+    def feasible(selected, forbidden):
+        if selected & (forbidden | ~legal):
+            return False
+        forbidden &= legal
+        if any(not scope & (selected | ~forbidden) for scope in one_hits):
+            return False
+        return all(has_row(index, selected & scope, forbidden & scope)
+                   for index, (scope, _) in enumerate(ordered))
+
+    return feasible
 
 
 def replay_mate_tree(screen, atlas, problem, domains, row, *, scopes=None):
