@@ -3,8 +3,10 @@
 from argparse import ArgumentParser
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cache
 import gzip
 from io import StringIO
+from itertools import combinations
 import json
 from pathlib import Path
 import subprocess
@@ -92,18 +94,72 @@ def fourth_preimages(parent, fourth):
     return preimages
 
 
-def catalogue_seed(fourth, preimages, checked_view, place, *, receiving=None):
-    """Check a whole nine-wire catalogue and a support at the preceding cut."""
-    real, fixed = place['real'], place['fixed']
-    fibre = frozenset(output for output in preimages if output & ~real == fixed)
-    # Use the nearest preimage of each row to keep seed comparators ordered
-    # whenever their outputs were already present at the preceding cut.
-    source = frozenset(min(preimages[output], key=lambda word: ((word ^ output).bit_count(), word))
-                       for output in fibre)
-    if not source or apply_layer(WIDTH, source, fourth) != fibre:
-        raise ValueError('The cut-three support does not produce the seed fibre')
-    if receiving is not None and not source <= receiving:
-        return None
+@cache
+def orientation_bits(size):
+    """Bit sets of reversal assignments, indexed by the seed comparisons."""
+    return tuple(sum(1 << pattern for pattern in range(1 << size) if pattern >> i & 1) for i in range(size))
+
+
+@cache
+def compatible_orientations(size, unequal, reversed_edges):
+    allowed = (1 << (1 << size)) - 1
+    bits = orientation_bits(size)
+    for i in bit_positions(unequal):
+        allowed &= bits[i] if reversed_edges >> i & 1 else ~bits[i]
+    return allowed
+
+
+def preimage_routes(fourth, preimages, max_unfixed):
+    """Choose preimages that fix the directions of as many seed comparisons as possible."""
+    size = len(fourth)
+    bits = orientation_bits(size)
+    gates = tuple(((1 << a) | (1 << b), 1 << a, 1 << b) for a, b in fourth)
+    rows = {}
+    for output, words in preimages.items():
+        unequal = sum(1 << i for i, (edge, _, high) in enumerate(gates) if output & edge == high)
+        options = []
+        allowed = 0
+        for word in sorted(words, key=lambda word: ((word ^ output).bit_count(), word)):
+            reversed_edges = sum(1 << i for i, (edge, low, _) in enumerate(gates) if word & edge == low)
+            allowed |= compatible_orientations(size, unequal, reversed_edges)
+            options.append((word, reversed_edges))
+        rows[output] = unequal, allowed, tuple(options)
+
+    def supports(fibre):
+        selected = tuple(rows[word] for word in sorted(fibre))
+        used = 0
+        for unequal, _, _ in selected:
+            used |= unequal
+        for count in range(min(max_unfixed, size) + 1):
+            known = set()
+            for free in combinations(bit_positions(used), count):
+                unfixed = sum(1 << i for i in free)
+                fixed = used & ~unfixed
+                # Give each assignment one representative by zeroing its free and unused bits.
+                candidates = compatible_orientations(size, ((1 << size) - 1) ^ fixed, 0)
+                for _, allowed, _ in selected:
+                    for i in free:
+                        step = 1 << i
+                        # Each allowed assignment supplies its partner with this bit toggled.
+                        allowed |= ((allowed & bits[i]) >> step) | ((allowed & ~bits[i]) << step)
+                    candidates &= allowed
+                    if not candidates:
+                        break
+                for orientation in bit_positions(candidates):
+                    source = frozenset(next(word for word, reversed_edges in options
+                                            if not (reversed_edges ^ orientation) & unequal & fixed)
+                                       for unequal, _, options in selected)
+                    if source not in known:
+                        known.add(source)
+                        yield source
+            if known:
+                break
+
+    return supports
+
+
+def support_transport(fourth, source, wires):
+    """Describe the effective fourth projection and the deterministic output routes."""
     forward = set(nonredundant(WIDTH, source))
     inverted = {((1 << WIDTH) - 1) ^ word for word in source}
     backward = set(nonredundant(WIDTH, inverted))
@@ -113,22 +169,54 @@ def catalogue_seed(fourth, preimages, checked_view, place, *, receiving=None):
     swaps = sum(BITS[edge] for edge in forward - backward)
     ordered = sum(BITS[edge] for edge in forward ^ backward)
     seed_route = dict(moved_tracks(fourth, swaps))
+    return CatalogueTransport(scope, selected, swaps, tuple(seed_route.get(wire, wire) for wire in wires), ordered)
 
+
+def catalogue_seed(fourth, preimages, checked_view, place, *, receiving=None):
+    """Check a whole nine-wire catalogue and a support at the preceding cut."""
+    real, fixed = place['real'], place['fixed']
+    fibre = frozenset(output for output in preimages if output & ~real == fixed)
+    # Use the nearest preimage of each row to keep seed comparators ordered
+    # whenever their outputs were already present at the preceding cut.
+    source = set()
+    for output in fibre:
+        choices = (word for word in preimages[output] if receiving is None or word in receiving)
+        chosen = min(choices, key=lambda word: ((word ^ output).bit_count(), word), default=None)
+        if chosen is None:
+            return None
+        source.add(chosen)
+    source = frozenset(source)
+    if not source or apply_layer(WIDTH, source, fourth) != fibre:
+        raise ValueError('The cut-three support does not produce the seed fibre')
     # Build the full table. Another fourth can allow fifth edges that this seed
     # would omit under the left-shift normalization.
     wires, catalogue = checked_view(fibre, (1 << len(BITS)) - 1, real, fixed)
-    transport = CatalogueTransport(scope, selected, swaps, tuple(seed_route.get(wire, wire) for wire in wires), ordered)
-    return transport, catalogue
+    return support_transport(fourth, source, wires), catalogue
 
 
-def transport_atlas(parent, atlas, branches, checked_view, *, receiving=None, symmetries=()):
+def transport_atlas(parent, atlas, branches, checked_view, *, receiving=None, symmetries=(), max_unfixed=None):
     """Reconstruct the seed tables once and index their fourth projections."""
     atlas = list(atlas_key(atlas))
     references = {table: i for i, table in enumerate(atlas)}
     projections = defaultdict(lambda: defaultdict(set))
+    if receiving == parent:
+        receiving = None
+
+    def add(transport, ref):
+        projections[transport.scope][transport.projection].add((transport, ref))
+        for action in symmetries:
+            mapped = relabel_transport(transport, *action)
+            projections[mapped.scope][mapped.projection].add((mapped, ref))
+
     for branch in branches:
         fourth, = checked_layers(WIDTH, (branch['fourth'],), 1)
         preimages = fourth_preimages(parent, fourth)
+        routes = None
+        if max_unfixed is not None:
+            shared = preimages if receiving is None else {
+                row: tuple(word for word in words if word in receiving) for row, words in preimages.items()
+            }
+            routes = preimage_routes(fourth, shared, max_unfixed)
         for place in branch['slices']:
             seed = catalogue_seed(fourth, preimages, checked_view, place, receiving=receiving)
             if seed is None:
@@ -140,10 +228,16 @@ def transport_atlas(parent, atlas, branches, checked_view, *, receiving=None, sy
                 references[table] = len(atlas)
                 atlas.append(table)
             ref = references[table]
-            projections[transport.scope][transport.projection].add((transport, ref))
-            for action in symmetries:
-                mapped = relabel_transport(transport, *action)
-                projections[mapped.scope][mapped.projection].add((mapped, ref))
+            add(transport, ref)
+            if routes is not None:
+                real, fixed = place['real'], place['fixed']
+                fibre = frozenset(output for output in preimages if output & ~real == fixed)
+                seed_route = dict(moved_tracks(fourth, transport.swaps))
+                wires = tuple(seed_route.get(wire, wire) for wire in transport.tracks)
+                for source in routes(fibre):
+                    if apply_layer(WIDTH, source, fourth) != fibre:
+                        raise ValueError('The oriented preimages do not produce the seed fibre')
+                    add(support_transport(fourth, source, wires), ref)
     return atlas, projections
 
 
@@ -185,20 +279,37 @@ def replay(directory, checkpoints, certificate, seeds):
     subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
     templates, base = replay_catalogues(token, stock['templates'], 2, 1)
     locate = image_lookup(templates, allow_missing=True)
-    checked_view = local_catalogues(D17CutBank(directory).five_layer_bank(9))
+    bank = D17CutBank(directory)
+    checked_view = local_catalogues(bank.five_layer_bank(9))
     for frontier in certificate.get('frontiers', (certificate,)):
         prefix, third = checked_archive_start(frontier, stock)
-        fourths = [checked_layers(WIDTH, (raw,), 1)[0] for raw in frontier['fourths']]
-        if not fourths or len(set(fourths)) != len(fourths):
+        fourths = [checked_layers(WIDTH, (raw,), 1)[0] for raw in frontier.get('fourths', ())]
+        direct = [checked_layers(WIDTH, (raw,), 1)[0] for raw in frontier.get('direct_fourths', ())]
+        combined = fourths + direct
+        if not combined or len(set(combined)) != len(combined):
             raise ValueError('Expected distinct fourths in the transport certificate')
         parent, _, _, states = cut_three(prefix, third, counter, rich_slices=True)
+        if direct:
+            replay_direct_fourths(counter, bank, parent, direct)
+        if not fourths:
+            continue
         symmetries = checked_symmetries(source) if frontier.get('symmetries') and parent == source else ()
         atlas, projections = transport_atlas(source, base, branches, checked_view, receiving=parent,
-                                             symmetries=symmetries)
+                                             symmetries=symmetries, max_unfixed=frontier.get('max_unfixed'))
         columns, _, _ = rank_columns(WIDTH, parent)
         print(f'{frontier["case"]} with third {third}. '
               f'Rebuilt {len(atlas) - len(base):,} distinct transported catalogues.', flush=True)
         replay_fourths(screen, atlas, projections, fourths, columns, states, locate)
+
+
+def replay_direct_fourths(counter, bank, parent, fourths):
+    """Check that every fourth leaves a hard eleven-wire slice up to fixed routes."""
+    scopes = bank.fourth_scopes(counter, parent, BITS)
+    for fourth in fourths:
+        matching = sum(BITS[edge] for edge in fourth)
+        if not any(not (scope & matching) for scope in scopes):
+            raise ValueError(f'No hard slice survives the fourth {fourth}')
+    print(f'Excluded {len(fourths):,} fourth branches directly by their eleven-wire slices.', flush=True)
 
 
 def replay_fourths(screen, atlas, projections, fourths, columns, states, locate):

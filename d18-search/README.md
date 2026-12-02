@@ -88,6 +88,9 @@ closes thirteen more fourths of `n18-r0169/4047` without SAT, including the
 reuses those fibres to close 3,942 further fourths before choosing a fifth matching.
 [Learning and relabelling supports](three-layer-endings.md#learning-supports-and-transporting-them-under-signed-relabelling)
 closes 2,995 more and transfers the same tables across fixed thirds.
+[Fixing seed comparison directions across the preimages](three-layer-endings.md#fixing-seed-comparison-directions-across-all-preimages)
+reuses the same tables to close 1,129 more fourths on `4047`.
+Checked eleven-wire slices directly exclude another 826.
 The [proof reuse review](proof-reuse-review.md) tracks how the fixed-third
 search applies D(13) and D(17) lemmas and where it still repeats work.
 The [sixth-matching compatibility proof](sixth-matching-compatibility.md)

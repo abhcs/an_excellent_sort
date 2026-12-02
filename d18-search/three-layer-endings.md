@@ -494,6 +494,54 @@ comparisons and 512 sampled from the rest. Shared supports reach
 151 thirds in the first group and one in the second. The previously
 chosen supports reach 76 thirds in the first group.
 
+#### Fixing seed comparison directions across all preimages
+
+For each output row of a seed fibre, every preimage permits
+a set of reversal assignments on the seed fourth. At a
+comparator with equal bits both assignments are permitted.
+At a comparator with unequal bits the preimage fixes its
+direction. Take the union over the row's preimages and the
+intersection across all seed rows. A surviving assignment
+allows one preimage per row with fixed directions throughout
+the support, so no seed comparison is unordered there.
+
+If the intersection is empty, leave one or more comparison
+directions free. In each row's set of assignments, allow
+either value on those coordinates before intersecting. A
+resulting support can have unordered seed comparisons only
+among the freed comparisons. Every reconstructed support is
+checked against the original seed fibre, so all of these
+choices share its already checked fifth catalogue. For a
+different receiving third, restrict the preimages to the
+intersection of the two cut-three images before making the
+same choices.
+
+On the remaining 16,334 saved branches of `n18-r0169/4047`,
+try fully fixed directions, or one free direction if the
+fully fixed test fails. This gives additional placed views
+on 11,180 branches using the same 1,145 catalogue tables.
+The new placements exclude 1,117 fourths that passed the
+previous join. Twelve further fourths in this scan already
+fail that join. The archived total rises to 9,602 of 24,807
+saved fourths. On the resolved `4045` control, choosing
+preimages in the receiving image and allowing one unfixed
+comparison raises the count from 82 to 85 early exclusions.
+
+Among the remaining `4047` branches, 826 fourths miss all
+unordered pairs of some checked eleven-wire slice. That
+fourth only routes the slice, which the D(17) proof already
+rules out in six layers. These direct exclusions use 108
+distinct scopes from the cut-three image and raise the
+archived total to 10,428 of 24,807 saved fourths.
+[Oriented preimage certificate](results/r0169-oriented-transported-fourths.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fifth_catalogue_transport.py \
+  --proof d18-search/results/r0169-oriented-transported-fourths.json.gz \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
 ## Joining dependency paths across a signed cut
 
 Delete one signed sentinel and carry fixed routes as wire
