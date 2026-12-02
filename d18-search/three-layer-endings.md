@@ -186,6 +186,59 @@ comparisons to 7,303,927. Seven controls gain a restriction. Each
 retains at least one matching. These counts measure the new filter
 alone and refer to controls already excluded by other rank proofs.
 
+For five remaining layers, each possible activity of the second
+matching specifies the first activity at each of its endpoints.
+This determines its two output columns on the cut image. At a
+boundary $c$ in a row of weight $n-z$, the three-layer envelope
+is equivalent to a budget of
+$\max\{0,c-z,\lfloor(8+c-z)/2\rfloor\}$ ones in the first $c$
+columns. Each second-layer activity spends the units contributed
+by its own columns. A covering matching must respect every budget
+and use compatible first-layer activities. A row and boundary
+already within budget can be omitted because every comparison
+weakly decreases its prefix-one count.
+
+A pilot used the current native journal for fixed third `8033` of
+`n18-r0169`. On 64 fourths outside its previously audited partitions,
+the signed catalogue join retained 717 fifths, of
+which 97 passed the native rank-family screen. The existing rank
+tests excluded all 97 before the new budgets could reduce the
+domains further. Both five-layer `4667` controls retained the same
+relaxed final matchings with the budgets.
+
+### Compressing several weights with one matching
+
+After the first of three remaining layers, every weight bucket
+must contain at most five distinct rows. For two chosen rows $x,y$
+of a bucket to coalesce in that layer, each wire where they differ
+must be matched to a wire with the opposite bit change. This is
+necessary and sufficient. A comparator's output depends only on
+the sum of its two bits, while an idle bit remains unchanged.
+Several desired equalities intersect the eligible edges and take
+the union of the required wires. A matching covering these wires
+realizes all the equalities, even when they involve different
+weights.
+
+The [checker](rank_bucket_collisions.py) assigns each row to one
+of at most five representatives of its weight. Joining an existing
+representative adds one equality, tested as a covering matching.
+Once a whole weight has been processed, only the eligible edges
+and required wires carry over to the next weight. The proof uses
+the last-two-layer [capacity of five](two-layer-capacity-proofs.md#exact-capacity-profiles-of-an-ending)
+and the gap bound. With three layers left, the endpoint indices
+of each eligible comparison differ by at most seven.
+
+Four of the eight cut-seven images from the single-rank controls
+fail this test. They are `dobbelaere18-78-11`,
+`output-count-probe18`, `combined-prefix-probe18` and
+`budget-counterexample18`. Each passes the single-row inversion
+envelope. When the weights are tested independently,
+`output-count-probe18` still permits a matching for each weight.
+The known eleven-layer sorter passes at cut eight, where its last
+three layers remain. The compression checker also agreed with
+exhaustive matching enumeration in 240 controls at widths four
+through eight.
+
 ## Repeating the rank test at the next cut
 
 For a fixed comparator-prefix image, choose a sorting

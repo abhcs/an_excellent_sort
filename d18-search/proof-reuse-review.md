@@ -3662,3 +3662,31 @@ An independent exhaustive matching check compared 300 small
 graphs. Across 80 small rank controls, the new propagation
 preserved all 3,142 feasible pairs of first and final matchings
 accepted by the exact second-matching rank check.
+
+### Replaying fourteen more partitions of target 8033
+
+The exact two-layer start of target `8033` is `n18-r0169`.
+The 14 smallest recorded native partitions outside the previous
+164 checked suffix partitions cover 262,100 fourth candidates.
+The native screen retains 294 fourths. After the cut-four views,
+239 remain, and the existing D(17) and rank proofs exclude all
+538 generated fifths. One of the 14 partitions has zero projected
+fourths. The closure uses the same normalization as the complete
+fixed-third replay, including moving a fifth comparison between
+two fourth-layer idle wires into layer four.
+
+The native request and partition plan were reconstructed from the
+cover and the checked narrow catalogues. A fresh native run matched
+the exact saved fourth lists, and the suffix results were stored
+as standard receipts. A second native run with the current source
+reproduced the same lists and reused all 13 nonempty tail receipts.
+This gives at least 178 of the 442 partitions with complete proofs
+for this fixed third.
+[Partition archive](results/r0381-8033-checked-partitions.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/fixed_partition_replay.py \
+  d18-search/results/r0381-8033-checked-partitions.json \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
