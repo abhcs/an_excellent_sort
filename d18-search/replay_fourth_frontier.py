@@ -15,7 +15,7 @@ from diamond_block_replay import compile_token
 from fifth_slice_families import checked_layers
 from r0381_sparse_thirds import CERTIFICATE, COVER, HERE, WIDTH, cut_three_symmetry_orders, fastcore
 from signed_branch_replay import compile_fiber_counter, cut_three, merge_catalogue, replay_catalogues, screen_rich_third
-from signed_fourth_cover import fourth_scopes, projection_input, screen_fourths
+from signed_fourth_cover import BITS, fourth_scopes, projection_input, screen_fourths
 
 
 def frontier_digest(fourths):
@@ -108,7 +108,12 @@ def replay(manifest, directory, checkpoints, *, structural_only=False, archive_d
                     '-o', str(choice_screen)], check=True)
     mergers = {k: merge_catalogue(token, k, 1)[:2] for k in (3, 4)}
     bank = D17CutBank(directory) if archive_directory is not None else None
-    covered = () if bank is None else check_archive_coverage(manifest, archive_directory)
+    archived_families = ()
+    if bank is not None:
+        covered = check_archive_coverage(manifest, archive_directory)
+        full_scope = (1 << len(BITS)) - 1
+        patterns = frozenset(sum(BITS[edge] for edge in fourth) for fourth in covered)
+        archived_families = ((full_scope, patterns),)
     early_scopes = bank
     if project_cut_two:
         from d17_cut_two_projection import CutTwoProjection
@@ -124,10 +129,10 @@ def replay(manifest, directory, checkpoints, *, structural_only=False, archive_d
         # The wrapper also reuses completed partitions from the ordinary join.
         screen, _ = occupancy_screen(screen_rich_third, mate_screen, directory)
     count, projected, residual = screen(
-        third, (), prefix=prefix, counter=counter, choice_screen=choice_screen,
+        third, archived_families, prefix=prefix, counter=counter, choice_screen=choice_screen,
         header=header, templates=templates, atlas=atlas, mergers=mergers, sparse_eleven=True,
         fourth_symmetries=True, fixed_views=True, fixed_third=True, checkpoint_dir=checkpoints,
-        early_cut_bank=early_scopes, checkpoint_workers=workers, archived_fourths=covered,
+        early_cut_bank=early_scopes, checkpoint_workers=workers,
     )
     if bank is not None:
         if residual:

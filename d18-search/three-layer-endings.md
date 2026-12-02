@@ -772,6 +772,13 @@ mode checks archive coverage against the manifest and
 rebuilds the projected cover. The archive replayers above
 check the suffix exclusions themselves.
 
+The complete direct-scope replay checked all 374 fourth-search
+partitions and left 23,332 projected fourth matchings. Of these,
+22,740 have archived suffix exclusions. The cut-four views
+excluded the other 592. The reduced replay therefore covers
+every fourth using the checked D(17) premises, the signed
+screens and the archived suffix proofs.
+
 For a fresh request, `--project-cut-two` also carries D(17)
 images through the third, reusing the signed fibers of the
 common two-layer prefix. On `4047` this gives 398 additional
