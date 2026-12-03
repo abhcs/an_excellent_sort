@@ -122,6 +122,9 @@ extern "C" int d18_visit_signed_fibers(const unsigned* states, unsigned count, u
         if (narrow == 9) status = scan<9>(minimum);
         else if (narrow == 10) status = scan<10>(minimum);
         else if (narrow == 11) status = scan<11>(minimum);
+        else if (narrow == 12) status = scan<12>(minimum);
+        else if (narrow == 13) status = scan<13>(minimum);
+        else if (narrow == 14) status = scan<14>(minimum);
     } catch (const StopScan&) {
         status = 0;
     } catch (...) {

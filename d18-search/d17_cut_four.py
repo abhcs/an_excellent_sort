@@ -110,7 +110,7 @@ def packed_state_blocks(width):
 
 
 class SignedImageBank:
-    def __init__(self, search, images, width, option, minimum):
+    def __init__(self, search, images, width, option, minimum, *, budget=350):
         self.images = images
         self.width = width
         self.option = option
@@ -131,7 +131,7 @@ class SignedImageBank:
                 raise ValueError('A signed fiber contains states beyond its width')
             states = array('H')
             states.frombytes(b''.join(map(getitem, state_blocks, packed)))
-            return library.includes(states, budget=350, ambient=width, allow_equal=True)
+            return library.includes(states, budget=budget, ambient=width, allow_equal=True)
 
         self.match_fiber = match_fiber
         self.mapped_witnesses = OrderedDict()

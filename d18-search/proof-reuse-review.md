@@ -269,6 +269,165 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/perfect_third_transfers.py --eight-unreached
 ~~~
 
+### Using the D(17) sparse starts before choosing a perfect third
+
+The [D(17) descent](../thin-layers/d17-residual-cover.md#assembling-the-descent)
+gives $T_3(r,r-9)\ge 10$ for $11\le r\le14$.
+On a signed restriction with $r$ real inputs, if the first
+three wide layers fit in two layers with at most $r-9$
+comparisons each, add an empty layer. The seven-layer suffix
+of a putative depth-ten sorter would then violate this bound.
+
+Suppose the first two wide layers are perfect and the
+second repeats no first comparison. With $18-r$ sentinels
+each of the first two layers has at least $r-9$ real-real
+comparisons. Those in the second layer join values from
+different first pairs, which vary independently. They are
+all effective, as are the real-real comparisons in the
+first layer. Hence both sparse slots are full. A witness
+requires the sentinels to occupy distinct pairs in both
+layers and every comparison of the third to act by fixed
+routing on the restriction.
+
+The cut-one sentinel state is determined by the choice of
+first pairs and by which endpoint contains the sentinel.
+For each placement trace the real Boolean functions to
+cut two. Keep only active third edges that touch a sentinel
+or for which one Boolean function is ordered below the
+other throughout that restriction. Every perfect matching
+of the resulting graph has a proof using the same signed
+placement. This tests all input restrictions that can
+achieve the two sparse slots on these starts, including
+reschedulings by commutation and deletion of deterministic
+comparisons. It requires no actual third-layer image scan.
+
+On the 113 perfect-second starts this gives 16,866 distinct
+nonempty graphs from 572,671 placements. Their union
+contains 11,104,927 labelled perfect thirds in 4,143,013
+cut-two symmetry classes across 79 starts. Removing every
+orbit already covered by the four-, six-, or eight-wire
+earlier-start transfers leaves **3,811,395 additional
+classes** in the same 79 starts. These are direct
+exclusions using the smaller-width proof. The union counter
+uses an integer index for each matching, so multiple
+placements cannot count the same matching twice. It tests
+the older transfer rules on the entire orbit.
+
+All 5,290 eligible placements of `n18-r0000` give graphs
+with no perfect matching.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/sparse_third_descent.py
+~~~
+
+### A width bound for signed matching images
+
+A signed slice taken directly at the cut can have a
+preimage that depends on the retained values. The preceding
+input-placement test therefore leaves open the possibility
+of a direct signed slice containing a narrow comparator
+image. The following bound applies to a target image made
+of independent sorted pairs and free singletons.
+
+Let $P$ be the order of all universal inequalities on the
+image entering an active perfect matching on $2m$ wires.
+Write $w$ for the width of $P$ and $h$ for its height.
+Suppose the outgoing image contains a signed matching image
+on $r$ real wires. Let $k$ be the number of perfect-matching
+pairs with both outputs real. Then $k\ge r-m$, and each
+of those pairs must also be a pair of the target image.
+A comparator imposes its own output order, and independent
+target coordinates would allow both orders. The $2k$
+input wires of the full pairs form an antichain $A$
+in $P$. Their endpoints within a pair are incomparable
+by activity. An order between different pairs would
+prevent the target from giving one whole pair ones and
+the other zeros.
+
+Each half-free pair has an endpoint incomparable to all
+of $A$. For a free minimum output the maximum is fixed to
+one. Setting the free minimum to one and $A$ to zero shows
+that neither input endpoint is below $A$. Setting all
+of $A$ to one and the free minimum to zero shows that at
+most one input endpoint is above $A$. A free maximum is
+dual. The endpoints incomparable to all of $A$ have width
+at most $w-2k$ and height at most $h$. The half-free pairs
+are disjoint, so
+
+$$
+2k\le w,\qquad r-2k\le h(w-2k).
+$$
+
+After any two standard matching layers the order has
+height at most three. Group the cut-two outputs by their
+second comparator or idle wire. Every group depends on at
+most two first-layer blocks. A block is a first pair or
+an idle wire, and it can occur in at most two groups.
+Outputs of groups with disjoint blocks vary independently.
+Each group shares a block with at most two other groups,
+so a four-element chain must include both outputs of a
+second comparator. A different group sharing just one
+block cannot compare to both outputs. For another comparator,
+its minimum is incomparable with the first minimum, by
+fixing the shared block to ones and varying the other
+inputs independently. Its maximum is likewise incomparable
+with the first maximum using zeros. For an idle port with
+the smaller first-pair output, compare it to the minimum
+of the gate using the larger output. It can exceed that
+minimum when its first pair is all ones and the gate's
+external input is zero. It can be below the minimum
+when the first pair is mixed and the external input is
+one. The idle larger output is dual. If two second
+comparators share both blocks, their four outputs belong
+to a two-layer network on four wires. A four-element
+chain would sort those four inputs up to a permutation.
+Four comparisons cannot distinguish all 24 input orders.
+
+When the second layer is perfect it supplies a partition
+of $P$ into $m$ comparable pairs, so $w\le m$.
+The inequalities give $r+4k\le3m$ and hence $5r\le7m$.
+At width eighteen no such target has thirteen or more real
+wires. This argument places no conditions on the signed
+preimages at the cut.
+
+### Direct two-layer sparse images in the first start
+
+For `n18-r0000` the semantic check tests all two-layer
+targets with the D(17) caps, including nonmatching images.
+Pad the first matching to the cap on its idle wires.
+This restricts the image and preserves any inclusion.
+Normalize those first pairs and quotient the second
+matchings by the first image's symmetries. The resulting
+templates cover arbitrary placements of the preparation
+layers, allowing relabeling and global complement at the
+cut.
+
+For each of the 22,054 perfect-third classes, scan the
+signed fibers above the template's minimum cardinality
+that contain both constant real words. Both words occur
+in every template. The permutation search tests complete
+inclusion by successively refining the classes of rows
+with equal weight and assigned bits. No candidate map
+is discarded by a search budget.
+
+| Reals | Templates | Minimum template size | Eligible fibers checked | Thirds containing a template |
+| ---: | ---: | ---: | ---: | ---: |
+| 11 | 16 | 648 | 70,708 | 0 |
+| 12 | 58 | 729 | 367,732 | 0 |
+| 13 | 220 | 972 | 107,110 | 0 |
+| 14 | 682 | 1,296 | 4,002 | 0 |
+
+This exhausts the direct cut-three descent to two capped
+preparation layers for the first start's perfect thirds.
+Its seven-layer suffix obligations remain open under this
+test.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/cut_three_sparse_images.py
+~~~
+
 ### Reuse in the size-five verifier
 
 The global census already had a compiled implementation of maximality

@@ -37,7 +37,9 @@ typedef struct {
 static int refine(Embedding *e, int depth, unsigned used) {
     int a = e->order[depth];
     unsigned choices = e->domain[a] & ~used;
-    if (!choices || --e->budget < 0) return 0;
+    /* Negative budgets request a complete permutation search. */
+    if (!choices || e->budget == 0) return 0;
+    if (e->budget > 0) --e->budget;
     if (depth + 1 == e->width) {
         /* Weight and all the other bits already determine the last bit. */
         e->permutation[a] = __builtin_ctz(choices);
@@ -72,7 +74,7 @@ static int refine(Embedding *e, int depth, unsigned used) {
             e->permutation[a] = b;
             return 1;
         }
-        if (e->budget < 0) break;
+        if (e->budget == 0) break;
     }
     return 0;
 }
