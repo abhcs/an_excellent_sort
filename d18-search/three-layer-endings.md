@@ -63,6 +63,76 @@ An independent exhaustive enumeration of unconstrained suffix
 matchings agrees on all 216 small-prefix images checked at widths
 two through five.
 
+## Reusing suffix proofs on contiguous rank intervals
+
+Suppose a full prefix image $X$ has a normalized completion in
+$d\ge4$ layers. For an interval $I=[a,b)$ of output ranks, retain
+the rows of $X$ with zero on every wire before $a$ and one on
+every wire from $b$ onward. Project these rows onto $I$ to obtain
+$X_I$. Each comparison touching either exterior is ordered, so
+the exterior values stay fixed and the completion restricts to
+$I$. Its final pairs remain adjacent. A final pair that meets
+the boundary leaves an idle wire in $I$, and every retained
+penultimate edge still joins neighboring final blocks.
+
+Let $E_I$ be the set of pairs that are inverted in some row
+of $X_I$. The next wide matching must intersect $E_I$ in a
+local matching $M$ for which $M(X_I)$ has a normalized
+$(d-1)$-layer completion. A catalogue can retain undecided
+choices when a local check reaches its limit. The requirement
+holds for every interval and refers to the same wide matching.
+If their catalogues cannot agree or would use a wire twice,
+the wide prefix is excluded before enumerating its next
+matching. The checker builds catalogues where the local
+image already excludes an idle first layer.
+
+At depth three, the row-mask and covering-matching test above
+works on $X_I$ with the full-prefix rank cone screen disabled.
+It checks the guards for the chosen normalized ending
+directly. The slice contains every sorted local word because
+the full prefix fixes every sorted word. At greater depths,
+apply the same check recursively to the child of each local
+first matching. An exact obstruction on a subset transfers
+to every containing image at the same depth. It also transfers
+to a wider image containing the subset on a contiguous interval
+with the prescribed exterior values. The bank stores these
+proved subsets and reuses identical images, including their
+reflected and complemented forms.
+
+The join processes intervals in order of their left endpoints.
+Each table choice selects its matching, rules out the other
+edges in its scope, and rules out edges competing for its used
+wires. Before moving on, discard selected and ruled-out edges
+that appear in no remaining scope. Their effect on future choices
+has already been recorded on edges that do appear. With interval
+width bounded, the part of the matching that the join must
+remember lies in a bounded number of consecutive ranks.
+
+The interval checker excludes all eight saved eighteen-wire
+cut-six controls with four layers left, using widths at most
+seven. Existing rank proofs also exclude these controls. For
+the cube-free control, two nonempty tables on $[5,11)$ and
+$[7,13)$ suffice. Their eight and seven choices have no common
+wide matching. Reusing proofs by inclusion reduces the number
+of three-layer checks across the eight controls from 3,840 to
+2,460. An independent join agrees on 1,000 small random table
+families, and exhaustive enumeration of normalized endings
+agrees on 320 row subsets at widths three through six. At cuts
+with four and five layers left, the genuine thirteen-,
+seventeen-, and eighteen-wire sorter controls retain their
+actual next matching. [Interval checker](interval_suffix_catalogues.py)
+
+With five layers left, intervals of width at most seven give
+no closure on the 48 saved depth-five beam prefixes. Extending
+the maximum width to eight gives no closure on eight sampled
+beam prefixes.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/interval_suffix_catalogues.py --cut 6 --remaining 4 \
+  d18-search/results/{dobbelaere18-78-11,profile-probe18,output-count-probe18,combined-prefix-probe18,cube-free-prefix-probe18,pair-graph-probe,pair-graph-probe-vary-l2,budget-counterexample18}.json
+~~~
+
 ## Closing gaps between reachable output ranks
 
 In a standard sorting network, a comparison that receives one zero

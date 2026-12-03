@@ -145,21 +145,26 @@ def first_and_middle(width, constraints, node_limit):
     return result, nodes, capped
 
 
-def find_ending(width, image, *, node_limit=2_000, final_candidates=None):
-    """Find a three-layer ending or exclude it on a full comparator-prefix image.
+def find_ending(width, image, *, node_limit=2_000, final_candidates=None, full_image=True):
+    """Find a three-layer ending with normalized last two layers.
 
     The candidates mask, if given, must include every still-possible normal
-    final layer for this image. The node limit is per final candidate.
+    final layer for this image. A row subset must include all the sorted rows
+    and pass full_image=False. The node limit is per final candidate.
     """
     image = frozenset(image)
+    sorted_image = {((1 << k) - 1) << (width - k) for k in range(width + 1)}
+    if not full_image and not sorted_image <= image:
+        raise ValueError('The row subset must contain every sorted word')
     words = sorted(image, key=int.bit_count, reverse=True)
     columns, interval, _ = rank_columns(width, words)
     data = first_layer_data(width, words, columns, interval)
     finals = final_matchings(width)
     if final_candidates is None:
         final_candidates = (1 << len(finals)) - 1
-    for column in columns:
-        final_candidates &= final_support(width, 3, *interval(column))
+    if full_image:
+        for column in columns:
+            final_candidates &= final_support(width, 3, *interval(column))
     count = final_candidates.bit_count()
     nodes, unresolved = 0, 0
     for index in bit_positions(final_candidates):
@@ -175,7 +180,6 @@ def find_ending(width, image, *, node_limit=2_000, final_candidates=None):
             reached = image
             for layer in suffix:
                 reached = apply_layer(width, reached, layer)
-            sorted_image = {((1 << k) - 1) << (width - k) for k in range(width + 1)}
             if reached != sorted_image:
                 raise ValueError('The three-layer witness failed direct replay')
             return EndingResult(suffix, count, nodes, unresolved)

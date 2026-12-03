@@ -3691,6 +3691,14 @@ This brings the verified total to at least 198 of 442. The second
 batch reuses the recorded native fourth lists after matching the
 reconstructed request and plan. The archive includes their digests
 for independent native replay.
+
+The next 20 unchecked partitions cover 480,801 fourth candidates.
+The native lists contain 4,208 projected fourths, and the cut-four
+views leave 3,504. The suffix replay excludes all 23,024 generated
+fifths and writes 20 new receipts. This brings the verified total
+to at least 218 of 442 for fixed third `8033`. The archive records
+54 of those partitions, with digests of the native lists used for
+each and the corresponding suffix counts.
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh

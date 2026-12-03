@@ -309,6 +309,45 @@ so this establishes a limit of the two-end replacement test
 even with arbitrary gate cuts. The test uses one pass of exact
 pruning and schedules the three segments in sequence.
 
+### Weight constraints on middle replacements
+
+Let $X$ be the incoming image for a middle window, on the
+fixed logical tracks of a signed restriction. To replace the
+window by a shorter network $S$, require $S(X)\subseteq Y$,
+where $Y$ is the original window's output image. Alternatively,
+take $Y$ to be the set of words the unchanged suffix sorts.
+To test this second condition on a nonsorter, retain in $X$
+only rows the original window and suffix sort.
+
+For each weight $k$, a coordinate that is fixed in $Y$ at
+weight $k$ must have that value on every weight-$k$ row after
+$S$. In a one-layer replacement, an activity is idleness or
+either orientation of a comparison. The allowed activities
+must satisfy the required columns at their endpoints and form
+a disjoint cover of the tracks. For two layers, consider an
+output coordinate and the one or two first-layer columns
+feeding it. If there are two, their comparator activities must
+be disjoint or equal. Take the corresponding minimum or
+maximum to test the required column. If some coordinate has
+no allowed expression, no two-layer replacement exists.
+
+On the 18 normalized one-sentinel restrictions of the
+[comparison-budget witness](results/budget-counterexample18.json),
+the weight constraints exclude all 144 two-to-one-layer
+replacements by output-image inclusion for windows starting
+at layers 2 through 9. They also exclude all 126 three-to-two
+replacements by output-image inclusion for windows starting
+at layers 2 through 8.
+
+Using the suffix preimage, the single-coordinate constraints
+exclude 122 of the 144 two-to-one-layer replacements. Checking
+two-coordinate projections at each weight and replaying any
+remaining matching directly excludes the other 22, with at
+most 55 matching-search nodes each. The audit allows either
+comparator orientation on the fixed tracks. A separately
+chosen output permutation or a rewrite across the window
+boundaries would require a further check.
+
 ## Descending across the same second matching
 
 After a possible first matching, route the sentinels through it
