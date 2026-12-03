@@ -63,6 +63,12 @@ struct Option {
     Wires occupied;
 };
 
+struct Cycle {
+    Wires occupied;
+    Edges selected;
+    Edges blocked;
+};
+
 struct State {
     Wires free;
     Edges blocked;
@@ -100,6 +106,7 @@ struct Geometry {
 
 class Census {
     const Geometry& geometry;
+    const Edges active;
     std::array<std::vector<Option>, width> options;
     std::array<Edges, edge_count> conflicts{};
     std::vector<Wires> patterns;
@@ -149,9 +156,23 @@ class Census {
         return count;
     }
 
+    Amount without_cycles(Wires free, const Edges& blocked, const std::vector<Cycle>& cycles,
+                          std::size_t first) {
+        Amount count = solve(free, blocked);
+        // Overlapping alternating components of the same second matching are incompatible.
+        for (std::size_t i = first; i < cycles.size(); ++i) {
+            const auto& cycle = cycles[i];
+            if ((cycle.occupied & free) != cycle.occupied || (cycle.selected & blocked).any()) continue;
+            const auto rest = free ^ cycle.occupied;
+            const auto next = (blocked | cycle.blocked) & geometry.inside[rest];
+            count -= without_cycles(rest, next, cycles, i + 1);
+        }
+        return count;
+    }
+
 public:
     Census(const Geometry& geometry, const Edges& active, const std::vector<std::pair<int, int>>& bans)
-        : geometry(geometry), relevant(full + 1, full + 1), plain(full + 1, unset) {
+        : geometry(geometry), active(active), relevant(full + 1, full + 1), plain(full + 1, unset) {
         std::array<int, width> degrees{};
         for (int e = 0; e < edge_count; ++e) if (active[e]) {
             const auto [a, b] = geometry.edges[e];
@@ -178,9 +199,29 @@ public:
     std::pair<Amount, Amount> totals(Wires free) {
         return {ordinary(free), solve(free, {})};
     }
+
+    Cycle cycle(const std::vector<int>& edges) const {
+        Cycle out{};
+        for (const auto edge : edges) {
+            const auto [a, b] = geometry.edges[edge];
+            out.occupied |= (1u << a) | (1u << b);
+            out.selected.set(edge);
+            out.blocked |= conflicts[edge];
+        }
+        return out;
+    }
+
+    std::pair<Amount, Amount> cycle_totals(Wires free, const std::vector<Cycle>& cycles) {
+        return {solve(free, {}), without_cycles(free, {}, cycles, 0)};
+    }
+
+    bool allows(const Cycle& cycle) const {
+        return static_cast<std::size_t>(__builtin_popcount(cycle.occupied)) == 2 * cycle.selected.count()
+            && (cycle.selected & ~active).none() && (cycle.selected & cycle.blocked).none();
+    }
 };
 
-int count_matchings() {
+int count_matchings(bool use_cycles) {
     const Geometry geometry;
     int id, size, clauses, requests;
     while (std::cin >> id >> size >> clauses >> requests) {
@@ -194,11 +235,27 @@ int count_matchings() {
         for (auto& [a, b] : bans)
             if (!(std::cin >> a >> b) || a < 0 || b < 0 || a >= edge_count || b >= edge_count) return 1;
         Census census(geometry, active, bans);
-        Amount before = 0, after = 0;
-        for (int k = 0; k < requests; ++k) {
-            Wires free;
+        std::vector<Wires> free_sets(requests);
+        for (auto& free : free_sets)
             if (!(std::cin >> free) || free > full) return 1;
-            const auto result = census.totals(free);
+        std::vector<Cycle> cycles;
+        if (use_cycles) {
+            int n;
+            if (!(std::cin >> n) || n < 0) return 1;
+            for (int i = 0; i < n; ++i) {
+                int length;
+                if (!(std::cin >> length) || (length != 3 && length != 4)) return 1;
+                std::vector<int> edges(length);
+                for (auto& edge : edges)
+                    if (!(std::cin >> edge) || edge < 0 || edge >= edge_count) return 1;
+                const auto cycle = census.cycle(edges);
+                if (cycle.selected.count() != edges.size()) return 1;
+                if (census.allows(cycle)) cycles.push_back(cycle);
+            }
+        }
+        Amount before = 0, after = 0;
+        for (const auto free : free_sets) {
+            const auto result = use_cycles ? census.cycle_totals(free, cycles) : census.totals(free);
             before += result.first;
             after += result.second;
         }
@@ -213,6 +270,7 @@ int main(int argc, char** argv) {
     if (argc != 2) return 1;
     const std::string_view mode = argv[1];
     if (mode == "--fibres") return write_fibres();
-    if (mode == "--count") return count_matchings();
+    if (mode == "--count") return count_matchings(false);
+    if (mode == "--cycle-count") return count_matchings(true);
     return 1;
 }

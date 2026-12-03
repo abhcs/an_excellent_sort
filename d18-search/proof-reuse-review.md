@@ -184,6 +184,91 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/dense_third_switches.py --after-replacements --perfect-orbits
 ~~~
 
+### Transferring families of perfect thirds to earlier starts
+
+Take two second-layer comparisons on four wires. A perfect
+third matching that pairs those four wires among themselves
+has a closed component of layers two and three there. Test
+new local second and third layers on the cut-one fibers of
+these wires. If one permutation embeds all new fiber images
+in the old ones, the local rewrite works for every perfect
+third containing the two original comparisons. All other
+comparisons of both layers act on the exterior. The checker
+also verifies the inclusion on the full image and verifies
+that the revised cut-two image is equivalent to its named
+earlier cover case.
+
+For example, `n18-r0169` has first pairs $0,1$ and $2,3$.
+Its second compares $0$ with $3$ and $1$ with $2$. The
+third pairs $0,1$ and $2,3$ sort the local four outputs.
+Alternatively, compare $0$ with $2$ and $1$ with $3$ in
+the second and compare $1$ with $2$ in the third. This
+sorts the same four wires and has the cut-two image of
+`n18-r0040` up to relabeling. The seven other third
+comparisons can be arbitrary.
+
+Choose the earliest start with a hypothetical completion.
+Among completions there choose a maximum-size third with
+minimum cut-three image. This order permits both earlier
+transfers and the strict switches above. Every symmetry
+translate of a direct transfer pattern can also be removed.
+A completion containing it would give one containing the
+direct pattern by cut-two symmetry. The full orbit count
+uses these translated patterns.
+
+The audit verifies 2,718 direct four-wire transfer patterns,
+giving 4,948 after symmetry. These reduce 377 of the 411
+starts and 106 of the 113 whose second layer is perfect.
+The counts are exact at the indicated stages.
+
+| Perfect thirds | Before switches | After switches | After earlier-start transfers |
+| --- | ---: | ---: | ---: |
+| Labelled | 4,838,237,579 | 4,727,104,768 | 4,489,413,666 |
+| Cut-two symmetry classes | 2,019,737,069 | 1,954,564,814 | 1,905,004,280 |
+| Cut-two symmetry classes with a perfect second | 287,657,618 | 287,657,618 | 277,781,768 |
+
+For example, the four-wire stage sends 1,926 of the 4,917
+perfect-third classes of `n18-r0169` to earlier starts.
+A transfer is a dependency in the ordered cover. It can
+lead to a still-open target, and the census precedes further
+sharing by exact cut-three images. Individual start replays
+can cover some of the same transfers. Every start in this
+census retains perfect candidates.
+
+The same construction can use six or eight wires in a closed
+alternating cycle of the second and third matchings. For a
+given second matching a third can extend two distinct
+such patterns only if their supports are disjoint. Count
+with the existing pair bans and subtract completions
+containing each cycle pattern and no later pattern in a
+fixed order. The same recursion counts each subtraction on
+the remaining wires, carrying forward the pair bans
+implied by the already selected edges. This avoids listing
+all the remaining perfect thirds.
+
+The six-wire audit covers all 113 perfect-second starts. It
+finds 1,573 transfer patterns and removes 4,982,645 additional
+labelled perfect thirds in 103 starts. Four of those starts
+had no four-wire transfer. The two widths together reduce
+110 of the 113 perfect-second starts. Dividing each start's
+additional labelled reduction by its group order and rounding
+up gives a guaranteed reduction of at least 778,955 further
+full symmetry classes. Six-wire patterns are counted before
+closing them under symmetry, so this is a lower bound.
+
+Of the three perfect-second starts left untouched, the
+eight-wire check finds 16 patterns in `n18-r0011` and 18
+in `n18-r0048`. They account for another 10,176 labelled
+perfect thirds and at least 128 symmetry classes. The
+remaining start is `n18-r0000`, which is first in the
+cover. Together the transfers reduce 383 of the 411
+starts, including 112 of the 113 with perfect seconds.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/perfect_third_transfers.py --eight-unreached
+~~~
+
 ### Reuse in the size-five verifier
 
 The global census already had a compiled implementation of maximality

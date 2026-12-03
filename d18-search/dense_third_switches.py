@@ -104,6 +104,28 @@ def count_line(index, active, bans, free_sets):
     )
 
 
+def native_counts(binary, requests, *, mode='--count'):
+    run = subprocess.run([str(binary), mode], input=''.join(requests),
+                         capture_output=True, text=True, check=True)
+    lines = run.stdout.splitlines()
+    if len(lines) != len(requests):
+        raise ValueError('The native counter returned an incomplete census')
+    counts = []
+    for i, line in enumerate(lines):
+        index, before, after = map(int, line.split())
+        if index != i or not 0 <= after <= before:
+            raise ValueError('Invalid constrained matching census')
+        counts.append((before, after))
+    return counts
+
+
+def compile_switch_counter(directory):
+    binary = Path(directory) / 'dense_third_switches'
+    source = Path(__file__).with_suffix('.cpp')
+    subprocess.run(['c++', '-O3', '-std=c++17', str(source), '-o', str(binary)], check=True)
+    return binary
+
+
 def permute_edge(edge, order):
     a, b = edge
     return tuple(sorted((order[a], order[b])))
@@ -168,8 +190,9 @@ def fixed_perfect_counts(active, bans, order):
     return before, after
 
 
-def perfect_orbit_counts(prefix, active, bans, labelled):
-    group = third_symmetries(fastcore.outputs(WIDTH, prefix))
+def perfect_orbit_counts(prefix, active, bans, labelled, *, group=None):
+    if group is None:
+        group = third_symmetries(fastcore.outputs(WIDTH, prefix))
     if (IDENTITY, False) not in group:
         raise ValueError('The cut-two symmetry group is missing the identity')
     patterns = set(bans)
@@ -215,13 +238,8 @@ def audit(binary, cases, *, after_replacements=False, perfect_orbits=False):
         for graph, free_sets in cases_by_graph.items():
             requests.append(count_line(len(labels), graph, bans, sorted(free_sets)))
             labels.append((name, 8))
-    run = subprocess.run([str(binary), '--count'], input=''.join(requests),
-                         capture_output=True, text=True, check=True)
     totals = defaultdict(lambda: [0, 0])
-    for i, (label, line) in enumerate(zip(labels, run.stdout.splitlines(), strict=True)):
-        index, before, after = map(int, line.split())
-        if index != i or not 0 <= after <= before:
-            raise ValueError('Invalid constrained matching census')
+    for label, (before, after) in zip(labels, native_counts(binary, requests), strict=True):
         totals[label][0] += before
         totals[label][1] += after
     orbits = {name: perfect_orbit_counts(*inputs, totals[name, 9])
@@ -244,10 +262,8 @@ def main():
         if len(cases) != len(wanted):
             parser.error('An unknown case was requested')
     with TemporaryDirectory(prefix='d18-dense-switches-') as temporary:
-        binary = Path(temporary) / 'dense_third_switches'
-        source = Path(__file__).with_suffix('.cpp')
-        subprocess.run(['c++', '-O3', '-std=c++17', str(source), '-o', str(binary)], check=True)
-        rules, counts, orbits = audit(binary, cases, after_replacements=args.after_replacements,
+        rules, counts, orbits = audit(compile_switch_counter(temporary), cases,
+                                      after_replacements=args.after_replacements,
                                       perfect_orbits=args.perfect_orbits)
     for size in (8, 9):
         before = after = affected = empty = 0
