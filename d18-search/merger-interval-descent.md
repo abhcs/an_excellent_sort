@@ -416,13 +416,85 @@ every projected group. The same four five-wire checks exclude
 four more windows in each prefix. This excludes every window
 for the first prefix under componentwise replacement. For the
 second, four windows with a single seventeen-wire component
-remain. Cross-component replacements in the other windows
-need a separate check.
+remain in the componentwise test.
 [Weight and output-assignment checker](middle_rank_cones.py)
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/middle_rank_cones.py d18-search/results/budget-counterexample18.json
+~~~
+
+#### Joining both replacement layers across components
+
+Each first-layer activity is an idle input or a comparator.
+It exposes one or two output slots on the same physical
+tracks. A second-layer activity consumes one slot by idling
+or two slots by comparing them. The first activities that
+provide those slots must be compatible. Outputs of the same
+first comparison are ordered, and comparing any two columns
+already ordered on the incoming image is equivalent to idling
+and assigning their labels in the corresponding order.
+
+Assign each idle output or pair of compared outputs to its
+target tracks. The two outputs of a comparator must pass the
+weight requirements together. Thus a target track can fail
+this test even if some individual depth-two expression gives
+its required values. Choose disjoint second activities that
+use each target track once. Also require that an input track
+uses one first activity and that each slot it produces is
+consumed exactly once.
+
+For a partial assignment, project the target image onto the
+assigned tracks at each weight. Every incoming row must have
+its assigned output bits in that projection at the same
+weight. This condition is exact when all tracks have been
+assigned. The checker retains compact row masks for each
+projected word and reuses the target projection for repeated
+sets of tracks. For an incoming product of equally oriented
+sorted pairs, it also exchanges untouched input pairs. A
+search branch that pins an input keeps its pair fixed.
+
+An exclusion transfers if the incoming image is relabeled
+and the target image is independently relabeled. The input
+permutation carries the replacement network to the new
+tracks. Its resulting output order and the target permutation
+are both absorbed by the free output assignment. The bank
+checks both image equalities before using a saved exclusion.
+
+This closes all 48 three-to-two windows that survive the
+individual output test on the two `4667` prefixes, including
+replacements that mix components. With the bank disabled,
+eight windows fail the paired-output check, and forty are
+excluded by the shared matching and projection search,
+using at most 32 nodes per window. With the bank enabled,
+12 checks suffice because 36 exclusions transfer. Independent
+exhaustive enumeration agrees on 96 small controls, including
+27 excluded cases that also replay under separate input and
+target permutations.
+
+In a separate sample of twelve projected `8033` fourths
+from four unchecked partitions, the checker excludes a
+three-to-two rewrite on all 216 signed windows beginning at
+layer 2. The individual output test excludes 199 of them,
+and the paired checker excludes the other 17. No sample
+fourth closes by this compression method.
+[Paired-output checker](middle_pair_cover.py)
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand python3 - <<'PY'
+import json
+from pathlib import Path
+from middle_pair_cover import PairCoverBank
+from middle_rank_cones import audit
+
+results = Path('d18-search/results')
+prefix = json.loads((results / 'r0169-fixed-size-nine-rep4667.json').read_text())
+bank = PairCoverBank()
+for name in ('first', 'second'):
+    tail = json.loads((results / f'r0169-4667-{name}-fifth-slice.json').read_text())['layers']
+    assert tail[0] == prefix[-1]
+    print(name, audit(18, prefix + tail[1:], pair_bank=bank))
+PY
 ~~~
 
 ## Descending across the same second matching

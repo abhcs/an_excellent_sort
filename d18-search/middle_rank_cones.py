@@ -225,7 +225,7 @@ def component_excludes(width, window, source, target, excludes, *, exact_depth=0
     return False
 
 
-def audit(width, network, *, use_suffix=False, check_components=False):
+def audit(width, network, *, use_suffix=False, check_components=False, pair_bank=None, replacements=None):
     real = width - 1
     columns = variable_tables(real)
     full = (1 << (1 << real)) - 1
@@ -246,7 +246,16 @@ def audit(width, network, *, use_suffix=False, check_components=False):
                 data = rank_data(real, source, target)
                 if data is None or excludes(real, data):
                     counts[depth]['excluded'] += 1
-                elif check_components and component_excludes(
+                    continue
+                if pair_bank is not None and depth == 2:
+                    source_pairs = layers[0] if start == 1 and suffix is None else ()
+                    result = pair_bank.check(real, source, target, source_pairs=source_pairs)
+                    if result.status != 'open':
+                        counts[depth][result.status] += 1
+                        if replacements is not None and result.witness is not None:
+                            replacements.append(dict(signs=signs, start_layer=start + 1, witness=result.witness))
+                        continue
+                if check_components and component_excludes(
                         real, layers[start:end], source, target, excludes, exact_depth=depth):
                     counts[depth]['componentwise excluded'] += 1
                 else:
@@ -259,12 +268,23 @@ def main():
     parser.add_argument('networks', nargs='+', type=Path)
     parser.add_argument('--suffix', action='store_true', help='use the preimage of the unchanged suffix')
     parser.add_argument('--components', action='store_true', help='also screen componentwise replacements')
+    parser.add_argument('--paired-two-layer', action='store_true', help='join both layers across all components')
     args = parser.parse_args()
+    bank = None
+    if args.paired_two_layer:
+        from middle_pair_cover import PairCoverBank
+
+        bank = PairCoverBank()
     for path in args.networks:
         stored = json.loads(path.read_bytes())
         layers = stored['layers'] if 'layers' in stored else stored['network']
-        results = audit(stored['n'], layers, use_suffix=args.suffix, check_components=args.components)
-        print(json.dumps(dict(network=path.name, results=results)), flush=True)
+        replacements = []
+        results = audit(stored['n'], layers, use_suffix=args.suffix, check_components=args.components,
+                        pair_bank=bank, replacements=replacements)
+        summary = dict(network=path.name, results=results)
+        if replacements:
+            summary['replacements'] = replacements
+        print(json.dumps(summary), flush=True)
 
 
 if __name__ == '__main__':

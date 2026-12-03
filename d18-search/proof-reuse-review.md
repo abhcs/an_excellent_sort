@@ -3714,6 +3714,14 @@ which matches the exact catalogue representation used for
 comparison. A fresh portable replay regenerated partition
 `18483`, including its 38,729 native fourth candidates and
 6,482 fifths, and wrote a new suffix receipt.
+
+The next eight partitions cover 385,668 fourth candidates.
+The native lists contain 8,346 projected fourths, and the
+cut-four views leave 7,838. All 152,884 fifths close, including
+43 that require the exact sixth-layer catalogue join.
+The checked suffix receipts now cover 241 of 442 partitions
+for fixed third `8033`. The portable archive contains 77 of
+those partitions.
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
