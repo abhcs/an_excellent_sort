@@ -96,6 +96,94 @@ within the scale of the ordinary replay of that partition.
 These controls give no evidence of a useful speedup or of a
 reduction of the open dense third families.
 
+### Switching two occupied third comparisons
+
+Let $X$ be the image before a matching and let $W$ be four
+wires occupied by two of its comparisons. For each Boolean
+word on the other wires, form the fiber $F$ on $W$. A
+pairing of $W$ gives two sums on each word of $F$, one
+sum per pair. Each sum determines the sorted output on its
+pair. Suppose a replacement pairing uses two nonredundant
+comparisons and there is a fixed correspondence of its
+pairs to the original pairs for which
+
+$$
+\{\text{replacement sums on }F\}
+\subseteq \{\text{original sums on }F\}
+\quad\text{for every fiber }F .
+$$
+
+Map the smaller and larger endpoints of each replacement
+pair to the corresponding endpoints of its original pair.
+For each input to the new matching there is an input with
+the same exterior word giving the corresponding output of
+the old matching. All other comparisons in the matching
+act only on that exterior word. Thus the full new image
+is contained in the old image under the same permutation,
+independently of the other comparisons in the matching.
+
+Strictness follows if fewer ordered pairs of sums occur
+over the union of the fibers. This union gives the
+projection of the full post-matching image onto $W$, and
+exterior comparisons cannot change that projection. A
+completing suffix for the original image also sorts the
+relabeled new image. Push that permutation through the
+suffix, reversing the labels of the two outputs whenever
+a carried comparator has reversed orientation. The resulting
+standard network fixes the sorted Boolean chain, which
+forces the final permutation to fix the chain term by term.
+
+Choose a completion with a maximum-size third and, among
+those, one with minimum cut-three image cardinality. Its
+third cannot contain a pair of comparisons with a strict
+switch. This choice also permits the earlier third-layer
+augmentations, which increase the size of the third.
+The same image argument works with any fixed number of
+occupied comparisons by using a tuple of sums.
+
+For example, call wires $0,1,3,4$ of `n18-r0410`
+$a,b,c,d$. The original pairs are $(a,d),(b,c)$ and
+the replacement pairs are $(a,c),(b,d)$ in that order.
+There are four distinct fibers. They have only the zero
+word, have $a$ free with the other bits zero, have $c,d$
+free with $a=b=0$, or satisfy $b\wedge d\le c$ with $a$
+free. The two pairings give identical sum sets for the
+first three fibers. The last gives all nine original sums
+because all values of $b+c$ can be realized with $b\le c$.
+The replacement misses only $(0,2)$, which would
+require $a=c=0$ and $b=d=1$. The largest fiber contains
+the others, so the switch is strict.
+
+Across the 411 starts, the four-wire test certifies 2,056
+forbidden pairs of comparisons in 142 starts. Its marginal
+effect after the prior augmentation and one-layer replacement
+rules is as follows.
+
+| Third comparisons | Labelled before switches | Labelled after switches | Excluded |
+| ---: | ---: | ---: | ---: |
+| 8 | 30,903,471,868 | 30,367,882,304 | 535,589,564 |
+| 9 | 4,838,237,579 | 4,727,104,768 | 111,132,811 |
+
+On the full cover, the perfect candidates fall from
+2,019,737,069 to 1,954,564,814 classes under cut-two symmetry,
+a 3.23% reduction. The audit verifies that both the active
+graph and the switch bans are invariant. A matching fixed by
+a symmetry is a cover by disjoint edge orbits. Counting
+these covers and averaging over the group gives the class
+counts. This stage precedes any sharing of suffix obligations
+between cut-three images.
+
+Every start retains perfect candidates. In this census each
+strict switch uses a wire left idle by layer two. The 113
+starts with perfect second matchings therefore have no bans.
+The four-wire audit and a six-wire pilot also give zero
+strict switches on `n18-r0381`.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/dense_third_switches.py --after-replacements --perfect-orbits
+~~~
+
 ### Reuse in the size-five verifier
 
 The global census already had a compiled implementation of maximality
