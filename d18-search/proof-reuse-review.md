@@ -428,6 +428,141 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/cut_three_sparse_images.py
 ~~~
 
+### Counting preparation comparisons before a six-layer suffix
+
+Let $C_d(n)$ be the minimum total number of comparisons in
+a preparation on $n$ inputs followed by a sorting suffix
+of depth at most $d$. The preparation may use any number
+of layers. If $D(n)>d+1$, then
+
+$$
+C_d(n)\ge C_d(n-1)+2.
+$$
+
+Disjoint preparation comparisons could all run in one layer,
+contrary to $D(n)>d+1$. Choose a wire used by two or more
+preparation comparisons. Its first comparison has an
+untouched input on that wire. Choose the sign of a sentinel
+there so that it stays on the wire after this comparison.
+The sentinel meets the next comparison on that wire as
+well. Deleting it removes both comparisons and leaves a
+sorter on $n-1$ inputs with at most $d$ suffix layers.
+The sign is determined by whether the shared wire is the
+minimum or maximum output of the first comparison.
+
+The [nine-wire two-layer criterion](nine-wire-two-layer.md)
+gives $C_6(9)\ge3$. Any sequence of at most two preparation
+comparisons fits in two layers, with empty layers allowed.
+A single sentinel in the first nonempty preparation
+comparison gives $C_6(10)\ge4$. Equality at ten requires
+the four comparisons to be disjoint. A repeated wire
+would let one sentinel remove two, leaving at most two
+comparisons on nine reals.
+
+At eleven wires the recurrence and $D(11)\ge8$ give at
+least six comparisons. Suppose exactly six suffice.
+Draw an arc between consecutive comparisons on each
+wire. A source is a comparison with no earlier comparison
+on either wire. For each arc $u\to v$ from a source, a signed
+sentinel can meet $u$ and $v$ by following their shared
+wire. It must meet exactly two preparation comparisons.
+Meeting more would leave at most three on ten reals.
+The four remaining comparisons have to be disjoint.
+If another arc had both endpoints outside $\{u,v\}$, its
+comparisons would still share a real track, so the endpoints
+of every source arc meet every arc.
+
+This property schedules the six comparisons in three
+slots of capacity two. Ignore isolated comparisons first.
+
+- If a source has two successors, any arc outside that
+  source joins its two successors. These three comparisons
+  fit in the three slots.
+- If there is one source with one successor, any other
+  arcs go from that successor to at most two later
+  comparisons. Put the source and successor in the
+  first two slots and the later comparisons in the third.
+- If there are several sources, all their arcs go to one
+  common successor. It has at most two incoming and two
+  outgoing arcs because it has two wires. The sources,
+  common successor and later comparisons occupy the three
+  successive slots.
+
+Fill the remaining places with the isolated comparisons.
+The resulting depth-nine sorter violates the proved
+$T_3(11,2)\ge10$ bound. Consequently
+
+$$
+C_6(9)\ge3,\qquad C_6(10)\ge4,\qquad
+C_6(n)\ge 2n-15\quad(n\ge11).
+$$
+
+For example, consider this preparation on eleven wires.
+
+~~~text
+0–4  6–7
+2–4  8–9
+2–5
+3–5
+~~~
+
+The four comparisons on the first component have
+dependency height four. A high sentinel on wire 0
+deletes the first two of them. The remaining two share
+wire 5, violating the ten-wire equality case.
+
+These bounds give fourth-layer requirements without
+choosing the fourth. For a signed restriction, remove
+ordered comparisons from the first three layers, recording
+any fixed swaps. Let $g$ be the retained count. Let $E$
+contain the fourth comparisons that would compare two
+unordered real values after that projection. With six
+suffix layers, the fourth must hit $E$ at least
+$C_6(n)-g$ times, using the lower bounds above.
+
+At ten reals, if the earlier $g$ comparisons reuse a
+track, raise the required total to five. If they are
+disjoint and $e\in E$ would reuse an earlier track,
+require at least $4-g$ hits in $E\setminus\{e\}$ as well.
+This excludes exactly the case in which the total is
+four and the fourth uses $e$. Every new requirement is
+again an ordinary matching count scope. The signed
+cut-two states are prepared once for the whole family
+of thirds.
+
+Across 24 predetermined perfect thirds of `n18-r0000`,
+the scoped fourth count falls from 1,146,631,208 to
+1,109,268,807 before checking the shared fifth matching.
+Seventeen thirds have a smaller fourth count. For the
+`n18-r0169/4047` control, the corresponding counts are
+10,986,454 and 10,914,119. The latter's 24,807 archived
+projected fourths all meet the new requirements. The
+ten-wire disjointness scopes add no further reduction
+on these controls.
+
+For the fixed third
+`0–6 1–7 2–11 3–14 4–17 5–8 9–12 10–15 13–16`
+of `n18-r0000`, select 1,024 size-eight and 1,024 size-nine
+fourths that pass the ordinary scopes and fail a new one.
+The previous projected fifth-layer join admits 125 and 141
+of those candidates respectively. Every one of these 266
+exclusions has a nine-real witness. For example, the fourth
+`0–2 1–5 4–8 7–11 9–14 10–13 12–16 15–17`
+retains only `3–4` and `12–3` in track labels when inputs
+`2,6,10,14` are fixed low and `1,5,9,13,17` are fixed high.
+These two comparisons can prepare a nine-wire image in two
+layers, contradicting the earlier eight-layer criterion.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/preparation_comparisons.py --case n18-r0000 --sample 24
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/preparation_comparisons.py \
+    --archive d18-search/results/r0169-4047-fourth-frontier.json
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/preparation_comparisons.py --projected-control
+~~~
+
 ### Reuse in the size-five verifier
 
 The global census already had a compiled implementation of maximality
