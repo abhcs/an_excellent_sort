@@ -344,9 +344,86 @@ exclude 122 of the 144 two-to-one-layer replacements. Checking
 two-coordinate projections at each weight and replaying any
 remaining matching directly excludes the other 22, with at
 most 55 matching-search nodes each. The audit allows either
-comparator orientation on the fixed tracks. A separately
-chosen output permutation or a rewrite across the window
-boundaries would require a further check.
+comparator orientation on the fixed tracks.
+
+#### Allowing an arbitrary output permutation
+
+In a signed restriction, a replacement may emit its columns in
+any order. Assign the outputs bijectively to the logical tracks
+of the original window, then carry that assignment into the
+unchanged suffix. This relabeling uses no comparator layer. For
+a restriction that sorts the full cube, standardize the
+comparators by carrying each orientation swap as another
+track relabeling. The final label order is then forced by
+the sorted inputs of all weights, which a standard network
+fixes.
+
+For one replacement layer, an idle input produces one column
+and a comparator produces a minimum and maximum column. Give
+the columns one or two distinct target tracks, respectively.
+The assignment must obey their single-coordinate weight
+requirements. A comparator's two output bits must also occur
+together at that weight in the target image. A genuine layer
+uses each input and target track once. A track with no surviving
+activity already excludes the replacement.
+
+For two replacement layers, an output is a first-layer column
+or the minimum or maximum of two first-layer columns. If their
+inputs overlap, the first-layer activities must be the same.
+In that case the two columns are already ordered, so there is
+no new expression. Combine only expressions on disjoint
+first-layer activities. Each target track must admit at least
+one expression that satisfies all its required weights. The
+same test applies whichever wire will supply that track.
+
+For a strict example, take the three-wire image of the
+oriented comparison `2→1`, with the minimum sent to wire 2.
+The two-layer window `1→0 | 0→2` can be replaced by
+`0→1` followed by exchanging wires 1 and 2. Both yield the
+same output image. The two incoming weight-one rows put their
+one on wire 0 or 1. Both must end on wire 2, which no single
+matching can accomplish with the output tracks held fixed.
+
+On the budget witness these checks exclude all 144 two-to-one
+and all 126 three-to-two replacements by output-image inclusion,
+even with free output labels. Using the suffix preimage, they
+exclude 86 of the 144 and 72 of the 126. A separate exact
+one-layer pilot enumerates disjoint input and output assignments,
+checks their two-coordinate projections, and replays any
+complete assignment. It excludes another 30 suffix-preimage
+cases, leaving 28 open under a 300-node limit. All 28 start
+at layer 2 or 3.
+
+On the three saved five-layer prefixes from `4667` and `23761`,
+image inclusion rules out all 54 two-to-one windows in each
+prefix. Among the three-to-two windows, the two `4667`
+prefixes retain 26 and 22 out of 36, and `23761` retains zero.
+
+For a replacement internal to the window's interaction
+components, it is possible to condition on more than the
+total weight. Fix a component $C$ and group the incoming and
+target rows by their vector of weights on the other components.
+Each vector is preserved by any componentwise replacement,
+including its within-component relabelings. Project each
+group onto $C$ and collect the required values at each local
+weight. The same local output column must meet the
+requirements from every group. On the two `4667` prefixes,
+this rules out componentwise replacements in 22 and 14 more
+windows, respectively. For a component of at most five wires,
+enumerate both matchings and the output assignments that pass
+the weight constraints. Replay each remaining assignment on
+every projected group. The same four five-wire checks exclude
+four more windows in each prefix. This excludes every window
+for the first prefix under componentwise replacement. For the
+second, four windows with a single seventeen-wire component
+remain. Cross-component replacements in the other windows
+need a separate check.
+[Weight and output-assignment checker](middle_rank_cones.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/middle_rank_cones.py d18-search/results/budget-counterexample18.json
+~~~
 
 ## Descending across the same second matching
 

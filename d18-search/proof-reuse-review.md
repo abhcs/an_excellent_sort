@@ -3699,6 +3699,21 @@ fifths and writes 20 new receipts. This brings the verified total
 to at least 218 of 442 for fixed third `8033`. The archive records
 54 of those partitions, with digests of the native lists used for
 each and the corresponding suffix counts.
+
+The next 15 unchecked partitions cover 601,911 fourth candidates.
+The native lists contain 8,543 projected fourths, with 7,543 after
+the cut-four views. The suffix replay excludes all 77,630 fifths.
+Six fail the sixth-layer mate check and the other 77,624 close
+before an exact sixth-layer join. At least 233 of 442 partitions
+now have complete proofs for fixed third `8033`. The replay
+archive contains 69 of those partitions.
+
+These partitions exercise the optional singleton sixth catalogue.
+The portable replay now supplies its expected row as a list,
+which matches the exact catalogue representation used for
+comparison. A fresh portable replay regenerated partition
+`18483`, including its 38,729 native fourth candidates and
+6,482 fifths, and wrote a new suffix receipt.
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh

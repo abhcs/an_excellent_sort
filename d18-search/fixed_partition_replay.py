@@ -83,7 +83,7 @@ def replay(manifest, checkpoints, directory):
     def sixth_catalogues():
         templates, atlas = replay_catalogues(token, stock['sixth_templates'], 3, 1)
         singleton = sum(edge_bits(9)[edge] for edge in SINGLETON_MATCHING)
-        extra_templates, extra_atlas = replay_catalogues(token, [(SINGLETON_PREFIX, (singleton,))], 3, 1)
+        extra_templates, extra_atlas = replay_catalogues(token, [(SINGLETON_PREFIX, [singleton])], 3, 1)
         return [*templates, *extra_templates], [*atlas, *extra_atlas]
 
     context = fixed_tail_context(prefix, third, counter, choice, templates, atlas, mergers, bank,

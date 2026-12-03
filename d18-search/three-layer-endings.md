@@ -127,6 +127,24 @@ no closure on the 48 saved depth-five beam prefixes. Extending
 the maximum width to eight gives no closure on eight sampled
 beam prefixes.
 
+The interval restriction also preserves a fixed final
+matching, by clipping only its edges that leave the interval.
+The penultimate normalization still holds, even when a clipped
+final pair leaves a singleton. If some edges of the next
+matching are fixed, apply them before taking the slice. They
+commute with every other edge of that matching. An exterior
+inversion corrected by a fixed edge can contribute new rows
+to the slice, and the remaining edges cannot use a fixed
+endpoint. An empty local catalogue therefore rules out the
+fixed choices for the given final matching.
+
+The four beam prefixes that reach the stronger shared rank
+check each have one last matching left by the earlier rank
+test. Conditioning the width-seven catalogues on that matching
+leaves a compatible next matching in all four. Testing every
+rank-admissible edge of the next matching separately, with the
+slice taken after applying that edge, also retains them all.
+
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/interval_suffix_catalogues.py --cut 6 --remaining 4 \
