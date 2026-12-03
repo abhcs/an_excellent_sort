@@ -8,6 +8,7 @@ from functools import cache, partial
 from itertools import combinations
 import json
 from multiprocessing import get_all_start_methods, get_context
+from statistics import median
 
 from augmentation_cover import adjacency, independent_sets, third_representatives, third_symmetries
 from joint_third_augmentation import joint_third_augmentation
@@ -24,7 +25,7 @@ NO_SIX = {'n18-r0170', 'n18-r0381', 'n18-r0382'}
 SIZES = (6, 7, 8, 9)
 
 
-def census(case):
+def census(case, *, sizes=SIZES):
     image = fastcore.outputs(WIDTH, case['layers'])
     active = set(fastcore.nonredundant(WIDTH, image))
     neighbours = adjacency(active)
@@ -44,7 +45,7 @@ def census(case):
         return sum(count(rest ^ (1 << b), needed & ~hits[a, b]) for b in edges_in(neighbours[a] & rest))
 
     results = []
-    for size in SIZES:
+    for size in sizes:
         before = after = 0
         for idle in independent_sets(FULL, safe, WIDTH - 2 * size):
             free = FULL ^ idle
@@ -325,8 +326,9 @@ def main():
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')
-    if args.size and not (args.count_replacements or args.idle_orbit_frontier):
-        parser.error('--size applies to --count-replacements or --idle-orbit-frontier')
+    if args.size and (args.replace_six or args.six_frontier or args.earlier_six_frontier
+                      or args.earlier_seven_frontier):
+        parser.error('--size applies to the labelled census or --idle-orbit-frontier')
     if args.wide and not args.earlier_six_frontier:
         parser.error('--wide applies to --earlier-six-frontier')
     if args.shared_second and not args.earlier_six_frontier:
@@ -388,7 +390,7 @@ def main():
                 by_case[case] = counts
                 print(f'{case}. Labelled counts before and after replacements {counts}.', flush=True)
         else:
-            by_case = dict(pool.map(census, rows))
+            by_case = dict(pool.map(partial(census, sizes=sizes), rows))
     totals = tuple(tuple(map(sum, zip(*(row[i] for row in by_case.values())))) for i in range(len(sizes)))
     expected = tuple(EXPECTED[size - 6] for size in sizes)
     no_six = set()
@@ -398,12 +400,18 @@ def main():
     if not args.case and tuple(before for before, _ in totals) != expected:
         raise ValueError('The static larger third-layer census changed')
     if not args.case and not args.count_replacements:
-        if tuple(after for _, after in totals) != EXPECTED or no_six != NO_SIX:
+        if tuple(after for _, after in totals) != expected or (6 in sizes and no_six != NO_SIX):
             raise ValueError('The single-sentinel larger third-layer census changed')
     test = 'one-layer replacements' if args.count_replacements else 'the single-sentinel test'
     for size, (augmented, screened) in zip(sizes, totals, strict=True):
         print(f'{size} comparisons. {augmented:,} labelled candidates after static augmentation. '
               f'{screened:,} survive {test}.')
+    if args.size and not args.count_replacements:
+        for i, size in enumerate(sizes):
+            counts = [entry[i][1] for entry in by_case.values()]
+            changed = sum(entry[i][0] != entry[i][1] for entry in by_case.values())
+            print(f'Size {size}. {changed:,} starts affected, {counts.count(0):,} empty. '
+                  f'Minimum {min(counts):,}, median {median(counts):,}, maximum {max(counts):,}.')
     if no_six:
         print('Cases with zero size-six candidates', ', '.join(sorted(no_six)))
 

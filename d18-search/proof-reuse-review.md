@@ -20,6 +20,82 @@ suffix also needs the relevant cap on the wider restriction.
 
 ## Audit of reuse across searches
 
+### Coverage at the two-layer starts
+
+The cover contains 411 starts. The proof excludes third
+matchings of size five or smaller across all 411. Each start
+still has an open obligation for some larger third matching.
+The verified count of complete starts is zero.
+[Cover and size-five proof](README.md)
+
+The labelled census after static augmentation and one-layer
+replacements gives the following scale. These are counts
+before symmetry, transfers, and later filters.
+
+| Third comparisons | Labelled matchings |
+| ---: | ---: |
+| 6 | 101,508,597 |
+| 7 | 5,519,667,383 |
+| 8 | 30,903,471,868 |
+| 9 | 4,838,237,579 |
+| Total | 41,362,885,427 |
+
+Sizes eight and nine account for 86.4% of this census. Every
+perfect third survives the single-sentinel depth scopes on
+every start. The per-start perfect counts range from 9,389,344
+to 13,745,325, with a median of 12,044,852. The standalone
+cover of `n18-r0381` shows how much symmetry and transfers
+can change the scale on one start. Its 13,894 augmented
+third orbits have 12,322 proof targets, of which 12,302 were
+still open in the last recorded cover. A partition under one
+such target measures only work within that target.
+[Labelled census](r0381-third-cover.md#augmentation-across-the-full-d18-cover) ·
+[Standalone obligation cover](three-layer-endings.md#reusing-the-fixed-cut-three-image)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/dense_third_census.py --size 9 --jobs 1
+~~~
+
+The signed restriction to D(13) has a uniform limit at this
+cut. For a perfect first matching on $n$ wires, suppose $m$
+sentinels leave the two restricted layers schedulable in one
+layer after deleting deterministic comparisons. At least
+$n/2-m$ first pairs retain both real inputs. Each port of such
+a pair that is compared in the second matching must meet a
+sentinel. A second comparison to a real from another first
+pair is effective, since their independent Boolean values
+are both nonconstant. There are at most $n-2|L_2|$ second-idle
+ports. Each sentinel protects at most one remaining port,
+so $3m\ge 2|L_2|$.
+
+The exact minimum follows by contracting the first pairs.
+Each pair has four possible sets of real output ports after
+the first comparison. A second edge is forbidden when both
+its incident ports are real and either of their first pairs
+retains both reals. The contracted graph is a union of paths
+and cycles, allowing parallel edges. A four-state calculation
+along each component minimizes the number of deleted ports.
+For 399 of the 411 starts the minimum is at least six. The
+other 12 starts have 48 eligible normalized thirteen-real
+restrictions in total. Their third-layer requirements exclude
+40 perfect thirds of `n18-r0402` and 152 of `n18-r0404`.
+The other ten starts lose no perfect third. The bound concerns
+dependency scheduling of the signed prefix. A semantic
+replacement of the two-layer image can have different
+dependencies. [Signed-depth checker](early_signed_depth.py)
+
+For the later search, putting the existing D(17) shared-track
+scopes into individual fifth catalogue rows removes 41 of
+1,484 fifth candidates in a 64-fourth `8033` control. It costs
+more than the ordinary join and its shared-track filter.
+A batched rank-isolation run on the whole `11448` partition
+verifies 10,691 of 12,024 fifths by the early rank test and
+replays the other 1,333. It takes 49.43 seconds after setup,
+within the scale of the ordinary replay of that partition.
+These controls give no evidence of a useful speedup or of a
+reduction of the open dense third families.
+
 ### Reuse in the size-five verifier
 
 The global census already had a compiled implementation of maximality
@@ -3722,6 +3798,12 @@ cut-four views leave 7,838. All 152,884 fifths close, including
 The checked suffix receipts now cover 241 of 442 partitions
 for fixed third `8033`. The portable archive contains 77 of
 those partitions.
+
+Six more partitions have complete suffix proofs. Their native
+journal contains 428,721 fourth candidates and 7,877 projected
+fourths. After the cut-four views, 7,375 remain, and all 131,236
+fifths close. This brings the checked total for fixed third
+`8033` to 247 of 442 partitions.
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
