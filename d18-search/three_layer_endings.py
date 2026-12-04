@@ -9,6 +9,7 @@ from rank_activity import (
     bit_positions, final_matchings, final_support, matching_domains,
     rank_columns, required_matchings,
 )
+from three_layer_capacity import rows_by_rank, three_layer_capacity_support
 from two_layer_topology import matching_blocks
 
 
@@ -161,7 +162,8 @@ def find_ending(width, image, *, node_limit=2_000, final_candidates=None, full_i
     data = first_layer_data(width, words, columns, interval)
     finals = final_matchings(width)
     if final_candidates is None:
-        final_candidates = (1 << len(finals)) - 1
+        final_candidates = (three_layer_capacity_support(tuple(map(len, rows_by_rank(width, image))))
+                            if full_image else (1 << len(finals)) - 1)
     if full_image:
         for column in columns:
             final_candidates &= final_support(width, 3, *interval(column))

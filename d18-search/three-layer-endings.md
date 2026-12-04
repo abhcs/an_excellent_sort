@@ -380,6 +380,184 @@ whose existing local rank check already excluded every continuation
 with four layers left. It supplied no new exclusion at that earlier
 cut.
 
+## Three-layer capacity profiles
+
+### Capacity at one weight and at neighboring weights
+
+A full comparator-prefix image sortable in three more
+layers has at most **32 rows of any one weight**. If the
+normalized final matching has no pair across the cut at
+that weight, the bound is **25**. Two neighboring weights
+have the following joint bounds. Their two counts must
+be coordinatewise at most one of the displayed pairs.
+
+| Final pair across the two cuts | Maximal allowed count pairs |
+| --- | --- |
+| Neither cut | $(5,2),(4,4),(2,5)$ |
+| First cut | $(32,16),(28,20),(20,25)$ |
+| Second cut | $(25,20),(20,28),(16,32)$ |
+
+The last layer is chosen with no two adjacent idle wires.
+In every pair of neighboring final blocks, at least one
+has every port used in the penultimate layer. These choices
+follow from the [local envelope normalization](#an-inversion-bound-with-three-layers-remaining).
+In particular, the two counts must use the same last
+matching throughout the profile. Two consecutive counts
+of six or more force a pair across one of their cuts.
+Two consecutive counts greater than 25 are impossible.
+To test for any final matching, write a bit at each cut
+indicating whether it has a final pair. Add zero bits at
+both exterior cuts. Consecutive ones mean overlapping
+pairs, and three consecutive zeros mean adjacent idle
+wires. Exclude both patterns and read the capacity
+table as a constraint on consecutive bits. A scan keeping
+the last two bits tests feasibility in linear time.
+
+For a single weight, keep ten positions on each side of
+its cut, truncating at the network's ends and padding
+with low zeros or high ones. For adjacent weights keep
+the union of their windows, of width 21. The three-layer
+reach intervals have length at most eight. Every accepted
+row already agrees with the sorted row outside seven
+positions on either side of its weight cut. The edges of
+the first of the three layers that can swap on either
+weight are entirely in those windows. The output-rank
+intervals of their endpoints through the last two layers
+extend by at most three more positions. Truncating
+irrelevant comparisons and saturating the two last
+matchings inside the padded window preserves every
+accepted row under consideration. The saturation adds
+no final comparison across the two internal cuts, since
+their adjacent wires came from an already saturated
+final layer.
+
+For a fixed penultimate and final pair of matchings, let
+$Y_z$ be the at most five predecessors of the sorted
+row at zero count $z$ under those two layers. A proposed
+first matching $M$ contributes this many preimages for
+each $y\in Y_z$:
+
+$$
+\prod_{(i,j)\in M}
+\begin{cases}
+0 & (y_i,y_j)=(1,0),\\
+2 & (y_i,y_j)=(0,1),\\
+1 & y_i=y_j.
+\end{cases}
+$$
+
+Preimages from different $y$ are disjoint. The verifier
+therefore sums these products over the rows at each weight
+and enumerates *one common matching* for the two sums.
+It can omit any edge that never supplies a factor of two
+on either weight. Different endings that have the same
+eligible edges and identical row effects on them share
+one calculation. The single-weight verification reduces
+580,240 endings to 1,975 matching domains. The two-weight
+verification reduces 1,183,088 endings to 3,055 domains.
+The single-weight maximum of 32 has a witnessed ending.
+These maxima refer to the local normalized ending
+capacity.
+
+~~~sh
+c++ -std=c++20 -O3 d18-search/three_layer_capacity.cpp -o /tmp/three-layer-capacity
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/suffix_rank_gaps.py 20 --emit-endings \
+  | /tmp/three-layer-capacity
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/suffix_rank_gaps.py 21 --emit-endings \
+  | /tmp/three-layer-capacity --adjacent
+~~~
+
+### A hand proof for two unpaired cuts
+
+The first line of the table has a short proof independent
+of the finite check. If neither cut at $z,z+1$ has a final
+pair, the shared wire $z$ is idle in the final layer. The
+last blocks on either side of this singleton are pairs
+by saturation. Neither sorted row at these weights has a
+second predecessor through the final matching.
+
+If the penultimate matching leaves the singleton idle,
+no first comparison can join a wire strictly to its left
+to one strictly to its right. The last-two reach intervals
+on opposite sides have a gap at the singleton. The only
+reversible first comparison across either cut can involve
+the singleton, so there are at most two accepted rows per
+weight.
+
+Otherwise assume the penultimate matching compares $z$
+with a port $l$ of the neighboring left pair. Reflection
+and complementation handle the other side. At zero count
+$z+1$, the last two layers have only the sorted predecessor.
+At zero count $z$ they have the sorted predecessor and
+its variant with $l$ and $z$ exchanged. Within the wires
+through $z$, only $l$ and $z$ have last-two reach intervals
+extending to $z$. For every wire to the right of $z$, the
+interval starts at $z+1$ or later. By the rank-gap condition,
+any first comparison across the cut at $z+1$ must use
+$l$ or $z$.
+
+If the first matching uses both ports across that cut,
+there are at most four predecessors at zero count $z+1$.
+In each of the two rows at zero count $z$, exactly one
+of $l,z$ is one, so only one of the two crossing
+comparisons can be reversed. No other comparison can
+reverse on those rows, since the only one among the
+wires through $z$ is already paired. This gives the
+bound $(4,4)$.
+If the first matching uses one port across the cut,
+the count at $z+1$ is at most two. Of the two rows
+at $z$, one has zero on the chosen port and permits
+at most one other reversal using the remaining one
+through $z$. The other has one on the chosen port and
+permits no reversal. Thus the count at $z$ is at most
+$4+1=5$. If neither port crosses, the count at $z+1$
+is one and each row at $z$ admits at most one reversal.
+Reflection gives the remaining bound $(2,5)$.
+
+### Projecting weight counts before the seventh matching
+
+With four layers remaining, restrict the first matching
+to edges allowed by rank reachability. For any two rows
+of the same weight, test whether one matching in that
+graph could identify them. Every differing wire must
+pair with a wire whose bit changes in the opposite
+direction. This is the same covering-matching condition
+as in the [row-count check](#compressing-several-weights-with-one-matching).
+Any family of pairwise nonidentifiable rows gives a
+lower bound on the bucket size *after* that first
+matching. Greedy cliques supply these lower bounds
+without choosing the matching.
+
+Apply the three-layer profile to these lower bounds and
+keep only final matchings compatible with every adjacent
+pair of weights. The retained final matchings narrow the
+allowed first edges and can force more first-layer wires
+to compare. Repeat until stable. One can then test each
+surviving final matching separately. Tests with the same
+first-layer edge graph and compulsory wires share the
+same row-separation calculation.
+
+For the first six layers of the known eleven-layer
+eighteen-wire sorter, saturated final matchings and the
+direct four-layer rank cones retain 114 final choices.
+The common profile projection leaves thirteen. All
+thirteen fail the projection with their own first-layer
+rank graphs, so four layers cannot complete this prefix.
+The first six layers of `combined-prefix-probe18` fail
+even the shared projection. At cut seven of the known
+sorter, where a four-layer completion exists, the
+individual test retains 69 final choices. These checks
+choose no seventh matching. The cited negative prefixes
+also have independent higher-depth proofs. The projection
+gives the same results on these controls using only the
+hand bound for two unpaired cuts.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/three_layer_capacity.py \
+  d18-search/results/dobbelaere18-78-11.json --cut 6 --remaining 4 \
+  --individual-finals --unpaired-only
+~~~
+
 ## Repeating the rank test at the next cut
 
 For a fixed comparator-prefix image, choose a sorting

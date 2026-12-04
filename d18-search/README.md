@@ -38,6 +38,11 @@ The saved [rank-profile results](two-layer-capacity-proofs.md)
 give the sharp normalized-ending capacity bound floor(7n/2)-3 for n>=17
 and an exact O(n |U|) test for two-layer completion once the prefix image U
 is known. Six-run and ten-run hand certificates exclude example prefixes.
+The [three-layer capacity profile](three-layer-endings.md#three-layer-capacity-profiles)
+bounds a weight bucket by 32 rows and couples neighboring
+weights to a common final matching. Projecting this profile
+back to cut six can exclude a prefix before choosing the
+seventh matching.
 The [uniform three-run merger bound](merger-rank-capacity.md) requires
 every 15- and 16-real restriction of a depth-ten sorter to have at most
 two components at cut six.
