@@ -187,6 +187,96 @@ by the uniform merger bound. This holds after any signed
 restriction because the two components still have independent
 arbitrary real inputs.
 
+### Rank ranges and a matching shared by the restrictions
+
+Let the two component sizes be $a\ge b$, with $a\ge t$ and
+$a+b\le 2t$. At the first suffix matching every wire of the
+shorter component must compare into the larger one. This
+also applies at $2t-1$ real wires, where a partner position
+can remain unused.
+
+Let the local rank ranges of the two endpoints be $[l,h]$ and
+$[u,v]$. The ranges of their minimum and maximum are
+
+$$
+[\min(l,u),\ h+v],\qquad
+[l+u+1,\ \max(h+b,v+a)].
+$$
+
+Fix any pair of attainable local ranks. Independence realizes
+both at once, and interleavings give the endpoints from the
+two-run rank bound. The displayed extrema use the two lower
+endpoints or the two upper endpoints. These rank sets are
+intervals by the
+[adjacent-rank exchange argument](stationary-rank-prefix.md#rank-tests-on-subsets-and-relabelled-images)
+on the entire restricted prefix, including the comparison.
+
+Write $s=v-u$ for a shorter-component wire's rank spread.
+Requiring both destination intervals to have at most $t$
+ranks gives
+
+$$
+a-t+s\le l\le h\le t-1-s.
+$$
+
+Thus its partner must be in the central interval trimmed by
+$s$ positions on each side, even when the larger component
+is sorted. Put $q=2t-a-b$. Wires whose spread is at least
+$j$ fit into at most $\max(0,b+q-2j)$ distinct partner
+positions. For $j\ge1$, the shorter component must therefore
+have at least $\min(b,\max(0,2j-q))$ wires with spread less
+than $j$. At saturation at least two wires of a shorter
+component of size at least two have a fixed local rank.
+The same holds in both components when they have equal size.
+A shorter component of size two or three is already sorted
+up to a fixed placement, since fixing all but one rank also
+fixes the last. One below saturation, at least one local rank
+is fixed.
+
+The [checker](merger_rank_capacity.py) uses the two exact
+intervals to compute a partner domain for each mandatory
+wire. The restrictions all see the same physical first suffix
+matching. Intersect the domains of a wire across the
+restrictions, discard edges forbidden at either endpoint,
+and test whether the graph has a matching covering the
+mandatory wires. This can reject a prefix before choosing
+the next layer. Connected restrictions need only component
+routing. Boolean columns are computed only on two-component
+restrictions. The column's global lower rank equals its local
+lower rank, and its global upper rank is its local upper rank
+plus the opposite component size. Full input weights give the
+two global endpoints exactly by thresholding.
+
+For example, consider a prepared sorted run of length four
+and a singleton, with two layers remaining. Fixing a low
+sentinel in the run forces the singleton to compare to the
+third original run position. Fixing a high sentinel forces it
+to compare to the second. Each restricted partner graph is
+feasible, and their requirements cannot be met by one matching.
+
+### Requiring a crossing one layer earlier
+
+Suppose the cut one layer earlier already leaves two
+components. As long as the next matching stays within the
+components on the real tracks, the same sizes persist. Its
+within-component gates must produce the required central-band
+columns and fixed-rank columns by the new cut. Computing the
+best attainable count of each kind gives a necessary test for
+leaving the components separate.
+
+Use the current number of acceptable columns as the baseline.
+Each internal edge contributes its change in that number,
+computed from the conjunction and disjunction of its two
+columns. The sum is exact on a matching. Zero and negative
+gains may be omitted when maximizing a single count.
+The checker memoizes the optimum over remaining wire sets.
+It checks for $b$ columns in the larger component whose
+entire local rank interval is within $[a-t,t-1]$. It also
+checks for the required fixed-rank columns in the shorter
+component, or in both at equal sizes. A failed count requires
+a real comparison between the two components in the next
+layer. Passing all the counts leaves a joint obligation.
+
 ## Consequences for sorting prefixes
 
 Fix signed infinities outside the real wires and track the
@@ -208,7 +298,10 @@ no singleton at cut six**. Any real track isolated at cut five
 in such a restriction must compare to another real track in
 layer six. The checker adds this required set of edges before
 the sixth matching is chosen. When two components of other
-sizes remain, the central rank block is still mandatory.
+sizes remain, the rank ranges constrain layer seven. If a
+15- or 16-real restriction at cut five has two components
+that cannot prepare the required columns in one internal
+matching, it must join them in layer six.
 
 [The checker](merger_rank_capacity.py) computes these requirements
 from the signed track components before choosing the next matching.
@@ -262,3 +355,35 @@ seven with four layers remaining. At width four, three layers
 sorting a triple followed by two layers inserting a singleton
 give a positive control at the preparation depth where the
 deadline permits a singleton.
+
+### A prefix distinguished by the central-band rule
+
+Take the first six layers of the same eleven-layer sorter and
+remove $(1,4),(9,10)$ from layer two, $(1,13)$ from layer three,
+$(0,1),(14,15)$ from layer four, and $(1,11),(15,17)$ from
+layer five. It passes the component-count and singleton
+tests. Fixing inputs 2 and 15 low leaves two components of
+sizes 14 and 2, with the pair on output wires 8 and 15. The
+pair is sorted. None of the 14 other outputs has its local
+rank interval contained in $[6,7]$. This already rules out
+every first suffix matching on that restriction. The
+one-layer test also shows that the two components at cut five
+cannot produce the needed columns with any internal sixth
+matching. Thus layer six must join them on that restriction.
+
+The exact crossing intervals agree with direct replay of all
+real input orders through width seven on small independent
+component controls. An eight-wire sorter that prepares two
+sorted fours and then merges them in three layers passes the
+partner-domain check. The one-layer count agrees with direct
+matching enumeration on small column controls.
+
+Among the [48 archived cut-five controls](prefixes/symbeam_pb_d5.jsonl),
+the one-layer test adds a sixth-matching crossing requirement
+on zero-based rows 15, 18, 37, 38, 39, and 40. The prior
+15- and 16-real component tests give no sixth requirement on
+those controls. Joining the new scopes with the full-image
+rank-capacity graph and the 17- and 18-real connectivity
+requirements still leaves a sixth matching for each of the
+six controls. They have separate
+[suffix exclusion certificates](sixth-matching-compatibility.md).

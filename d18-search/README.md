@@ -45,6 +45,11 @@ The [median bound for two components](merger-rank-capacity.md#two-components-at-
 rules out a singleton component in every 16-real restriction at
 that cut. On any such restriction, a real track isolated at cut
 five must compare with another real track in layer six.
+The [two-component rank ranges](merger-rank-capacity.md#rank-ranges-and-a-matching-shared-by-the-restrictions)
+join seventh-layer partner requirements across 15- and 16-real
+restrictions. When no single layer of internal comparisons can
+produce the required rank ranges, the same cut needs a crossing
+comparison one layer earlier.
 The [nested rank intervals for many runs](merger-rank-capacity.md#nested-rank-intervals-for-many-runs)
 extend this first-layer obstruction to a wider range of widths and
 reduce the rank graph to intervals indexed by partner run lengths.

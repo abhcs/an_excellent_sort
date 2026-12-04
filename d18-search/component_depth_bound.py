@@ -7,27 +7,13 @@ from pathlib import Path
 
 from d17_fifth_intersection import edge_bits
 from merger_rank_capacity import normalized_placements
-from prefix_compression import restriction_state
+from prefix_compression import restriction_state, structural_trace
 
 
 # Entries 1 through 17 are the known depths. At 18 use monotonicity
 # for the lower bound and the checked depth-11 network for the upper.
 LOWER = (0, 0, 1, 3, 3, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 9, 9, 10, 10)
 UPPER = (*LOWER[:-1], 11)
-
-
-def structural_trace(prefix, signs):
-    """Prune signed-infinity comparisons, retaining all real-real gates."""
-    tracks = list(range(len(signs)))
-    gates = []
-    for layer in prefix:
-        for a, b in layer:
-            u, v = tracks[a], tracks[b]
-            if signs[u] == signs[v] == 0:
-                gates.append((u, v))
-            elif signs[u] > signs[v]:
-                tracks[a], tracks[b] = v, u
-    return gates, tracks
 
 
 def prefix_components(prefix, signs, *, exact=False):

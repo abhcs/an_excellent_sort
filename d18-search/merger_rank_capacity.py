@@ -8,6 +8,8 @@ from pathlib import Path
 
 from d17_fifth_intersection import edge_bits
 from d17_fourth_compatibility import edges_in
+from prefix_compression import restriction_state
+from rank_activity import covers_required_wires
 from two_run_connectivity import component_masks
 
 
@@ -126,14 +128,155 @@ def obstruction(prefix, width, remaining):
     return None
 
 
+@cache
+def _weight_rows(width):
+    """Boolean input assignments of each weight as bitsets."""
+    rows = [1]
+    for variable in range(width):
+        shift = 1 << variable
+        rows = tuple(low | (high << shift) for low, high in zip((*rows, 0), (0, *rows)))
+    return rows
+
+
+def _local_ranks(column, weights, size):
+    """Exact local rank endpoints from full signed input weights."""
+    low = next(rank for rank, rows in enumerate(reversed(weights[:-1])) if rows & ~column)
+    high = size - next(weight for weight, rows in enumerate(weights) if rows & column)
+    return low, high
+
+
+def _cross_rank_fit(left, right, a, b, capacity):
+    low_a, high_a = left
+    low_b, high_b = right
+    min_width = high_a + high_b - min(low_a, low_b) + 1
+    max_width = max(high_a + b, high_b + a) - low_a - low_b
+    return max(min_width, max_width) <= capacity
+
+
+def two_component_crossing_domains(prefix, width, remaining):
+    """Intersect required first-suffix partners across the signed two-component cuts."""
+    domains = {}
+    placements = []
+    if remaining < 2:
+        return domains, placements
+    capacity = 1 << (remaining - 1)
+    first = prefix[0] if prefix else ()
+    for signs in power_near_placements(first, width, remaining):
+        groups = component_masks(prefix, signs)
+        if len(groups) != 2:
+            continue
+        short, long = sorted(groups, key=int.bit_count)
+        a, b = long.bit_count(), short.bit_count()
+        weights = _weight_rows(a + b)
+        _, tracks, functions = restriction_state(prefix, signs)
+        longer = {x: _local_ranks(functions[tracks[x]], weights, a) for x in edges_in(long)}
+        narrowed = False
+        for y in edges_in(short):
+            right = _local_ranks(functions[tracks[y]], weights, b)
+            partners = sum(1 << x for x, left in longer.items()
+                           if _cross_rank_fit(left, right, a, b, capacity))
+            before = domains.get(y)
+            after = partners if before is None else before & partners
+            if before != after:
+                domains[y] = after
+                narrowed = True
+        if narrowed:
+            placements.append((signs, groups))
+    return domains, placements
+
+
+def crossing_domains_feasible(width, domains):
+    """Test for a physical matching satisfying all mandatory partner domains."""
+    if not domains:
+        return True
+    universal = (1 << width) - 1
+    neighbors = [0] * width
+    for a, b in combinations(range(width), 2):
+        if domains.get(a, universal) & (1 << b) and domains.get(b, universal) & (1 << a):
+            neighbors[a] |= 1 << b
+            neighbors[b] |= 1 << a
+    return covers_required_wires(neighbors, sum(1 << wire for wire in domains))
+
+
+def _can_supply_columns(columns, acceptable, target):
+    """Can a matching produce at least target acceptable output columns?"""
+    current = tuple(map(acceptable, columns))
+    deficit = target - sum(current)
+    if deficit <= 0:
+        return True
+
+    gains = [[] for _ in columns]
+    usable = 0
+    for (a, left), (b, right) in combinations(enumerate(columns), 2):
+        gain = acceptable(left & right) + acceptable(left | right) - current[a] - current[b]
+        if gain > 0:
+            gains[a].append((1 << b, gain))
+            usable |= (1 << a) | (1 << b)
+
+    @cache
+    def maximize(free):
+        if not free:
+            return 0
+        first = free & -free
+        rest = free ^ first
+        best = maximize(rest)
+        for mate, gain in gains[first.bit_length() - 1]:
+            if rest & mate:
+                best = max(best, gain + maximize(rest ^ mate))
+        return best
+
+    return maximize(usable) >= deficit
+
+
+def _preparable_split(prefix, signs, groups, capacity):
+    short, long = sorted(groups, key=int.bit_count)
+    a, b = long.bit_count(), short.bit_count()
+    weights = _weight_rows(a + b)
+    _, tracks, functions = restriction_state(prefix, signs)
+    shorter = tuple(functions[tracks[y]] for y in edges_in(short))
+    longer = tuple(functions[tracks[x]] for x in edges_in(long))
+
+    trim = a - capacity
+    if trim:
+        low, high = weights[trim], weights[a + b - trim]
+
+        def in_band(column):
+            return not (column & low or high & ~column)
+
+        if not _can_supply_columns(longer, in_band, b):
+            return False
+
+    def fixed_rank(size, columns):
+        @cache
+        def acceptable(column):
+            lo, hi = _local_ranks(column, weights, size)
+            return lo == hi
+
+        forced = a + b - 2 * capacity + 2
+        return _can_supply_columns(columns, acceptable, min(size, forced))
+
+    return fixed_rank(b, shorter) and (a != b or fixed_rank(a, longer))
+
+
 def crossing_requirements(prefix, width, remaining_after_next):
     """For each scope, require this many cross-component gates in the next layer."""
+    if remaining_after_next < 2:
+        return {}
     bits = edge_bits(width)
     required = {}
     seen = set()
     first = prefix[0] if prefix else ()
+    power = 1 << remaining_after_next
     for signs in merger_placements(first, width, remaining_after_next):
         groups = component_masks(prefix, signs)
+        reals = signs.count(0)
+        singleton_required = _singleton_forbidden(reals, len(prefix) + 1, remaining_after_next)
+        if (len(groups) == 2 and reals in (power - 1, power)
+                and not (singleton_required and any(group.bit_count() == 1 for group in groups))):
+            left, right = groups
+            scope = sum(bits[tuple(sorted((a, b)))] for a in edges_in(left) for b in edges_in(right))
+            if scope not in required and not _preparable_split(prefix, signs, groups, power // 2):
+                required[scope] = 1
         if groups in seen:
             continue
         seen.add(groups)
@@ -142,7 +285,7 @@ def crossing_requirements(prefix, width, remaining_after_next):
             scope = sum(bits[tuple(sorted((a, b)))] for left, right in combinations(groups, 2)
                         for a in edges_in(left) for b in edges_in(right))
             required[scope] = max(minimum, required.get(scope, 0))
-        if _singleton_forbidden(signs.count(0), len(prefix) + 1, remaining_after_next):
+        if singleton_required:
             real_wires = sum(groups)
             for group in groups:
                 if group.bit_count() != 1:
@@ -166,6 +309,12 @@ def main():
     prefix = raw['layers'] if isinstance(raw, dict) else raw
     witness = obstruction(prefix, args.width, args.remaining)
     if witness is None:
+        domains, placements = two_component_crossing_domains(prefix, args.width, args.remaining)
+        if not crossing_domains_feasible(args.width, domains):
+            print(json.dumps(dict(required_partners={v: tuple(edges_in(mask))
+                                                      for v, mask in domains.items()},
+                                  incompatible_restrictions=placements)))
+            return
         print('No obstruction in the checked restricted widths.')
         return
     signs, groups = witness

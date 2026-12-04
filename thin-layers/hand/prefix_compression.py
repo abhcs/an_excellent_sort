@@ -47,6 +47,20 @@ def advance_landings(lows, highs, a, b):
     highs[a], highs[b] = -1, (high + 1 if high >= 0 else -1)
 
 
+def structural_trace(prefix, signs):
+    """Prune signed-infinity comparisons, retaining all real-real gates."""
+    tracks = list(range(len(signs)))
+    gates = []
+    for layer in prefix:
+        for a, b in layer:
+            u, v = tracks[a], tracks[b]
+            if signs[u] == signs[v] == 0:
+                gates.append((u, v))
+            elif signs[u] > signs[v]:
+                tracks[a], tracks[b] = v, u
+    return gates, tracks
+
+
 def restriction_state(prefix, kinds):
     """Also return the restricted Boolean function on each real track."""
     tracks = list(range(len(kinds)))

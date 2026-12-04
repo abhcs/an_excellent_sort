@@ -11,12 +11,13 @@ from tempfile import TemporaryDirectory
 from r0381_third_cover import WIDTH, fastcore
 from d17_fifth_intersection import edge_bits
 from d17_fourth_compatibility import edges_in
-from prefix_compression import restriction_state, restrictions
+from prefix_compression import restrictions, structural_trace
 
 
 def component_masks(prefix, placement):
-    gates, tracks, functions = restriction_state(prefix, placement)
-    parent = {v: v for v in functions}
+    """Find exact interaction components without propagating Boolean rows."""
+    gates, tracks = structural_trace(prefix, placement)
+    parent = {v: v for v, sign in enumerate(placement) if not sign}
 
     def root(v):
         while parent[v] != v:

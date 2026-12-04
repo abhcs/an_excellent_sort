@@ -68,6 +68,51 @@ In a depth-ten sorter on eighteen wires it requires every
 15- and 16-real restriction to have at most two components at
 cut six.
 
+## Disjoint rows and signed components
+
+The Boolean cut image contains $k$ nonzero rows with pairwise
+disjoint supports and union size $r$ exactly when a
+restriction to $r$ reals with low sentinels has at least $k$
+interaction components. For high sentinels the same statement
+uses pairwise disjoint zero sets.
+
+For two simultaneous binary evaluations the number of wires
+where both bits are one never decreases through a comparator.
+The only way it can change is when the comparator meets
+columns $(0,1)$ and $(1,0)$, producing $(0,0)$ and $(1,1)$.
+Take preimages of the $k$ output rows. Since the final
+supports are disjoint, they were disjoint at every layer.
+Label each live track by its unique row and treat the remaining
+tracks as low sentinels. No comparison met two distinct
+nonzero labels, so every real component has a single label.
+Conversely, group the real components into $k$ nonempty blocks.
+Give each block its own row with ones on its input tracks
+and zeros elsewhere. The comparisons preserve the labels and
+route the common zeros exactly as the low sentinels. The proof
+for high sentinels uses intersections of zero sets.
+
+For example, at cut six of a depth-ten 18-wire network, two
+disjoint nonempty supports have union at most 16. At union
+16 both sizes are at least two by the
+[singleton rule](merger-rank-capacity.md#two-components-at-power-of-two-width).
+At cut five, three disjoint nonempty supports have union at
+most 16 by the
+[three-run bound](merger-interval-descent.md). Full-range
+independent row products therefore expose existing
+interaction components. In particular, a connected prefix
+cannot contain a product across two nonempty sets of wires
+if each factor contains both constant words.
+
+Component routing itself needs no Boolean propagation. Two
+different components have independent free inputs and each
+wire can be zero or one, so a comparison joining them is
+always effective. Pruning deterministic comparisons can only
+reroute tracks inside an existing component. Structural and
+effective masks were checked against each other on randomized
+signed prefixes. Exhaustive output supports and same-sign
+restrictions also agree on the maximum component count for
+each attainable mask on 210 small prefixes.
+
 The [replay](two_run_connectivity.py) checks the rank intervals
 on nine two-run families and tests the connectivity condition
 on the known eleven-layer sorter on eighteen wires. The
