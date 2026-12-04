@@ -5083,6 +5083,12 @@ them. The cut-four views retain 2,879 fourths. The suffix
 proofs exclude all 55,521 generated fifths before an exact
 sixth-layer join, bringing the checked total to at least
 253 of 442 partitions.
+
+A fresh standard replay of partition `11035` regenerates
+20,010 fourth candidates and 1,654 projected fourths.
+After the cut-four views, the suffix proof excludes all
+50,008 fifth matchings under the remaining 1,593 fourths.
+At least 254 of the 442 partitions now have complete proofs.
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
