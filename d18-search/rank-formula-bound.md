@@ -392,6 +392,53 @@ eleven-layer sorter at cuts six through nine, and agrees
 with exhaustive two-layer matching checks on 116 small
 images at widths two through six.
 
+### Complementary patterns on the whole middle weight
+
+The single-row test gives each middle row both possible labels
+in separate formula queries. The same two formulas must
+give opposite values on **all** those rows at once. This
+holds both immediately before a final pair and immediately
+before a penultimate comparison across two final blocks.
+
+Write $L,M,H$ for the lower, middle, and upper row sets
+in the corresponding query. Compute the set of middle
+patterns of formulas that are zero on $L$ and one on $H$.
+The comparison is possible only if the set contains two
+patterns whose XOR has a one at every position in $M$.
+The claim applies at any width and formula depth. An
+exclusion remains valid if the row sets are enlarged or
+if the allowed leaf columns are restricted.
+
+To compute the patterns at depth $d$, generate the
+columns attainable through depth $d-1$. These start with
+the input columns and the two constants. Each step keeps
+the existing columns and adds the AND and OR of each
+pair. A formula with an AND root can use only children
+that are one throughout $H$. For each pattern on $M$,
+keep the inclusion-minimal subsets of $L$ on which such
+children are one. Two children give an accepted root
+exactly when their retained subsets are disjoint. The
+root's middle pattern is the intersection of theirs.
+The OR case does the same calculation on complemented
+columns, exchanging $L$ and $H$, and complements the
+resulting middle pattern. If the work limit is reached,
+the implementation uses the single-row checks. The
+rank path recursion uses the joint test at formula
+depths up to three and reuses results when the row masks
+and leaf columns agree.
+
+The [48 saved eighteen-wire cut-five controls](prefixes/symbeam_pb_d5.jsonl)
+already have signed-slice proofs. The single-row rank
+shape test independently excludes 30. Whole-bucket
+complementarity excludes the remaining 18 without
+choosing a sixth matching. The local formula routine
+agrees with direct enumeration on 500 small Boolean
+column problems. On 240 queries from random full
+prefixes at widths two through five, every exclusion
+agrees with exhaustive matching completion. The test
+also keeps feasible full and partial shapes taken from
+verified seventeen- and eighteen-wire sorters.
+
 ### Excluding a partial first matching
 
 The same rank path can be tested before the first
@@ -444,6 +491,40 @@ assert partial_first_rank_shape(
     record['remaining_depth'],
     record['required_fifth'],
 ) is None
+PY
+~~~
+
+The same leaf relaxation works for complementary
+patterns. In the first saved cut-five control, remove
+comparisons $0\mathbin{-}5$ and $12\mathbin{-}17$ from the
+specified fifth, leaving six required comparisons.
+The effective edge graph on the six free wires is
+$K_{2,4}$ with parts $\{0,17\}$ and $\{4,5,12,13\}$.
+It gives $1+8+12=21$ active extensions, according to
+whether they add zero, one, or two comparisons. The
+single-row rank path permits the partial matching.
+The whole-bucket test excludes all 21 extensions
+with one leaf set, and the fixed cut-five test
+independently excludes each of their distinct images.
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers python3 - <<'PY'
+import json
+from pathlib import Path
+from fastcore import outputs
+from rank_formula_bound import partial_first_rank_shape, two_layer_rank_shape
+
+rows = [json.loads(line) for line in Path(
+    'd18-search/prefixes/symbeam_pb_d5.jsonl'
+).read_text().splitlines()]
+images = [outputs(row['n'], row['layers']) for row in rows]
+assert sum(two_layer_rank_shape(18, image, 5) is None for image in images) == 30
+assert all(two_layer_rank_shape(18, image, 5, joint_middle=True) is None for image in images)
+prefix = rows[0]['layers']
+partial = [edge for edge in prefix[4] if edge not in ([0, 5], [12, 17])]
+image = outputs(18, prefix[:4])
+assert partial_first_rank_shape(18, image, 6, partial) is not None
+assert partial_first_rank_shape(18, image, 6, partial, joint_middle=True) is None
 PY
 ~~~
 

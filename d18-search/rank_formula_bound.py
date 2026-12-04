@@ -1,6 +1,6 @@
 """Lower-bound suffix depth using output formulas and final-layer constraints."""
 
-from functools import cache
+from functools import cache, lru_cache
 from itertools import combinations, islice
 
 from rank_activity import bit_positions
@@ -96,6 +96,11 @@ def penultimate_covers(forms, union_rows, fixed_rows):
     return coverage
 
 
+def _column_masks(width, rows):
+    return tuple(sum(1 << i for i, word in enumerate(rows) if word >> wire & 1)
+                 for wire in range(width))
+
+
 def separates(width, positive, negative, depth, *, frontier_limit=1_000):
     """Return whether a monotone formula of the given depth separates the rows.
 
@@ -105,8 +110,7 @@ def separates(width, positive, negative, depth, *, frontier_limit=1_000):
     rows = (*positive, *negative)
     yes = (1 << len(positive)) - 1
     no = ((1 << len(rows)) - 1) ^ yes
-    columns = (sum(1 << i for i, word in enumerate(rows) if word >> wire & 1) for wire in range(width))
-    return separates_columns(columns, yes, no, depth, frontier_limit=frontier_limit)
+    return separates_columns(_column_masks(width, rows), yes, no, depth, frontier_limit=frontier_limit)
 
 
 def separates_columns(columns, yes, no, depth, *, frontier_limit=1_000):
@@ -137,6 +141,73 @@ def separates_columns(columns, yes, no, depth, *, frontier_limit=1_000):
             correct.add(both | (either & yes))
             correct.add(both | (either & no))
     return full in correct
+
+
+def complementary_middle_columns(columns, low, middle, high, depth, *, pair_limit=2_000_000):
+    """Can two shallow AND/OR formulas agree on the outer rows and split the middle?
+
+    Both formulas must be zero on low and one on high. They must have
+    opposite values on every row in middle. Return None on a work limit.
+    """
+    if depth < 0:
+        raise ValueError('Formula depth must be nonnegative')
+    full = low | middle | high
+    leaves = frozenset(column & full for column in columns)
+    return _complementary_patterns(leaves, low, middle, high, depth, pair_limit)
+
+
+@lru_cache(maxsize=512)
+def _complementary_patterns(leaves, low, middle, high, depth, pair_limit):
+    full = low | middle | high
+    forms = {0, full, *leaves}
+    budget = pair_limit
+    for _ in range(depth - 1):
+        if budget is not None:
+            budget -= len(forms) * (len(forms) - 1) // 2
+            if budget < 0:
+                return None
+        forms |= {mask for a, b in combinations(forms, 2) for mask in (a & b, a | b)}
+
+    outer = low | high
+    labels = {form & middle for form in forms if form & outer == high}
+    if any((label ^ middle) in labels for label in labels):
+        return True
+    if depth == 0:
+        return False
+
+    # An OR root becomes an AND root when both children are complemented.
+    for flip, ones, zeros in ((0, high, low), (full, low, high)):
+        by_label = {}
+        for form in forms:
+            form ^= flip
+            if form & ones == ones:
+                by_label.setdefault(form & middle, set()).add(form & zeros)
+
+        # For a fixed middle label, fewer wrong outer rows only makes an
+        # AND root easier to realize. Retain the inclusion-minimal errors.
+        choices = []
+        for label, errors in sorted(by_label.items()):
+            minimal = []
+            for error in sorted(errors, key=lambda x: (x.bit_count(), x)):
+                if not any(prev & error == prev for prev in minimal):
+                    minimal.append(error)
+            choices.append((label, minimal))
+
+        flip_middle = flip & middle
+        for i, (left, left_errors) in enumerate(choices):
+            for right, right_errors in islice(choices, i + 1):
+                label = (left & right) ^ flip_middle
+                if label in labels:
+                    continue
+                if budget is not None:
+                    budget -= len(left_errors) * len(right_errors)
+                    if budget < 0:
+                        return None
+                if any((a & b) == 0 for a in left_errors for b in right_errors):
+                    if not middle or (label ^ middle) in labels:
+                        return True
+                    labels.add(label)
+    return False
 
 
 def obstructing_threshold(width, image, depth, *, frontier_limit=1_000):
@@ -240,11 +311,13 @@ def paired_rank_obstruction(width, image, depth, *, frontier_limit=1_000, pair_p
     return None
 
 
-def two_layer_rank_shape(width, image, depth, *, frontier_limit=1_000):
+def two_layer_rank_shape(width, image, depth, *, frontier_limit=1_000, joint_middle=False):
     """Return a possible final block shape, or None if the formula bounds exclude all shapes.
 
     A shape gives each final block's first threshold, size, and penultimate
     comparisons to the next block. It is a relaxation of an actual ending.
+    With joint_middle, check whole-bucket split patterns at formula depths
+    up to three in addition to the single-row tests.
     """
     if depth < 2:
         raise ValueError('The rank block test needs two final layers')
@@ -260,11 +333,19 @@ def two_layer_rank_shape(width, image, depth, *, frontier_limit=1_000):
                 negative = (*negative, middle_word)
         return separates(width, positive, negative, available, frontier_limit=frontier_limit) is not False
 
-    return _rank_shape(width, depth, buckets, can_compute)
+    def can_pair(low, middle, high, available):
+        return _complementary_buckets(buckets[low], buckets[middle], buckets[high], available,
+                                      lambda rows: _column_masks(width, rows))
+
+    return _rank_shape(width, depth, buckets, can_compute, can_pair if joint_middle else None)
 
 
-def partial_first_rank_shape(width, image, depth, partial, *, idle=(), frontier_limit=1_000):
-    """Test a partial first matching followed by a suffix with two normalized last layers."""
+def partial_first_rank_shape(width, image, depth, partial, *, idle=(), frontier_limit=1_000,
+                             joint_middle=False):
+    """Test a partial first matching followed by a suffix with two normalized last layers.
+
+    The joint_middle test uses the same superset of possible leaf columns.
+    """
     if depth < 3:
         raise ValueError('The partial-matching test requires a first and two final layers')
     partial = tuple(partial)
@@ -278,6 +359,13 @@ def partial_first_rank_shape(width, image, depth, partial, *, idle=(), frontier_
     choices = (*partial, *combinations(sorted(wires - used - idle), 2))
     buckets = tuple(tuple(sorted(rows)) for rows in threshold_buckets(width, image))
 
+    def leaves_on(rows):
+        columns = _column_masks(width, rows)
+        leaves = {columns[wire] for wire in untouched}
+        for a, b in choices:
+            leaves.update((columns[a] & columns[b], columns[a] | columns[b]))
+        return leaves
+
     @cache
     def can_compute(low, high, available, middle_word=None, value=0):
         positive, negative = buckets[high], buckets[low]
@@ -289,21 +377,33 @@ def partial_first_rank_shape(width, image, depth, partial, *, idle=(), frontier_
         rows = (*positive, *negative)
         yes = (1 << len(positive)) - 1
         no = ((1 << len(rows)) - 1) ^ yes
-        columns = tuple(sum(1 << i for i, word in enumerate(rows) if word >> wire & 1)
-                        for wire in range(width))
-        leaves = {columns[wire] for wire in untouched}
-        for a, b in choices:
-            leaves.update((columns[a] & columns[b], columns[a] | columns[b]))
-        return separates_columns(leaves, yes, no, available, frontier_limit=frontier_limit) is not False
+        return separates_columns(leaves_on(rows), yes, no, available, frontier_limit=frontier_limit) is not False
 
-    return _rank_shape(width, depth - 1, buckets, can_compute)
+    def can_pair(low, middle, high, available):
+        return _complementary_buckets(buckets[low], buckets[middle], buckets[high], available, leaves_on)
+
+    return _rank_shape(width, depth - 1, buckets, can_compute, can_pair if joint_middle else None)
 
 
-def _rank_shape(width, depth, buckets, can_compute):
+def _complementary_buckets(low, middle, high, available, leaves_on):
+    if available > 3:
+        return None
+    columns = leaves_on((*middle, *low, *high))
+    mid_mask = (1 << len(middle)) - 1
+    lo_mask = ((1 << len(low)) - 1) << len(middle)
+    hi_mask = ((1 << len(high)) - 1) << (len(middle) + len(low))
+    return complementary_middle_columns(columns, lo_mask, mid_mask, hi_mask, available)
+
+
+def _rank_shape(width, depth, buckets, can_compute, can_pair=None):
     @cache
     def pair_possible(low, middle, high, available):
         if not can_compute(low, high, available):
             return False
+        if can_pair is not None:
+            paired = can_pair(low, middle, high, available)
+            if paired is not None:
+                return paired
         return all(can_compute(low, high, available, word, value)
                    for word in buckets[middle] for value in (0, 1))
 

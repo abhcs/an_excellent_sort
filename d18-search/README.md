@@ -95,6 +95,10 @@ couples the last two layers and independently excludes the two
 cut-five images previously handled by narrower signed proofs.
 The [partial-matching version](rank-formula-bound.md#excluding-a-partial-first-matching)
 rules out a family of fifths before choosing the full matching.
+The [whole-bucket formula test](rank-formula-bound.md#complementary-patterns-on-the-whole-middle-weight)
+requires the two inputs of a late comparison to realize complementary
+labels on the same weight bucket. It independently excludes five-layer
+completions of all 48 saved cut-five controls.
 The [three-layer covering-matching rule](three-layer-endings.md)
 also excludes a saved-prefix perturbation that passes the rank-only
 and single-rank tests.
