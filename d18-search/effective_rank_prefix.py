@@ -96,17 +96,75 @@ def _forbidden_two_run_triple(a, b, remaining, triple):
     return len(longer) == 2 or longer[0] not in (1, capacity)
 
 
+@cache
+def _required_run_intervals(a, b, remaining):
+    """Minimal consecutive rank intervals that cannot stay entirely untouched."""
+    capacity = 1 << (remaining - 1)
+    intervals = []
+    for opposite, size, offset in ((b, a, 0), (a, b, a)):
+        if opposite >= capacity:
+            span = max(0, 2 * capacity - opposite) + 1
+            intervals.extend(frozenset(range(start, start + span))
+                             for start in range(offset, offset + size - span + 1))
+    return tuple(intervals)
+
+
+def _run_partner_deficits(a, b, remaining, trace, used):
+    """Bound the partner supply of untouched run entries by forward reachability."""
+    capacity = 1 << (remaining - 1)
+    for opposite, offset, size, opposite_offset in ((b, 0, a, a), (a, a, b, 0)):
+        if opposite < capacity:
+            continue
+        untouched = frozenset(range(offset, offset + size)) - used
+        reachable = set(range(opposite_offset + opposite - capacity, opposite_offset + capacity))
+        if len(untouched) <= len(reachable):
+            continue
+        for _, x, y in trace.active:
+            if x in reachable or y in reachable:
+                reachable.update((x, y))
+        deficit = len(untouched) - len(reachable)
+        if deficit > 0:
+            yield untouched, reachable, deficit
+
+
 def two_run_effective_scopes(width, prefix, continuation, remaining):
     """Return effective comparison quotas for the next matching before the suffix."""
     scopes = {}
     for a, b, placement in two_run_placements(width, prefix, remaining):
         trace = effective_trace(_two_run_columns(a, b), continuation, placement)
         needed = 2 - len(trace.active)
-        if needed > 0:
-            scope = frozenset((x, y) for x, y in combinations(range(width), 2)
-                              if not _ordered_pair(trace, x, y))
-            scopes[scope] = max(needed, scopes.get(scope, 0))
         used = {label for _, x, y in trace.active for label in (x, y)}
+        if len(trace.active) == 2 and len(used) == 4:
+            from two_run_rank_projection import disjoint_rank_obstruction
+
+            comparisons = tuple(sorted((x, y) for _, x, y in trace.active))
+            if disjoint_rank_obstruction(a, b, remaining, comparisons):
+                needed = 1
+        intervals = [window for window in _required_run_intervals(a, b, remaining)
+                     if not used & window]
+        deficits = tuple(_run_partner_deficits(a, b, remaining, trace, used))
+        if needed <= 0 and not intervals and not deficits and not 2 <= len(used) <= 3:
+            continue
+        active = tuple((x, y) for x, y in combinations(range(width), 2)
+                       if not _ordered_pair(trace, x, y))
+        if needed > 0:
+            scope = frozenset(active)
+            scopes[scope] = max(needed, scopes.get(scope, 0))
+        for window in intervals:
+            scope = frozenset((x, y) for x, y in active
+                              if trace.tracks[x] in window or trace.tracks[y] in window)
+            scopes[scope] = max(1, scopes.get(scope, 0))
+        for untouched, reachable, deficit in deficits:
+            gains = {}
+            for x, y in active:
+                u, v = trace.tracks[x], trace.tracks[y]
+                gain = (u in untouched) + (v in untouched) + ((u in reachable) != (v in reachable))
+                if gain:
+                    gains[x, y] = gain
+            largest = max(gains.values(), default=1)
+            minimum = (deficit + largest - 1) // largest
+            scope = frozenset(gains)
+            scopes[scope] = max(minimum, scopes.get(scope, 0))
         if not 2 <= len(used) <= 3:
             continue
         triples = (used,) if len(used) == 3 else (
@@ -115,9 +173,8 @@ def two_run_effective_scopes(width, prefix, continuation, remaining):
         for triple in triples:
             if not _forbidden_two_run_triple(a, b, remaining, triple):
                 continue
-            scope = frozenset((x, y) for x, y in combinations(range(width), 2)
-                              if (trace.tracks[x] not in triple or trace.tracks[y] not in triple)
-                              and not _ordered_pair(trace, x, y))
+            scope = frozenset((x, y) for x, y in active
+                              if trace.tracks[x] not in triple or trace.tracks[y] not in triple)
             scopes[scope] = max(1, scopes.get(scope, 0))
     return scopes
 

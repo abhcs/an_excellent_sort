@@ -59,6 +59,10 @@ requires all three crossings on a $15+3$ split and
 [projects the deadline across layers five and six](merger-rank-capacity.md#projecting-the-singleton-deadline-across-two-matchings).
 The [mixed-triple bound](merger-rank-capacity.md#sorting-a-mixed-triple-can-still-leave-too-much-work)
 extends the connected-support test on $10+8$ placements.
+The [unchanged-rank partner bound](merger-rank-capacity.md#partner-requirements-for-entries-that-survived-preparation)
+projects a shared matching requirement through two Boolean
+rows per unchanged entry. It also gives effective comparison
+requirements for consecutive rank intervals.
 The [nested rank intervals for many runs](merger-rank-capacity.md#nested-rank-intervals-for-many-runs)
 extend this first-layer obstruction to a wider range of widths and
 reduce the rank graph to intervals indexed by partner run lengths.

@@ -421,11 +421,23 @@ def main():
     parser.add_argument('prefix', type=Path)
     parser.add_argument('--width', type=int, required=True)
     parser.add_argument('--remaining', type=int, required=True)
+    parser.add_argument('--project-two-run-ranks', action='store_true',
+                        help='project rank obligations across the two layers ahead of this cut')
     args = parser.parse_args()
     if args.width < 1 or args.remaining < 2:
         parser.error('Expected a positive width and at least two suffix layers')
     raw = json.loads(args.prefix.read_bytes())
     prefix = raw['layers'] if isinstance(raw, dict) else raw
+    if args.project_two_run_ranks:
+        from two_run_rank_projection import RankProjection, first_activity_feasible, rank_probes
+
+        edges = tuple(combinations(range(args.width), 2))
+        probes = rank_probes(args.width, prefix[:2], prefix[2:], args.remaining)
+        supported, required = RankProjection(args.width, probes, edges).first_activity_domains()
+        print(json.dumps(dict(probes=len(probes), available_edges=supported,
+                              required_wires=sorted(required),
+                              feasible=first_activity_feasible(args.width, supported, required))))
+        return
     if prefix:
         bits = edge_bits(args.width)
         chosen = sum(bits[tuple(sorted(edge))] for edge in prefix[-1])
@@ -451,6 +463,15 @@ def main():
                 if not chosen & _crossing_edges(bits, 1 << wire, partners):
                     print(json.dumps(dict(routed_singleton=wire, allowed_partners=tuple(edges_in(partners)))))
                     return
+        if args.width == 18 and len(prefix) == 6 and args.remaining == 4:
+            from two_run_rank_projection import RankProjection, rank_probes
+
+            probes = rank_probes(args.width, prefix[:2], prefix[2:-1], args.remaining)
+            domains = RankProjection(args.width, probes, prefix[-1]).next_domains(prefix[-1])
+            if not crossing_domains_feasible(args.width, domains):
+                print(json.dumps(dict(rank_probe_partner_failure={wire: tuple(edges_in(mask))
+                                                                 for wire, mask in domains.items()})))
+                return
     witness = obstruction(prefix, args.width, args.remaining)
     if witness is None:
         domains, placements = two_component_crossing_domains(prefix, args.width, args.remaining)

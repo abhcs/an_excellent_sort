@@ -391,6 +391,138 @@ $(1,10)$. Layer six must reach outside those three labels.
 Direct rank graphs for the first remaining layer verify
 all 2,130 forbidden triples at widths six, ten and eighteen.
 
+## Partner requirements for entries that survived preparation
+
+Start with sorted runs $A,B$ of lengths $a,b$. Apply an
+arbitrary preparation to them, tracking labels and effective
+comparisons as in the [support trace](effective-rank-prefix.py).
+Suppose a particular entry $B_k$ survives on one wire, with
+its original value on every input of this support. If it
+can reach at most $t$ ranks after the next comparison layer
+and $a\ge t$, it must compare in that layer. Its original
+rank span is $a+1$. The following test constrains the partner
+even when the prepared support is connected.
+
+### Two rows identify the possible partners
+
+Use the threshold rows with $i$ zeros in $A$ and $k$ zeros
+in $B$. In these rows $B_k=1$. Changing to $k+1$ zeros
+in $B$ changes only $B_k$ at the input. At the prepared cut,
+monotonicity and conservation of weight allow only one bit
+to change, and it is on the unchanged entry's wire.
+
+As $i$ increases, any other prepared wire switches from one
+to zero at most once. If it never switches, its value has
+the same order relative to $B_k$ in every real interleaving.
+Indeed the threshold just below and just above $B_k$ gives
+the two rows with $k$ and $k+1$ zeros in $B$ for the same
+$i$. A comparison would then keep $B_k$ on one output
+throughout and leave that output with too many ranks.
+
+Otherwise let the switch be from $i$ to $i+1$ zeros in
+$A$. The comparator minimum can attain a rank at least
+$i+k$, using the row with $i+k$ zeros where both entries
+are one. It also attains a rank at most $k$, since
+$B_k$ can be the first entry of $B$ following only its
+own predecessors. The comparator maximum can attain a
+rank at least $a+k$, from putting all of $A$ first.
+It can also attain a rank at most $i+k+1$, using the row
+with $i+1$ zeros in $A$ and $k+1$ in $B$, where both
+entries are zero. The two rank spans can fit in $t$
+positions only when
+
+$$
+a-t\le i\le t-1.
+$$
+
+Thus any partner wire must differ between just two prepared
+rows, with $a-t$ and $t$ zeros in $A$, both with $k$ zeros
+in $B$. These rows suffice to test the necessary condition.
+The partner set is empty when $a\ge2t$. Otherwise it has
+exactly $s=2t-a$ wires, because the two rows are comparable
+and preserve their input weight difference. Apply the dual
+argument with the roles of the two runs exchanged.
+
+### Consecutive unchanged ranks share their partners
+
+Moving from $k$ to $k+1$ changes one input bit in each
+of the two rows. Each corresponding prepared row can
+change at only one wire. The possible partner set can
+therefore exchange at most one wire. If $B_k$ is unchanged,
+both changes are on its own wire and the possible partner
+set stays exactly the same.
+
+In a consecutive interval of the shorter run, let $u$
+entries be unchanged and $v$ entries have participated in
+effective comparisons. All $u$ require distinct partners.
+The union of their partner sets has at most $s+v$ wires.
+Consequently $u-v\le s$, with $s=\max(0,2t-a)$. In
+particular, every interval of $s+1$ labels needs an effective
+comparison before the suffix cut. At width eighteen and
+$t=8$, this requires using both short-run labels on every
+$16+2$ placement. On a $15+3$ placement, each consecutive
+pair of short-run ranks needs an effective comparison.
+This requirement applies also when earlier effective
+comparisons have connected the support.
+
+A second constraint uses forward reachability. The pair
+of original rows differs only on the central band
+$[a-t,t-1]$ of $A$. Deterministic comparisons simply
+transport labels. An effective comparison touching the
+reachable set can add its other endpoint to the set.
+No tag can appear outside that reach, in any of the
+probes. Thus the reachable set must have at least as
+many wires as the unchanged entries requiring partners.
+With one preparation matching still to choose, each
+effective edge can reduce the deficit by touching a
+required entry or extending the reachable set by one.
+This yields a crossing requirement before the matching
+is chosen.
+
+For example, take zero-based row 2 of the
+[saved four-layer prefixes](prefixes/symbeam_pb_d4.jsonl).
+Its $12+6$ support is unchanged at cut four. Append
+$(8,16)$ in layer five and $(8,15)$ in layer six.
+The preparation has two effective comparisons and
+touches both required rank windows, but five unchanged
+short-run ranks still need partners. The comparisons
+leave the partner reach confined to the four central
+long-run ranks, ruling out all seventh matchings.
+
+### Testing one matching before choosing the next
+
+The [projection checker](two_run_rank_projection.py)
+caches the two rows for each surviving label. A possible
+first activity determines whether the label still
+survives and, if so, its new position. At every possible
+partner, the partner's own first activity determines its
+bit in both rows. Reject a first activity if its surviving
+label has no next partner that distinguishes **all** the
+required row pairs under one compatible first activity.
+Iterate until stable. Given a complete first matching,
+intersect the resulting domains and require one common
+matching covering the compulsory entries.
+
+This strengthens the effective count on some images
+with two disjoint comparisons. For example, a $10+8$
+run product after $(A_0,B_0),(A_2,B_1)$ satisfies the
+rank windows and the forward supply counts. The shared
+partner test excludes it. A placement that has reached
+this image by cut five needs another effective comparison
+before the four-layer suffix. The same test excludes
+1,608 of 2,520 two-crossing matchings at $10+8$ and
+1,414 of 2,592 at $9+9$, without enumerating the next
+matching. It accepts the actual layers of prepared
+two-run mergers at widths six, ten and eighteen.
+
+On the 48 archived cut-five controls, the test supplied
+partner requirements but gave no exclusion in the pilot
+of 14,399 sixth matchings. The archived controls also
+already meet the new effective comparison scopes at
+cut five. Eight archived cut-four prefixes still have
+the two $12+6$ rank windows to meet across layers five
+and six.
+
 ## Two components at power-of-two width
 
 Suppose an arbitrary-input prefix leaves two independent
