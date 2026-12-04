@@ -22,6 +22,11 @@ suffix also needs the relevant cap on the wider restriction.
 
 ### Coverage at the two-layer starts
 
+The [exact nine-wire cover](nine-wire-prefix-cover.md) reduces
+every two-layer image to copies of five smaller images, with
+placement and output-rank data. The joint completion
+conditions apply before the third matching is fixed.
+
 The cover contains 411 starts. The proof excludes third
 matchings of size five or smaller across all 411. Each start
 still has an open obligation for some larger third matching.

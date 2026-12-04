@@ -78,7 +78,60 @@ on 27 eighteen-wire images at cuts four through six.
 It used the number of positive-one/negative-zero positions
 to assign weights out to three such positions. The best
 rank ratio on every image came from the Hamming-one matrix.
-The pilot leaves other weight choices open.
+
+### A uniform ceiling for arbitrary rank weights
+
+For a threshold at weight $k$, even arbitrary real weights
+obey
+
+$$
+\|A\|_2^2\ \le\ k(n-k+1)\max_i\|A_i\|_2^2 .
+$$
+
+First take rows $x$ of weight $k$ and columns $y$ of weight
+$k-1$. Write $q$ for the number of coordinates in $x\setminus y$.
+For a distinguishing coordinate $i\in x\setminus y$, the
+restrictions of $x,y$ to the other coordinates differ in
+$2(q-1)$ positions. Sample $t\in[0,1]$ with density $2t$,
+then include each coordinate other than $i$ in a set $S$
+independently with probability $1-t$. The two words agree
+on the sampled set with probability
+
+$$
+\int_0^1 2t\cdot t^{2(q-1)}\,dt=1/q.
+$$
+
+For each $i$, mask $A_i$ further to pairs that agree on
+$S$. Averaging over masks and summing over $i$ gives
+exactly $A$, entry by entry. For a fixed $i,S$, split the
+rows and columns according to their restrictions to $S$.
+Each surviving block is a submatrix of $A_i$, and the
+blocks have disjoint row and column sets. On unit vectors
+$u,v$, the absolute bilinear form of the masked matrix is
+bounded by
+$\|A_i\|_2\|u|_{x_i=1}\|_2\|v|_{y_i=0}\|_2$
+by Cauchy–Schwarz over the blocks. Across all $i$, the
+squared vector norms sum to $k$ on the row side and to
+$n-k+1$ on the column side. A second Cauchy–Schwarz gives
+the bound.
+
+If rows can have weight larger than $k$ or columns weight
+smaller than $k-1$, choose a weight-$k$ subword for each row
+and a weight-$(k-1)$ superword for each column. The new
+directional mask for coordinate $i$ keeps a rectangular
+submatrix of the original $A_i$. The same random mask
+argument works on the chosen subwords and superwords
+with the original matrix indices. In particular, repeated
+proxy words cause no change in the estimate.
+
+The ceiling is sharp on the full two adjacent levels, where
+the original Hamming-one incidence matrix attains it.
+On 18 wires every such certificate has ratio at most 90.
+It cannot distinguish seven remaining layers from a larger
+depth at cut three, even with weights on distant pairs or
+both signs of weight. This concerns the spectral bound on
+an individual rank. The paired-rank and matching tests
+below impose additional properties of a common suffix.
 
 ## Recursing on formula depth
 

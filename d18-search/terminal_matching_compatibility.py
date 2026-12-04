@@ -11,10 +11,14 @@ from tempfile import TemporaryDirectory
 
 from d17_fifth_intersection import edge_bits, nonredundant_mask, suffix_matchings
 from d17_fourth_compatibility import checked_slice, edge_geometry, edges_in, extensions, join, lift
+from d17_residual_replay import normalized_residual
 from diamond_block_replay import compile_token
+from nine_wire_prefix_cover import COVER, cube
+from prefix_compression import restriction_state
 from sixth_matching_compatibility import (
     AMBIENT, CERTIFICATE, NARROW, PREFIXES, fastcore, fifth_preimage, verify_parents,
 )
+from two_layer_cover import half_blind_family, type_step
 
 
 SUBSETS = (
@@ -119,10 +123,72 @@ def matching_families(prefixes, templates, catalogues, parents, ordinary, fixed_
     return families
 
 
+def early_join_control(ordinary, fixed_ending):
+    """Replay a shared sixth-layer obstruction learned from a two-layer root."""
+    case = next(row for row in map(json.loads, COVER.read_text().splitlines())
+                if row['case_id'] == 'n18-r0381')
+    root = case['layers']
+    extension = (
+        tuple((a, a + 1) for a in range(0, AMBIENT, 2)),
+        ((0, 12), (1, 8), (2, 9), (3, 16), (4, 13), (5, 7), (6, 17), (10, 14), (11, 15)),
+        ((2, 3), (5, 11), (6, 12), (7, 17), (8, 13), (9, 10)),
+    )
+    prefix = (*root, *extension)
+    last = sum(1 << a for a in range(0, AMBIENT, 2))
+    if last not in maximal_final_masks(AMBIENT):
+        raise ValueError('The example has an invalid wide last layer')
+    selected = {0, 13, 16, 22, 24}
+    unconditional, conditioned = [], []
+    wide = set()
+    family = half_blind_family(AMBIENT, root)
+    for i, signs in enumerate(family.values()):
+        starting = frozenset(cube(type_step(signs, root[1])))
+        wide.update(starting)
+        sliced = starting
+        for layer in extension:
+            sliced = fastcore.apply_layer(AMBIENT, sliced, layer)
+        narrow, positions = normalized_residual(prefix, signs)
+        narrow = tuple(tuple(row) for row in narrow[2:])
+        _, tracks, _ = restriction_state(prefix, signs)
+        free = tuple(wire for wire, sign in enumerate(signs) if sign == 0)
+        destinations = tuple(tracks.index(free[j]) for j in sorted(range(NARROW), key=positions.__getitem__))
+        image = fastcore.outputs(NARROW, narrow)
+        fixed = min(sliced)
+        lifted = {fixed | sum((word >> j & 1) << wire for j, wire in enumerate(destinations))
+                  for word in image}
+        if lifted != sliced:
+            raise ValueError('The nine-wire projection does not reproduce the wide rows')
+        mask = project_final(last, signs.count(-1), NARROW)
+        rows = suffix_matchings(fixed_ending, NARROW, narrow, final_mask=mask)
+        if not rows:
+            raise ValueError('A slice does not support the specified last layer by itself')
+        if i in selected:
+            active = nonredundant_mask(NARROW, image)
+            raw = suffix_matchings(ordinary, NARROW, narrow)
+            unconditional.append(lift(active, raw, destinations, ambient=AMBIENT))
+            conditioned.append(lift(active, rows, destinations, ambient=AMBIENT))
+    if len(family) != 32 or wide != fastcore.outputs(AMBIENT, root):
+        raise ValueError('The signed family does not cover the complete start')
+    all_edges = (1 << len(edge_bits(AMBIENT))) - 1
+    if len(join(unconditional, all_edges)[1]) != 192 or join(conditioned, all_edges)[1]:
+        raise ValueError('The joint rank obstruction changed')
+    print('All 32 slices support the last layer individually. On five of them, '
+          'the shared sixth-matching join drops from 192 projections to zero.')
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--narrow-replay-cache', type=Path)
+    parser.add_argument('--early-join-control', action='store_true')
     args = parser.parse_args()
+    if args.early_join_control:
+        with TemporaryDirectory(prefix='d18-terminal-root-') as temporary:
+            directory = Path(temporary)
+            early_join_control(
+                compile_token(directory, replay_cache=args.narrow_replay_cache),
+                compile_token(directory, replay_cache=args.narrow_replay_cache, fixed_ending=True),
+            )
+        return
     archive = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     source = PREFIXES.read_bytes()
     if sha256(source).hexdigest() != archive['prefix_sha256']:
