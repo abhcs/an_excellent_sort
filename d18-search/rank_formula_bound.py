@@ -3,7 +3,7 @@
 from functools import cache, lru_cache
 from itertools import combinations, islice
 
-from rank_activity import bit_positions
+from rank_activity import bit_positions, final_matchings
 
 
 def threshold_buckets(width, image):
@@ -149,6 +149,12 @@ def complementary_middle_columns(columns, low, middle, high, depth, *, pair_limi
     Both formulas must be zero on low and one on high. They must have
     opposite values on every row in middle. Return None on a work limit.
     """
+    result, _, _ = _middle_support(columns, low, middle, high, depth, pair_limit)
+    return result
+
+
+def _middle_support(columns, low, middle, high, depth, pair_limit=2_000_000):
+    """On a work limit, also return the missing one and zero label masks."""
     if depth < 0:
         raise ValueError('Formula depth must be nonnegative')
     full = low | middle | high
@@ -156,24 +162,32 @@ def complementary_middle_columns(columns, low, middle, high, depth, *, pair_limi
     return _complementary_patterns(leaves, low, middle, high, depth, pair_limit)
 
 
+def _unfinished_middle(labels, middle):
+    missing_one = missing_zero = middle
+    for label in labels:
+        missing_one &= ~label
+        missing_zero &= label
+    return None, missing_one, missing_zero
+
+
 @lru_cache(maxsize=512)
 def _complementary_patterns(leaves, low, middle, high, depth, pair_limit):
     full = low | middle | high
+    outer = low | high
     forms = {0, full, *leaves}
     budget = pair_limit
     for _ in range(depth - 1):
         if budget is not None:
             budget -= len(forms) * (len(forms) - 1) // 2
             if budget < 0:
-                return None
+                return _unfinished_middle((form & middle for form in forms if form & outer == high), middle)
         forms |= {mask for a, b in combinations(forms, 2) for mask in (a & b, a | b)}
 
-    outer = low | high
     labels = {form & middle for form in forms if form & outer == high}
     if any((label ^ middle) in labels for label in labels):
-        return True
+        return True, 0, 0
     if depth == 0:
-        return False
+        return False, 0, 0
 
     # An OR root becomes an AND root when both children are complemented.
     for flip, ones, zeros in ((0, high, low), (full, low, high)):
@@ -202,12 +216,12 @@ def _complementary_patterns(leaves, low, middle, high, depth, pair_limit):
                 if budget is not None:
                     budget -= len(left_errors) * len(right_errors)
                     if budget < 0:
-                        return None
+                        return _unfinished_middle(labels, middle)
                 if any((a & b) == 0 for a in left_errors for b in right_errors):
                     if not middle or (label ^ middle) in labels:
-                        return True
+                        return True, 0, 0
                     labels.add(label)
-    return False
+    return False, 0, 0
 
 
 def obstructing_threshold(width, image, depth, *, frontier_limit=1_000):
@@ -335,7 +349,8 @@ def two_layer_rank_shape(width, image, depth, *, frontier_limit=1_000, joint_mid
 
     def can_pair(low, middle, high, available):
         return _complementary_buckets(buckets[low], buckets[middle], buckets[high], available,
-                                      lambda rows: _column_masks(width, rows))
+                                      lambda rows: _column_masks(width, rows),
+                                      lambda word, bit: can_compute(low, high, available, word, bit))
 
     return _rank_shape(width, depth, buckets, can_compute, can_pair if joint_middle else None)
 
@@ -357,17 +372,53 @@ def partial_first_rank_shape(width, image, depth, partial, *, idle=(), frontier_
         raise ValueError('Invalid partial first matching')
     untouched = tuple(sorted(wires - used))
     choices = (*partial, *combinations(sorted(wires - used - idle), 2))
+    return _first_activity_rank_shape(width, image, depth, untouched, choices,
+                                      frontier_limit, joint_middle)
+
+
+def mate_rank_shape(width, image, depth, mates, *, finals=None, frontier_limit=1_000, probe_limit=256):
+    """Check the penultimate rank blocks for every first matching in the mate domains.
+
+    Each domain contains the possible comparator partners and may contain
+    None for idleness. The formula leaves contain the outputs of every
+    permitted activity, so they relax the requirement of a common matching.
+    The optional final mask uses the indices of rank_activity.final_matchings.
+    A single-row query beyond the probe limit cannot exclude a shape.
+    """
+    if depth < 3:
+        raise ValueError('The mate-domain test requires a first and two final layers')
+    domains = tuple(frozenset(options) for options in mates)
+    if (len(domains) != width
+            or any(mate is not None and (not 0 <= mate < width or wire == mate)
+                   for wire, options in enumerate(domains) for mate in options)):
+        raise ValueError('Invalid first-layer mate domains')
+    if finals == 0 or not all(domains):
+        return None
+    idle = tuple(wire for wire, options in enumerate(domains) if None in options)
+    edges = tuple((a, b) for a, options in enumerate(domains) for b in sorted(options - {None})
+                  if a < b and a in domains[b])
+    return _first_activity_rank_shape(width, image, depth, idle, edges, frontier_limit, True,
+                                      penultimate_only=True, finals=finals, probe_limit=probe_limit)
+
+
+def _first_activity_rank_shape(width, image, depth, idle, choices, frontier_limit, joint_middle, *,
+                               penultimate_only=False, finals=None, probe_limit=None):
     buckets = tuple(tuple(sorted(rows)) for rows in threshold_buckets(width, image))
 
     def leaves_on(rows):
         columns = _column_masks(width, rows)
-        leaves = {columns[wire] for wire in untouched}
+        leaves = {columns[wire] for wire in idle}
         for a, b in choices:
             leaves.update((columns[a] & columns[b], columns[a] | columns[b]))
         return leaves
 
     @cache
     def can_compute(low, high, available, middle_word=None, value=0):
+        nonlocal probe_limit
+        if middle_word is not None and probe_limit is not None:
+            if probe_limit <= 0:
+                return True
+            probe_limit -= 1
         positive, negative = buckets[high], buckets[low]
         if middle_word is not None:
             if value:
@@ -380,22 +431,50 @@ def partial_first_rank_shape(width, image, depth, partial, *, idle=(), frontier_
         return separates_columns(leaves_on(rows), yes, no, available, frontier_limit=frontier_limit) is not False
 
     def can_pair(low, middle, high, available):
-        return _complementary_buckets(buckets[low], buckets[middle], buckets[high], available, leaves_on)
+        return _complementary_buckets(buckets[low], buckets[middle], buckets[high], available,
+                                      leaves_on, lambda word, bit: can_compute(low, high, available, word, bit))
 
-    return _rank_shape(width, depth - 1, buckets, can_compute, can_pair if joint_middle else None)
+    return _rank_shape(width, depth - 1, buckets, can_compute, can_pair if joint_middle else None,
+                       check_final=not penultimate_only, finals=finals)
 
 
-def _complementary_buckets(low, middle, high, available, leaves_on):
+def _complementary_buckets(low, middle, high, available, leaves_on, probe=None):
     if available > 3:
         return None
     columns = leaves_on((*middle, *low, *high))
     mid_mask = (1 << len(middle)) - 1
     lo_mask = ((1 << len(low)) - 1) << len(middle)
     hi_mask = ((1 << len(high)) - 1) << (len(middle) + len(low))
-    return complementary_middle_columns(columns, lo_mask, mid_mask, hi_mask, available)
+    result, missing_one, missing_zero = _middle_support(columns, lo_mask, mid_mask, hi_mask, available)
+    if result is None and probe is not None:
+        return (all(probe(middle[i], 1) for i in bit_positions(missing_one))
+                and all(probe(middle[i], 0) for i in bit_positions(missing_zero)))
+    return result
 
 
-def _rank_shape(width, depth, buckets, can_compute, can_pair=None):
+def _final_block_support(width, finals):
+    matchings = final_matchings(width)
+    if not 0 <= finals < 1 << len(matchings):
+        raise ValueError('Invalid final matching mask')
+    support = {}
+    for index in bit_positions(finals):
+        paired = matchings[index]
+        start = 1
+        while start <= width:
+            # The first threshold belongs to the rightmost output wire.
+            size = 2 if start < width and paired >> (width - start - 1) & 1 else 1
+            block = start, size
+            support[block] = support.get(block, 0) | 1 << index
+            start += size
+    return support
+
+
+def _rank_shape(width, depth, buckets, can_compute, can_pair=None, *, check_final=True, finals=None):
+    support = None if finals is None else _final_block_support(width, finals)
+
+    def restrict(candidates, start, size):
+        return candidates & support.get((start, size), 0) if support is not None else candidates
+
     @cache
     def pair_possible(low, middle, high, available):
         if not can_compute(low, high, available):
@@ -416,12 +495,15 @@ def _rank_shape(width, depth, buckets, can_compute, can_pair=None):
                 or pair_possible(start - 1, start, start + 1, depth - 1))
 
     @cache
-    def shape(start, size, used, check_final):
+    def shape(start, size, used, check_final, candidates):
         end = start + size - 1
         idle = can_compute(start - 1, end, depth - 2)
         if end == width:
             return ((start, size, 0),) if idle or used == size else None
         for next_size in range(1, min(2, width - end) + 1):
+            common = restrict(candidates, end + 1, next_size)
+            if common == 0:
+                continue
             if check_final and not final_allowed(end + 1, next_size):
                 continue
             next_idle = can_compute(end, end + next_size, depth - 2)
@@ -431,18 +513,22 @@ def _rank_shape(width, depth, buckets, can_compute, can_pair=None):
                 if (crossings and not (idle and next_idle)
                         and not pair_possible(start - 1, end, end + next_size, depth - 2)):
                     continue
-                if (tail := shape(end + 1, next_size, crossings, check_final)) is not None:
+                if (tail := shape(end + 1, next_size, crossings, check_final, common)) is not None:
                     return ((start, size, crossings), *tail)
         return None
 
     def find_shape(check_final):
         for first_size in range(1, min(2, width) + 1):
+            common = restrict(finals, 1, first_size)
+            if common == 0:
+                continue
             if check_final and not final_allowed(1, first_size):
                 continue
-            if (result := shape(1, first_size, 0, check_final)) is not None:
+            if (result := shape(1, first_size, 0, check_final, common)) is not None:
                 return result
         return None
 
-    if find_shape(False) is None:
-        return None
+    penultimate = find_shape(False)
+    if penultimate is None or not check_final:
+        return penultimate
     return find_shape(True)

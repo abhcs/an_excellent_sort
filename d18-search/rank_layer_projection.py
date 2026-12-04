@@ -18,9 +18,10 @@ from d17_cut_four import (
 )
 from fifth_reference_deficits import ADAPTIVE_PREFIX, PREFIX, trigger_view
 from fifth_slice_families import checked_layers
-from r0381_sparse_thirds import HERE, WIDTH, edge_bits, fastcore, image_lookup, write_atlas
+from r0381_sparse_thirds import COVER, HERE, WIDTH, edge_bits, fastcore, image_lookup, write_atlas
 from rank_activity import bit_positions, covers_required_wires, final_support, rank_columns, shared_final_columns
 from rank_activity_join import activity_guards, joint_activity_finals
+from rank_formula_bound import mate_rank_shape
 from signed_branch_replay import (
     CERTIFICATE, VIEW_COUNTS, compile_fiber_counter, merge_catalogue,
     prepare_fifth_problems, read_fixed_third, replay_catalogues, view_priority, write_bounded_views,
@@ -355,6 +356,23 @@ def replay_mate_tree(screen, atlas, problem, domains, row, *, scopes=None):
                for (job, narrowed), child in zip(projected, children, strict=True))
 
 
+def prepare_rank_mate_replay(directory, checkpoints, prefix, third, fourths):
+    proof = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
+    token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
+    screen = directory / 'matching_atlas_mates'
+    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
+    counter = compile_fiber_counter(directory)
+    templates, atlas = replay_catalogues(token, proof['templates'], 2, 1)
+    mergers = {shape: merge_catalogue(token, shape, 1)[:2] for shape in (3, 4)}
+    refs = {shape: len(atlas) + i for i, shape in enumerate(mergers)}
+    problems = prepare_fifth_problems(
+        prefix, [(third, fourth) for fourth in fourths], counter, image_lookup(templates, allow_missing=True), refs,
+        rich_slices=True, fixed_sixth_products=None, saved_fibers=None,
+    )
+    atlas = [*atlas, *mergers.values()]
+    return counter, screen, atlas, problems
+
+
 def replay(directory, checkpoints, *, frontier=False, joint=False, scoped=False):
     prefix, _ = read_fixed_third(PREFIX)
     third, = checked_layers(WIDTH, (json.loads(ADAPTIVE_PREFIX.read_bytes())['third'],), 1)
@@ -369,19 +387,7 @@ def replay(directory, checkpoints, *, frontier=False, joint=False, scoped=False)
         if fourth in expected:
             raise ValueError('Repeated fourth in the rank projection proof')
         expected[fourth] = row
-    proof = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
-    token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
-    screen = directory / 'matching_atlas_mates'
-    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
-    counter = compile_fiber_counter(directory)
-    templates, atlas = replay_catalogues(token, proof['templates'], 2, 1)
-    mergers = {shape: merge_catalogue(token, shape, 1)[:2] for shape in (3, 4)}
-    refs = {shape: len(atlas) + i for i, shape in enumerate(mergers)}
-    problems = prepare_fifth_problems(
-        prefix, [(third, fourth) for fourth in expected], counter, image_lookup(templates, allow_missing=True), refs,
-        rich_slices=True, fixed_sixth_products=None, saved_fibers=None,
-    )
-    atlas = [*atlas, *mergers.values()]
+    counter, screen, atlas, problems = prepare_rank_mate_replay(directory, checkpoints, prefix, third, expected)
     scopes = fifth_track_scopes(D17CutBank(directory), counter, fastcore.outputs(WIDTH, (*prefix, third))) if scoped else None
     joined = projected_mates(screen, atlas, problems, one_hit_scopes=scopes)
     split_cases = split_leaves = 0
@@ -412,6 +418,36 @@ def replay(directory, checkpoints, *, frontier=False, joint=False, scoped=False)
     return (*prefix, third), proved
 
 
+def replay_formula_families(directory, checkpoints, archive):
+    """Recheck the mate domains and the shared final-mask formula exclusions."""
+    start = next(row['layers'] for row in map(json.loads, COVER.read_bytes().splitlines())
+                 if row['case_id'] == archive['case'])
+    prefix = checked_layers(WIDTH, start, 2)
+    third, = checked_layers(WIDTH, (archive['third'],), 1)
+    expected = {}
+    for row in archive['fourths']:
+        fourth, = checked_layers(WIDTH, (row['fourth'],), 1)
+        if fourth in expected:
+            raise ValueError('Repeated fourth in the formula-family proof')
+        expected[fourth] = row
+    if not expected:
+        raise ValueError('The formula-family proof is empty')
+    _, screen, atlas, problems = prepare_rank_mate_replay(directory, checkpoints, prefix, third, expected)
+    for problem, domains in projected_mates(screen, atlas, problems):
+        _, fourth, image, *_ = problem
+        row = expected.pop(fourth)
+        if sum(map(len, domains)) != row['options']:
+            raise ValueError('The projected formula-family mate domains changed')
+        finals = rank_mate_finals(WIDTH, image, domains, 6, maximal=True)
+        if not finals or list(bit_positions(finals)) != row['finals']:
+            raise ValueError('The formula-family rank candidates changed')
+        if mate_rank_shape(WIDTH, image, 6, domains, finals=finals) is not None:
+            raise ValueError('A projected formula family still permits a late shape')
+        print(f'Closed normalized fourth {fourth} over {finals.bit_count()} final matchings.', flush=True)
+    if expected:
+        raise ValueError('Some recorded fourths were absent from the formula-family mate query')
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--fourth-checkpoints', type=Path, help='reuse checked narrow catalogues')
@@ -419,9 +455,14 @@ def main():
     selection.add_argument('--frontier', action='store_true', help='replay the larger fourth-frontier certificate')
     selection.add_argument('--joint', action='store_true', help='replay the joint matching certificate')
     selection.add_argument('--scoped', action='store_true', help='replay the rank certificate using checked one-hit scopes')
+    selection.add_argument('--formula-families', type=Path,
+                           help='replay projected formula families with common final candidates')
     args = parser.parse_args()
     with TemporaryDirectory(prefix='d18-rank-layer-projection-') as temp:
-        replay(Path(temp), args.fourth_checkpoints, frontier=args.frontier, joint=args.joint, scoped=args.scoped)
+        if args.formula_families is not None:
+            replay_formula_families(Path(temp), args.fourth_checkpoints, json.loads(args.formula_families.read_bytes()))
+        else:
+            replay(Path(temp), args.fourth_checkpoints, frontier=args.frontier, joint=args.joint, scoped=args.scoped)
 
 
 if __name__ == '__main__':

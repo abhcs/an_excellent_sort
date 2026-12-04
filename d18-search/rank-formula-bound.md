@@ -528,6 +528,48 @@ assert partial_first_rank_shape(18, image, 6, partial, joint_middle=True) is Non
 PY
 ~~~
 
+### Joining mate domains to one final matching
+
+A fifth-layer catalogue can supply the possible mates of each
+wire before listing any fifth matching. Build the leaf set
+from these domains. A wire can supply its original column
+when idleness is allowed, and an edge with reciprocal mate
+options supplies its minimum and maximum columns. Any
+matching consistent with the domains uses columns from this
+set. An exclusion for the set therefore applies to the
+whole family.
+
+The earlier rank activity test supplies candidate final
+matchings for the same domains. Each block chosen by the
+formula path recursion intersects that candidate set with
+the matchings that contain the block. The state carries this
+intersection forward, so all blocks of an accepted path
+can occur in one candidate final matching. The family
+check tests the penultimate conditions on that path.
+
+When whole-bucket enumeration reaches its work limit, every
+label pattern it has already found still witnesses a valid
+formula. Their union supplies the middle rows that can be
+one, and the complement of their intersection supplies the
+rows that can be zero. The checker calls the single-row
+formula routine only for labels still missing. Any labels
+left over when the family probe limit is exhausted keep the
+path eligible.
+
+On a sample of 64 projected fourths from partition `11067`
+of `n18-r0169/8033`, the existing rank activity test leaves
+final matchings on eight. The [formula-family archive](results/r0169-8033-mate-formulas.json)
+excludes four of these fourths before enumerating fifths.
+All four have the same nine final candidates in the rank
+activity test.
+The [partition replay](proof-reuse-review.md#replaying-fourteen-more-partitions-of-target-8033)
+also covers these fourths using the standard suffix proof.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/rank_layer_projection.py \
+  --formula-families d18-search/results/r0169-8033-mate-formulas.json
+~~~
+
 ## Finite checks
 
 At cut six of the following width-18 prefixes, the indicated
