@@ -73,6 +73,14 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/dense_third_census.py --size 9 --jobs 1
 ~~~
 
+The [reverse extreme-wire restriction](extreme-wire-lift.md)
+starts from an optimal seventeen-wire sorter. A single output rank
+can exclude every restoration of the deleted wire across all
+schedules of the ordinary gate order. The same binary word certifies
+failure for both known control orders in both orientations. The
+remaining obligation is to constrain every seventeen-wire order that
+could arise by deletion.
+
 The signed restriction to D(13) has a uniform limit at this
 cut. For a perfect first matching on $n$ wires, suppose $m$
 sentinels leave the two restricted layers schedulable in one
