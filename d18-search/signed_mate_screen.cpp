@@ -339,8 +339,15 @@ struct FourthFamilies {
         return true;
     }
 
-    bool rejects(const Edges& selected, const std::vector<unsigned>& chosen) const {
-        const auto matches = [&](const Rule& rule) { return (selected & rule.first) == rule.second; };
+    bool rejects(const Edges& selected, const std::vector<unsigned>& chosen,
+                 const Edges* remaining = nullptr) const {
+        const auto possible = remaining ? selected | *remaining : selected;
+        const auto matches = [&](const Rule& rule) {
+            // Once the pattern is selected, only an extra scope edge can
+            // escape it. If none is possible, the whole subtree is refuted.
+            return (possible & rule.first) == rule.second
+                && (!remaining || (selected & rule.second) == rule.second);
+        };
         for (unsigned edge : chosen)
             if (std::any_of(rules[edge].begin(), rules[edge].end(), matches)) return true;
         return std::any_of(rules.back().begin(), rules.back().end(), matches);
@@ -369,6 +376,7 @@ struct Fourths {
     std::uint64_t count = 0;
 #ifdef CHECK_FOURTH_FAMILIES
     FourthFamilies families;
+    bool prune_families = false;
 #endif
 
     Fourths(const std::vector<Catalogue>& catalogues, const Projections& labels,
@@ -495,6 +503,9 @@ struct Fourths {
     }
 
     void extend(Edges remaining, Edges selected) {
+#ifdef CHECK_FOURTH_FAMILIES
+        if (prune_families && families.rejects(selected, chosen, &remaining)) return;
+#endif
         const auto [current, extendable] = canonical(remaining, selected);
         if (!extendable || fixed_view_obstruction(remaining)) return;
         if (current && !chosen.empty()) report(selected);
@@ -528,6 +539,9 @@ struct Fourths {
             extend(remaining, selected);
             return;
         }
+#ifdef CHECK_FOURTH_FAMILIES
+        if (prune_families && families.rejects(selected, chosen, &remaining)) return;
+#endif
         // Any completion must add an edge from the unmet scope.
         // Partition those completions by their first such edge.
         choose(remaining, selected, *branch, [this](Edges rest, Edges next) { visit(rest, next); });
@@ -693,7 +707,13 @@ int main(int argc, char** argv) {
     const bool checkpoint = last == "--checkpoint";
     const int end = argc - (plan || checkpoint);
     const bool fixed_views = end > 1 && std::string_view(argv[end - 1]) == "--fixed-views";
-    const int arguments = end - fixed_views;
+    const int flags_end = end - fixed_views;
+#ifdef CHECK_FOURTH_FAMILIES
+    const bool prune_families = flags_end > 1 && std::string_view(argv[flags_end - 1]) == "--prune-families";
+    const int arguments = flags_end - prune_families;
+#else
+    const int arguments = flags_end;
+#endif
     const std::string_view option = arguments == 2 ? argv[1] : "";
     const bool test_list = option == "--check-list" || option == "--check-list-join";
     const bool count_only = option == "--count";
@@ -759,6 +779,7 @@ int main(int argc, char** argv) {
     Fourths fourths(atlas, projections, slices, scopes, use_omissions, join_atlas, count_only, fixed_views);
 #ifdef CHECK_FOURTH_FAMILIES
     fourths.families = std::move(families);
+    fourths.prune_families = prune_families && !count_only;
 #endif
     if (std::cin >> count) {
         for (unsigned i = 0; i < count; ++i) {

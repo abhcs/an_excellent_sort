@@ -46,6 +46,7 @@
     {"index":10678,"native_candidates":64045,"projected":1543,"projected_rows_sha256":"22504ea581cf47bd7b059bfb8250d05d83f6524688b5047557e63a697d22cc6a","after_views":1447,"suffix_counts":[12723,0,0,12723]},
     {"index":10738,"native_candidates":32020,"projected":1055,"projected_rows_sha256":"940819061f5bd975931ac50f07ea2132e87ffba3f6752fd841ffb8cc29815176","after_views":951,"suffix_counts":[9682,0,0,9682]},
     {"index":10753,"native_candidates":29225,"projected":288,"projected_rows_sha256":"56d30dbdbfa1c14c85a808303c7a38647b088c9fb476af4f86bfe468c2629564","after_views":267,"suffix_counts":[954,0,0,954]},
+    {"index":10834,"native_candidates":114562,"projected":9242,"projected_rows_sha256":"015e61b34ee867545dc1c995e326c89e2df9751cdd4084ee36103167fd2da3a4","after_views":8770,"suffix_counts":[361485,0,7,361478]},
     {"index":10839,"native_candidates":93143,"projected":944,"projected_rows_sha256":"f4493258bab15a4814ee4a4cb5658476275f010f97d1b23987cb5dfe09dd17eb","after_views":868,"suffix_counts":[4592,0,0,4592]},
     {"index":10867,"native_candidates":16162,"projected":13,"projected_rows_sha256":"ca01d3676a4e11da66e8196c4f7e928201796078a8710d02b6bb966fd9f0b27c","after_views":11,"suffix_counts":[27,0,0,27]},
     {"index":10878,"native_candidates":17262,"projected":16,"projected_rows_sha256":"bcea2b052e1bcd719e137621dc99226ce4e3653bd3dd19654807c792d64f47c6","after_views":13,"suffix_counts":[16,0,0,16]},

@@ -13,15 +13,15 @@ from tempfile import TemporaryDirectory
 
 from d17_cut_four import (
     D17CutBank, FIFTH_PROJECTION_MINIMUM, FIFTH_SCOPE_WITNESSES, FIFTH_TEN_WIRE_FIBERS,
-    FIFTH_TEN_WIRE_MINIMUM, checked_fifth_pattern, enlarged_fibre_placements, fibers,
+    FIFTH_TEN_WIRE_MINIMUM, checked_fifth_pattern, checked_oriented_support, enlarged_fibre_placements, fibers,
     has_nine_wire_refutation, unordered_pairs,
 )
-from diamond_classes import mapped_image
 from fifth_fiber_rank_replay import (
     PROOF as DENSE_PROOF, checked_archive_start, checked_layers_for_fifths, fiber_catalogues, local_catalogues,
 )
-from fifth_preimage_orientations import minimum_preimage_supports, oriented_preimage_support
+from fifth_preimage_orientations import minimum_preimage_supports
 from fifth_slice_families import checked_layers
+from oriented_fifth_routes import fourth_preimage_routes, transported_fifth_cuts
 from r0381_sparse_thirds import CERTIFICATE, HERE, WIDTH, edge_bits, fastcore, read_enumerated_matchings, write_atlas
 from rank_activity import bit_positions
 from rank_family_isolation import compile_rank_isolation, live_rank_families
@@ -114,24 +114,14 @@ def checked_fibres(image, active, cuts, refutes):
     return candidates
 
 
-def checked_oriented_cut(bank, image, record):
+def checked_oriented_fifth(bank, image, record):
     fifth, = checked_layers(WIDTH, (record['fifth'],), 1)
-    ref, fixed, dual, order = record['witness']
-    if (len(order) not in (9, 10, 11) or len(set(order)) != len(order)
-            or any(type(wire) is not int or not 0 <= wire < WIDTH for wire in order)
-            or type(fixed) is not int or not 0 <= fixed < 1 << WIDTH
-            or any(fixed >> wire & 1 for wire in order) or type(dual) is not bool):
-        raise ValueError('Invalid signed hard output placement')
-    references = bank.five_layer_bank(len(order)).images
-    if type(ref) is not int or ref not in references:
-        raise ValueError('Unknown hard output reference')
-    target = frozenset(fixed | word for word in mapped_image(references[ref], order, dual))
-    free = record['free']
-    source = oriented_preimage_support(image, fifth, target, free, record['reverse'])
-    cut = checked_fifth_pattern(source, fifth, target)
-    if cut is None or cut[1] != sum(BITS[fifth[i]] for i in bit_positions(free)):
-        raise ValueError('The recorded orientations do not yield their forbidden projection')
-    return cut
+    witness = record['witness']
+    width = len(witness[3])
+    if width not in (9, 10, 11):
+        raise ValueError('Invalid hard output width for a fifth projection')
+    return checked_oriented_support(bank.five_layer_bank(width), image, fifth, witness,
+                                    record['free'], record['reverse'])
 
 
 def learn_oriented_cuts(screen, atlas, job, scopes, cuts, bank, counter, *, rounds, batch):
@@ -246,7 +236,18 @@ def run(directory, checkpoints, proof, *, discovery=False, learn_preimages=False
         on_sorted_rejection=lambda _, fourth: rejected.add(fourth))
     bank = D17CutBank(directory)
     small = bank.five_layer_bank(9)
-    one_hits = fifth_track_scopes(bank, counter, fastcore.outputs(WIDTH, (*prefix, third)))
+    parent = fastcore.outputs(WIDTH, (*prefix, third))
+    one_hits = fifth_track_scopes(bank, counter, parent)
+
+    @cache
+    def oriented_supports(fourth):
+        child = fastcore.apply_layer(WIDTH, parent, fourth)
+        return tuple(checked_oriented_fifth(bank, child, cut) for cut in fourths[fourth].get('oriented', ()))
+
+    @cache
+    def routed_supports(fourth):
+        return tuple((source, cut, tuple(fourth_preimage_routes(parent, fourth, source)))
+                     for source, cut in oriented_supports(fourth))
 
     @cache
     def rank_isolation():
@@ -281,7 +282,16 @@ def run(directory, checkpoints, proof, *, discovery=False, learn_preimages=False
         active = sum(BITS[edge] for edge in job[-1])
         scopes = one_hits(job)
         oriented = list(row.get('oriented', ()))
-        support_cuts = {checked_oriented_cut(bank, job[2], cut) for cut in oriented}
+        support_cuts = {cut for _, cut in oriented_supports(fourth)}
+        donor = row.get('routed_from')
+        if donor is not None:
+            anchor, = checked_layers(WIDTH, (donor,), 1)
+            if anchor not in fourths or anchor == fourth:
+                raise ValueError('Invalid donor fourth for routed fifth cuts')
+            routes = routed_supports(anchor)
+            if not routes:
+                raise ValueError('The donor fourth has no oriented fifth supports')
+            support_cuts.update(transported_fifth_cuts(fourth, job[2], routes))
         raw_cuts = row.get('cuts', ()) if discovery else row['cuts']
         candidates = checked_fibres(job[2], active, raw_cuts, refutes)
         if discovery:
@@ -302,7 +312,8 @@ def run(directory, checkpoints, proof, *, discovery=False, learn_preimages=False
                                                                rounds=rounds, batch=batch)
                 sampled += visited
                 oriented.extend(learned)
-                support_cuts.update(checked_oriented_cut(bank, job[2], cut) for cut in learned)
+                support_cuts.update(projection for _, projection in
+                                    (checked_oriented_fifth(bank, job[2], cut) for cut in learned))
             if not closed:
                 print(f'Fourth {fourth} remains open after sampling {sampled:,} fifths.', flush=True)
                 continue
@@ -311,6 +322,8 @@ def run(directory, checkpoints, proof, *, discovery=False, learn_preimages=False
                 row['dense_fibres'] = True
             if oriented:
                 row['oriented'] = oriented
+            if donor is not None:
+                row['routed_from'] = donor
             print(f'Sampled {sampled:,} fifths during discovery.', flush=True)
         rank_tree = row.get('rank_tree')
         if not excludes_fifths(screen, row_atlas, job, scopes, candidates,
@@ -323,7 +336,8 @@ def run(directory, checkpoints, proof, *, discovery=False, learn_preimages=False
     if pending.keys() != rejected:
         raise ValueError('Some fourths were neither prepared nor excluded by the sorted-pair check')
     for fourth, row in pending.items():
-        if not discovery and (row['cuts'] or 'rank_tree' in row or row.get('dense_fibres') or row.get('oriented')):
+        if not discovery and (row['cuts'] or 'rank_tree' in row or row.get('dense_fibres') or row.get('oriented')
+                              or row.get('routed_from') is not None):
             raise ValueError('The sorted-pair exclusion precedes the recorded projection proof')
         records.append(dict(fourth=fourth, cuts=[]))
         print(f'Closed fourth {fourth} by the sorted-pair check.', flush=True)

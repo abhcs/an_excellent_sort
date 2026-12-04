@@ -18,6 +18,7 @@ from d17_residual_replay import (
 )
 from diamond_classes import mapped_image
 from diamond_slice_discover import Library, compile_search, opened_search
+from fifth_preimage_orientations import oriented_preimage_support
 from signed_fourth_cover import BITS, INCIDENT, first_native_signed_fiber, load_fiber_visitor, packed_signed_fibers
 
 
@@ -686,6 +687,24 @@ def checked_fifth_pattern(source, fifth, mapped):
     unordered = unordered_pairs(WIDTH, source)
     return (sum(BITS[edge] for edge in unordered),
             sum(BITS[edge] for edge in fifth if edge in unordered))
+
+
+def checked_oriented_support(bank, image, matching, witness, free, reverse):
+    """Verify an oriented preimage against a checked hard output image."""
+    ref, fixed, dual, order = witness
+    if (len(order) != bank.width or len(set(order)) != len(order)
+            or any(type(wire) is not int or not 0 <= wire < WIDTH for wire in order)
+            or type(fixed) is not int or not 0 <= fixed < 1 << WIDTH
+            or any(fixed >> wire & 1 for wire in order) or type(dual) is not bool):
+        raise ValueError('Invalid signed hard output placement')
+    if type(ref) is not int or ref not in bank.images:
+        raise ValueError('Unknown hard output reference')
+    target = frozenset(fixed | word for word in mapped_image(bank.images[ref], order, dual))
+    source = oriented_preimage_support(image, matching, target, free, reverse)
+    cut = checked_fifth_pattern(source, matching, target)
+    if cut is None or cut[1] != sum(BITS[matching[i]] for i in edges_in(free)):
+        raise ValueError('The recorded orientations do not yield their forbidden projection')
+    return source, cut
 
 
 class FifthCutFamilies:

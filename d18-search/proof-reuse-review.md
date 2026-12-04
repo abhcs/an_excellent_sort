@@ -5121,6 +5121,12 @@ candidates and 2,416 projected fourths. The cut-four views leave
 matchings before an exact sixth-layer join. At least 259 of 442
 partitions now have complete proofs.
 
+Partition `10834` also has a complete cold replay. Its 114,562
+native candidates give 9,242 projected fourths, of which 8,770
+pass the cut-four views. The suffix replay excludes all 361,485
+fifth matchings, including seven by its rank test. At least 260
+of the 442 partitions now have complete proofs.
+
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
@@ -5164,7 +5170,8 @@ The same replay closes one sampled fourth in each of partitions
 `10264`, `10834`, `11192`, and `11502`. The earlier shared-track
 census left 137 fifths across these four branches. This adds 586
 checked local rows to the proof archive. The separate complete
-replays above cover the rest of partitions `11192` and `11502`.
+replays above cover the rest of partitions `10834`, `11192`,
+and `11502`.
 
 #### Join only the forbidden projections
 
@@ -5261,6 +5268,54 @@ twelve-branch sample of fixed third `8033`.
 To learn more oriented cuts, pass `--learn-preimages` with
 `--discover`. Discovery can start with previously checked
 fibre rows and oriented supports.
+
+#### Carry fifth exclusions back through the fourth matching
+
+For each checked fifth support on the largest `4047` branch,
+choose preimages of its cut-four words in the cut-three
+image. Use the same minimum-orientation test on the anchor
+fourth. On the resulting support, 294 of the 385 anchor
+fourths need zero effective comparisons and the other 91
+need one.
+
+A neighboring fourth with the same projected comparisons on
+this cut-three support maps it to the checked fifth support
+up to fixed swaps. Undo the anchor fourth's fixed swaps and
+apply the neighboring fourth's fixed swaps. This transports
+the fifth scope and forbidden pattern. Replay checks that
+the transported support actually occurs in the neighboring
+fourth image.
+
+This rule excludes 1,000 of 1,316 saved fifths across the
+seven neighboring branches. Direct placement of the same
+supports excludes 476. On the branches with 792 and 146
+saved fifths, the routed cuts, dense fibres and prior local
+cuts leave 18 and 58 mate and idle options, respectively.
+Each now replays with a single projected rank-formula check.
+
+#### Reject fourth subtrees using six-layer refutations
+
+For the fourth matching itself, the same orientation test
+can use a checked eleven-wire D(17) image that requires
+more than six remaining layers. In partition `11502`, a
+sample of 800 fourths supplied supports that exclude 67
+of 2,416 projected fourths beyond the old archive. Choosing
+each preimage separately from the same refutations excludes
+35. These placements add zero exclusions in the held-out
+partition `10834`, including when relabelled by the
+cut-three symmetries.
+
+The native family screen can apply a previously checked cut
+while extending a fourth. If the partial matching contains
+the forbidden pattern, and no remaining comparison could
+change its projection, every extension is excluded. The
+optional `--prune-families` mode preserves the original
+partition plan. It is available in the native executable
+built with `CHECK_FOURTH_FAMILIES`. With the archived families on partition
+`11502`, it visits 51,686 structural fourth candidates
+instead of 56,846 and returns the same 2,390 projected
+survivors as checking those families at the end. The two
+runs took comparable wall time.
 
 Relabelling entire ten- and eleven-wire tables into a held-out
 sample removed 12 of 7,501 fifths and closed no additional fourth
