@@ -5109,6 +5109,12 @@ candidates and 1,827 projected fourths. The cut-four views leave
 matchings before an exact sixth-layer join. At least 257 of 442
 partitions now have complete proofs.
 
+The cold replay of partition `11192` regenerates 96,863 fourth
+candidates and 1,916 projected fourths. The cut-four views leave
+1,797 fourths, and the suffix proof excludes all 24,670 fifth
+matchings before an exact sixth-layer join. At least 258 of 442
+partitions now have complete proofs.
+
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
@@ -5151,8 +5157,8 @@ by fixing two output bits.
 The same replay closes one sampled fourth in each of partitions
 `10264`, `10834`, `11192`, and `11502`. The earlier shared-track
 census left 137 fifths across these four branches. This adds 586
-checked local rows to the proof archive. Each of the four
-partitions still needs a proof covering its other fourths.
+checked local rows to the proof archive. The separate complete
+replay above covers the rest of partition `11192`.
 
 #### Join only the forbidden projections
 
@@ -5174,11 +5180,41 @@ matchings. The replay lists none of those matchings.
 
 On fixed third `4047`, twelve-wire fibres exclude three of eight
 sampled fourth branches. Keeping the checked cuts and adding
-thirteen-wire fibres excludes two more. The other three branches
-remain outside this projection proof and have the earlier rank
-proof. Fixing four output bits of a thirteen-wire projection
-again leaves a nine-wire check.
+thirteen-wire fibres excludes two more. Fixing four output bits
+of a thirteen-wire projection again leaves a nine-wire check.
 [Mixed-width archive](results/r0169-4047-signed-fifth-projections.json)
+
+#### Apply the same cuts during rank propagation
+
+A rank history specifies some required and absent fifth comparisons.
+A forbidden projection whose trigger is already required now needs
+an edge outside that trigger in its scope. If the history has
+excluded every such edge, discard the history. This is the same
+implication used by the matching join, applied before constructing
+the projected second-layer rank formulas.
+
+This closes a sixth branch of `4047`, whose earlier dense
+nine-wire proof listed 792 fifths after its one-hit requirements.
+The wider projections reduce the ordinary mate and idle domains
+from 210 options to 94. Rank propagation leaves 30 possible final
+matchings, then requiring consistent first and second histories
+reduces that to 13. The projected rank formulas exclude all 13.
+
+The branch with 146 fifths in the earlier replay closes by the
+same guarded rank check after a split on wire 13. The 64 stored
+nine-wire fibres and 220 twelve-wire cuts leave 86 mate and idle
+options in the full branch. Wire 13 has eight possible activities
+including idleness. Three of their families fail the local rank
+activity test, and the other five fail the projected rank
+formulas. The case split uses no full fifth matching.
+
+Seven of the eight dense `4047` branches now have a proof using
+these signed cuts. The largest branch, with 12,800 fifths in the
+earlier census, still uses the rank-tail replay. In a bounded
+control on that branch, sampling 192 residual fifths and pulling
+checked D(17) witnesses back through them gave 51 further
+forbidden projections. The sampled rule family leaves the
+largest branch open.
 
 Relabelling entire ten- and eleven-wire tables into a held-out
 sample removed 12 of 7,501 fifths and closed no additional fourth

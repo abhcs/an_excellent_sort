@@ -2,7 +2,7 @@
 
 from argparse import ArgumentParser
 from contextlib import closing
-from functools import lru_cache
+from functools import cache, lru_cache
 import gzip
 from io import StringIO
 from itertools import islice
@@ -15,10 +15,16 @@ from d17_cut_four import (
     D17CutBank, FIFTH_PROJECTION_MINIMUM, FIFTH_SCOPE_WITNESSES, FIFTH_TEN_WIRE_FIBERS,
     FIFTH_TEN_WIRE_MINIMUM, enlarged_fibre_placements, fibers, has_nine_wire_refutation, unordered_pairs,
 )
-from fifth_fiber_rank_replay import checked_archive_start, checked_layers_for_fifths
+from fifth_fiber_rank_replay import (
+    PROOF as DENSE_PROOF, checked_archive_start, checked_layers_for_fifths, fiber_catalogues, local_catalogues,
+)
 from r0381_sparse_thirds import CERTIFICATE, HERE, WIDTH, edge_bits, fastcore, read_enumerated_matchings, write_atlas
 from rank_activity import bit_positions
-from rank_layer_projection import fifth_track_scopes, prepare_rank_mate_replay, projected_mates, write_mate_problem
+from rank_family_isolation import compile_rank_isolation, live_rank_families
+from rank_layer_projection import (
+    fifth_track_scopes, partial_catalogue_check, prepare_rank_mate_replay, projected_mates, rank_mate_finals,
+    replay_mate_tree, write_mate_problem,
+)
 from signed_fourth_cover import BITS
 
 
@@ -103,11 +109,28 @@ def sample_fifths(screen, atlas, job, scopes, cuts, limit):
     return fifths
 
 
-def excludes_fifths(screen, atlas, job, scopes, candidates):
+def excludes_fifths(screen, atlas, job, scopes, candidates, *, rank_tree=None, rank_isolation=None):
     cuts = projection_cuts(candidates)
-    (_, domains), = projected_mates(screen, atlas, [job], max_options=0, one_hit_scopes=lambda _: scopes,
-                                    projection_cuts=lambda _: cuts)
-    return domains is not None and not any(domains)
+    one_hits = lambda _: scopes
+    forbidden = lambda _: cuts
+    (_, domains), = projected_mates(screen, atlas, [job], max_options=0 if rank_tree is None else None,
+                                    one_hit_scopes=one_hits, projection_cuts=forbidden)
+    if rank_tree is None:
+        return domains is not None and not any(domains)
+
+    def check_leaf(atlas, job, domains, leaf):
+        if leaf['test'] == 'rank':
+            family = tuple(tuple(wire if mate is None else mate for mate in options)
+                           for wire, options in enumerate(domains))
+            return not any(live_rank_families(rank_isolation(), WIDTH, [(job[2], [family])]))
+        if leaf['test'] != 'formula':
+            raise ValueError('Unknown rank test in the mate case split')
+        feasible = partial_catalogue_check(WIDTH, atlas, *job[-2:], scopes, cuts)
+        return not rank_mate_finals(WIDTH, job[2], domains, 6, maximal=True, first_feasible=feasible,
+                                    history_cover=True, second_formulas=True)
+
+    return bool(replay_mate_tree(screen, atlas, job, domains, rank_tree, scopes=one_hits,
+                                 projection_cuts=forbidden, check_leaf=check_leaf))
 
 
 def discover(screen, atlas, job, scopes, candidates, refutes, *, rounds, batch):
@@ -144,6 +167,17 @@ def run(directory, checkpoints, proof, *, discovery=False, rounds=128, batch=24,
     small = bank.five_layer_bank(9)
     one_hits = fifth_track_scopes(bank, counter, fastcore.outputs(WIDTH, (*prefix, third)))
 
+    @cache
+    def rank_isolation():
+        return compile_rank_isolation(directory)
+
+    @cache
+    def dense_fibres():
+        archive = json.loads(DENSE_PROOF.read_bytes())
+        if checked_archive_start(archive, stock) != (prefix, third):
+            raise ValueError('The dense fibre archive does not cover this fixed third')
+        return checked_layers_for_fifths(archive['branches']), local_catalogues(small)
+
     @lru_cache(maxsize=32_768)
     def refutes(width, source, mask):
         layer = narrow_layer(width, mask)
@@ -155,6 +189,14 @@ def run(directory, checkpoints, proof, *, discovery=False, rounds=128, batch=24,
     for job in problems:
         fourth = job[1]
         row = pending.pop(fourth)
+        row_atlas = atlas
+        use_dense_fibres = row.get('dense_fibres', False)
+        if use_dense_fibres:
+            dense, check_view = dense_fibres()
+            attached = fiber_catalogues(job, atlas, check_view, dense[fourth]['slices'])
+            if attached is None:
+                raise ValueError('The dense fibres close this branch before the recorded proof')
+            row_atlas, job = attached
         active = sum(BITS[edge] for edge in job[-1])
         scopes = one_hits(job)
         if discovery:
@@ -162,7 +204,7 @@ def run(directory, checkpoints, proof, *, discovery=False, rounds=128, batch=24,
             sampled = 0
             for width in fibre_widths:
                 candidates.extend(candidate_fibres(small, counter, job[2], active, width, fibre_limit))
-                closed, visited = discover(screen, atlas, job, scopes, candidates, refutes, rounds=rounds, batch=batch)
+                closed, visited = discover(screen, row_atlas, job, scopes, candidates, refutes, rounds=rounds, batch=batch)
                 sampled += visited
                 if closed:
                     break
@@ -170,6 +212,8 @@ def run(directory, checkpoints, proof, *, discovery=False, rounds=128, batch=24,
                 print(f'Fourth {fourth} remains open after sampling {sampled:,} fifths.', flush=True)
                 continue
             row = dict(fourth=fourth, cuts=[fibre.record() for fibre in candidates if fibre.forbidden])
+            if use_dense_fibres:
+                row['dense_fibres'] = True
             print(f'Sampled {sampled:,} fifths during discovery.', flush=True)
         candidates = [checked_fibre(job[2], active, cut) for cut in row['cuts']]
         if len({(fibre.real, fibre.fixed) for fibre in candidates}) != len(candidates):
@@ -180,15 +224,18 @@ def run(directory, checkpoints, proof, *, discovery=False, rounds=128, batch=24,
                         or not refutes(fibre.width, fibre.source, mask)):
                     raise ValueError('A forbidden row has no checked nine-wire refutation')
                 fibre.forbidden.add(mask)
-        if not excludes_fifths(screen, atlas, job, scopes, candidates):
-            raise ValueError('A fifth matching still satisfies all checked constraints')
+        rank_tree = row.get('rank_tree')
+        if not excludes_fifths(screen, row_atlas, job, scopes, candidates,
+                               rank_tree=rank_tree, rank_isolation=rank_isolation):
+            raise ValueError('The checked constraints still permit a completion')
         records.append(row)
+        rank_test = f' and rank checks on {rank_tree["options"]:,} mate and idle choices' if rank_tree else ''
         print(f'Closed fourth {fourth} from {sum(len(fibre.forbidden) for fibre in candidates):,} '
-              'checked signed projections.', flush=True)
+              f'checked signed projections{rank_test}.', flush=True)
     if pending.keys() != rejected:
         raise ValueError('Some fourths were neither prepared nor excluded by the sorted-pair check')
     for fourth, row in pending.items():
-        if not discovery and row['cuts']:
+        if not discovery and (row['cuts'] or 'rank_tree' in row or row.get('dense_fibres')):
             raise ValueError('The sorted-pair exclusion precedes the recorded projection proof')
         records.append(dict(fourth=fourth, cuts=[]))
         print(f'Closed fourth {fourth} by the sorted-pair check.', flush=True)

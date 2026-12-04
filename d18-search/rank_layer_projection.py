@@ -420,7 +420,7 @@ def fifth_track_scopes(bank, counter, parent):
     return applicable
 
 
-def partial_catalogue_check(width, atlas, views, active, one_hits):
+def partial_catalogue_check(width, atlas, views, active, one_hits, projection_cuts=()):
     """Check whether a partial matching still has a row in every projected view."""
     bits = edge_bits(width)
     legal = sum(bits[edge] for edge in active)
@@ -431,6 +431,13 @@ def partial_catalogue_check(width, atlas, views, active, one_hits):
         tables.add((scope & legal, rows))
     ordered = sorted(tables, key=lambda table: (len(table[1]), -table[0].bit_count(), table))
     one_hits = tuple(scope & legal for scope in one_hits)
+    cut_extensions = defaultdict(set)
+    for scope, pattern in projection_cuts:
+        if pattern & ~scope:
+            raise ValueError('A forbidden projection is outside its scope')
+        if not pattern & ~legal:
+            cut_extensions[pattern].add(scope & legal & ~pattern)
+    guarded_hits = tuple((pattern, tuple(extensions)) for pattern, extensions in cut_extensions.items())
 
     @lru_cache(maxsize=32768)
     def has_row(index, selected, forbidden):
@@ -443,19 +450,27 @@ def partial_catalogue_check(width, atlas, views, active, one_hits):
         forbidden &= legal
         if any(not scope & (selected | ~forbidden) for scope in one_hits):
             return False
+        if any(selected & pattern == pattern and any(not edges & ~forbidden for edges in extensions)
+               for pattern, extensions in guarded_hits):
+            return False
         return all(has_row(index, selected & scope, forbidden & scope)
                    for index, (scope, _) in enumerate(ordered))
 
     return feasible
 
 
-def replay_mate_tree(screen, atlas, problem, domains, row, *, scopes=None):
+def replay_mate_tree(screen, atlas, problem, domains, row, *, scopes=None, projection_cuts=None, check_leaf=None):
     """Check a complete split on one wire's possible mates at each internal node."""
     if sum(map(len, domains)) != row['options']:
         raise ValueError('The projected mate domains changed')
     if 'wire' not in row:
-        if all(domains) and rank_mate_finals(WIDTH, problem[2], domains, 6, maximal=True, joint=True):
-            raise ValueError('The joint rank cases still permit a final layer')
+        if all(domains):
+            if check_leaf is None:
+                excluded = not rank_mate_finals(WIDTH, problem[2], domains, 6, maximal=True, joint=True)
+            else:
+                excluded = check_leaf(atlas, problem, domains, row)
+            if not excluded:
+                raise ValueError('The rank case still permits a final layer')
         return 1
     wire = row['wire']
     if type(wire) is not int or not 0 <= wire < WIDTH or not all(domains):
@@ -477,8 +492,9 @@ def replay_mate_tree(screen, atlas, problem, domains, row, *, scopes=None):
             extended.append(catalogue)
             allowed = [pair for pair in active if pair == edge or (wire not in pair and mate not in pair)]
             restricted.append((*problem[:-2], (*views, trigger), allowed))
-    projected = projected_mates(screen, extended, restricted, one_hit_scopes=scopes)
-    return sum(replay_mate_tree(screen, extended, job, narrowed, child, scopes=scopes)
+    projected = projected_mates(screen, extended, restricted, one_hit_scopes=scopes, projection_cuts=projection_cuts)
+    return sum(replay_mate_tree(screen, extended, job, narrowed, child, scopes=scopes,
+                               projection_cuts=projection_cuts, check_leaf=check_leaf)
                for (job, narrowed), child in zip(projected, children, strict=True))
 
 
