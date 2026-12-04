@@ -49,7 +49,7 @@ def effective_edges(columns):
                  if columns[a] & ~columns[b] and columns[b] & ~columns[a])
 
 
-def placement_bank(prefix, widths=range(9, WIDTH + 1)):
+def placement_bank(prefix, widths=range(9, WIDTH + 1), *, include_ten_wire_equality=False):
     """Prepare the cut-two restrictions once for an entire third family."""
     first, second = prefix
     second = tuple(edge for edge in second if edge not in first)
@@ -73,7 +73,7 @@ def placement_bank(prefix, widths=range(9, WIDTH + 1)):
             used_tracks = {wire for edge in gates for wire in edge}
             occupied = sum(1 << wire for wire, track in enumerate(tracks) if track in used_tracks)
             repeated = len(used_tracks) < 2 * len(gates)
-            if width == 10 and len(gates) == 4 and not repeated:
+            if width == 10 and len(gates) == 4 and not repeated and not include_ten_wire_equality:
                 continue
             raw = effective_edges(columns)
             effective = sum(BITS[edge] for edge in raw)

@@ -563,6 +563,116 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/preparation_comparisons.py --projected-control
 ~~~
 
+### Fifth-layer saturation from the preparation count
+
+The preparation bound with five suffix layers is
+
+$$
+C_5(9)=7,\qquad C_5(n)\ge 2n-11\quad(n\ge9).
+$$
+
+The nine-wire checker builds the images of arbitrary preparations
+with zero through six comparisons. Each preparation is a product
+of its interaction components. Removing the last comparison of a
+connected component leaves either a connected component or two
+independent ones. This gives a recursion by wire and comparison
+count. Each component image is saved up to signed equivalence,
+preserving relative complement choices when taking products.
+An orientation reversal at a gate is a fixed swap of its outputs
+and is absorbed into the next relabelling. Every discarded image
+has a checked equivalence to a representative. The five-layer
+token replay excludes all 373 images, with counts
+`1, 1, 2, 6, 18, 64, 281` for the seven budgets. A separate
+enumeration adding one gate at a time gives the same image classes.
+A known seven-layer sorter with first two sizes three and four
+shows equality and is checked on all binary inputs. The general
+bound follows by the two-comparison sentinel recurrence above
+because $D(n)>6$ for $n\ge9$.
+[Nine-wire checker](preparation_image_cover.py)
+
+At cut four, a signed ten-real restriction with exactly four
+effective preparation comparisons must use five effective
+comparisons in layer five, since $C_5(10)\ge9$. The earlier
+six-layer bound requires the four preparation comparisons to be
+disjoint. For two such restrictions, a common fifth matching
+would pair up each ten-real set internally. Their intersection
+must therefore have even size.
+
+This can give a fourth-layer requirement before choosing the
+fourth. At cut three, let $g_i\le4$ be the effective comparison
+count and let $U_i$ be the fourth-layer edges effective on
+restriction $i$. With $t_i=5-g_i$, the existing four-comparison
+bound requires at least $t_i-1$ selected edges in $U_i$. If it
+uses fewer than $t_i$, the restriction demands a full fifth.
+The parity of the intersection after layer four is its parity
+at cut three plus the parity of the number of selected edges
+that cross both real sets and swap the real endpoint in exactly
+one restriction. The other edges preserve intersection parity.
+The contribution of each edge can be computed at cut three.
+If both restrictions demand a full fifth, the fourth must leave
+the intersection even.
+
+In particular, for an initially odd intersection, the fourth
+must either reach one threshold $t_i$, or use at least one
+parity-flipping edge. These edges are outside both effective
+scopes. The union of the two scopes and parity-flipping edges
+therefore needs at least
+$\min(\max(t_1,t_2-1),\max(t_2,t_1-1))$ comparisons.
+This ordinary count scope can be applied during fourth generation.
+For $t_1=t_2=1$ it is simply an edge hit.
+
+There is also a nine-real explanation of the ten-real saturation.
+With four independent preparation pairs, fix a low or high
+sentinel to remove either endpoint of any one of those pairs.
+Each of the eight resulting nine-real views has exactly three
+preparation comparisons and needs four effective fifth
+comparisons. A fifth with only four effective comparisons on
+ten reals could retain all four only when the deleted wire is
+one of its two idle real wires. It cannot do so for all eight.
+The nine-real restrictions already have matching images at cut
+three because all four preparation comparisons are disjoint.
+Thus an exact join that sees all these nine-real restrictions
+implies the ten-real peak as well. The advantage of the
+ten-real rule is that it reaches into fourth generation without
+first building the projected fifth domains.
+
+In the complete perfect-third cover of `n18-r0000`, 5,348 of
+22,054 classes have a relevant ten-real view, 1,730 yield a
+pairwise parity requirement, and 1,664 yield an edge-hit scope
+before intersecting with the legal fourth graph or the existing
+scopes. Across four high-scope thirds the complete counts with
+the ordinary and previous preparation scopes are as follows.
+
+| Perfect third index | Fourths before the parity scopes | Fourths after |
+| ---: | ---: | ---: |
+| 1669 | 61,231,032 | 61,148,040 |
+| 1670 | 36,888,615 | 36,806,679 |
+| 1675 | 25,844,429 | 25,812,969 |
+| 1871 | 50,140,843 | 50,031,782 |
+
+The 109,061 removed fourths for third 1871 can be partitioned
+by their first missed scope. Replaying those regions with the
+previous projected omission screen left zero fourths.
+The exact pair predicate also gives no additional exclusion
+on the full 24,807-fourth archive of `n18-r0169/4047`.
+Fixed third 8033 has no eligible ten-real view. These results
+show earlier pruning on four complete families, with no
+new closure past the existing projected checks in these controls.
+[Fourth-layer scope checker](ten_wire_peak_scopes.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/preparation_image_cover.py
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/ten_wire_peak_scopes.py
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/ten_wire_peak_scopes.py --third-index 1669 \
+    --third-index 1670 --third-index 1675 --third-index 1871
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/ten_wire_peak_scopes.py \
+    --archive d18-search/results/r0169-4047-fourth-frontier.json
+~~~
+
 ### Sparse images require incompatible fifth matchings
 
 Suppose the Boolean image after layer four contains a signed copy
