@@ -469,7 +469,38 @@ def _final_block_support(width, finals):
     return support
 
 
-def _rank_shape(width, depth, buckets, can_compute, can_pair=None, *, check_final=True, finals=None):
+def packed_penultimate_rank_shape(width, columns, buckets, depth, *, finals):
+    """Check a rank path using a pool of possible columns at the same cut.
+
+    Buckets are row-index masks in increasing order of weight. Every
+    column and bucket uses the same row order. A budget-limited query
+    leaves the corresponding path eligible.
+    """
+    if depth < 2 or len(buckets) != width + 1:
+        raise ValueError('The packed rank path requires two layers and one bucket per weight')
+    columns = tuple(columns)
+    rows = tuple(tuple(1 << i for i in bit_positions(bucket)) for bucket in buckets)
+
+    @cache
+    def can_compute(low, high, available, word=None, value=0):
+        yes, no = buckets[high], buckets[low]
+        if word is not None:
+            if value:
+                yes |= word
+            else:
+                no |= word
+        return separates_columns(columns, yes, no, available, frontier_limit=384) is not False
+
+    def can_pair(low, middle, high, available):
+        return complementary_middle_columns(columns, buckets[low], buckets[middle], buckets[high],
+                                             available, pair_limit=500_000) is not False
+
+    return _rank_shape(width, depth, rows, can_compute, can_pair, check_final=False, finals=finals,
+                       saturated_penultimate=True)
+
+
+def _rank_shape(width, depth, buckets, can_compute, can_pair=None, *, check_final=True, finals=None,
+                saturated_penultimate=False):
     support = None if finals is None else _final_block_support(width, finals)
 
     def restrict(candidates, start, size):
@@ -495,11 +526,11 @@ def _rank_shape(width, depth, buckets, can_compute, can_pair=None, *, check_fina
                 or pair_possible(start - 1, start, start + 1, depth - 1))
 
     @cache
-    def shape(start, size, used, check_final, candidates):
+    def shape(start, size, used, check_final, candidates, previous_idle):
         end = start + size - 1
         idle = can_compute(start - 1, end, depth - 2)
         if end == width:
-            return ((start, size, 0),) if idle or used == size else None
+            return ((start, size, 0),) if used == size or (idle and not previous_idle) else None
         for next_size in range(1, min(2, width - end) + 1):
             common = restrict(candidates, end + 1, next_size)
             if common == 0:
@@ -508,12 +539,14 @@ def _rank_shape(width, depth, buckets, can_compute, can_pair=None, *, check_fina
                 continue
             next_idle = can_compute(end, end + next_size, depth - 2)
             for crossings in range(min(size - used, next_size) + 1):
-                if used + crossings < size and not idle:
+                leaves_idle = used + crossings < size
+                if leaves_idle and (previous_idle or not idle):
                     continue
                 if (crossings and not (idle and next_idle)
                         and not pair_possible(start - 1, end, end + next_size, depth - 2)):
                     continue
-                if (tail := shape(end + 1, next_size, crossings, check_final, common)) is not None:
+                if (tail := shape(end + 1, next_size, crossings, check_final, common,
+                                  saturated_penultimate and leaves_idle)) is not None:
                     return ((start, size, crossings), *tail)
         return None
 
@@ -524,7 +557,7 @@ def _rank_shape(width, depth, buckets, can_compute, can_pair=None, *, check_fina
                 continue
             if check_final and not final_allowed(1, first_size):
                 continue
-            if (result := shape(1, first_size, 0, check_final, common)) is not None:
+            if (result := shape(1, first_size, 0, check_final, common, False)) is not None:
                 return result
         return None
 

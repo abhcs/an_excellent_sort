@@ -570,6 +570,58 @@ PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/rank_layer_projection
   --formula-families d18-search/results/r0169-8033-mate-formulas.json
 ~~~
 
+### Projecting formulas through two earlier matchings
+
+The forward rank check can merge several histories into the
+same second-layer event if they give the same output columns.
+After the third-layer rank checks, recover the earlier
+activities of each surviving second-layer event. For each
+candidate final matching, pass the retained histories to the
+first-two-matching covering test. An idle second-layer activity
+requires its recorded first mate. A second-layer comparison
+requires both recorded first mates. A true completion gives
+covering matchings using these records, so this pass can
+exclude a candidate and remove unsupported first mates.
+
+Keep each output column of a surviving second-layer event
+only for final matchings that also support the event's first
+mates. These pools contain the columns at the second cut of
+any real completion. The penultimate rank test can use them
+as formula leaves, saving one level of formula construction
+compared with using first-layer leaves. Finals with the same
+pool share a formula test. The rank path choices still have
+to belong to one final matching in that group.
+
+With at least five layers remaining, the last two layers
+can be saturated while leaving the first three matchings
+unchanged. Adding a final comparison between adjacent idle
+wires preserves sorted output. If the penultimate matching
+already compares those two wires, remove its duplicate.
+The remaining penultimate comparisons still join neighboring
+final blocks. Two neighboring blocks cannot both retain an
+idle penultimate port after saturation. Those ports would
+already be ordered on every row, because each final block
+keeps its values within the block, so their comparison
+could be added without changing the image.
+[Normalization proof](three-layer-endings.md#an-inversion-bound-with-three-layers-remaining)
+
+The earlier rank activity test leaves 140 candidate pairs
+of a fourth family and a final matching across the eight
+surviving families in the partition `11067` sample.
+The covering step reduces this to 32 pairs and excludes
+five families. Saturation and the projected second-layer
+formulas reduce it to seven pairs, all in one family.
+The existing joint first-three-matching check rules out
+those seven. The replay excludes all eight families
+before listing fifth matchings. The test retains verified
+sorting continuations on 17 and 18 wires and 72 small
+sortable controls. [Eight replayable exclusions](results/r0169-8033-second-formula-families.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/rank_layer_projection.py \
+  --formula-families d18-search/results/r0169-8033-second-formula-families.json
+~~~
+
 ## Finite checks
 
 At cut six of the following width-18 prefixes, the indicated

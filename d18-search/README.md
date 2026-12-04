@@ -101,6 +101,9 @@ labels on the same weight bucket. It independently excludes five-layer
 completions of all 48 saved cut-five controls.
 [Joining its formula shapes to mate domains and final candidates](rank-formula-bound.md#joining-mate-domains-to-one-final-matching)
 closes four projected fourths of `n18-r0169/8033` before listing fifths.
+[Projecting the formula leaves through two matchings](rank-formula-bound.md#projecting-formulas-through-two-earlier-matchings)
+and reusing the joint matching check closes all eight fourths in that
+sample whose earlier rank activity tests leave a final matching.
 The [three-layer covering-matching rule](three-layer-endings.md)
 also excludes a saved-prefix perturbation that passes the rank-only
 and single-rank tests.

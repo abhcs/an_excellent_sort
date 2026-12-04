@@ -1,6 +1,7 @@
 """Check rank constraints across three layers using only the first layer's mate domains."""
 
 from argparse import ArgumentParser
+from collections import defaultdict
 from contextlib import closing
 from functools import lru_cache
 import gzip
@@ -19,14 +20,18 @@ from d17_cut_four import (
 from fifth_reference_deficits import ADAPTIVE_PREFIX, PREFIX, trigger_view
 from fifth_slice_families import checked_layers
 from r0381_sparse_thirds import COVER, HERE, WIDTH, edge_bits, fastcore, image_lookup, write_atlas
-from rank_activity import bit_positions, covers_required_wires, final_support, rank_columns, shared_final_columns
+from rank_activity import (
+    bit_positions, covers_required_wires, final_support, matching_supported_finals, rank_columns,
+    shared_final_columns,
+)
 from rank_activity_join import activity_guards, joint_activity_finals
-from rank_formula_bound import mate_rank_shape
+from rank_formula_bound import mate_rank_shape, packed_penultimate_rank_shape
 from signed_branch_replay import (
     CERTIFICATE, VIEW_COUNTS, compile_fiber_counter, merge_catalogue,
     prepare_fifth_problems, read_fixed_third, replay_catalogues, view_priority, write_bounded_views,
 )
 from signed_fourth_cover import BITS
+from three_layer_capacity import saturated_final_mask
 
 
 PROOF = HERE / 'results' / 'r0169-4047-early-rank-fourths.json'
@@ -72,11 +77,68 @@ def second_layer_events(width, after_first, remaining, interval, pair_support, *
                     yield (a, b, left & right, left | right), mask, mate, partner
 
 
+def first_history_matching_support(width, finals, events, constructions):
+    """Recheck the first two matchings after later rank propagation."""
+    first_support = [defaultdict(int) for _ in range(width)]
+    second_idle = [defaultdict(int) for _ in range(width)]
+    second_partners = [defaultdict(list) for _ in range(width)]
+    for event, mask, first, other_first in constructions:
+        allowed = mask & events.get(event, 0) & finals
+        if not allowed:
+            continue
+        a, b, _, _ = event
+        first_support[a][first] |= allowed
+        if b is None:
+            second_idle[a][first] |= allowed
+        else:
+            first_support[b][other_first] |= allowed
+            second_partners[a][first].append((b, other_first, allowed))
+            second_partners[b][other_first].append((a, first, allowed))
+    return matching_supported_finals(finals, first_support, second_idle, second_partners)
+
+
+def second_formula_finals(width, depth, rows, finals, events, constructions, first_support):
+    """Use surviving second-layer output columns as leaves for late rank formulas."""
+    column_support = defaultdict(int)
+    for event, mask, first, other_first in constructions:
+        a, b, low, high = event
+        common = mask & events.get(event, 0) & finals & first_support[a].get(first, 0)
+        if b is not None:
+            common &= first_support[b].get(other_first, 0)
+        if common:
+            column_support[low] |= common
+            if b is not None:
+                column_support[high] |= common
+
+    buckets = [0] * (width + 1)
+    for i, row in enumerate(rows):
+        buckets[row.bit_count()] |= 1 << i
+    groups = defaultdict(int)
+    for index in bit_positions(finals):
+        final = 1 << index
+        columns = frozenset(column for column, support in column_support.items() if support & final)
+        groups[columns] |= final
+    return sum(allowed for columns, allowed in groups.items()
+               if packed_penultimate_rank_shape(width, columns, buckets, depth - 2, finals=allowed) is not None)
+
+
 def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False, first_feasible=None,
-                     packed=None, joint_limit=None):
-    """Return final matchings consistent with relaxed local activities in the first three layers."""
+                     packed=None, joint_limit=None, history_cover=False, second_formulas=False):
+    """Return final matchings consistent with relaxed local activities in the first three layers.
+
+    With history_cover, recheck the first two matchings using only the
+    activities retained by the third-layer rank propagation.
+    With second_formulas, also check penultimate formulas from the
+    projected second-layer columns for a saturated final matching.
+    """
     if depth < 4:
         raise ValueError('The rank projection needs three layers before the final matching')
+    if second_formulas:
+        if depth < 5:
+            raise ValueError('The second-layer formula test requires five remaining layers')
+        # The packed column masks and the formula buckets must share this row order.
+        image = tuple(sorted(image, key=int.bit_count, reverse=True))
+        packed = rank_columns(width, image)
     remaining = depth - 3
     active = [(a, b) for a, options in enumerate(mates) for b in options if b is not None and a < b]
     required = [wire for wire, options in enumerate(mates) if None not in options]
@@ -94,16 +156,18 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False, 
         packed, active, remaining=remaining + 1, required=required,
         maximal_first=maximal, matching_check=True, first_compatible=first_compatible,
     )
+    if second_formulas:
+        finals &= saturated_final_mask(width)
     if not finals:
         return 0
     columns, interval, pair_support = packed
     after_first = []
     for wire, options in enumerate(activities):
         column = columns[wire]
-        values = [(mate, column & columns[mate] if wire < mate else column | columns[mate], mask)
-                  for mate, mask in options.items() if mate is not None]
-        if None in options:
-            values.append((None, column, options[None]))
+        values = [(mate, column & columns[mate] if wire < mate else column | columns[mate], mask & finals)
+                  for mate, mask in options.items() if mate is not None and mask & finals]
+        if idle := options.get(None, 0) & finals:
+            values.append((None, column, idle))
         after_first.append(values)
 
     # A comparison contributes one event shared by both of its endpoints.
@@ -213,10 +277,18 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False, 
             finals = narrowed
             revised = {event: mask & finals for event, mask in revised.items() if mask & finals}
         events = revised
-    if joint and finals and (joint_limit is None or finals.bit_count() <= joint_limit):
+    if finals and (history_cover or second_formulas
+                   or joint and (joint_limit is None or finals.bit_count() <= joint_limit)):
         constructions = second_layer_events(
             width, after_first, remaining, interval, pair_support, maximal=maximal, first_compatible=first_compatible,
         )
+        if history_cover or second_formulas:
+            if second_formulas or joint:
+                constructions = tuple(constructions)
+            finals, first_support = first_history_matching_support(width, finals, events, constructions)
+        if second_formulas and finals:
+            finals = second_formula_finals(width, depth, image, finals, events, constructions, first_support)
+    if joint and finals and (joint_limit is None or finals.bit_count() <= joint_limit):
         return joint_activity_finals(
             width, finals, events, constructions, remaining, interval, pair_support, maximal=maximal,
             first_feasible=first_feasible,
@@ -432,12 +504,19 @@ def replay_formula_families(directory, checkpoints, archive):
         expected[fourth] = row
     if not expected:
         raise ValueError('The formula-family proof is empty')
+    second_formulas = archive.get('second_layer_formulas', False)
     _, screen, atlas, problems = prepare_rank_mate_replay(directory, checkpoints, prefix, third, expected)
     for problem, domains in projected_mates(screen, atlas, problems):
         _, fourth, image, *_ = problem
         row = expected.pop(fourth)
         if sum(map(len, domains)) != row['options']:
             raise ValueError('The projected formula-family mate domains changed')
+        if second_formulas:
+            if rank_mate_finals(WIDTH, image, domains, 6, maximal=True, second_formulas=True,
+                                joint=row.get('joint', False)):
+                raise ValueError('The projected second-layer columns still permit a late shape')
+            print(f'Closed normalized fourth {fourth} using the second-layer projection.', flush=True)
+            continue
         finals = rank_mate_finals(WIDTH, image, domains, 6, maximal=True)
         if not finals or list(bit_positions(finals)) != row['finals']:
             raise ValueError('The formula-family rank candidates changed')
