@@ -50,6 +50,10 @@ join seventh-layer partner requirements across 15- and 16-real
 restrictions. When no single layer of internal comparisons can
 produce the required rank ranges, the same cut needs a crossing
 comparison one layer earlier.
+The [two-layer crossing bound](merger-rank-capacity.md#crossing-quotas-from-two-layers)
+requires two sixth-layer comparisons between two cut-five
+components of size at least two. It excludes connected
+cut-six prefixes that joined those components only once.
 The [nested rank intervals for many runs](merger-rank-capacity.md#nested-rank-intervals-for-many-runs)
 extend this first-layer obstruction to a wider range of widths and
 reduce the rank graph to intervals indexed by partner run lengths.

@@ -139,6 +139,153 @@ The union of partner intervals has at most
 $\max(0,q-s+2b)<s$ entries. This proves the obstruction
 by the matching requirement.
 
+## Crossing quotas from two layers
+
+Consider merging two sorted runs of lengths $a\ge b$ in
+$d+1$ layers. Put $t=2^{d-1}$ and $q=a+b-2t>0$. A value
+leaving the first layer can reach at most $2t$ output ranks.
+A value leaving the second can reach at most $t$. If
+$a\ge2t$, every entry in the shorter run requires a crossing
+in the first layer by the first-layer rank bound.
+
+For $a<2t$, the first matching needs at least
+
+$$
+\max\left(\left\lceil\frac q2\right\rceil,
+           q-\max(0,b-2(a-t+1))\right)
+$$
+
+crossings. When $b\ge t$, it also needs at least
+$\lceil2q/3\rceil$ crossings. In particular, **an 18-value
+merger of two runs of size at least two needs at least two
+crossings in its first layer when five layers suffice**.
+For $t=8$ and $q=2$, the shorter lengths up to seven make
+$b-2(a-t+1)\le0$. The two larger shapes have $b\ge t$.
+
+### Which first-crossing outputs can help
+
+Write $A_i,B_j$ for the two entries of a first crossing,
+with indices starting at zero. Comparisons within either
+run in the first matching are deterministic on the sorted
+run product. A run entry that misses every crossing keeps
+its original local rank. In the second matching a pair of
+unchanged entries from opposite runs can send each output
+to at most $t$ ranks only when its $A$ index lies in
+$[a-t,t-1]$ and its $B$ index in $[b-t,t-1]$, by the
+[two-run intervals](two-run-connectivity.md#first-comparison-in-a-two-run-merger).
+
+Consider the minimum of $A_i,B_j$ comparing in the second
+layer to an unchanged $B_k$. It can help $B_k$ only for
+$k<j$. Otherwise the comparison leaves the $B_k$ value on
+one output, with its full $a+1>t$ ranks. For $k<j$, the two
+outputs are $\min(A_i,B_k)$ and
+$\max(B_k,\min(A_i,B_j))$. The minimum can finish with
+rank at most $k$ or with rank $i+k$, forcing $i\le t-1$.
+The other output can finish with ranks $a+k$, $i+k+1$,
+and $j$. Put all of $A$ before $B_k$ for the first.
+Put the first $i$ entries of $A$ and first $k+1$
+entries of $B$ before $A_i$, and $B_j$ after it, for the
+second. Put the whole of $B$ before $A_i$ for the third.
+Interleavings give every rank between the attained endpoints.
+The same $t$-rank capacity now forces $i\ge a-t$ and
+$j-k\ge a-t+1$.
+
+Reversing both run orders gives the dual for the maximum.
+It can help an unchanged $B_k$ only for
+$k-j\ge a-t+1$, and again requires $i\in[a-t,t-1]$.
+Thus either output can help the shorter run only if its
+original $A$ endpoint was in the ordinary partner interval.
+Both outputs can help only if the original $B$ endpoint
+was at least $a-t+1$ places from either end.
+
+### Counting the second-layer partners
+
+Let $g$ be the number of first crossings. The $b-g$
+unchanged shorter-run entries each need a second-layer
+comparison. An unchanged partner from $A$ needs one of
+the $2t-a=b-q$ ordinary partner positions. A first
+crossing can instead supply one or two partners through
+its outputs, but it consumes an ordinary partner position
+whenever either output helps $B$. Thus only crossings
+whose two outputs both help can increase the supply above
+$b-q$. At most $\min(g,\max(0,b-2(a-t+1)))$ crossings
+can do this. Comparing supply with demand gives the two
+claimed bounds.
+
+If $b\ge t$, all unchanged entries of both runs require
+second-layer comparisons. The two ordinary partner
+intervals exclude a total of $2q$ original positions.
+Any unchanged entry at an excluded position needs one
+of the first-crossing outputs. A first crossing can
+consume zero, one or two excluded positions. If it
+consumes two, neither output can help an unchanged
+entry from either run, by the endpoint condition in
+both directions. If it consumes at most one, it can
+help at most two more entries. Each first crossing thus
+accounts for at most three excluded positions in total,
+giving $2q\le3g$.
+
+### Consequences for connected cut images
+
+At cut five in D(18), restrict the inputs to be sorted
+within each of two interaction components. Their cut image
+contains an independent sorted run from each component,
+regardless of the internal sorting already done. Layer six
+must compare across the two components at least twice
+if both sizes are at least two. This excludes a cut-six
+prefix connected by just one such comparison. The same
+rule applies when the sole bridge can be put last by
+commuting disjoint comparisons in the prefix.
+
+More generally, the four-layer suffix is impossible
+whenever a cut-six image contains a copy of the product
+of the two sorted runs after one crossing. The
+[transport of row supports](stationary-rank-prefix.md#rank-tests-on-subsets-and-relabelled-images)
+permits an arbitrary fixed placement. This gives a family
+of hard connected supports, since the cross comparison
+between the independent runs is effective.
+
+For each bipartition of the components of a two-layer start,
+place the two sorted runs in the two groups. The
+[effective trace](effective-rank-prefix.py) follows that
+placement through later comparisons. If it has seen at most
+one comparison that changes its rows by cut five, layer six
+must supply the rest of the quota of two. The two-run
+certificate only needs the total effective count. The first
+effective comparison is the one bridge, and a later
+effective comparison may be within either original group.
+The full interaction graph can already be connected.
+
+The 411-start cover gives 794 such placements across 324
+starts. As a connected control, take `n18-r0000` and the
+split of labels 0 through 5 from labels 6 through 17.
+Append the following three layers. The last two use the
+same matching.
+
+~~~text
+0–1 3–11 4–5 6–7 8–13 9–12 10–14 15–16
+0–1 2–11 3–12 4–5 6–7 8–9 10–14 15–16
+0–1 2–11 3–12 4–5 6–7 8–9 10–14 15–16
+~~~
+
+The full interaction graph is connected at cut five.
+Only $(3,11)$ changes the placed sorted product. The next
+layer must still change it before the four-layer suffix.
+On the 48 archived cut-five controls every placed two-run
+support had already received at least two effective
+comparisons.
+
+The [checker](merger_rank_capacity.py) adds the full-width
+quota to the next matching's crossing requirements or tests
+the last comparison layer of a supplied prefix. The same
+quota can be generated on selected signed widths by passing
+them to `first_crossing_cuts`. A finite control checked
+3,285 first matchings below their quotas by building the
+second-layer rank graph, with no following matching in that
+graph. A six-wire positive control merges a singleton
+with a sorted five in three layers and uses one first
+crossing, attaining its quota.
+
 ## Two components at power-of-two width
 
 Suppose an arbitrary-input prefix leaves two independent

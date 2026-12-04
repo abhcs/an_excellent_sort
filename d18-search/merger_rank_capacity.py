@@ -19,6 +19,24 @@ def rank_partner_interval(size, partner_size, excess):
     return range(trim, size - trim)
 
 
+def minimum_first_crossings(a, b, remaining_after_first):
+    """Bound first-layer crossings using two layers of rank capacity."""
+    if remaining_after_first < 2:
+        return 0
+    a, b = max(a, b), min(a, b)
+    capacity = 1 << (remaining_after_first - 1)
+    excess = a + b - 2 * capacity
+    if excess <= 0:
+        return 0
+    if a >= 2 * capacity:
+        return b
+    double_partners = max(0, b - 2 * (a - capacity + 1))
+    minimum = max((excess + 1) // 2, excess - double_partners)
+    if b >= capacity:
+        minimum = max(minimum, (2 * excess + 2) // 3)
+    return minimum
+
+
 def rank_obstruction(run_sizes, remaining):
     """Check necessary first-matching conditions for a merger."""
     return _rank_obstruction(tuple(sorted(run_sizes)), remaining)
@@ -98,6 +116,20 @@ def power_near_placements(first, width, remaining):
     if remaining >= 2:
         power = 1 << remaining
         yield from normalized_placements(first, width, (power - 1, power))
+
+
+def first_crossing_cuts(prefix, width, remaining_after_first, *, real_widths=None):
+    """Yield two-component restrictions and their first-layer crossing quotas."""
+    if remaining_after_first < 2:
+        return
+    first = prefix[0] if prefix else ()
+    limit = 1 << remaining_after_first
+    widths = (width,) if real_widths is None else real_widths
+    for signs in normalized_placements(first, width, tuple(r for r in widths if limit < r <= width)):
+        groups = component_masks(prefix, signs)
+        if len(groups) == 2:
+            a, b = map(int.bit_count, groups)
+            yield signs, groups, minimum_first_crossings(a, b, remaining_after_first)
 
 
 def merger_placements(first, width, remaining):
@@ -258,12 +290,30 @@ def _preparable_split(prefix, signs, groups, capacity):
     return fixed_rank(b, shorter) and (a != b or fixed_rank(a, longer))
 
 
+def _crossing_edges(bits, left, right):
+    return sum(bits[tuple(sorted((a, b)))] for a in edges_in(left) for b in edges_in(right))
+
+
+def _two_run_sixth_scopes(prefix, width, remaining):
+    if width == 18 and len(prefix) == 5 and remaining == 4:
+        from effective_rank_prefix import two_run_effective_scopes
+
+        return two_run_effective_scopes(width, prefix[:2], prefix[2:], remaining)
+    return {}
+
+
 def crossing_requirements(prefix, width, remaining_after_next):
-    """For each scope, require this many cross-component gates in the next layer."""
+    """For each scope, require this many comparisons in the next layer."""
     if remaining_after_next < 2:
         return {}
     bits = edge_bits(width)
     required = {}
+    for _, (left, right), minimum in first_crossing_cuts(prefix, width, remaining_after_next):
+        scope = _crossing_edges(bits, left, right)
+        required[scope] = max(minimum, required.get(scope, 0))
+    for edges, minimum in _two_run_sixth_scopes(prefix, width, remaining_after_next).items():
+        scope = sum(bits[edge] for edge in edges)
+        required[scope] = max(minimum, required.get(scope, 0))
     seen = set()
     first = prefix[0] if prefix else ()
     power = 1 << remaining_after_next
@@ -274,7 +324,7 @@ def crossing_requirements(prefix, width, remaining_after_next):
         if (len(groups) == 2 and reals in (power - 1, power)
                 and not (singleton_required and any(group.bit_count() == 1 for group in groups))):
             left, right = groups
-            scope = sum(bits[tuple(sorted((a, b)))] for a in edges_in(left) for b in edges_in(right))
+            scope = _crossing_edges(bits, left, right)
             if scope not in required and not _preparable_split(prefix, signs, groups, power // 2):
                 required[scope] = 1
         if groups in seen:
@@ -282,8 +332,7 @@ def crossing_requirements(prefix, width, remaining_after_next):
         seen.add(groups)
         minimum = len(groups) - component_limit(signs, remaining_after_next)
         if minimum > 0:
-            scope = sum(bits[tuple(sorted((a, b)))] for left, right in combinations(groups, 2)
-                        for a in edges_in(left) for b in edges_in(right))
+            scope = sum(_crossing_edges(bits, left, right) for left, right in combinations(groups, 2))
             required[scope] = max(minimum, required.get(scope, 0))
         if singleton_required:
             real_wires = sum(groups)
@@ -307,6 +356,21 @@ def main():
         parser.error('Expected a positive width and at least two suffix layers')
     raw = json.loads(args.prefix.read_bytes())
     prefix = raw['layers'] if isinstance(raw, dict) else raw
+    if prefix:
+        bits = edge_bits(args.width)
+        chosen = sum(bits[tuple(sorted(edge))] for edge in prefix[-1])
+        for signs, groups, minimum in first_crossing_cuts(prefix[:-1], args.width, args.remaining):
+            actual = (chosen & _crossing_edges(bits, *groups)).bit_count()
+            if actual < minimum:
+                print(json.dumps(dict(signs=signs, components=[tuple(edges_in(group)) for group in groups],
+                                      crossings=actual, required_crossings=minimum)))
+                return
+        for scope, minimum in _two_run_sixth_scopes(prefix[:-1], args.width, args.remaining).items():
+            actual = (chosen & sum(bits[edge] for edge in scope)).bit_count()
+            if actual < minimum:
+                print(json.dumps(dict(effective_scope=sorted(scope), effective_comparisons=actual,
+                                      required_effective_comparisons=minimum)))
+                return
     witness = obstruction(prefix, args.width, args.remaining)
     if witness is None:
         domains, placements = two_component_crossing_domains(prefix, args.width, args.remaining)

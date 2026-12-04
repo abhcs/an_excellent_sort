@@ -8,9 +8,12 @@ from itertools import combinations, permutations
 from pathlib import Path
 
 from extreme_wire_prefix import apply_image, ending_rank_obstruction
+from merger_interval_descent import run_image
+from merger_rank_capacity import minimum_first_crossings
 from netsat import apply_layers, is_sorted, named_prefix, prefix_images
 from rank_activity import bit_positions, filter_rank_columns, nonredundant_columns, rank_columns
 from stationary_rank_prefix import deterministic_transport, ordinary_relations, stationary_edges, stationary_rows
+from two_run_connectivity import component_masks
 
 
 @dataclass(frozen=True)
@@ -55,6 +58,47 @@ def height_extension_scope(trace, height):
             if trace.columns[left] & ~trace.columns[right]:
                 edges.append((a, b))
     return frozenset(edges)
+
+
+def two_run_placements(width, prefix, remaining):
+    """Place two-run products whose one-comparison images need more depth."""
+    groups = component_masks(prefix, (0,) * width)
+    if len(groups) < 2:
+        return
+    full = (1 << width) - 1
+    for choice in range(1 << (len(groups) - 1)):
+        left = groups[0] | sum(groups[i + 1] for i in bit_positions(choice))
+        right = full ^ left
+        a, b = left.bit_count(), right.bit_count()
+        if min(a, b) < 2 or minimum_first_crossings(a, b, remaining) < 2:
+            continue
+        placement = [0] * width
+        for label, wire in enumerate((*bit_positions(left), *bit_positions(right))):
+            placement[wire] = label
+        yield a, b, tuple(placement)
+
+
+@cache
+def _two_run_columns(a, b):
+    return row_columns(a + b, sorted(run_image((a, b))))
+
+
+def two_run_effective_scopes(width, prefix, continuation, remaining):
+    """Return effective comparison quotas for the next matching before the suffix."""
+    scopes = {}
+    for a, b, placement in two_run_placements(width, prefix, remaining):
+        trace = effective_trace(_two_run_columns(a, b), continuation, placement)
+        needed = 2 - len(trace.active)
+        if needed > 0:
+            scope = frozenset((x, y) for x, y in combinations(range(width), 2)
+                              if not _ordered_pair(trace, x, y))
+            scopes[scope] = max(needed, scopes.get(scope, 0))
+    return scopes
+
+
+def _ordered_pair(trace, x, y):
+    a, b = sorted((trace.tracks[x], trace.tracks[y]))
+    return not trace.columns[a] & ~trace.columns[b]
 
 
 @cache
@@ -318,6 +362,7 @@ def main():
     parser.add_argument('--single-exception', action='store_true', help='check every one-comparison variant of the stationary support')
     parser.add_argument('--single-exception-counts', action='store_true', help='count three-layer continuations with at most one effective comparison')
     parser.add_argument('--stationary-six', action='store_true', help='verify a six-layer sorter for the stationary support')
+    parser.add_argument('--two-run-cover', action='store_true', help='count starts hosting a two-run support')
     args = parser.parse_args()
     if args.green_three:
         print(json.dumps(three_cube_fourths()))
@@ -338,6 +383,11 @@ def main():
     starts = [json.loads(line) for line in source.read_text().splitlines()]
     if len(starts) != 411:
         raise ValueError('Expected the complete 411-start cover')
+    if args.two_run_cover:
+        counts = [sum(1 for _ in two_run_placements(row['n'], row['layers'], 4)) for row in starts]
+        print(json.dumps({'starts': len(starts), 'starts_with_support': sum(bool(count) for count in counts),
+                          'placements': sum(counts)}))
+        return
     active = green_start_cover(starts)
     print(json.dumps({'checked_starts': len(active), 'active_second_min': min(active.values()),
                       'active_second_max': max(active.values())}))
