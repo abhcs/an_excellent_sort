@@ -52,6 +52,17 @@ such target measures only work within that target.
 [Labelled census](r0381-third-cover.md#augmentation-across-the-full-d18-cover) ·
 [Standalone obligation cover](three-layer-endings.md#reusing-the-fixed-cut-three-image)
 
+The labelled census measures the size of the third-layer
+branching problem. Later partition closures measure progress
+within their own fixed third. A new lemma aimed at reducing
+the whole search needs a bound on the dense third families,
+a proof that transfers before a third is fixed, or an
+independent reduction to a smaller-width statement. For
+layer-saving arguments, the [serial component counterexample](merger-interval-descent.md#a-limit-on-serial-replacements-through-the-middle)
+shows that even arbitrary gate cuts and full-sorter
+replacements in every segment can leave all the relevant
+near-full restrictions above their depth bounds.
+
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/dense_third_census.py --size 9 --jobs 1

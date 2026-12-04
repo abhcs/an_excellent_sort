@@ -309,6 +309,80 @@ so this establishes a limit of the two-end replacement test
 even with arbitrary gate cuts. The test uses one pass of exact
 pruning and schedules the three segments in sequence.
 
+### A limit on serial replacements through the middle
+
+The same witness survives cutting the retained gate graph into
+arbitrarily many consecutive segments in any topological ordering.
+Give each segment the maximum over its connected components of
+$\min(h(C),U(|C|))$, where $h(C)$ is the dependency height and
+$U$ is the nondecreasing full-sorter depth table. Sum these costs
+over the segments. This numerical test grants a full-sorter
+replacement to middle components as well as to the two ends.
+The prefix-image or suffix-correctness justification for a
+specific middle replacement is a separate condition.
+
+Fix any directed dependency path $g_1,\ldots,g_q$. If one
+segment meets the path in gates $g_i,\ldots,g_j$, it contains
+every gate on every directed path from $g_i$ to $g_j$.
+Each such gate is connected to $g_i$ within the same segment.
+Let $W(i,j)$ be the union of their tracks, including both
+endpoints. The segment therefore costs at least
+$\min(j-i+1,U(|W(i,j)|))$. Its components outside this one
+can only increase the cost.
+
+The least total charge over every splitting of this path is
+computed by
+
+$$
+P(0)=0,\qquad
+P(j)=\min_{1\le i\le j}
+  \bigl(P(i-1)+\min(j-i+1,U(|W(i,j)|))\bigr).
+$$
+
+Every serial gate partition induces one of these splittings
+after omitting segments disjoint from the path. Thus $P(q)$
+is a lower bound on the cost of every gate partition. A
+shorter path can give a better bound than a longest path
+when its intervals involve more tracks relative to their length.
+
+If no path certifies the required depth, an exact recurrence
+uses the gate ideals themselves. An ideal is a set containing
+every predecessor of each of its gates. For an ideal $B$,
+minimize $F(A)+c(B\setminus A)$ over strict subideals $A$,
+where $F(\varnothing)=0$ and $c$ is the segment cost above.
+Each chain of ideals gives a legal serial partition, and
+every legal serial partition has such a chain. The checker
+computes each ideal cost once and caches segment costs by
+the gate set.
+
+On the same ten-layer witness, the test certifies all
+**1,352,592** normalized restrictions to 9 through 18 wires.
+
+| Real wires | Path certificate | Exact gate ideals |
+| ---: | ---: | ---: |
+| 12–18 | 92,422 | 0 |
+| 11 | 170,916 | 12 |
+| 10 | 378,414 | 0 |
+| 9 | 709,996 | 832 |
+
+Among the 13-wire restrictions, 44 of height ten need a
+nine-gate path for this certificate. Independent explicit
+ideal enumeration agrees with the recurrence on all 1,000
+three-layer networks on four wires and with every path
+certificate in the same controls.
+
+This extends the obstruction from two ends to any number of
+serial segments on one nonsorting network. Any uniform
+layer-saving argument using the correctness of a sorter,
+repeated pruning after a rewrite, replacement by a
+specialized network, or interleaved segment schedules
+requires further analysis.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/component_segment_barrier.py --last-width 9
+~~~
+
 ### Weight constraints on middle replacements
 
 Let $X$ be the incoming image for a middle window, on the
