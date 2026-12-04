@@ -136,8 +136,115 @@ and running exact restoration at depth eleven recovers a verified
 18-wire sorter. An independent enumeration of schedules agrees with
 the exact search on 228 small input cases at widths two through four.
 
+## Leaving the suffix and some preparation gates free
+
+Fix an ordinary prefix specified by its scheduled layers and leave
+the full augmented suffix free. At each prefix layer the extra wire
+may be idle or compare with any ordinary idle wire. The state at a
+cut is the whole Boolean image on the augmented width, including
+both initial values of the extra wire. If two reachable images
+satisfy $X\subseteq Y$, retain $X$. Every shared sequence of later
+layer choices preserves inclusion, so a sorter for the descendant
+of $Y$ would also sort the descendant of $X$. The retained images
+form the inclusion-minimal frontier, and the checker keeps an
+actual prefix for each. The same rule applies within an optional
+ordinary layer. Choose the extra-wire comparison first, then
+include or skip each template comparison disjoint from it. These
+comparisons commute, so the resulting trace still occupies one layer.
+
+At odd ordinary width $n$, a first template of $(n-1)/2$ pairs
+also allows a cheaper saturation argument. Suppose the ordinary
+first layer uses any subset of the template. Add all omitted pairs
+disjoint from the extra-wire comparison. This preserves sorting
+because additional disjoint first-layer comparisons can be
+applied to the input before the original sorter. If the extra wire
+contacts one endpoint of a template pair, join the other endpoint
+to the template's idle wire. Otherwise pair the idle wire with
+the extra wire, adding this comparison if necessary. This covers
+every original first layer by one of $n$ perfect first layers.
+The added comparisons leave the following scheduled layers intact.
+
+With five layers left, these reductions rule out an 18-wire
+depth-ten sorter extending either control's ordinary layers 3–5
+when the ordinary first and second layers are any submatchings of
+their respective templates. Both extreme orientations are covered.
+The five-layer suffix is unrestricted. The proofs use the existing
+common-final-matching constraints on two and three layers of rank
+activities. [Rank activity proofs](three-layer-endings.md#rank-constraints-before-choosing-the-first-matching)
+
+| Ordinary control | Orientation | Minimal images | Excluded by two-layer rank activities | Excluded by three-layer rank activities |
+| --- | --- | ---: | ---: | ---: |
+| Repository control | Maximum | 480 | 377 | 103 |
+| Repository control | Minimum | 608 | 546 | 62 |
+| Dobbelaere | Maximum | 1,081 | 821 | 260 |
+| Dobbelaere | Minimum | 452 | 357 | 95 |
+
+The checker agrees with an independent enumeration of every
+allowed comparison path on 180 small fixed and 344 small optional
+prefix configurations. Starting from the first eight ordinary
+layers left by deleting a maximum from the known eleven-layer
+sorter, it also recovers a verified depth-eleven sorter.
+[Prefix image checker](extreme_wire_prefix.py)
+
+~~~sh
+export PYTHONPATH=d18-search:thin-layers:thin-layers/hand
+for network in thin-layers/results/controls/sorter17_depth10.json \
+               d18-search/results/dobbelaere17-74-10.json; do
+  python3 d18-search/extreme_wire_prefix.py "$network" \
+    --cut 5 --depth 10 --three-activity --saturate-first --optional 2
+  python3 d18-search/extreme_wire_prefix.py "$network" \
+    --cut 5 --depth 10 --three-activity --saturate-first --optional 2 --dual
+done
+~~~
+
+## Leaving an arbitrary matching inside the network
+
+Use both augmented inputs for each ordinary word of weight $k$,
+with the extra bit zero in one and one in the other. After every
+layer the two rows remain comparable and differ on exactly one
+wire. At the sorted output their difference must be at rank $n-k$.
+Encode several of these paired runs together, as one Boolean column
+per wire. Propagate their possible states from the prefix and invert
+their sorted targets through the suffix, using the same extra-wire
+comparison for all rows of each fixed layer.
+
+For a proposed input and output of the unspecified layer, any wire
+that changes must either only lose ones or only gain ones. A changing
+comparator joins a losing wire $a$ to a gaining wire $b>a$, and both
+specified output columns must equal the AND and OR of the input
+columns. These are exactly the edges of a bipartite graph. A matching
+covering all changed wires exists if and only if the layer can realize
+the proposed transformation. Unchanged wires can be left idle because
+a comparator that changes any row changes that row at both endpoints.
+This check treats all possible ordinary comparisons and extra-wire
+contacts in the unspecified layer together.
+
+An additional free final layer can be restricted to adjacent pairs.
+Only pairs across the two target thresholds of some probe can change
+a probe row. A free penultimate layer can likewise be restricted to
+span three. This uses the standard ending normal form after deleting
+redundant gates in the free layers. Inverting fixed and free layers
+is safe to prune by the fact that one bits move only toward higher
+wires. At the layer to be joined, each paired probe also has to be
+individually compatible with some forward state. The final join then
+requires a common forward state and a common matching for all probes.
+[Ending normal form](https://arxiv.org/abs/1411.6408) · [Matching checker](extreme_wire_hole.py)
+
+For example, the words `4094, 8958, 43820, 1725` rule out
+every restoration of the repository control with layer seven and
+the final layer free. Its 16 forward and 1,200 backward probe
+states have no common matching. Exhaustive small-case enumeration
+agrees with the checker on 3,816 one-layer-hole checks, 368 with
+the last layer also free, and 1,324 with the last two layers free.
+
+~~~sh
+PYTHONPATH=d18-search python3 d18-search/extreme_wire_hole.py \
+  thin-layers/results/controls/sorter17_depth10.json \
+  --hole 7 --free-tail 1 --inputs 4094 8958 43820 1725
+~~~
+
 For $D(18)$ this gives a necessary condition on every admissible
 17-wire deletion. A full proof needs a structural reason all possible
 residual orders fail the rank or compatibility conditions, or an
 exhaustive description of the orders that need testing. The two
-known orders give no coverage fraction for that obligation.
+control families give no coverage fraction for that obligation.

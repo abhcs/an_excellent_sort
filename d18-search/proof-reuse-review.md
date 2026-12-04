@@ -77,9 +77,12 @@ The [reverse extreme-wire restriction](extreme-wire-lift.md)
 starts from an optimal seventeen-wire sorter. A single output rank
 can exclude every restoration of the deleted wire across all
 schedules of the ordinary gate order. The same binary word certifies
-failure for both known control orders in both orientations. The
-remaining obligation is to constrain every seventeen-wire order that
-could arise by deletion.
+failure for both known control orders in both orientations. The image
+frontier and shared rank checks extend these exclusions to every
+submatching of the first two ordinary templates, all extra-wire
+comparisons through cut five, and an unrestricted five-layer suffix.
+The remaining obligation is to constrain every seventeen-wire order
+that could arise by deletion.
 
 The signed restriction to D(13) has a uniform limit at this
 cut. For a perfect first matching on $n$ wires, suppose $m$
