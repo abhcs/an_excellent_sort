@@ -78,6 +78,11 @@ layers three through five on that support. This count condition
 and the Green dependency-chain condition refer to different
 supports. Both apply to the same physical matchings.
 
+The [six-layer tight witness and order extensions](order-extension-cover.md)
+show that two disjoint effective comparisons can suffice on this
+support. The extended orders exclude additional continuations at
+all 411 starts.
+
 This excludes a family of entire three-layer continuations at each
 start, without enumerating them. For either all matchings or perfect
 matchings, let $q$ be the count using only comparable labels of the

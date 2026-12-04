@@ -8,7 +8,7 @@ from itertools import combinations, permutations
 from pathlib import Path
 
 from extreme_wire_prefix import apply_image, ending_rank_obstruction
-from netsat import named_prefix, prefix_images
+from netsat import apply_layers, is_sorted, named_prefix, prefix_images
 from rank_activity import bit_positions, filter_rank_columns, nonredundant_columns, rank_columns
 from stationary_rank_prefix import deterministic_transport, ordinary_relations, stationary_edges, stationary_rows
 
@@ -227,6 +227,25 @@ def stationary_reference():
     return stationary_rows(18, order)
 
 
+def stationary_six_witness():
+    source = Path(__file__).resolve().parent / 'results/stationary-support-depth6.json'
+    data = json.loads(source.read_text())
+    width, layers = data['n'], data['layers']
+    rows = stationary_reference()
+    if width != 18 or data['support_rows'] != len(rows) or len(layers) != 6:
+        raise ValueError('The witness must use six layers on the stationary support')
+    for layer in layers:
+        used = {wire for edge in layer for wire in edge}
+        if len(used) != 2 * len(layer) or any(not 0 <= a < b < width for a, b in layer):
+            raise ValueError('The witness must consist of standard matchings')
+    trace = effective_trace(row_columns(width, sorted(rows)), layers[:1], range(width))
+    if len(trace.active) != 2 or max(trace.heights) != 1:
+        raise ValueError('The first layer must have two disjoint effective comparisons')
+    if not all(is_sorted(apply_layers(layers, word), width) for word in rows):
+        raise ValueError('The witness fails to sort the support')
+    return {'rows': len(rows), 'depth': len(layers), 'first_effective_comparisons': len(trace.active)}
+
+
 def matching_totals(width, ordered):
     neighbors = [0] * width
     for a, b in ordered:
@@ -251,20 +270,19 @@ def matching_totals(width, ordered):
     return count
 
 
-def single_exception_counts(width, rows, layers):
+def single_exception_counts(width, rows, layers, *, allowed=None):
     """Count layer sequences with at most one effective comparison."""
     free = (1 << width) - 1
-    ordered = frozenset(stationary_edges(width, rows))
+    geometry = frozenset(combinations(range(width), 2) if allowed is None else allowed)
+    ordered = geometry.intersection(stationary_edges(width, rows))
     before = matching_totals(width, ordered)
     ordinary = before(free)
     totals = [n ** layers for n in ordinary]
-    for edge in combinations(range(width), 2):
-        if edge in ordered:
-            continue
+    for edge in sorted(geometry - ordered):
         a, b = edge
         one = before(free ^ (1 << a) ^ (1 << b))
         child = apply_image(width, rows, (edge,))
-        later = matching_totals(width, stationary_edges(width, child))(free)
+        later = matching_totals(width, geometry.intersection(stationary_edges(width, child)))(free)
         for mode in range(2):
             totals[mode] += one[mode] * sum(ordinary[mode] ** first * later[mode] ** (layers - 1 - first)
                                            for first in range(layers))
@@ -299,6 +317,7 @@ def main():
     parser.add_argument('--switched-fourth', action='store_true', help='replay fifth-matching scopes on a switched fourth')
     parser.add_argument('--single-exception', action='store_true', help='check every one-comparison variant of the stationary support')
     parser.add_argument('--single-exception-counts', action='store_true', help='count three-layer continuations with at most one effective comparison')
+    parser.add_argument('--stationary-six', action='store_true', help='verify a six-layer sorter for the stationary support')
     args = parser.parse_args()
     if args.green_three:
         print(json.dumps(three_cube_fourths()))
@@ -311,6 +330,9 @@ def main():
         return
     if args.single_exception_counts:
         print(json.dumps(single_exception_counts(18, stationary_reference(), 3)))
+        return
+    if args.stationary_six:
+        print(json.dumps(stationary_six_witness()))
         return
     source = Path(__file__).parent / 'prefixes' / 'complete18.jsonl'
     starts = [json.loads(line) for line in source.read_text().splitlines()]
