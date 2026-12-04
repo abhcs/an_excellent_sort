@@ -106,6 +106,9 @@ and reusing the joint matching check closes all eight fourths in that
 sample whose earlier rank activity tests leave a final matching.
 [Sharing matching support across mate splits](three-layer-endings.md#sharing-support-across-the-first-matching-and-its-splits)
 excludes 829 projected fourths in partition `11035` before listing fifths.
+[Composing signed restrictions across a matching](proof-reuse-review.md#compose-signed-restrictions-across-a-matching)
+reuses the nine-wire D(17) bank to exclude all twelve of that
+partition's busiest fourth branches before listing their fifths.
 The [three-layer covering-matching rule](three-layer-endings.md)
 also excludes a saved-prefix perturbation that passes the rank-only
 and single-rank tests.

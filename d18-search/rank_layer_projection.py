@@ -297,6 +297,21 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False, 
     return finals
 
 
+def write_mate_problem(request, index, atlas, problem, scopes=None):
+    views, active = problem[-2:]
+    # Dropping surplus views only adds possible mates.
+    views = sorted(views, key=lambda view: view_priority(atlas, view))[:VIEW_COUNTS[-1]]
+    write_bounded_views(request, index, views, atlas, active)
+    if scopes is not None:
+        scopes = tuple(scopes)
+        print(len(scopes), file=request)
+        for scope in scopes:
+            if type(scope) is not int or scope < 0 or scope >> len(BITS):
+                raise ValueError('Invalid one-hit scope in the mate query')
+            edges = tuple(bit_positions(scope))
+            print(len(edges), *edges, file=request)
+
+
 def projected_mates(screen, atlas, problems, *, max_options=None, one_hit_scopes=None):
     """Get each permitted edge and idle wire from feasibility queries on the fifth catalogue."""
     problems = iter(problems)
@@ -309,18 +324,8 @@ def projected_mates(screen, atlas, problems, *, max_options=None, one_hit_scopes
         request = StringIO()
         write_atlas(request, atlas)
         for index, problem in enumerate(batch):
-            _, _, _, _, _, views, active = problem
-            # Dropping surplus views only adds possible mates.
-            views = sorted(views, key=lambda view: view_priority(atlas, view))[:VIEW_COUNTS[-1]]
-            write_bounded_views(request, index, views, atlas, active)
-            if one_hit_scopes is not None:
-                scopes = list(one_hit_scopes(problem))
-                print(len(scopes), file=request)
-                for scope in scopes:
-                    if type(scope) is not int or scope < 0 or scope >> len(BITS):
-                        raise ValueError('Invalid one-hit scope in the mate query')
-                    edges = tuple(bit_positions(scope))
-                    print(len(edges), *edges, file=request)
+            scopes = None if one_hit_scopes is None else one_hit_scopes(problem)
+            write_mate_problem(request, index, atlas, problem, scopes)
         result = subprocess.run(command, input=request.getvalue(), text=True, capture_output=True, check=True)
         lines = result.stdout.splitlines()
         for index, (problem, line) in enumerate(zip(batch, lines, strict=True)):
@@ -461,11 +466,12 @@ def replay_mate_tree(screen, atlas, problem, domains, row, *, scopes=None):
                for (job, narrowed), child in zip(projected, children, strict=True))
 
 
-def prepare_rank_mate_replay(directory, checkpoints, prefix, third, fourths):
+def prepare_rank_mate_replay(directory, checkpoints, prefix, third, fourths, *, catalogue_width=9):
     proof = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
     screen = directory / 'matching_atlas_mates'
-    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
+    subprocess.run(['c++', '-O3', '-std=c++17', f'-DD18_CATALOGUE_NARROW={catalogue_width}',
+                    str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
     counter = compile_fiber_counter(directory)
     templates, atlas = replay_catalogues(token, proof['templates'], 2, 1)
     mergers = {shape: merge_catalogue(token, shape, 1)[:2] for shape in (3, 4)}

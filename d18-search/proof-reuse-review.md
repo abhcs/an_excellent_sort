@@ -5096,11 +5096,65 @@ The cut-four views leave 2,119 fourths, and the suffix
 proof excludes all 32,585 fifth matchings before an exact
 sixth-layer join. At least 255 of 442 partitions now have
 complete proofs.
+
+The cold replay of partition `11194` regenerates 55,872 fourth
+candidates and 1,612 projected fourths. The cut-four views leave
+1,511 fourths, and the suffix proof excludes all 29,226 fifth
+matchings before an exact sixth-layer join. At least 256 of 442
+partitions now have complete proofs.
+
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/fixed_partition_replay.py \
   d18-search/results/r0381-8033-checked-partitions.json \
+  --fourth-checkpoints /tmp/d18-fixed-thirds
+~~~
+
+### Compose signed restrictions across a matching
+
+Take a signed cut-four fibre on any set of real wires. A fifth
+matching acts on that fibre by its unordered real-real comparisons,
+followed by a fixed wire permutation and the routing of constant
+bits. A comparison of two comparable Boolean columns is either the
+identity or a fixed swap on the whole fibre. A real wire compared
+with a constant also has fixed routing. Disjointness lets us do
+the effective real-real comparisons first.
+
+Fix one output bit of the projected matching and delete its wire.
+The comparator incident to that output, if present, can run first.
+The remaining comparisons avoid the deleted wire and act on the
+resulting smaller fibre. This can be repeated on another output.
+If the resulting image contains a checked hard image with five
+layers left, the projected matching is
+forbidden on the original fibre. Every ambient fifth matching must
+therefore avoid the forbidden rows on every placed fibre. An empty
+join of these tables, the ordinary projected catalogues, and the
+shared-track one-hit scopes excludes the whole fourth branch.
+
+On the twelve busiest fourth branches of partition `11035`, the
+ordinary catalogue and one-hit scopes combined with the new tables
+exclude all twelve branches before listing their fifths. The
+ordinary census lists 11,226 fifth matchings across these branches.
+Ten-wire fibres close ten branches using 2,850 forbidden local
+rows. The remaining two close with 1,061 forbidden rows on
+eleven-wire fibres, each reduced to an existing nine-wire refutation
+by fixing two output bits.
+
+The same replay closes one sampled fourth in each of partitions
+`10264`, `10834`, `11192`, and `11502`. The earlier shared-track
+census left 137 fifths across these four branches. This adds 586
+checked local rows to the proof archive. Each of the four
+partitions still needs a proof covering its other fourths.
+
+Discovery samples feasible fifths to select useful local rows. The
+saved proof records only signed placements and forbidden narrow
+rows. Its replay reconstructs each fibre and checks the rows and
+joins without sampling any full-width fifth.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/signed_fifth_projection_replay.py \
   --fourth-checkpoints /tmp/d18-fixed-thirds
 ~~~

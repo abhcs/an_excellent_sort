@@ -368,9 +368,9 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     const std::string option = argc > 1 ? argv[1] : "";
-    const bool scoped = option == "--one-hit";
-    const bool enumerate = option == "--enumerate-shared-tracks";
-    const bool track_mode = option == "--shared-tracks" || enumerate;
+    const bool scoped = option == "--one-hit" || option == "--enumerate-one-hit";
+    const bool track_mode = option == "--shared-tracks" || option == "--enumerate-shared-tracks";
+    const bool enumerate = option == "--enumerate-shared-tracks" || option == "--enumerate-one-hit";
     const int limit_index = scoped || track_mode ? 2 : 1;
     if (argc > limit_index + 1) return 1;
     const auto limit = argc > limit_index ? std::stoull(argv[limit_index]) : width * width;
@@ -444,7 +444,7 @@ int main(int argc, char** argv) {
         if (enumerate) {
             // One excess solution distinguishes exhaustion at the limit from truncation.
             Enumeration listing{id, limit + 1};
-            mates(views, atlas, available, 0, {}, &tracks, fourth, &listing);
+            mates(views, atlas, available, 0, std::move(scopes), track_mode ? &tracks : nullptr, fourth, &listing);
             std::cout << "s " << id << ' ' << listing.solutions << '\n';
             continue;
         }

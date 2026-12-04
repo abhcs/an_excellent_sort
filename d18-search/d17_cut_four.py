@@ -597,34 +597,44 @@ def screen_projected_fifths(live, image, wires, bank):
     return [(fifth, mask) for fifth, mask in live if (mask & scope) not in rejected]
 
 
-def ten_wire_fibers(image, seeds):
+def enlarged_fibre_placements(image, seeds, added, minimum, limit):
     placements = set()
     for wires, fixed in seeds:
         real = sum(1 << wire for wire in wires)
-        for wire in range(WIDTH):
-            if not real >> wire & 1:
-                free = real | (1 << wire)
-                placements.add((free, fixed & ~free))
+        spare = (wire for wire in range(WIDTH) if not real >> wire & 1)
+        for extra in combinations(spare, added):
+            free = real | sum(1 << wire for wire in extra)
+            placements.add((free, fixed & ~free))
     fibers = []
     for real, fixed in placements:
         source = [word for word in image if word & ~real == fixed]
-        if len(source) >= FIFTH_TEN_WIRE_MINIMUM:
+        if len(source) >= minimum:
             fibers.append((len(source), tuple(edges_in(real)), fixed, source))
-    for _, wires, _, source in sorted(fibers, reverse=True)[:FIFTH_TEN_WIRE_FIBERS]:
+    for _, wires, fixed, source in sorted(fibers, reverse=True)[:limit]:
         narrow = tuple(sum(1 << index for index, wire in enumerate(wires) if word >> wire & 1)
                        for word in source)
+        yield narrow, wires, fixed
+
+
+def ten_wire_fibers(image, seeds):
+    for narrow, wires, _ in enlarged_fibre_placements(
+            image, seeds, 1, FIFTH_TEN_WIRE_MINIMUM, FIFTH_TEN_WIRE_FIBERS):
         yield narrow, wires
 
 
-def has_nine_wire_refutation(bank, image, projected):
+def has_nine_wire_refutation(bank, image, projected, *, width=10):
+    rejects = (bank.excludes_image if width == 10
+               else partial(has_nine_wire_refutation, bank, projected=(), width=width - 1))
     endpoints = tuple(dict.fromkeys(wire for edge in projected for wire in edge))
-    for wire in (*endpoints, *(i for i in range(10) if i not in endpoints)):
+    for wire in (*endpoints, *(i for i in range(width) if i not in endpoints)):
         bit = 1 << wire
         low = bit - 1
         groups = [], []
         for word in image:
             groups[bool(word & bit)].append((word & low) | ((word >> 1) & ~low))
-        if any(bank.excludes_image(group) for group in groups):
+        if width > 10:
+            groups = sorted(groups, key=len, reverse=True)
+        if any(map(rejects, groups)):
             return True
     return False
 
