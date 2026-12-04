@@ -563,6 +563,94 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/preparation_comparisons.py --projected-control
 ~~~
 
+### Sparse images require incompatible fifth matchings
+
+Suppose the Boolean image after layer four contains a signed copy
+of a two-layer image on eleven or twelve wires. Both layers of the
+copy use at most four or five comparisons respectively. Restrict any
+six-layer completion to that copy and prepend its two-layer
+preparation. This gives a generalized eight-layer sorter, with the
+same layer sizes after untangling. The eleven-wire bound S11, and
+its twelve-wire consequence S12, require the first suffix layer to
+use all five or six possible effective comparisons. A comparison
+with a fixed value routes a real track. A pair that is always ordered
+in the copied image also acts by fixed routing. Both leave real
+endpoints uncovered by effective comparisons.
+[S11 and S12](../thin-layers/README.md#names-used-here)
+
+Each signed copy therefore supplies a real support $R$, an omission
+budget $|R|\bmod 2$, and a ban on internal pairs that are always
+ordered in either direction. Such a pair would cost two omissions.
+A crossing pair costs one omission, as does an idle real wire.
+Combine every ban in one fifth mate graph and charge omissions to
+every affected support. The matching check first refines a partition
+of the wires. Given blocks between which no comparison is possible,
+each odd intersection with $R$ spends one omission. If too many
+intersections are odd, the fourth is impossible. The count of odd
+intersections has the same parity as $|R|$, so in every feasible case
+it spends the full budget. An even intersection admits no crossing
+comparison and splits its block. Iterate and check the remaining
+blocks independently by memoizing their free wires and remaining
+omission budgets.
+
+The template bank drops any image that strictly contains a signed
+copy of a smaller template. On the same real support the smaller
+image can only add ordered pairs, so its fifth constraint implies
+the larger one's. Strict inclusion chains terminate at retained
+templates. The checker verifies each inclusion and retains 94 of
+177 width-eleven templates and 151 of 387 width-twelve templates.
+
+A contradiction that holds with the complete fifth mate graph
+can rule out a whole fourth-layer family. In the cut-three image
+choose one preimage for each word in each copied template. For each
+preimage set record the unordered comparison pairs and the pairs
+that act as fixed swaps. Fix the seed fourth's choices on every
+unordered pair. After those effective comparisons, mark any
+remaining pair on which the templates meeting an endpoint disagree
+about whether it swaps. Fix the seed fourth's choices on those
+pairs too. The selected marked comparisons have the same effect
+as at the seed and share no endpoints with other selected pairs.
+Each unmarked selected pair now acts by the same permutation on
+all the real supports meeting it. A view disjoint from that pair
+can change its fixed exterior word freely. Thus the remaining
+comparisons move the real supports and their banned pairs by one
+common permutation, preserving the fifth contradiction. The same
+family is valid in any cut-three image containing the chosen
+preimages.
+
+The saved certificate for `n18-r0000` uses two source fourths
+that survived the earlier projected joins and the D(17) cut-four
+screen in the comparison. Each needs four eleven-wire views. The
+two resulting rules exclude 261 distinct nonredundant fourths
+for that fixed third, including 250 of size eight and 11 of size
+nine. Applying the earlier screens to those same families leaves
+198 after the ordinary and preparation scopes and the projected
+join with omissions, 194 after the cut-four catalogue joins, and
+109 after the D(17) cut-four screen. The last 109 consist of 101
+size-eight and eight size-nine fourths. The checker reconstructs
+the families and verifies the copied images and fifth contradiction
+on every covered fourth. The two-layer start remains open.
+[Family certificate](results/r0000-semantic-peak-families.json)
+
+On the already settled `n18-r0169/4047` control, testing 1,024
+fourths gives 95 complete-graph contradictions. All 95 can be
+proved using width eleven. The same 95 seeds give family rules
+covering 183 of the 24,807 archived fourths, compared with 158 if
+each real placement is fixed. The test preserves the archive's
+original coverage digest and checks each transported contradiction.
+Separately, on all 1,396 projected fourths of partition `10605`
+of the open fixed third `8033`, the sparse views exclude none,
+even when joined with the earlier nine-wire requirements. These
+controls measure reuse at the fourth layer.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/semantic_peak_views.py \
+    --proof d18-search/results/r0000-semantic-peak-families.json
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/semantic_peak_views.py
+~~~
+
 ### Reuse in the size-five verifier
 
 The global census already had a compiled implementation of maximality

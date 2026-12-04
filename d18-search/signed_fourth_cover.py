@@ -783,14 +783,42 @@ def check_fourth_list(screen, header, views, fourths, *, omissions=True, checkpo
                                snapshot=snapshot)(fourths)
 
 
+@lru_cache(maxsize=4096)
+def peak_partition(real_sets):
+    """Split the wide wires wherever parity forces internal matching."""
+    blocks = ((1 << WIDTH) - 1,)
+    while True:
+        count = len(blocks)
+        for real in real_sets:
+            parts = tuple((block, block & real) for block in blocks)
+            # Each odd part spends an omission. Even parts have none left.
+            if sum(part.bit_count() & 1 for _, part in parts) > (real.bit_count() & 1):
+                return None
+            blocks = tuple(piece for block, part in parts
+                           for piece in ((part, block ^ part)
+                                         if part and part != block and part.bit_count() % 2 == 0
+                                         else (block,)))
+        if len(blocks) == count:
+            return blocks
+
+
 def peak_matchable(active, views):
-    """Assign exactly one wire without a comparison inside each odd real support."""
+    """Find a matching that reaches the pair capacity of every real support."""
+    views = tuple(views)
+    if not views:
+        return True
+    reals = tuple(real for real, _ in views)
+    blocks = peak_partition(tuple(sorted(set(reals))))
+    if blocks is None:
+        return False
     forbidden = {edge for _, pairs in views for edge in pairs}
     graph = [0] * WIDTH
-    for a, b in active - forbidden:
-        graph[a] |= 1 << b
-        graph[b] |= 1 << a
-    signatures = [sum(1 << i for i, (real, _) in enumerate(views) if real >> v & 1) for v in IDENTITY]
+    for edge in active:
+        if edge not in forbidden:
+            a, b = edge
+            graph[a] |= 1 << b
+            graph[b] |= 1 << a
+    signatures = [sum(1 << i for i, real in enumerate(reals) if real >> v & 1) for v in IDENTITY]
 
     @cache
     def match(free, missing):
@@ -813,7 +841,11 @@ def peak_matchable(active, views):
             return True
         return any(match(free ^ (1 << w), missing ^ omission) for w, omission in mates)
 
-    return match((1 << WIDTH) - 1, (1 << len(views)) - 1)
+    for block in blocks:
+        missing = sum(1 << i for i, real in enumerate(reals) if (real & block).bit_count() & 1)
+        if not match(block, missing):
+            return False
+    return True
 
 
 def catalogue_peak_check(atlas):
