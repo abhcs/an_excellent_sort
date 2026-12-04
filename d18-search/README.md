@@ -26,13 +26,25 @@ restores five supported complete-cover exclusions. The subsequent
 603 with fresh checked certificates, bringing the supported total to
 **seven of 609**. Full computed H9 remains an explicit premise.
 
-**Status.** D(18) remains unresolved. The saved [rank-profile results](two-layer-capacity-proofs.md)
+**Status.** $10\le D(18)\le11$. Zero of the 411 two-layer starts
+have a complete depth-ten exclusion. All 411 exclude a third layer
+of size five or less after normalization, and all 411 still have
+larger third layers to account for. The matching counts from
+selected branches measure the reach of their lemmas on those
+branches. The denominator for complete exclusions is the
+[411-start cover](results/complete18-d10/audit.json).
+
+The saved [rank-profile results](two-layer-capacity-proofs.md)
 give the sharp normalized-ending capacity bound floor(7n/2)-3 for n>=17
 and an exact O(n |U|) test for two-layer completion once the prefix image U
 is known. Six-run and ten-run hand certificates exclude example prefixes.
 The [uniform three-run merger bound](merger-rank-capacity.md) requires
 every 15- and 16-real restriction of a depth-ten sorter to have at most
 two components at cut six.
+The [median bound for two components](merger-rank-capacity.md#two-components-at-power-of-two-width)
+rules out a singleton component in every 16-real restriction at
+that cut. On any such restriction, a real track isolated at cut
+five must compare with another real track in layer six.
 The [nested rank intervals for many runs](merger-rank-capacity.md#nested-rank-intervals-for-many-runs)
 extend this first-layer obstruction to a wider range of widths and
 reduce the rank graph to intervals indexed by partner run lengths.

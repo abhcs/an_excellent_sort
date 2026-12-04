@@ -108,13 +108,20 @@ def component_limit(signs, remaining):
     return 3 if remaining == 5 and signs.count(0) == 13 else 2
 
 
+def _singleton_forbidden(real_width, prefix_depth, remaining):
+    return (remaining >= 2 and real_width == 1 << remaining
+            and prefix_depth < 2 * remaining - 1)
+
+
 def obstruction(prefix, width, remaining):
     """Return a signed restriction whose component merger needs more depth."""
     first = prefix[0] if prefix else ()
     for signs in merger_placements(first, width, remaining):
         groups = component_masks(prefix, signs)
+        sizes = tuple(group.bit_count() for group in groups)
         if (remaining == 5 and len(groups) > component_limit(signs, remaining)
-                or rank_obstruction((group.bit_count() for group in groups), remaining)):
+                or rank_obstruction(sizes, remaining)
+                or (1 in sizes and _singleton_forbidden(signs.count(0), len(prefix), remaining))):
             return signs, groups
     return None
 
@@ -127,13 +134,23 @@ def crossing_requirements(prefix, width, remaining_after_next):
     first = prefix[0] if prefix else ()
     for signs in merger_placements(first, width, remaining_after_next):
         groups = component_masks(prefix, signs)
-        minimum = len(groups) - component_limit(signs, remaining_after_next)
-        if minimum <= 0 or groups in seen:
+        if groups in seen:
             continue
         seen.add(groups)
-        scope = sum(bits[tuple(sorted((a, b)))] for left, right in combinations(groups, 2)
-                    for a in edges_in(left) for b in edges_in(right))
-        required[scope] = max(minimum, required.get(scope, 0))
+        minimum = len(groups) - component_limit(signs, remaining_after_next)
+        if minimum > 0:
+            scope = sum(bits[tuple(sorted((a, b)))] for left, right in combinations(groups, 2)
+                        for a in edges_in(left) for b in edges_in(right))
+            required[scope] = max(minimum, required.get(scope, 0))
+        if _singleton_forbidden(signs.count(0), len(prefix) + 1, remaining_after_next):
+            real_wires = sum(groups)
+            for group in groups:
+                if group.bit_count() != 1:
+                    continue
+                wire = group.bit_length() - 1
+                scope = sum(bits[tuple(sorted((wire, mate)))]
+                            for mate in edges_in(real_wires ^ group))
+                required[scope] = max(1, required.get(scope, 0))
     return required
 
 

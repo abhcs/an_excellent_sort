@@ -52,6 +52,48 @@ one output rank. On the [known eighteen-wire sorter](results/dobbelaere18-78-11.
 at cut seven the rank with $k=7$ gives $6864/784>8$, proving
 that its seven-layer prefix still requires four layers.
 
+### Strict leaf bound at power-of-two rank parameters
+
+On the full cube, put $\ell=n-k+1$. A formula for threshold $k$
+needs **more than $k\ell$ leaves** if $k$ and $\ell$ are both powers
+of two greater than one. In particular, finding the median of
+$2^d-1$ inputs needs at least $2d-1$ binary monotone formula layers
+for $d\ge2$.
+
+Use the leaf rectangles $P_i\times Q_i$ from the edge-count
+proof. Let $E_i$ be the number of Hamming-one edges in rectangle
+$i$. Each such edge changes the same coordinate, so
+$E_i\le\min(|P_i|,|Q_i|)\le\sqrt{|P_i||Q_i|}$. Since the
+rectangles partition $P\times Q$,
+
+$$
+|P|k=\sum_i E_i\le\sum_i\sqrt{|P_i||Q_i|}
+\le\sqrt{L|P||Q|}.
+$$
+
+The negative degree is $\ell$, so $|P|k=|Q|\ell$. If
+$L=k\ell$, equality holds everywhere. Each leaf rectangle must
+then have the same area, and the edges in it must match all rows
+on both sides. Its two side lengths would each be
+
+$$
+\sqrt{\frac{|P||Q|}{k\ell}}
+=\frac{|P|}{\ell}=\frac{\binom{k+\ell}{k}}{k+\ell}.
+$$
+
+This is impossible by parity. If $k\ne\ell$, the coefficient of
+$x^k$ in $(1+x)^{k+\ell}\equiv(1+x^k)(1+x^\ell)\pmod 2$
+is odd and the denominator is even. If $k=\ell$ then the side
+length is $\binom{2k-1}{k}/k$. The numerator is odd because
+$(1+x)^{2k-1}\equiv 1+x+\cdots+x^{2k-1}\pmod 2$.
+For the median of 15, equality at 64 leaves would require
+$6435/8$ rows on each side of every leaf rectangle.
+
+For $k=\ell=2^{d-1}$, a formula of depth $2d-2$ has at most
+$k\ell=2^{2d-2}$ leaves, so one more layer is necessary. The
+[singleton merger rule](merger-rank-capacity.md#two-components-at-power-of-two-width)
+uses this strict inequality inside a sorting prefix.
+
 The Hamming-one certificate has an early-cut ceiling.
 On any image, each positive row has at most $k$ incident
 edges and each negative row at most $n-k+1$. Hence

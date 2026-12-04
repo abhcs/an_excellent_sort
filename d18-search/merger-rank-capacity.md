@@ -139,6 +139,54 @@ The union of partner intervals has at most
 $\max(0,q-s+2b)<s$ entries. This proves the obstruction
 by the matching requirement.
 
+## Two components at power-of-two width
+
+Suppose an arbitrary-input prefix leaves two independent
+components of sizes $a\ge b$ with $a+b=2^d$, and $d\ge2$
+layers remain. Put $t=2^{d-1}$. In the first suffix layer,
+every wire of the shorter component must compare with a wire
+of the larger component. Those $b$ partners are exactly the
+larger component's wires at indices $a-t,\ldots,t-1$ in
+its sorted output. Moreover, on **every** output of its
+prefix, those wires carry exactly the local ranks
+$a-t,\ldots,t-1$. Ranks may otherwise vary within this block.
+
+Use the sorted output of each component as the reference
+placement. The component transfer allows these placements
+simultaneously. On the product of the two sorted runs, a
+shorter-run value can end in $a+1>t$ positions, so it needs a
+crossing comparison. An internal comparison routes the
+two sorted-run values deterministically and leaves the same
+rank demand on its outputs. The eligible partner interval in the
+larger run is $[a-t,t-1]$ by first-layer rank capacity.
+It contains exactly $b$ positions.
+
+Now fix one comparison to a shorter-run wire of local rank
+$j$ on sorted outputs, and use any attainable local rank
+$i$ of its longer-run partner. We can realize the latter
+component output and a sorted shorter component independently,
+then interleave their ranks arbitrarily by order-preserving
+changes to the input values. The minimum of the comparison
+attains both $\min(i,j)$ and $i+j$. The maximum attains
+both $i+j+1$ and at least $j+a$. Each of their attainable-rank
+intervals is attained by interleaving the two local orders,
+as in the [two-run rank bound](two-run-connectivity.md#first-comparison-in-a-two-run-merger),
+and has length at most $t$. Thus
+$i\le t-1$ and $i\ge a-t$. Since there are $b$ partner
+wires and exactly $b$ possible ranks for them, they hold
+the entire claimed rank block on every input.
+
+For a singleton shorter component, its partner must carry the
+median of the other $2^d-1$ inputs. The
+[strict formula bound](rank-formula-bound.md#strict-leaf-bound-at-power-of-two-rank-parameters)
+requires at least $2d-1$ layers to produce that median.
+Consequently, **on $2^d$ reals with $d$ layers left, an
+earlier cut than $2d-1$ cannot have a singleton interaction
+component**. Three or more components are already excluded
+by the uniform merger bound. This holds after any signed
+restriction because the two components still have independent
+arbitrary real inputs.
+
 ## Consequences for sorting prefixes
 
 Fix signed infinities outside the real wires and track the
@@ -152,6 +200,15 @@ for 17 and 18 reals](two-run-connectivity.md) by covering two and
 three deleted wires. With one layer to go before the cut, a
 restriction with $k$ components requires at least $k-2$
 comparisons between different components in that layer.
+
+At sixteen reals, a $15+1$ split at cut six would have produced
+the median of fifteen inputs in six layers. The strict bound
+requires seven. Thus **every two-sentinel restriction has
+no singleton at cut six**. Any real track isolated at cut five
+in such a restriction must compare to another real track in
+layer six. The checker adds this required set of edges before
+the sixth matching is chosen. When two components of other
+sizes remain, the central rank block is still mandatory.
 
 [The checker](merger_rank_capacity.py) computes these requirements
 from the signed track components before choosing the next matching.
@@ -186,3 +243,22 @@ needs at least five more layers.
 0–6  1–3  2–5  7–8   9–10  11–16 13–17  14–15
 0–12 1–3  2–5  4–17  7–10  8–9   11–14  15–16
 ~~~
+
+### A prefix distinguished by the singleton rule
+
+Take the first six layers of the
+[known eleven-layer sorter](results/dobbelaere18-78-11.json)
+and remove $(6,9)$ from layer three, $(6,16)$ from layer five,
+and $(5,6)$ from layer six. It is connected under every
+restriction with zero or one sentinel. Every restriction to
+15 or 16 reals also passes the sorted-run rank-capacity test.
+Fixing input 0 low and input 14 high leaves wire 6 isolated
+from the other 15 reals at cut six. The singleton rule excludes
+four-layer completion. At cut five it requires wire 6 to
+compare with a real partner in layer six on the same restriction.
+
+The original eleven-layer sorter passes the checker at cut
+seven with four layers remaining. At width four, three layers
+sorting a triple followed by two layers inserting a singleton
+give a positive control at the preparation depth where the
+deadline permits a singleton.
