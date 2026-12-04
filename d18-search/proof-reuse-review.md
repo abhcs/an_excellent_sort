@@ -5089,6 +5089,13 @@ A fresh standard replay of partition `11035` regenerates
 After the cut-four views, the suffix proof excludes all
 50,008 fifth matchings under the remaining 1,593 fourths.
 At least 254 of the 442 partitions now have complete proofs.
+
+The standard replay of partition `11034` regenerates
+70,148 fourth candidates and 2,230 projected fourths.
+The cut-four views leave 2,119 fourths, and the suffix
+proof excludes all 32,585 fifth matchings before an exact
+sixth-layer join. At least 255 of 442 partitions now have
+complete proofs.
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
