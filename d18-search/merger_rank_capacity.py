@@ -8,8 +8,9 @@ from pathlib import Path
 
 from d17_fifth_intersection import edge_bits
 from d17_fourth_compatibility import edges_in
-from prefix_compression import restriction_state
+from prefix_compression import restriction_state, structural_trace
 from rank_activity import covers_required_wires
+from two_layer_cover import type_step
 from two_run_connectivity import component_masks
 
 
@@ -145,6 +146,72 @@ def component_limit(signs, remaining):
 def _singleton_forbidden(real_width, prefix_depth, remaining):
     return (remaining >= 2 and real_width == 1 << remaining
             and prefix_depth < 2 * remaining - 1)
+
+
+def small_component_partner_domains(prefix, width, remaining):
+    """Use the saturated singleton deadline to constrain a separated short run."""
+    if remaining < 2:
+        return {}
+    power = 1 << remaining
+    if width <= power or not _singleton_forbidden(power, len(prefix) + 1, remaining):
+        return {}
+    groups = component_masks(prefix, (0,) * width)
+    if len(groups) != 2:
+        return {}
+    short, long = sorted(groups, key=int.bit_count)
+    extra = width - power - short.bit_count() + 1
+    if extra < 0:
+        return {}
+    if 2 * extra >= long.bit_count():
+        return dict.fromkeys(edges_in(short), 0)
+
+    partners = long
+    if extra:
+        for removed in combinations(edges_in(long), extra):
+            for sign in (-1, 1):
+                placement = [0] * width
+                for wire in removed:
+                    placement[wire] = sign
+                _, tracks = structural_trace(prefix, placement)
+                partners &= ~sum(1 << wire for wire, track in enumerate(tracks) if placement[track])
+                if not partners:
+                    return dict.fromkeys(edges_in(short), 0)
+    return dict.fromkeys(edges_in(short), partners)
+
+
+def singleton_states_before_two_layers(prefix, width, remaining):
+    """Cache signed states and singleton positions two layers before the deadline."""
+    if remaining < 2:
+        return {}
+    power = 1 << remaining
+    if power > width or not _singleton_forbidden(power, len(prefix) + 2, remaining):
+        return {}
+    first = prefix[0] if prefix else ()
+    states = {}
+    for signs in normalized_placements(first, width, (power,)):
+        singletons = sum(group for group in component_masks(prefix, signs) if group.bit_count() == 1)
+        if singletons:
+            _, tracks = structural_trace(prefix, signs)
+            placed = tuple(signs[track] for track in tracks)
+            states[placed] = states.get(placed, 0) | singletons
+    return states
+
+
+def projected_singleton_domains(states, first_matching):
+    """Return mandatory final-window partners without enumerating the second matching."""
+    mates = {wire: mate for a, b in first_matching for wire, mate in ((a, b), (b, a))}
+    domains = {}
+    for placed, singletons in states.items():
+        after = type_step(placed, first_matching)
+        reals = sum(1 << wire for wire, sign in enumerate(after) if not sign)
+        for wire in edges_in(singletons):
+            mate = mates.get(wire)
+            if mate is not None and not placed[mate]:
+                continue
+            routed = wire if not after[wire] else mate
+            partners = reals ^ (1 << routed)
+            domains[routed] = domains.get(routed, partners) & partners
+    return domains
 
 
 def obstruction(prefix, width, remaining):
@@ -311,6 +378,9 @@ def crossing_requirements(prefix, width, remaining_after_next):
     for _, (left, right), minimum in first_crossing_cuts(prefix, width, remaining_after_next):
         scope = _crossing_edges(bits, left, right)
         required[scope] = max(minimum, required.get(scope, 0))
+    for wire, partners in small_component_partner_domains(prefix, width, remaining_after_next).items():
+        scope = _crossing_edges(bits, 1 << wire, partners)
+        required[scope] = max(1, required.get(scope, 0))
     for edges, minimum in _two_run_sixth_scopes(prefix, width, remaining_after_next).items():
         scope = sum(bits[edge] for edge in edges)
         required[scope] = max(minimum, required.get(scope, 0))
@@ -365,12 +435,22 @@ def main():
                 print(json.dumps(dict(signs=signs, components=[tuple(edges_in(group)) for group in groups],
                                       crossings=actual, required_crossings=minimum)))
                 return
+        for wire, partners in small_component_partner_domains(prefix[:-1], args.width, args.remaining).items():
+            if not chosen & _crossing_edges(bits, 1 << wire, partners):
+                print(json.dumps(dict(short_component_wire=wire, allowed_partners=tuple(edges_in(partners)))))
+                return
         for scope, minimum in _two_run_sixth_scopes(prefix[:-1], args.width, args.remaining).items():
             actual = (chosen & sum(bits[edge] for edge in scope)).bit_count()
             if actual < minimum:
                 print(json.dumps(dict(effective_scope=sorted(scope), effective_comparisons=actual,
                                       required_effective_comparisons=minimum)))
                 return
+        if len(prefix) >= 2:
+            states = singleton_states_before_two_layers(prefix[:-2], args.width, args.remaining)
+            for wire, partners in projected_singleton_domains(states, prefix[-2]).items():
+                if not chosen & _crossing_edges(bits, 1 << wire, partners):
+                    print(json.dumps(dict(routed_singleton=wire, allowed_partners=tuple(edges_in(partners)))))
+                    return
     witness = obstruction(prefix, args.width, args.remaining)
     if witness is None:
         domains, placements = two_component_crossing_domains(prefix, args.width, args.remaining)

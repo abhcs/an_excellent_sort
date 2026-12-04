@@ -286,6 +286,111 @@ graph. A six-wire positive control merges a singleton
 with a sorted five in three layers and uses one first
 crossing, attaining its quota.
 
+### Sorting a mixed triple can still leave too much work
+
+Put $t=2^{d-1}$ and suppose $d$ layers remain. Start with
+two sorted runs on $2t+2$ wires. Sort any triple containing
+entries of both runs, leaving all other values in place.
+For lengths $(t+1,t+1)$, the resulting image still needs
+more than $d$ layers. For lengths $(t+2,t)$, the same holds
+unless the triple has two entries from the shorter run and
+the longer entry has local rank $1$ or $t$.
+
+Every unchanged entry in either shape needs a comparison in
+the first remaining layer, since its attainable ranks number
+more than $t$. An unchanged entry outside its ordinary
+partner interval $[a-t,t-1]$ or $[b-t,t-1]$ can only
+compare with a triple output. Write the three sorted outputs
+as $z_0,z_1,z_2$.
+
+For the equal shape, let the triple contain $A_i,A_l,B_j$,
+where $i<l$. Placing all of $B$ before $A$ makes the
+triple $(B_j,A_i,A_l)$. Placing $A$ before $B$ makes it
+$(A_i,A_l,B_j)$. From these two interleavings, an
+unchanged $A_0$ needs $z_0$ and an unchanged $A_t$
+needs $z_2$. Otherwise their comparison has a minimum
+attaining both rank $0$ and a rank at least $t$, or a
+maximum attaining both rank $2t+1$ and a rank at most
+$t+1$, respectively. Similarly, an unchanged $B_0$ can
+only use $z_0$ or $z_1$, and an unchanged $B_t$ can
+only use $z_1$ or $z_2$.
+
+If $B_j$ is extreme, neither $z_0=\min(A_i,B_j)$ nor
+$z_2=\max(A_l,B_j)$ can help an unchanged extreme of
+$A$, by the [first-crossing endpoint condition](#which-first-crossing-outputs-can-help)
+with the run names exchanged. Both $A$ extremes must then
+be selected. In that case $z_1$ cannot help the remaining
+$B$ extreme in the two interleavings above, and the
+corresponding $z_0$ or $z_2$ has an extreme $A$ pivot.
+If $B_j$ is interior, both $B$ extremes remain. Selecting
+neither $A$ extreme leaves four demands for three outputs.
+Selecting both leaves $B_0$ and $B_t$ with no partners,
+since $z_1$ fails in the extremal interleavings and
+$z_0,z_2$ use extreme $A$ pivots. If only $A_0$ is
+selected, $A_t$ needs $z_2$, $B_0$ cannot use $z_0$,
+and both $B$ extremes need $z_1$. Reflecting the ranks
+covers selection of $A_t$ alone.
+
+For the unequal shape, let $A$ be the longer run. Four of
+its positions lie outside the ordinary partner interval
+$[2,t-1]$. If the triple selects two $A$ entries, let $s$
+count how many of those two are outside the interval.
+There are $4-s$ unchanged outsiders in $A$ and $t-1$
+unchanged entries in $B$. Only $t-4+s$ ordinary partners
+in $A$ remain. The triple outputs must therefore
+serve at least $(4-s)+(3-s)$ distinct unchanged entries,
+forcing $s=2$. Both $z_0$ and $z_2$ use outside $A$
+pivots, so neither can help $B$. To help the two unchanged
+$A$ outsiders, $z_0$ needs one below the lower selected
+$A$ pivot and $z_2$ needs one above the higher one. The
+selected $A$ entries must thus be $A_1,A_t$. The middle
+output clamps $B_j$ to $[A_1,A_t]$. For $k<j$, its
+comparison with $B_k$ has minimum $\min(A_t,B_k)$.
+For $k>j$, the maximum is $\max(A_1,B_k)$. Both
+violate the ordinary $A$ partner interval. This leaves
+no triple output for $B$.
+
+If the unequal triple selects only one $A$ entry, it
+must select an outsider to leave at most three unchanged
+outsiders. All three triple outputs must help $A$.
+The minimum needs an $A$ entry below the selected one,
+and the maximum needs one above it. The only outside
+$A$ ranks satisfying both requirements are $1$ and $t$.
+
+On a placed two-run product, any two effective comparisons
+sharing a label and using only three labels fully sort
+those three values. Two of the selected labels are
+already ordered within their run. The singleton is at
+one end of the three canonical labels. Comparing it with
+either member of the ordered pair leaves just one effective
+comparison on the three labels, and that comparison
+finishes the triple. Thus on a forbidden triple the
+preparation needs an effective comparison reaching another
+label before the $d$-layer suffix. The checker can require
+this at the next matching as soon as the trace is confined
+to the triple, including when the actual interaction graph
+is connected.
+
+At width eighteen this adds a rule for the $10+8$ placements
+of 175 starts and for any $9+9$ support. The perfect first
+matching prevents a $9+9$ component bipartition of the
+stored two-layer starts. For example, append the following
+three layers to `n18-r0000`.
+
+~~~text
+0–10 3–8 12–15
+1–10 4–9 13–16
+3–8 12–15
+~~~
+
+The full cut-five graph is connected. Every two-run
+placement meets the earlier two-effective-comparison count.
+On the $10+8$ split of wires 0 through 9 from the others,
+the only two effective comparisons are $(0,10)$ and
+$(1,10)$. Layer six must reach outside those three labels.
+Direct rank graphs for the first remaining layer verify
+all 2,130 forbidden triples at widths six, ten and eighteen.
+
 ## Two components at power-of-two width
 
 Suppose an arbitrary-input prefix leaves two independent
@@ -333,6 +438,80 @@ component**. Three or more components are already excluded
 by the uniform merger bound. This holds after any signed
 restriction because the two components still have independent
 arbitrary real inputs.
+
+### Reducing a small component to a singleton
+
+Consider two independent components of sizes $a\ge b$ on
+$2^d+q$ wires just before a matching, with $d$ layers
+remaining after that matching. Suppose the cut after the
+matching is earlier than layer $2d-1$ and $b\le q+1$.
+**Every wire of the shorter component needs a comparison
+with the larger component in this matching.** Each longer
+partner must avoid the lowest and highest $q-b+1$ local
+ranks on every input of its component.
+
+Choose any output position of the shorter component and
+take a distinct-valued input. Replace its lower input
+values by low sentinels and its higher ones by high
+sentinels. Min and max commute with this monotone collapse,
+so the chosen position is the only real in that component.
+This uses $b-1$ sentinels. Use another $q-b+1$ in the
+larger component, leaving $2^d$ reals. If the chosen wire
+does not compare outside its group, the singleton survives
+the matching. This contradicts the saturated singleton
+deadline. If its larger partner can attain an excluded
+rank, choose a realization and collapse the lowest or
+highest $q-b+1$ inputs to sentinels. That partner becomes
+a sentinel and again the singleton survives.
+
+For D(18) at cut five this requires three crossings on a
+$15+3$ split. The partners in a $16+2$ split must avoid
+the local minimum and maximum. The lone partner on a
+$17+1$ split must avoid the lowest two and highest two
+local ranks. The checker computes these rank exclusions by
+routing sentinels in the larger component, without
+enumerating its real inputs.
+
+### Projecting the singleton deadline across two matchings
+
+Take a signed cut two layers before the deadline. Store the
+current signs and the physical positions of all real
+singleton components. Different restrictions with the same
+signs can share one entry marked with the union of their
+singleton positions.
+
+Given the first matching, discharge a marked position if it
+compares with a real. Otherwise route the singleton past its
+sentinel partner, or keep it on its idle wire. Its new
+position must compare with a real in the second matching.
+Intersect the possible partners at that position across
+the restrictions and require one matching satisfying the
+domains. The cached cut data therefore apply to all
+candidate first matchings without rerunning the prefix.
+The projection agrees with recomputing the interaction
+components after the first matching on randomized controls.
+In a pilot of 1,200 proposed fifth matchings from 20
+archived cut-four prefixes with singleton witnesses, the
+projection supplied requirements on 900. The join with
+the first-layer rank-capacity check gave no new exclusion
+on that pilot.
+
+There is a direct consequence before either matching is
+chosen for the full small-component split above. Take a
+cut one layer earlier than in the preceding theorem and
+let $c_1,c_2$ count the full-width crossings in the two
+pending matchings. On the shorter component, let $E_1$
+and $E_2$ be their crossing positions. Use sorted signed
+inputs in that component to leave a single real at any
+chosen position $y$. If $y\notin E_1$, it stays on
+that wire through the first matching. The only shorter
+positions that can then contain a real other than $y$
+are in $E_1$. In the second matching $y$ must therefore
+be in $E_2$ or compare to a position of $E_1$. One
+second-layer matching can use each of those positions at
+most once. It follows that $b\le2c_1+c_2$. Thus on a
+$15+3$ split at cut four, one fifth-layer crossing
+followed by a wholly internal sixth layer is impossible.
 
 ### Rank ranges and a matching shared by the restrictions
 

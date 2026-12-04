@@ -83,6 +83,19 @@ def _two_run_columns(a, b):
     return row_columns(a + b, sorted(run_image((a, b))))
 
 
+def _forbidden_two_run_triple(a, b, remaining, triple):
+    first_run = [label for label in triple if label < a]
+    if len(first_run) in (0, 3):
+        return False
+    capacity = 1 << (remaining - 1)
+    if a == b == capacity + 1:
+        return True
+    if min(a, b) != capacity or max(a, b) != capacity + 2:
+        return False
+    longer = first_run if a > b else [label - a for label in triple if label >= a]
+    return len(longer) == 2 or longer[0] not in (1, capacity)
+
+
 def two_run_effective_scopes(width, prefix, continuation, remaining):
     """Return effective comparison quotas for the next matching before the suffix."""
     scopes = {}
@@ -93,6 +106,19 @@ def two_run_effective_scopes(width, prefix, continuation, remaining):
             scope = frozenset((x, y) for x, y in combinations(range(width), 2)
                               if not _ordered_pair(trace, x, y))
             scopes[scope] = max(needed, scopes.get(scope, 0))
+        used = {label for _, x, y in trace.active for label in (x, y)}
+        if not 2 <= len(used) <= 3:
+            continue
+        triples = (used,) if len(used) == 3 else (
+            used | {extra} for extra in range(width) if extra not in used
+        )
+        for triple in triples:
+            if not _forbidden_two_run_triple(a, b, remaining, triple):
+                continue
+            scope = frozenset((x, y) for x, y in combinations(range(width), 2)
+                              if (trace.tracks[x] not in triple or trace.tracks[y] not in triple)
+                              and not _ordered_pair(trace, x, y))
+            scopes[scope] = max(1, scopes.get(scope, 0))
     return scopes
 
 
@@ -384,9 +410,15 @@ def main():
     if len(starts) != 411:
         raise ValueError('Expected the complete 411-start cover')
     if args.two_run_cover:
-        counts = [sum(1 for _ in two_run_placements(row['n'], row['layers'], 4)) for row in starts]
-        print(json.dumps({'starts': len(starts), 'starts_with_support': sum(bool(count) for count in counts),
-                          'placements': sum(counts)}))
+        counts = []
+        ten_eight = []
+        for row in starts:
+            placements = tuple(two_run_placements(row['n'], row['layers'], 4))
+            counts.append(len(placements))
+            ten_eight.append(sum({a, b} == {8, 10} for a, b, _ in placements))
+        print(json.dumps({'starts': len(starts), 'starts_with_support': sum(map(bool, counts)),
+                          'placements': sum(counts), 'ten_eight_starts': sum(map(bool, ten_eight)),
+                          'ten_eight_placements': sum(ten_eight)}))
         return
     active = green_start_cover(starts)
     print(json.dumps({'checked_starts': len(active), 'active_second_min': min(active.values()),
