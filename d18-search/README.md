@@ -104,6 +104,8 @@ closes four projected fourths of `n18-r0169/8033` before listing fifths.
 [Projecting the formula leaves through two matchings](rank-formula-bound.md#projecting-formulas-through-two-earlier-matchings)
 and reusing the joint matching check closes all eight fourths in that
 sample whose earlier rank activity tests leave a final matching.
+[Sharing matching support across mate splits](three-layer-endings.md#sharing-support-across-the-first-matching-and-its-splits)
+excludes 829 projected fourths in partition `11035` before listing fifths.
 The [three-layer covering-matching rule](three-layer-endings.md)
 also excludes a saved-prefix perturbation that passes the rank-only
 and single-rank tests.

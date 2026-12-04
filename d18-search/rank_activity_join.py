@@ -34,6 +34,29 @@ def activity_guards(width):
 def guarded_matching(options, budget, quota_bits, first_feasible=None):
     """Cover every wire with a disjoint activity and consistent earlier choices."""
     @cache
+    def port_guards():
+        by_ports = {}
+        for choices in options:
+            for used, guard, _ in choices:
+                by_ports[used] = merge(by_ports.get(used, (0, 0, 0, 0)), guard)
+        return by_ports
+
+    @cache
+    def frontier(free):
+        relevant = (0, 0, 0, 0)
+        for used, guard in port_guards().items():
+            if used & free == used:
+                relevant = merge(relevant, guard)
+        return relevant
+
+    def descend(free, earlier, slack):
+        if first_feasible is None and any(earlier):
+            select_first, forbid_first, select_second, forbid_second = frontier(free)
+            earlier = (earlier[0] & forbid_first, earlier[1] & select_first,
+                       earlier[2] & forbid_second, earlier[3] & select_second)
+        return extend(free, earlier, slack)
+
+    @cache
     def extend(free, earlier, slack):
         if first_feasible is not None and not first_feasible(*earlier[:2]):
             return False
@@ -54,7 +77,7 @@ def guarded_matching(options, budget, quota_bits, first_feasible=None):
                 smallest = choices
                 if len(smallest) == 1:
                     break
-        return any(extend(free ^ used, merge(guard, earlier), remaining)
+        return any(descend(free ^ used, merge(guard, earlier), remaining)
                    for used, guard, remaining in smallest)
 
     return extend((1 << len(options)) - 1, (0, 0, 0, 0), budget)

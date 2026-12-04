@@ -5,6 +5,8 @@ from io import StringIO
 from pathlib import Path
 import subprocess
 
+from rank_activity import MatchingDomainSupport
+
 
 def compile_rank_isolation(directory):
     source = Path(__file__).with_suffix('.cpp')
@@ -68,6 +70,76 @@ def live_rank_families(binary, width, problems, remaining=3):
                                       for i, (row, limit) in enumerate(zip(rows, limits, strict=True))):
         raise ValueError('Invalid rank-family results')
     return [row[1] for row in rows]
+
+
+def _split_supported_family(domains, limit, support=None):
+    choices = [(len(options), wire) for wire, options in enumerate(domains)
+               if 1 < len(options) <= limit]
+    if not choices:
+        return [domains]
+    _, wire = min(choices)
+    if support is None:
+        support = MatchingDomainSupport(domains)
+    return list(support.split(wire))
+
+
+def screen_rank_families(binary, width, problems, *, remaining=3, split_limits=(16, 8)):
+    """Screen complete matching families without enumerating their matchings.
+
+    Each problem starts with one mate domain per wire. Return the indices
+    still open and the numbers closed by matching support, by the unsplit
+    rank test, and by each successive split.
+    """
+    limits = tuple(split_limits)
+    initial = []
+    counts = [0, 0] + [0] * len(limits)
+    for index, (image, domains) in enumerate(problems):
+        if len(domains) != width:
+            raise ValueError('A matching family has the wrong width')
+        support = MatchingDomainSupport(domains)
+        supported = support.project()
+        if supported is None:
+            counts[0] += 1
+        else:
+            children = _split_supported_family(supported, limits[0], support) if limits else [supported]
+            families = [supported]
+            if children != families and len(children) < 64:
+                families.extend(children)
+            initial.append((index, image, families))
+
+    # The unsplit label and its first children use the same native columns.
+    pending = []
+    live = live_rank_families(binary, width, ((image, families) for _, image, families in initial), remaining)
+    for (index, image, families), flags in zip(initial, live, strict=True):
+        if not flags & 1:
+            counts[1] += 1
+            continue
+        if len(families) == 1:
+            pending.append((index, image, families))
+            continue
+        children = [family for i, family in enumerate(families[1:], 1) if flags >> i & 1]
+        if children:
+            pending.append((index, image, children))
+        else:
+            counts[2] += 1
+
+    for stage, limit in enumerate(limits[1:], 3):
+        next_batch = []
+        unchanged = []
+        before = len(pending)
+        for index, image, families in pending:
+            children = [child for family in families for child in _split_supported_family(family, limit)]
+            if len(children) > 64 or children == families:
+                unchanged.append((index, image, families))
+            elif children:
+                next_batch.append((index, image, children))
+        live = live_rank_families(binary, width, ((image, families) for _, image, families in next_batch), remaining)
+        pending = unchanged + [
+            (index, image, [family for i, family in enumerate(families) if flags >> i & 1])
+            for (index, image, families), flags in zip(next_batch, live, strict=True) if flags
+        ]
+        counts[stage] = before - len(pending)
+    return tuple(sorted(index for index, _, _ in pending)), tuple(counts)
 
 
 def fifths_needing_replay(binary, width, images, matchings):

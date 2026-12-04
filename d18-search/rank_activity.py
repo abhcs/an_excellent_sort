@@ -199,8 +199,8 @@ def shared_final_columns(packed, active, *, remaining, required=(), maximal_firs
     return last, support
 
 
-def covers_required_wires(neighbors, required):
-    """Test for a matching covering the required vertices of a bitset graph."""
+def required_cover_search(neighbors, required):
+    """Share the matching-cover calculation across subsets of the graph."""
     @cache
     def extend(free):
         needed = free & required
@@ -210,7 +210,64 @@ def covers_required_wires(neighbors, required):
         rest = free ^ (1 << wire)
         return any(extend(rest ^ (1 << other)) for other in bit_positions(neighbors[wire] & rest))
 
-    return extend((1 << len(neighbors)) - 1)
+    return extend
+
+
+def covers_required_wires(neighbors, required):
+    """Test for a matching covering the required vertices of a bitset graph."""
+    return required_cover_search(neighbors, required)((1 << len(neighbors)) - 1)
+
+
+class MatchingDomainSupport:
+    """Project matching activities using one covering table for the domain graph.
+
+    An option equal to its wire denotes idleness. A comparator requires
+    both of its endpoints to allow the other.
+    """
+
+    def __init__(self, domains):
+        self.choices = tuple(frozenset(options) for options in domains)
+        width = len(self.choices)
+        if any(not 0 <= mate < width for options in self.choices for mate in options):
+            raise ValueError('Invalid mate in matching domains')
+        self.neighbors = [
+            sum(1 << mate for mate in options if mate != wire and wire in self.choices[mate])
+            for wire, options in enumerate(self.choices)
+        ]
+        required = sum(1 << wire for wire, options in enumerate(self.choices) if wire not in options)
+        self.cover = required_cover_search(self.neighbors, required)
+        self.full = (1 << width) - 1
+
+    def _project(self, free):
+        if not self.cover(free):
+            return None
+        support = [[] for _ in self.choices]
+        for wire in bit_positions(free):
+            rest = free ^ (1 << wire)
+            if wire in self.choices[wire] and self.cover(rest):
+                support[wire].append(wire)
+            later = free >> (wire + 1) << (wire + 1)
+            for mate in bit_positions(self.neighbors[wire] & later):
+                if self.cover(rest ^ (1 << mate)):
+                    support[wire].append(mate)
+                    support[mate].append(wire)
+        return [tuple(sorted(options)) for options in support]
+
+    def project(self):
+        """Keep precisely the activities in some matching, or return None."""
+        result = self._project(self.full)
+        return tuple(result) if result is not None else None
+
+    def split(self, wire):
+        """Project every feasible child with the designated wire fixed."""
+        for mate in sorted(self.choices[wire]):
+            if mate != wire and not (self.neighbors[wire] >> mate & 1):
+                continue
+            occupied = (1 << wire) | (1 << mate)
+            child = self._project(self.full ^ occupied)
+            if child is not None:
+                child[wire], child[mate] = (mate,), (wire,)
+                yield tuple(child)
 
 
 def bit_positions(mask):

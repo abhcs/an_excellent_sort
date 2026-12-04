@@ -25,6 +25,7 @@ from rank_activity import (
     shared_final_columns,
 )
 from rank_activity_join import activity_guards, joint_activity_finals
+from rank_family_isolation import screen_rank_families
 from rank_formula_bound import mate_rank_shape, packed_penultimate_rank_shape
 from signed_branch_replay import (
     CERTIFICATE, VIEW_COUNTS, compile_fiber_counter, merge_catalogue,
@@ -337,6 +338,38 @@ def projected_mates(screen, atlas, problems, *, max_options=None, one_hit_scopes
                 raise ValueError('The mate domain contains an unavailable comparison')
             domains = [{None if v == WIDTH else v for v in bit_positions(mask)} for mask in masks]
             yield problem, domains
+
+
+def screen_projected_fourths(screen, isolation, prefix, third, fourths, counter, templates, atlas, mergers,
+                             *, max_options=64, report=False):
+    """Replay signed mate projections and rank-family covers for a fourth list."""
+    refs = {shape: len(atlas) + i for i, shape in enumerate(mergers)}
+    prepared = prepare_fifth_problems(
+        prefix, [(third, fourth) for fourth in fourths], counter,
+        image_lookup(templates, allow_missing=True), refs, rich_slices=True,
+        fixed_sixth_products=None, saved_fibers=None,
+    )
+    projected = projected_mates(screen, [*atlas, *mergers.values()], prepared, max_options=max_options)
+    remaining = []
+    prepared_count = 0
+    totals = [0] * 4
+    while batch := list(islice(projected, 64)):
+        bounded = [i for i, (_, domains) in enumerate(batch) if domains is not None]
+        families = [
+            (image, tuple(tuple(wire if mate is None else mate for mate in options)
+                          for wire, options in enumerate(domains)))
+            for (_, _, image, *_), domains in (batch[i] for i in bounded)
+        ]
+        live, counts = screen_rank_families(isolation, WIDTH, families)
+        retained = {bounded[index] for index in live}
+        remaining.extend(problem[1] for i, (problem, domains) in enumerate(batch)
+                         if domains is None or i in retained)
+        prepared_count += len(batch)
+        totals = [a + b for a, b in zip(totals, counts, strict=True)]
+        if report and prepared_count % 512 == 0:
+            print(f'Projected {prepared_count:,} fourths and excluded {sum(totals):,} by matching and rank support.',
+                  flush=True)
+    return remaining, (len(fourths) - prepared_count, *totals)
 
 
 def fifth_track_scopes(bank, counter, parent):

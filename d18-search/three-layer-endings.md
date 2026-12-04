@@ -722,6 +722,19 @@ at its two endpoints. A state consists of the unassigned wires
 and the two partial matchings with their forbidden edges, so
 different activity orders can reuse a failed state.
 
+When the join has no separate catalogue query, only earlier
+edge choices that can conflict with a remaining activity
+affect the answer. For a fixed set of unassigned wires, take
+the union of the selected edges and the union of the forbidden
+edges appearing in activities wholly on those wires. In each
+earlier layer, keep a prior selected edge only if the remaining
+union can forbid it, and a prior forbidden edge only if the
+remaining union can select it. As wires are assigned, these
+unions only shrink. Two states with the same remaining wires,
+budgets and retained edges therefore have identical continuations.
+With a catalogue query, the join retains the full assignments
+so the catalogue can still test them. [Matching join](rank_activity_join.py)
+
 Every actual completion provides compatible witnesses for all
 its activities. Conversely, a successful join gives three
 consistent matchings satisfying the checked rank restrictions.
@@ -1150,6 +1163,43 @@ these domains remain too loose, assign each activity at one
 wire in its own family and delete incompatible activities
 on the other wires. The children cover every possible fifth
 matching.
+
+#### Sharing support across the first matching and its splits
+
+For a graph of possible mates, a wire is required when its
+domain lacks idleness. Retain an edge only if the graph with
+both endpoints removed has a matching covering its remaining
+required wires. Retain idleness only if that wire is allowed
+idle and the graph with it removed has such a cover. These
+tests give exactly the activities that occur in a matching
+of the domain graph.
+
+The covering computation depends only on the subset of free
+wires. When a split fixes a wire's mate or idleness, delete
+the occupied vertices and use the same table to project the
+child's domains. This avoids starting a fresh matching search
+for each possible mate. The native rank check also shares its
+columns between the parent and the first split, giving each
+one a separate label. These are necessary conditions for the
+wide suffix because its fifth matching obeys the domain graph.
+The verifier checked the parent and all single-wire splits on
+1,400 small mate graphs against exhaustive matching enumeration.
+[Domain projection](rank_activity.py)
+
+In partition `11035` of `n18-r0169/8033`, apply the
+early rank-family test when the signed mate projection has
+at most 64 options. The standard suffix proof handles
+larger domains and any families that survive. Of the
+1,654 projected fourths, 52 have no matching of their
+mate domains, 693 fail the unsplit rank test, and 84 fail
+after a split. The alternate proof therefore excludes
+829 fourths before listing fifths. Its suffix replay
+checks 46,803 fifths, compared with 50,008 in the standard
+proof of the same partition. The early pass took longer
+overall in this comparison, so the standard replay is
+the default. The archive supports the alternate proof
+through the `--rank-families` option.
+[Partition archive](results/r0381-8033-checked-partitions.json)
 
 When a complete fifth list is available, give each matching
 its own label. Then the isolation check agrees with the
