@@ -55,6 +55,19 @@ def signed_inputs(real, fixed):
     return words
 
 
+def fifth_preimage(prefix, real, fixed):
+    restricted = signed_inputs(real, fixed)
+    for layer in prefix:
+        restricted = fastcore.apply_layer(AMBIENT, restricted, layer)
+    free = min(restricted) ^ max(restricted)
+    if free.bit_count() != NARROW:
+        raise ValueError('Invalid signed cut-four image')
+    swapping = nonredundant_mask(AMBIENT, restricted)
+    geometry = edge_geometry(AMBIENT)
+    scope = sum(1 << i for i in edges_in(swapping) if geometry[i][1] & free)
+    return restricted, scope
+
+
 def verify_parents(prefixes, templates, catalogues, records):
     if sorted(case for case, _ in records) != list(range(len(prefixes))):
         raise ValueError('The certificate must cover each saved prefix exactly once')
@@ -80,16 +93,8 @@ def verify_parents(prefixes, templates, catalogues, records):
         views = []
         sensitive = 0
         for ref, real, fixed, permutation, input_real, input_fixed in witnesses:
-            restricted = signed_inputs(input_real, input_fixed)
-            for layer in layers[:-1]:
-                restricted = fastcore.apply_layer(AMBIENT, restricted, layer)
-            low = min(restricted)
-            high = max(restricted)
-            real_at_four = low ^ high
-            if real_at_four.bit_count() != NARROW:
-                raise ValueError(f'Invalid signed cut-four image for case {case}')
-            swapping = nonredundant_mask(AMBIENT, restricted)
-            sensitive |= sum(1 << i for i in edges_in(swapping) if geometry[i][1] & real_at_four)
+            restricted, scope = fifth_preimage(layers[:-1], input_real, input_fixed)
+            sensitive |= scope
 
             after_fifth = fastcore.apply_layer(AMBIENT, restricted, layers[-1])
             checked_slice(after_fifth, templates, ref, real, fixed, False, permutation, NARROW, ambient=AMBIENT)

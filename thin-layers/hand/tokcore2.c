@@ -26,6 +26,9 @@
  * hexadecimal edge mask. For up to 11 wires and a five- or six-layer suffix.
  * TOK_PROJECTED=1 tests the shared final blocks at cut D-3 using only
  * the probes transported from the previous layer, before building the image.
+ * With -DTOK_FIXED_ENDING, TOK_FINAL_MASK gives the adjacent comparisons
+ * allowed in the last layer, using bit k for (k,k+1). Idle final comparisons
+ * may be added back to realize the full prescribed matching.
  */
 #include <stdint.h>
 #include <stdio.h>
@@ -54,6 +57,19 @@ static uint64_t component_possible[1 << MAXN];
 static long long component_rejected;
 
 static uint32_t allowed[MAXD + 1][MAXN];
+
+#ifdef TOK_FIXED_ENDING
+static int fixed_ending;
+static uint32_t final_edges;
+
+static int final_block(int start, int size) {
+    if (!fixed_ending) return 1;
+    if (size == 2) return final_edges >> start & 1;
+    return !(final_edges >> start & 1) && (!start || !(final_edges >> (start - 1) & 1));
+}
+#else
+#define final_block(start, size) 1
+#endif
 
 typedef struct { int m; int a[MAXN / 2], b[MAXN / 2]; } Layer;
 typedef struct {
@@ -206,7 +222,7 @@ static int projected_blocks(int lev, const uint32_t *support) {
             p.support[b] = wires;
             p.demand[b] = weight - cap;
             p.saturated[b] = weight == 2 * cap;
-            p.allowed[b] = weight <= 2 * cap;
+            p.allowed[b] = final_block(k, size) && weight <= 2 * cap;
             if (p.allowed[b] && p.suffix[k + size]) p.suffix[k] = 1;
         }
     }
@@ -273,6 +289,9 @@ static void rec(int t, const word *X, const Tok *tk, Layer *L, uint32_t used, co
     /* c paired with a later free channel j: comparator (c, j), max to j */
     for (int j = c + 1; j < n; j++) {
         if (used >> j & 1) continue;
+#ifdef TOK_FIXED_ENDING
+        if (fixed_ending && lev == D && (j != c + 1 || !final_block(c, 2))) continue;
+#endif
         if (!(tk->nonred[c] >> j & 1)) continue;          /* redundant comparator */
         ok = 1;
         for (int k = 0; k < n && ok; k++) {
@@ -340,8 +359,8 @@ static int can_merge(uint32_t mask, const uint32_t *adjacent, int required) {
 static int blocks_possible(const uint32_t *support, int limit) {
     int current = 1, previous = 0;
     for (int k = 0; k < n; k++) {
-        int next = current && __builtin_popcount(support[k]) <= limit;
-        if (k && previous && __builtin_popcount(support[k - 1] | support[k]) <= 2 * limit)
+        int next = final_block(k, 1) && current && __builtin_popcount(support[k]) <= limit;
+        if (k && final_block(k - 1, 2) && previous && __builtin_popcount(support[k - 1] | support[k]) <= 2 * limit)
             next = 1;
         if (!next && !current) return 0;
         previous = current;
@@ -689,8 +708,9 @@ static int block_lookahead(const Tok *tk, int t) {
         memset(ending.compatible, 0, sizeof(ending.compatible));
         ending.suffix[n] = 1;
         for (int k = n - 1; k >= 0; k--) {
-            ending.allowed[2 * k] = ending.suffix[k + 1] && block_merges(tk, k, 1, limit, &ending.blocks[2 * k], &sym);
-            ending.allowed[2 * k + 1] = k + 1 < n && ending.suffix[k + 2]
+            ending.allowed[2 * k] = final_block(k, 1) && ending.suffix[k + 1]
+                && block_merges(tk, k, 1, limit, &ending.blocks[2 * k], &sym);
+            ending.allowed[2 * k + 1] = k + 1 < n && final_block(k, 2) && ending.suffix[k + 2]
                 && block_merges(tk, k, 2, 2 * limit, &ending.blocks[2 * k + 1], &sym);
             ending.suffix[k] = ending.allowed[2 * k] || ending.allowed[2 * k + 1];
         }
@@ -702,8 +722,9 @@ static int block_lookahead(const Tok *tk, int t) {
     Block block;
     int current = 1, previous = 0;
     for (int k = 0; k < n; k++) {
-        int next = current && block_merges(tk, k, 1, limit, &block, &sym);
-        if (!next && k && previous) next = block_merges(tk, k - 1, 2, 2 * limit, &block, &sym);
+        int next = final_block(k, 1) && current && block_merges(tk, k, 1, limit, &block, &sym);
+        if (!next && k && final_block(k - 1, 2) && previous)
+            next = block_merges(tk, k - 1, 2, 2 * limit, &block, &sym);
         if (!next && !current) return 0;
         previous = current;
         current = next;
@@ -812,6 +833,22 @@ int main(int argc, char **argv) {
     for (int t = 0; t <= D; t++)
         for (int k = 0; k < n; k++)
             if (!(OUTMASK >> k & 1)) allowed[t][k] = FULL;
+#ifdef TOK_FIXED_ENDING
+    const char *ending = getenv("TOK_FINAL_MASK");
+    if (ending) {
+        if (n < 1 || n > MAXN || D < 1 || D > MAXD) return 1;
+        char *end;
+        unsigned long mask = strtoul(ending, &end, 10);
+        if (end == ending || *end || mask >> (n - 1) || (mask & (mask << 1))) return 1;
+        fixed_ending = 1;
+        final_edges = (uint32_t)mask;
+        for (int k = 0; k < n; k++) {
+            allowed[D - 1][k] = 1u << k;
+            if (k && (final_edges >> (k - 1) & 1)) allowed[D - 1][k] |= 1u << (k - 1);
+            if (k + 1 < n && (final_edges >> k & 1)) allowed[D - 1][k] |= 1u << (k + 1);
+        }
+    }
+#endif
     for (int idx = 0; idx < P; idx++) {
         int p;
         if (scanf("%d", &p) != 1) return 1;

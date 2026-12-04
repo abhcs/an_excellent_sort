@@ -142,9 +142,10 @@ class PrefixReplayCache:
             return result
 
 
-def compile_token(directory, *, replay_cache=None):
-    binary = directory / 'tokcore2'
-    subprocess.run(['cc', '-O3', str(HAND / 'tokcore2.c'), '-o', str(binary)], check=True)
+def compile_token(directory, *, replay_cache=None, fixed_ending=False):
+    binary = directory / ('tokcore2_ending' if fixed_ending else 'tokcore2')
+    flags = ['-DTOK_FIXED_ENDING'] if fixed_ending else []
+    subprocess.run(['cc', '-O3', *flags, str(HAND / 'tokcore2.c'), '-o', str(binary)], check=True)
     return binary if replay_cache is None else PrefixReplayCache(binary, replay_cache)
 
 
@@ -166,7 +167,9 @@ def replay_query(binary, request, env):
 
 
 def run_prefix(binary, prefix, block_mode=4, screen=0, idle=False, *, channels=CHANNELS,
-               component_clauses=None, projected=False, first_matchings=False, depth=DEPTH):
+               component_clauses=None, projected=False, first_matchings=False, depth=DEPTH,
+               final_mask=None):
+    """Replay a prefix, using a fixed-ending binary when a last mask is supplied."""
     rows = [f'{channels} {depth} 1', str(len(prefix))]
     for layer in prefix:
         rows.append(' '.join(map(str, [len(layer), *(wire for edge in layer for wire in edge)])))
@@ -178,6 +181,8 @@ def run_prefix(binary, prefix, block_mode=4, screen=0, idle=False, *, channels=C
            'TOK_SCREEN_LAYER': str(screen), 'TOK_STATIC': '0', 'TOK_IDLE': str(int(idle)),
            'TOK_COMPONENT': str(int(component_clauses is not None)),
            'TOK_PROJECTED': str(int(projected)), 'TOK_FIRST': str(int(first_matchings))}
+    if final_mask is not None:
+        env['TOK_FINAL_MASK'] = str(final_mask)
     request = '\n'.join(rows) + '\n'
     if isinstance(binary, PrefixReplayCache):
         return binary.replay(request, env)

@@ -37,10 +37,10 @@ def checked_prefix(width, layers, *, depth=4):
 
 
 @cache
-def suffix_matchings(binary, width, prefix, *, remaining=5):
-    clauses = fourth_clauses(width, prefix[:-1], prefix[-1]) if remaining == 5 else None
+def suffix_matchings(binary, width, prefix, *, remaining=5, final_mask=None):
+    clauses = fourth_clauses(width, prefix[:-1], prefix[-1]) if remaining == 5 and final_mask is None else None
     output = run_prefix(binary, prefix, idle=True, channels=width, component_clauses=clauses,
-                        projected=True, first_matchings=True, depth=len(prefix) + remaining)
+                        projected=True, first_matchings=True, depth=len(prefix) + remaining, final_mask=final_mask)
     masks = []
     end = 0
     while end < len(output) and output[end] == 'first':

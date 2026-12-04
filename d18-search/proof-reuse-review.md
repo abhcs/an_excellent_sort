@@ -1129,6 +1129,97 @@ PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
   python3 d18-search/preparation_omissions.py --check-transport
 ~~~
 
+### Conditioning the next matching on the last layer
+
+In a signed restriction of a sorting completion, let $r$ wires
+be real and let $\ell$ fixed values be low. The real outputs
+occupy positions $\ell$ through $\ell+r-1$. This follows even
+for a signed slice at a later cut. The all-one real word locates
+all low sentinels at the start of the sorted output. The all-zero
+real word locates the high sentinels at the end. Both words
+belong to every embedded full comparator-prefix image.
+
+Normalize the wide last layer to adjacent comparisons and pad it
+to a maximal adjacent matching. The local last layer of the
+restriction is its restriction to the real rank interval. If bit
+$i$ of $M$ denotes the comparison $(i,i+1)$, the local mask is
+
+$$
+(M\mathbin{\gg}\ell)\ \mathbin{\&}\ (2^{r-1}-1).
+$$
+
+An image map using global complementation reflects the local mask.
+A wire permutation of the image gives the map of the first suffix
+matching. It does not permute the local output ranks. To see this,
+push the permutation through the suffix and untangle the induced
+comparators. On the standard sorted chain in the reference image
+the untangled comparators act trivially. The resulting output map
+therefore agrees with the sorted rank order. The same argument
+with all values reversed gives the reflection in the complemented
+case.
+
+For each possible wide last layer, join the narrow first-matching
+catalogues conditioned on its projected masks. Both the selected
+edges and their absence on intersecting scopes must agree, as in
+the original first-matching join. An impossible join for every
+wide last layer excludes the wide prefix. Maximal adjacency gives
+114 wide last layers at width eighteen. Different last layers
+with identical projected masks use the same join. A successful
+narrow completion for one last matching also certifies every
+adjacent matching extending it, by padding on idle positions.
+[Fixed-ending replay](terminal_matching_compatibility.py)
+
+To apply one of these proofs before the entering matching is
+chosen, fix that matching's projection on the union of the
+nonredundant comparisons touching a real wire of any selected
+signed preimage. Every other comparison preserves all real
+images and placements. It can permute fixed values outside those
+images, leaving $\ell$ unchanged. Thus the same narrow first and
+last conditions apply to the whole family.
+
+On the saved five-layer beam, last-layer projections alone leave
+a possible ending for all 46 prefixes whose selected narrow
+first-match catalogues are nonempty. Conditioning the first
+matchings on the last layer closes five of these prefixes using
+smaller collections of views. In case 41, two signed views leave
+two common sixth-matching projections before conditioning and
+zero after it. Among projections of a maximal wide last layer,
+both narrow catalogues require the local last edge $(1,2)$
+for either sixth-matching choice, using zero-based ranks.
+Their real intervals start at ranks 3 and 4. They would
+therefore require the wide edges $(4,5)$ and $(5,6)$ together.
+Those two views exclude 107 fifths in their
+preimage family. The verified union across the five prefixes is
+303 fifth matchings, including 139 outside the previous
+68,587-match family archive. An additional comparison using all
+saved signed input placements on the two affected four-layer
+prefixes also excludes those 139 by a first-matching join.
+The conditional proofs use fewer signed views.
+
+At cut four, use the 19 checked nine-wire catalogues from the
+earlier half-blind proof. For nine sampled four-layer prefixes
+outside its 165 stored closures, the first-only join leaves one
+to ten projected fifths. The joint test excludes all of them.
+All nine have perfect third matchings. The preimage rules exclude
+561 fourths across these fixed thirds. Of those, 121 pass the
+earlier ordinary fourth scopes. The richer projected catalogue
+screen also excludes all 121. The gain on this control is a
+proof using earlier signed information and a smaller catalogue bank.
+[Four-layer family replay](terminal_fourth_families.py)
+
+The fixed-ending option is compiled separately. The usual
+token executable is byte-identical under the local build, which
+preserves its stored replay receipts. Direct enumeration on
+three to five wires agrees with 2,592 fixed-ending queries.
+Both replays accept the same `--narrow-replay-cache` directory.
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3 d18-search/terminal_matching_compatibility.py
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3 d18-search/terminal_fourth_families.py
+~~~
+
 ### Sparse images require incompatible fifth matchings
 
 Suppose the Boolean image after layer four contains a signed copy
