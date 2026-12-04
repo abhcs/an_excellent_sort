@@ -673,6 +673,84 @@ PYTHONPATH=thin-layers:thin-layers/hand \
     --archive d18-search/results/r0169-4047-fourth-frontier.json
 ~~~
 
+### Conditional fifth-layer quotas from sentinel landings
+
+Suppose a restricted preparation on $r$ reals uses $g$
+effective comparisons before the fifth layer. That layer uses
+$f$ effective comparisons, with five further layers available.
+For any one of the $r$ inputs, fix one extra signed sentinel.
+Let it visit $h$ of the retained preparation comparisons and
+land at wire $v$ at cut four. If its landing wire meets an
+effective fifth comparison, set $e_v=1$, and otherwise
+set $e_v=0$. The resulting preparation on $r-1$ reals
+uses at most $g+f-h-e_v$ comparisons. Consequently
+
+$$
+g+f\ge C_5(r),\qquad g+f\ge C_5(r-1)+h+e_v .
+$$
+
+This applies to any lower bounds on $C_5$ at adjacent widths.
+Use $b_r=2r-11$ for $r\ge9$. If the longest singleton path
+has $H$ visits at cut four, require at least
+$\max(b_r,b_{r-1}+H)-g$ effective fifth comparisons.
+When $b_{r-1}+H$ attains that maximum, require one more
+if the fifth uses any landing of a longest singleton path
+in an effective comparison. Thus one signed restriction
+gives a count scope and an additional quota conditional
+on the selected edges. Ordered comparisons contribute
+no counts and carry the landing labels by fixed routing.
+
+To compute the path information, keep at each wire the
+largest visit count of a low sentinel and of a high
+sentinel that can reach it. At an effective comparator
+only the low output can retain a low sentinel, with
+count one plus the larger incoming low count. The high
+output is dual. Fixed routing permutes both arrays.
+Prepare these arrays and the retained Boolean functions
+once at cut three, then project the fourth to obtain
+the fifth scope. The optimized projection agreed with
+1,680 independent controls that traced every individual
+sentinel. The known eleven-layer sorter also passed the
+check on signed restrictions to ten through eighteen reals.
+
+For example, in partition `10605` of fixed third `8033`,
+take the fourth
+`0–2 1–14 3–9 4–10 5–8 6–16 11–12 13–15`.
+Fix input 4 low and inputs 3, 10, 11, 14, 15 and 17 high.
+There are nine effective preparation comparisons on the
+eleven reals. The only fifth left by the earlier join
+and shared-track scopes has two effective comparisons,
+`9–11` and `12–13`. Fixing one more low sentinel at input
+12 deletes two comparisons before the fifth and lands
+on wire 11. The fifth therefore deletes another one.
+The resulting ten-real preparation has at most eight
+comparisons, below $C_5(10)\ge9$.
+
+Across all 1,396 projected fourths of partition `10605`,
+the earlier joins and D(17) shared-track scopes leave
+23,919 fifths. Searching eleven- and twelve-real
+restrictions with at most ten and twelve preparation
+comparisons respectively excludes 215 of those fifths.
+Of these, 83 meet all the unconditional count quotas and
+fail a conditional one. Nine normalized fourths have no
+remaining fifth. Seven saved eleven-real placements
+suffice to replay all nine closures, covering all 28 of
+their fifths. The same seven placements, prepared once,
+exclude 13 of 11,301 fifths on the separate complete
+projected partition `20536`, with no newly closed fourths.
+Each of those 13 passes the unconditional counts.
+[Closure certificate](results/r0169-8033-preparation-landings.json)
+
+The standard shared-track rule and cut-five bank together
+exclude all 26,811 fifths generated in the complete proof
+of partition `10605`. The new certificate proves a subset
+earlier and leaves the default replay as it was.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/preparation_landings.py
+~~~
+
 ### Sparse images require incompatible fifth matchings
 
 Suppose the Boolean image after layer four contains a signed copy
@@ -4469,6 +4547,13 @@ journal contains 428,721 fourth candidates and 7,877 projected
 fourths. After the cut-four views, 7,375 remain, and all 131,236
 fifths close. This brings the checked total for fixed third
 `8033` to 247 of 442 partitions.
+
+A fresh replay of partition `10605` matches its saved native
+list of 1,396 projected fourths from 47,018 fourth candidates.
+The cut-four views leave 1,192 fourths and the standard suffix
+proof closes all 26,811 generated fifths. The archive and
+standard receipt bring the checked total to at least 248 of
+442 partitions for this fixed third.
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
