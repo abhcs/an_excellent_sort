@@ -40,6 +40,13 @@ def restricted_prefix(prefix, kinds):
     return gates, tracks
 
 
+def advance_landings(lows, highs, a, b):
+    """Keep the longest low and high singleton paths at the gate outputs."""
+    low, high = max(lows[a], lows[b]), max(highs[a], highs[b])
+    lows[a], lows[b] = (low + 1 if low >= 0 else -1), -1
+    highs[a], highs[b] = -1, (high + 1 if high >= 0 else -1)
+
+
 def restriction_state(prefix, kinds):
     """Also return the restricted Boolean function on each real track."""
     tracks = list(range(len(kinds)))

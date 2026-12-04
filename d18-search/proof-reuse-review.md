@@ -590,6 +590,9 @@ bound follows by the two-comparison sentinel recurrence above
 because $D(n)>6$ for $n\ge9$.
 [Nine-wire checker](preparation_image_cover.py)
 
+The stronger eleven-wire base below raises this bound by
+one for every $n\ge11$.
+
 At cut four, a signed ten-real restriction with exactly four
 effective preparation comparisons must use five effective
 comparisons in layer five, since $C_5(10)\ge9$. The earlier
@@ -690,9 +693,9 @@ $$
 g+f\ge C_5(r),\qquad g+f\ge C_5(r-1)+h+e_v .
 $$
 
-This applies to any lower bounds on $C_5$ at adjacent widths.
-Use $b_r=2r-11$ for $r\ge9$. If the longest singleton path
-has $H$ visits at cut four, require at least
+This applies to any lower bounds $b_r$ on $C_5(r)$ at
+adjacent widths. If the longest singleton path has $H$
+visits at cut four, require at least
 $\max(b_r,b_{r-1}+H)-g$ effective fifth comparisons.
 When $b_{r-1}+H$ attains that maximum, require one more
 if the fifth uses any landing of a longest singleton path
@@ -729,7 +732,8 @@ comparisons, below $C_5(10)\ge9$.
 
 Across all 1,396 projected fourths of partition `10605`,
 the earlier joins and D(17) shared-track scopes leave
-23,919 fifths. Searching eleven- and twelve-real
+23,919 fifths. Using the earlier bound $b_r=2r-11$,
+searching eleven- and twelve-real
 restrictions with at most ten and twelve preparation
 comparisons respectively excludes 215 of those fifths.
 Of these, 83 meet all the unconditional count quotas and
@@ -746,6 +750,21 @@ The standard shared-track rule and cut-five bank together
 exclude all 26,811 fifths generated in the complete proof
 of partition `10605`. The new certificate proves a subset
 earlier and leaves the default replay as it was.
+
+When the direct preparation count has already been checked
+on every signed restriction of the next smaller width,
+the singleton landing test adds no exclusions. Fixing the
+extra sentinel is itself one of those signed restrictions.
+The direct projection deletes at least the gates visited
+by that sentinel and can discard additional comparisons
+that become ordered. Consequently, failure of the guarded
+count would already fail the direct smaller count. This
+explains the fourth-layer control using the six-layer bounds.
+It adds zero fourth exclusions on the 24,807 archived
+projected fourths of `4047` and the 678,648 saved projected
+fourths in the 127 then-open partitions of `8033`. The
+conditional rule can summarize restrictions or add a test
+where the smaller-width count screen is absent.
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
@@ -800,6 +819,25 @@ three and five verifies the upper bound on all 2,048 inputs.
 The two-comparison sentinel recurrence gives the new bound
 at every higher width. The fourth-count checker now uses it.
 
+It is tight at twelve wires as well. In Dobbelaere's eight-layer
+sorter, move comparisons $3$–$5$ and $6$–$8$ from layer two
+to layer three, and move $5$–$6$ from layer three to layer
+four. Every comparison keeps its order relative to comparisons
+sharing a wire. The resulting network has ten comparisons
+before its final six layers. The checker validates its layers
+and all 4,096 binary inputs, proving $C_6(12)=10$.
+[Rescheduled certificate](results/twelve-wire-six-layer-preparation.json) · [Source sorter](https://bertdobbelaere.github.io/sorting_networks.html#N12L40D8)
+
+For a fixed network this rescheduling can be found by
+computing the longest successor chain from each comparison,
+following the next comparison on either of its wires.
+A gate can be scheduled in the last $d$ layers exactly
+when its chain contains at most $d$ comparisons. Lay out
+the eligible gates by decreasing chain length, and leave
+the other gates in preparation order. This minimizes the
+preparation count among schedules obtained by commuting
+disjoint gates.
+
 | Fixed third | Fourth count with the earlier preparation bound | Fourth count with the new bound |
 | --- | ---: | ---: |
 | `n18-r0000` projected control above | 31,944,440 | 30,515,224 |
@@ -817,6 +855,62 @@ still has a projected fourth after the check.
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/six_layer_preparation.py
+~~~
+
+### Raising the five-layer preparation bound above eleven wires
+
+An eleven-wire preparation with eleven comparisons and a
+five-layer completion could let no signed singleton visit
+three preparation comparisons. Otherwise the remaining ten
+reals would have at most eight, below the bound $C_5(10)\ge9$. This is a
+hereditary restriction on the preparation before its suffix is
+chosen.
+
+Use the earlier image-cover recursion with this path limit
+inside each independent interaction component. A path of
+length three in a partial component remains a witness even
+when the remaining gates are appended. The image quotient
+is sound with this pruning. Replacing a partial component
+by its signed-equivalent representative preserves comparison
+counts and the depths of the later layers after untangling.
+If the representative has a forbidden path, a completion of
+the original would therefore supply a completion of the
+representative and violate the ten-wire bound.
+
+The restricted cover has 84,195 images. Checked nine-wire
+D(17) inclusions exclude 84,191. A two-sentinel restriction
+has fewer than seven preparation comparisons for one
+further image. Of the remaining three, one closes by a
+supplemental D(17) inclusion and two by the exact five-layer
+token replay. The verified sparse eleven-wire sorter gives
+the upper bound of thirteen preparation comparisons. The
+result and the two-comparison sentinel recurrence give
+
+$$
+12\le C_5(11)\le13,\qquad C_5(n)\ge 2n-10\quad(n\ge11).
+$$
+
+The sentinel-landing checker uses the stronger bounds at
+both widths in its conditional inequality. At eleven reals
+this raises the unconditional quota by one, up to the point
+where the projected ten-wire bound already gives as much.
+At twelve reals and above it raises both terms by one.
+
+On all 1,504 saved projected fourths of partition `11265`
+of `8033`, the earlier catalogue joins and D(17) track
+scopes leave 33,470 fifths. Checking the same eleven- and
+twelve-real placements with both bounds excludes 96 fifths
+with the earlier bound and 857 with the stronger one.
+Six normalized fourths close, including four that retained
+fifths under the earlier bound. Six saved placements suffice
+for those six proofs. They join the seven from partition
+`10605` in one certificate proving all 15 fourths and their
+51 fifths with thirteen placements.
+[Combined landing certificate](results/r0169-8033-preparation-landings.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/five_layer_preparation.py
 ~~~
 
 ### Sparse images require incompatible fifth matchings
@@ -4622,6 +4716,18 @@ The cut-four views leave 1,192 fourths and the standard suffix
 proof closes all 26,811 generated fifths. The archive and
 standard receipt bring the checked total to at least 248 of
 442 partitions for this fixed third.
+
+Partition `20536` also has a complete proof after independently
+regenerating all 31,404 native candidates and their 1,457
+projected fourths. The cut-four views leave 1,223 fourths.
+The suffix replay closes all 14,842 generated fifths, bringing
+the checked total to at least 249 of 442 partitions.
+
+The standard proof of partition `11265` regenerates 42,466
+fourth candidates and their 1,504 projected fourths. The
+cut-four views leave 1,295, and the suffix replay closes
+all 40,216 generated fifths. At least 250 of 442 partitions
+now have complete proofs.
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh

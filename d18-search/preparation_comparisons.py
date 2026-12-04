@@ -31,6 +31,13 @@ def minimum_comparisons(width):
     return {9: 3, 10: 4}.get(width, 0)
 
 
+def minimum_five_layer_comparisons(width):
+    """Preparation lower bounds when the sorting suffix has five layers."""
+    if width >= 11:
+        return 2 * width - 10
+    return {9: 7, 10: 9}[width]
+
+
 @dataclass(frozen=True, slots=True)
 class Placement:
     width: int

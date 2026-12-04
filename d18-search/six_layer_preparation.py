@@ -4,6 +4,7 @@ from array import array
 from ast import literal_eval
 from collections import Counter
 from itertools import combinations
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -140,6 +141,25 @@ def narrow_exclusion(image, sources):
     return None
 
 
+def sparse_eleven_sorter():
+    log = HERE.parent / 'thin-layers' / 'logs' / 'sat14_first_layer.log'
+    row = next(line for line in log.read_text().splitlines() if line.startswith('11 8 3\t'))
+    network = checked_layers(WIDTH, literal_eval(row.split('NETWORK ', maxsplit=1)[1]), 8)
+    if fastcore.outputs(WIDTH, network) != frozenset((1 << WIDTH) - (1 << i) for i in range(WIDTH + 1)):
+        raise ValueError('The eleven-wire sharpness sorter failed')
+    return network
+
+
+def check_twelve_wire_sharpness():
+    proof = json.loads((HERE / 'results' / 'twelve-wire-six-layer-preparation.json').read_bytes())
+    prefix = checked_layers(12, proof['preparation'], 2)
+    suffix = checked_layers(12, proof['suffix'], 6)
+    if (sum(map(len, prefix)) != 10
+            or fastcore.outputs(12, (*prefix, *suffix)) != frozenset((1 << 12) - (1 << i) for i in range(13))):
+        raise ValueError('The twelve-wire sharpness sorter failed')
+    print('Verified C_6(12) = 10, including the rescheduled sorter on all 4,096 binary inputs.')
+
+
 def main():
     with TemporaryDirectory(prefix='d18-six-layer-preparation-') as directory:
         bank = D17CutBank(Path(directory))
@@ -153,13 +173,10 @@ def main():
             witnesses[width] += 1
         print(f'All {len(children):,} distinct five-layer images close. Witness widths {dict(witnesses)}.')
 
-    log = HERE.parent / 'thin-layers' / 'logs' / 'sat14_first_layer.log'
-    row = next(line for line in log.read_text().splitlines() if line.startswith('11 8 3\t'))
-    network = checked_layers(WIDTH, literal_eval(row.split('NETWORK ', maxsplit=1)[1]), 8)
-    if (sum(map(len, network[:2])) != 8
-            or fastcore.outputs(WIDTH, network) != frozenset((1 << WIDTH) - (1 << i) for i in range(WIDTH + 1))):
+    if sum(map(len, sparse_eleven_sorter()[:2])) != 8:
         raise ValueError('The eleven-wire sharpness sorter failed')
     print('Verified C_6(11) = 8, including the positive control on all 2,048 binary inputs.')
+    check_twelve_wire_sharpness()
 
 
 if __name__ == '__main__':

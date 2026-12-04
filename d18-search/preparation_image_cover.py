@@ -9,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 from diamond_block_replay import compile_token, run_prefix
 from diamond_classes import mapped_image
+from prefix_compression import advance_landings
 from r0381_sparse_thirds import HERE, fastcore
 
 
@@ -62,50 +63,70 @@ def join(offset, left, right):
             comparisons + tuple((a + offset, b + offset) for a, b in other_comparisons))
 
 
+def respects_singleton_limit(width, comparisons, limit):
+    lows = [0] * width
+    highs = [0] * width
+    for a, b in comparisons:
+        advance_landings(lows, highs, a, b)
+        if max(lows[a], highs[b]) > limit:
+            return False
+    return True
+
+
 @cache
-def connected_images(width, count):
+def connected_images(width, count, singleton_limit=None):
     """Generate product factors by the last comparison in a connected component."""
     if width == 1:
         return ((frozenset((0, 1)), ()),) if count == 0 else ()
     if count < width - 1:
         return ()
     representatives = ImageRepresentatives(width)
-    for image, comparisons in connected_images(width, count - 1):
+
+    def extend(image, comparisons, edge):
+        candidate = (*comparisons, edge)
+        if singleton_limit is None or respects_singleton_limit(width, candidate, singleton_limit):
+            representatives.add(fastcore.apply_layer(width, image, (edge,)), candidate)
+
+    for image, comparisons in connected_images(width, count - 1, singleton_limit):
         for edge in fastcore.nonredundant(width, image):
-            representatives.add(fastcore.apply_layer(width, image, (edge,)), comparisons + (edge,))
+            extend(image, comparisons, edge)
     for left_width in range(1, width // 2 + 1):
         right_width = width - left_width
         for left_count in range(left_width - 1, count - right_width + 1):
             right_count = count - 1 - left_count
             if left_width == right_width and left_count > right_count:
                 continue
-            for left, right in product(connected_images(left_width, left_count),
-                                       connected_images(right_width, right_count)):
+            for left, right in product(connected_images(left_width, left_count, singleton_limit),
+                                       connected_images(right_width, right_count, singleton_limit)):
                 for oriented in orientations(right_width, right):
                     image, comparisons = join(left_width, left, oriented)
                     for edge in product(range(left_width), range(left_width, width)):
-                        representatives.add(fastcore.apply_layer(width, image, (edge,)), comparisons + (edge,))
+                        extend(image, comparisons, edge)
     return representatives.rows()
 
 
-def component_sizes(width, count, minimum=(1, 0)):
+def component_sizes(width, count, minimum=(1, 0), *, singleton_limit=None):
     """Unordered partitions of wires and comparison budgets into connected factors."""
     if width == count == 0:
         yield ()
     for size in range(minimum[0], min(width, count + 1) + 1):
         low = max(size - 1, minimum[1] if size == minimum[0] else 0)
         for cost in range(low, count + 1):
-            if connected_images(size, cost):
-                for other in component_sizes(width - size, count - cost, (size, cost)):
+            if size == width and cost != count:
+                continue
+            if connected_images(size, cost, singleton_limit):
+                other_shapes = component_sizes(width - size, count - cost, (size, cost),
+                                               singleton_limit=singleton_limit)
+                for other in other_shapes:
                     yield ((size, cost), *other)
 
 
-def preparation_images(width, count):
+def preparation_images(width, count, *, singleton_limit=None):
     representatives = ImageRepresentatives(width)
-    for shape in component_sizes(width, count):
+    for shape in component_sizes(width, count, singleton_limit=singleton_limit):
         # Global complementation fixes the orientation choice of the first nontrivial component.
         anchor = next((i for i, (size, _) in enumerate(shape) if size > 1), 0)
-        for factors in product(*(connected_images(*part) for part in shape)):
+        for factors in product(*(connected_images(*part, singleton_limit) for part in shape)):
             choices = [(factor,) if i == anchor else tuple(orientations(size, factor))
                        for i, ((size, _), factor) in enumerate(zip(shape, factors, strict=True))]
             for rows in product(*choices):

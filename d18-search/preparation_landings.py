@@ -11,8 +11,8 @@ from tempfile import TemporaryDirectory
 from d17_cut_four import D17CutBank, shared_track_fifths
 from diamond_block_replay import compile_token
 from fifth_slice_families import checked_layers
-from prefix_compression import restriction_state
-from preparation_comparisons import effective_edges
+from prefix_compression import advance_landings, restriction_state
+from preparation_comparisons import effective_edges, minimum_five_layer_comparisons
 from r0381_sparse_thirds import CERTIFICATE, COVER, HERE, WIDTH, image_lookup
 from signed_branch_replay import (compile_fiber_counter, cut_three, fifth_candidates, merge_catalogue,
                                   prepare_fifth_problems, replay_catalogues)
@@ -24,13 +24,6 @@ CERTIFICATE_PATH = HERE / 'results' / 'r0169-8033-preparation-landings.json'
 
 def matching_mask(layer):
     return sum(BITS[edge] for edge in layer)
-
-
-def advance_landings(lows, highs, a, b):
-    """Keep the longest low and high singleton paths at the gate outputs."""
-    low, high = max(lows[a], lows[b]), max(highs[a], highs[b])
-    lows[a], lows[b] = (low + 1 if low >= 0 else -1), -1
-    highs[a], highs[b] = -1, (high + 1 if high >= 0 else -1)
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,12 +92,12 @@ def prepare(prefix, signs):
 
 
 def fifth_requirement(width, comparisons, columns, lows, highs):
-    # C_5(r) >= 2r - 11 for r >= 9, including the once-pruned width.
-    base = 2 * width - 11
+    base = minimum_five_layer_comparisons(width)
     visits = tuple(map(max, lows, highs))
     longest = max(visits)
-    bound = max(base, base - 2 + longest)
-    marked = {v for v, length in enumerate(visits) if length == longest} if longest >= 2 else set()
+    reduced = minimum_five_layer_comparisons(width - 1) + longest
+    bound = max(base, reduced)
+    marked = {v for v, length in enumerate(visits) if length == longest} if reduced >= base else set()
     scope = guarded = 0
     for a, b in effective_edges(columns):
         bit = BITS[a, b]
