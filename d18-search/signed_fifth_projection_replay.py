@@ -13,11 +13,15 @@ from tempfile import TemporaryDirectory
 
 from d17_cut_four import (
     D17CutBank, FIFTH_PROJECTION_MINIMUM, FIFTH_SCOPE_WITNESSES, FIFTH_TEN_WIRE_FIBERS,
-    FIFTH_TEN_WIRE_MINIMUM, enlarged_fibre_placements, fibers, has_nine_wire_refutation, unordered_pairs,
+    FIFTH_TEN_WIRE_MINIMUM, checked_fifth_pattern, enlarged_fibre_placements, fibers,
+    has_nine_wire_refutation, unordered_pairs,
 )
+from diamond_classes import mapped_image
 from fifth_fiber_rank_replay import (
     PROOF as DENSE_PROOF, checked_archive_start, checked_layers_for_fifths, fiber_catalogues, local_catalogues,
 )
+from fifth_preimage_orientations import minimum_preimage_supports, oriented_preimage_support
+from fifth_slice_families import checked_layers
 from r0381_sparse_thirds import CERTIFICATE, HERE, WIDTH, edge_bits, fastcore, read_enumerated_matchings, write_atlas
 from rank_activity import bit_positions
 from rank_family_isolation import compile_rank_isolation, live_rank_families
@@ -97,6 +101,82 @@ def projection_cuts(candidates):
     return sorted({cut for fibre in candidates for cut in fibre.cuts()})
 
 
+def checked_fibres(image, active, cuts, refutes):
+    candidates = [checked_fibre(image, active, cut) for cut in cuts]
+    if len({(fibre.real, fibre.fixed) for fibre in candidates}) != len(candidates):
+        raise ValueError('A signed fibre is listed twice')
+    for fibre, cut in zip(candidates, cuts, strict=True):
+        for mask in cut['forbidden']:
+            if (type(mask) is not int or mask & ~fibre.scope or mask in fibre.forbidden
+                    or not refutes(fibre.width, fibre.source, mask)):
+                raise ValueError('A forbidden row has no checked nine-wire refutation')
+            fibre.forbidden.add(mask)
+    return candidates
+
+
+def checked_oriented_cut(bank, image, record):
+    fifth, = checked_layers(WIDTH, (record['fifth'],), 1)
+    ref, fixed, dual, order = record['witness']
+    if (len(order) not in (9, 10, 11) or len(set(order)) != len(order)
+            or any(type(wire) is not int or not 0 <= wire < WIDTH for wire in order)
+            or type(fixed) is not int or not 0 <= fixed < 1 << WIDTH
+            or any(fixed >> wire & 1 for wire in order) or type(dual) is not bool):
+        raise ValueError('Invalid signed hard output placement')
+    references = bank.five_layer_bank(len(order)).images
+    if type(ref) is not int or ref not in references:
+        raise ValueError('Unknown hard output reference')
+    target = frozenset(fixed | word for word in mapped_image(references[ref], order, dual))
+    free = record['free']
+    source = oriented_preimage_support(image, fifth, target, free, record['reverse'])
+    cut = checked_fifth_pattern(source, fifth, target)
+    if cut is None or cut[1] != sum(BITS[fifth[i]] for i in bit_positions(free)):
+        raise ValueError('The recorded orientations do not yield their forbidden projection')
+    return cut
+
+
+def learn_oriented_cuts(screen, atlas, job, scopes, cuts, bank, counter, *, rounds, batch):
+    """Learn short projections from actual hard images of sampled fifths."""
+    cuts = set(cuts)
+    records = []
+    sampled = 0
+    image = job[2]
+    active = sum(BITS[edge] for edge in job[-1])
+    for attempt in range(rounds + 1):
+        fifths = sample_fifths(screen, atlas, job, scopes, sorted(cuts), batch)
+        if not fifths:
+            return True, sampled, records
+        if attempt == rounds:
+            break
+        sampled += len(fifths)
+        masks = [sum(BITS[edge] for edge in fifth) for fifth in fifths]
+        before = len(records)
+        for fifth, mask in zip(fifths, masks, strict=True):
+            if any(mask & scope == pattern for scope, pattern in cuts):
+                continue
+            child = fastcore.apply_layer(WIDTH, image, fifth)
+            witness = bank.fifth_witness(counter, child)
+            if witness is None:
+                continue
+            target = bank.five_layer_banks[len(witness[-1])].mapped_witnesses[witness]
+            choices = []
+            for source in minimum_preimage_supports(image, fifth, target, limit=12):
+                projection = checked_fifth_pattern(source, fifth, target)
+                if projection is None:
+                    raise ValueError('The minimized preimage fails its direct inclusion check')
+                scope, pattern = projection
+                score = sum(other & scope == pattern for other in masks), -(scope & active).bit_count()
+                choices.append((score, source, scope, pattern))
+            _, source, scope, pattern = max(choices, key=lambda choice: choice[0])
+            free = sum(1 << i for i, edge in enumerate(fifth) if pattern & BITS[edge])
+            reverse = sum(1 << i for i, (a, b) in enumerate(fifth) if not free >> i & 1
+                          and any(word >> a & 1 and not word >> b & 1 for word in source))
+            records.append(dict(fifth=fifth, witness=witness, free=free, reverse=reverse))
+            cuts.add((scope, pattern))
+        if len(records) == before:
+            break
+    return False, sampled, records
+
+
 def sample_fifths(screen, atlas, job, scopes, cuts, limit):
     request = StringIO()
     write_atlas(request, atlas)
@@ -109,8 +189,8 @@ def sample_fifths(screen, atlas, job, scopes, cuts, limit):
     return fifths
 
 
-def excludes_fifths(screen, atlas, job, scopes, candidates, *, rank_tree=None, rank_isolation=None):
-    cuts = projection_cuts(candidates)
+def excludes_fifths(screen, atlas, job, scopes, candidates, *, support_cuts=(), rank_tree=None, rank_isolation=None):
+    cuts = sorted(set(support_cuts).union(projection_cuts(candidates)))
     one_hits = lambda _: scopes
     forbidden = lambda _: cuts
     (_, domains), = projected_mates(screen, atlas, [job], max_options=0 if rank_tree is None else None,
@@ -133,11 +213,12 @@ def excludes_fifths(screen, atlas, job, scopes, candidates, *, rank_tree=None, r
                                  projection_cuts=forbidden, check_leaf=check_leaf))
 
 
-def discover(screen, atlas, job, scopes, candidates, refutes, *, rounds, batch):
+def discover(screen, atlas, job, scopes, candidates, refutes, *, rounds, batch, support_cuts=()):
     """Learn narrow patterns from a bounded sample of still-feasible fifths."""
     sampled = 0
     for _ in range(rounds):
-        fifths = sample_fifths(screen, atlas, job, scopes, projection_cuts(candidates), batch)
+        cuts = sorted(set(support_cuts).union(projection_cuts(candidates)))
+        fifths = sample_fifths(screen, atlas, job, scopes, cuts, batch)
         if not fifths:
             return True, sampled
         sampled += len(fifths)
@@ -154,7 +235,7 @@ def discover(screen, atlas, job, scopes, candidates, refutes, *, rounds, batch):
     return False, sampled
 
 
-def run(directory, checkpoints, proof, *, discovery=False, rounds=128, batch=24,
+def run(directory, checkpoints, proof, *, discovery=False, learn_preimages=False, rounds=128, batch=24,
         fibre_widths=(10,), fibre_limit=FIFTH_TEN_WIRE_FIBERS):
     stock = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     prefix, third = checked_archive_start(proof, stock)
@@ -199,43 +280,50 @@ def run(directory, checkpoints, proof, *, discovery=False, rounds=128, batch=24,
             row_atlas, job = attached
         active = sum(BITS[edge] for edge in job[-1])
         scopes = one_hits(job)
+        oriented = list(row.get('oriented', ()))
+        support_cuts = {checked_oriented_cut(bank, job[2], cut) for cut in oriented}
+        raw_cuts = row.get('cuts', ()) if discovery else row['cuts']
+        candidates = checked_fibres(job[2], active, raw_cuts, refutes)
         if discovery:
-            candidates = []
+            known = {(fibre.real, fibre.fixed) for fibre in candidates}
             sampled = 0
+            closed = False
             for width in fibre_widths:
-                candidates.extend(candidate_fibres(small, counter, job[2], active, width, fibre_limit))
-                closed, visited = discover(screen, row_atlas, job, scopes, candidates, refutes, rounds=rounds, batch=batch)
+                placed = candidate_fibres(small, counter, job[2], active, width, fibre_limit)
+                candidates.extend(fibre for fibre in placed if (fibre.real, fibre.fixed) not in known)
+                closed, visited = discover(screen, row_atlas, job, scopes, candidates, refutes,
+                                           rounds=rounds, batch=batch, support_cuts=support_cuts)
                 sampled += visited
                 if closed:
                     break
-            else:
+            if not closed and learn_preimages:
+                cuts = support_cuts.union(projection_cuts(candidates))
+                closed, visited, learned = learn_oriented_cuts(screen, row_atlas, job, scopes, cuts, bank, counter,
+                                                               rounds=rounds, batch=batch)
+                sampled += visited
+                oriented.extend(learned)
+                support_cuts.update(checked_oriented_cut(bank, job[2], cut) for cut in learned)
+            if not closed:
                 print(f'Fourth {fourth} remains open after sampling {sampled:,} fifths.', flush=True)
                 continue
             row = dict(fourth=fourth, cuts=[fibre.record() for fibre in candidates if fibre.forbidden])
             if use_dense_fibres:
                 row['dense_fibres'] = True
+            if oriented:
+                row['oriented'] = oriented
             print(f'Sampled {sampled:,} fifths during discovery.', flush=True)
-        candidates = [checked_fibre(job[2], active, cut) for cut in row['cuts']]
-        if len({(fibre.real, fibre.fixed) for fibre in candidates}) != len(candidates):
-            raise ValueError('A signed fibre is listed twice')
-        for fibre, cut in zip(candidates, row['cuts'], strict=True):
-            for mask in cut['forbidden']:
-                if (type(mask) is not int or mask & ~fibre.scope or mask in fibre.forbidden
-                        or not refutes(fibre.width, fibre.source, mask)):
-                    raise ValueError('A forbidden row has no checked nine-wire refutation')
-                fibre.forbidden.add(mask)
         rank_tree = row.get('rank_tree')
         if not excludes_fifths(screen, row_atlas, job, scopes, candidates,
-                               rank_tree=rank_tree, rank_isolation=rank_isolation):
+                               support_cuts=support_cuts, rank_tree=rank_tree, rank_isolation=rank_isolation):
             raise ValueError('The checked constraints still permit a completion')
         records.append(row)
         rank_test = f' and rank checks on {rank_tree["options"]:,} mate and idle choices' if rank_tree else ''
-        print(f'Closed fourth {fourth} from {sum(len(fibre.forbidden) for fibre in candidates):,} '
+        print(f'Closed fourth {fourth} from {len(support_cuts) + sum(len(fibre.forbidden) for fibre in candidates):,} '
               f'checked signed projections{rank_test}.', flush=True)
     if pending.keys() != rejected:
         raise ValueError('Some fourths were neither prepared nor excluded by the sorted-pair check')
     for fourth, row in pending.items():
-        if not discovery and (row['cuts'] or 'rank_tree' in row or row.get('dense_fibres')):
+        if not discovery and (row['cuts'] or 'rank_tree' in row or row.get('dense_fibres') or row.get('oriented')):
             raise ValueError('The sorted-pair exclusion precedes the recorded projection proof')
         records.append(dict(fourth=fourth, cuts=[]))
         print(f'Closed fourth {fourth} by the sorted-pair check.', flush=True)
@@ -247,6 +335,7 @@ def main():
     parser.add_argument('proof', type=Path, default=PROOF, nargs='?')
     parser.add_argument('--fourth-checkpoints', type=Path, help='reuse checked narrow catalogues')
     parser.add_argument('--discover', type=Path, metavar='OUTPUT')
+    parser.add_argument('--learn-preimages', action='store_true', help='derive additional cuts from hard output images')
     parser.add_argument('--rounds', type=int, default=128)
     parser.add_argument('--batch', type=int, default=24)
     parser.add_argument('--width', type=int, choices=FIBRE_MINIMA, default=10, help='initial fibre width in discovery')
@@ -255,12 +344,15 @@ def main():
     args = parser.parse_args()
     if min(args.rounds, args.batch, args.fibres) <= 0:
         parser.error('the round, batch and fibre limits must be positive')
+    if args.learn_preimages and args.discover is None:
+        parser.error('--learn-preimages requires --discover')
     max_width = args.width if args.max_width is None else args.max_width
     if max_width < args.width:
         parser.error('the maximum fibre width precedes the initial width')
     proof = json.loads(args.proof.read_bytes())
     with TemporaryDirectory(prefix='d18-signed-fifth-projection-') as temp:
         result = run(Path(temp), args.fourth_checkpoints, proof, discovery=args.discover is not None,
+                     learn_preimages=args.learn_preimages,
                      rounds=args.rounds, batch=args.batch, fibre_widths=range(args.width, max_width + 1),
                      fibre_limit=args.fibres)
     if args.discover is not None:

@@ -5115,6 +5115,12 @@ candidates and 1,916 projected fourths. The cut-four views leave
 matchings before an exact sixth-layer join. At least 258 of 442
 partitions now have complete proofs.
 
+The cold replay of partition `11502` regenerates 56,846 fourth
+candidates and 2,416 projected fourths. The cut-four views leave
+2,267 fourths, and the suffix proof excludes all 69,521 fifth
+matchings before an exact sixth-layer join. At least 259 of 442
+partitions now have complete proofs.
+
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
@@ -5158,7 +5164,7 @@ The same replay closes one sampled fourth in each of partitions
 `10264`, `10834`, `11192`, and `11502`. The earlier shared-track
 census left 137 fifths across these four branches. This adds 586
 checked local rows to the proof archive. The separate complete
-replay above covers the rest of partition `11192`.
+replays above cover the rest of partitions `11192` and `11502`.
 
 #### Join only the forbidden projections
 
@@ -5208,13 +5214,53 @@ including idleness. Three of their families fail the local rank
 activity test, and the other five fail the projected rank
 formulas. The case split uses no full fifth matching.
 
-Seven of the eight dense `4047` branches now have a proof using
-these signed cuts. The largest branch, with 12,800 fifths in the
-earlier census, still uses the rank-tail replay. In a bounded
-control on that branch, sampling 192 residual fifths and pulling
-checked D(17) witnesses back through them gave 51 further
-forbidden projections. The sampled rule family leaves the
-largest branch open.
+#### Choose preimages with fewer effective comparisons
+
+Suppose a matching `F` sends a cut-four image onto a set
+containing a checked hard image `H`. Each word of `H` has a
+set of possible preimages. For each of those choices, record
+whether the input was increasing or decreasing at each
+comparison of `F` with unequal outputs. Equal outputs impose
+no orientation condition.
+
+Choose a set `T` of comparisons allowed to vary in orientation.
+For each hard output word, take its set of possible orientations
+and forget the coordinates in `T`. These projected sets have
+nonempty intersection exactly when one orientation outside `T`
+works for every word of `H`. Any preimages chosen under this
+common orientation make the comparisons outside `T` fixed
+permutations. Checking the sets `T` in increasing size finds the
+minimum number of effective comparisons needed by a support.
+The implementation uses a bitset of orientations and applies
+one-coordinate projections by closing the bitset under flips.
+
+On the largest `4047` branch, the 51 initially learned hard
+images give cuts covering 3,772 of the 12,800 saved fifths under
+this minimum-trigger choice. Selecting each preimage independently
+covered 1,068. The optimized supports also transfer 32 exclusions
+to two nearby fourth branches, up from 20.
+
+Continuing discovery gives 385 distinct oriented cuts. Together
+with 1,326 earlier signed projection cuts, the 64 verified
+nine-wire fibre catalogues, and the ordinary shared-track
+requirements, they give an empty join on the largest branch.
+The archive stores each hard reference, its anchor fifth, and
+the fixed or free orientation of each comparison. Replay
+reconstructs the support and verifies the hard image and
+forbidden projection before checking the join. All eight
+dense `4047` branches now have proofs that avoid listing fifths
+during replay.
+
+The resulting supports rule out 476 of 1,316 saved fifths on
+the seven other dense branches. Reusing the same hard output
+references and choosing fresh preimages on each neighboring
+fourth increases that coverage to 665. The same labelled
+references find no exclusions among 11,226 fifths in a
+twelve-branch sample of fixed third `8033`.
+
+To learn more oriented cuts, pass `--learn-preimages` with
+`--discover`. Discovery can start with previously checked
+fibre rows and oriented supports.
 
 Relabelling entire ten- and eleven-wire tables into a held-out
 sample removed 12 of 7,501 fifths and closed no additional fourth

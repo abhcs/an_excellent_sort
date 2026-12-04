@@ -110,6 +110,9 @@ excludes 829 projected fourths in partition `11035` before listing fifths.
 reuses the nine-wire D(17) bank on ten- through twelve-wire fibres
 to exclude that partition's 32 busiest fourth branches before
 listing their fifths.
+[Choosing preimages jointly](proof-reuse-review.md#choose-preimages-with-fewer-effective-comparisons)
+also closes the largest sampled branch of `4047` with an empty
+matching join. Its earlier replay listed 12,800 fifths.
 The [three-layer covering-matching rule](three-layer-endings.md)
 also excludes a saved-prefix perturbation that passes the rank-only
 and single-rank tests.
