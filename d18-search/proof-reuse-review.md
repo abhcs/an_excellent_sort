@@ -5069,6 +5069,13 @@ fourth candidates and their 1,504 projected fourths. The
 cut-four views leave 1,295, and the suffix replay closes
 all 40,216 generated fifths. At least 250 of 442 partitions
 now have complete proofs.
+
+The standard proof of partition `11067` independently
+regenerates 36,857 fourth candidates and 1,519 projected
+fourths. The cut-four views leave 1,345 fourths. The suffix
+proof excludes all 20,811 generated fifths before an exact
+sixth-layer join, bringing the checked total to at least
+251 of 442 partitions.
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
