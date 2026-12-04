@@ -25,9 +25,9 @@ PROJECTED_CONTROL = ((0, 6), (1, 7), (2, 11), (3, 14), (4, 17), (5, 8), (9, 12),
 
 
 def minimum_comparisons(width):
-    """The nine- and ten-wire bases, then the seven-comparison eleven-wire base."""
+    """The nine- and ten-wire bases and the eight-comparison eleven-wire base."""
     if width >= 11:
-        return 2 * width - 15
+        return 2 * width - 14
     return {9: 3, 10: 4}.get(width, 0)
 
 

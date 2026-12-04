@@ -640,8 +640,9 @@ In the complete perfect-third cover of `n18-r0000`, 5,348 of
 22,054 classes have a relevant ten-real view, 1,730 yield a
 pairwise parity requirement, and 1,664 yield an edge-hit scope
 before intersecting with the legal fourth graph or the existing
-scopes. Across four high-scope thirds the complete counts with
-the ordinary and previous preparation scopes are as follows.
+scopes. Across four high-scope thirds the complete counts
+used the ordinary scopes and the earlier preparation bound
+$C_6(n)\ge2n-15$.
 
 | Perfect third index | Fourths before the parity scopes | Fourths after |
 | ---: | ---: | ---: |
@@ -749,6 +750,73 @@ earlier and leaves the default replay as it was.
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/preparation_landings.py
+~~~
+
+### The sharp six-layer preparation count on eleven wires
+
+The preparation count strengthens to
+
+$$
+C_6(11)=8,\qquad C_6(n)\ge 2n-14\quad(n\ge11).
+$$
+
+The earlier argument already excludes six or fewer comparisons
+on eleven wires. The image-cover recursion gives 1,514
+seven-comparison candidates. The six-layer count bounds on
+ten and nine reals remove 1,227 and 105 respectively by fixing
+inputs. At ten reals the four-comparison equality case still
+requires disjoint gates. The checked six-layer D(17) image
+bank excludes 92 more, leaving 90 parents.
+
+The first of six suffix layers must use four or five effective
+comparisons, since the resulting preparation before a five-layer
+suffix must use at least $C_5(11)\ge11$ in total. Fix one or two
+sentinels within the eleven-real preparation and let $P$ be their
+landing positions. If its remaining preparation uses $a$ gates,
+a first suffix matching $M$ of size $s$ must satisfy
+
+$$
+\#\{e\in M:e\cap P\ne\varnothing\}\le
+s+a-C_5(11-|P|).
+$$
+
+For fixed idle positions, the left side is the number of used
+wires in $P$ minus one if its two wires are paired together.
+Therefore each restriction either allows the idle set,
+rules it out, or forces a specific comparison. Combine the
+forced pairs and enumerate perfect covers of the remaining
+used wires on the effective edge graph. The same formula
+applies to larger sets $P$ by subtracting the number of
+selected edges entirely within $P$.
+
+The resulting 14,734 first matchings are cut to 10,039 across
+37 parents by replaying the exact signed preparations, now
+including the first matching. These give 1,856 distinct
+five-layer images after checked relabellings. All have checked
+signed inclusions of previously refuted D(17) images, with
+1,853 proofs on nine reals, two on ten and one on eleven.
+A saved eight-layer sorter with first two comparison counts
+three and five verifies the upper bound on all 2,048 inputs.
+The two-comparison sentinel recurrence gives the new bound
+at every higher width. The fourth-count checker now uses it.
+
+| Fixed third | Fourth count with the earlier preparation bound | Fourth count with the new bound |
+| --- | ---: | ---: |
+| `n18-r0000` projected control above | 31,944,440 | 30,515,224 |
+| `n18-r0169/4047` | 10,914,119 | 5,616,735 |
+
+These counts cover the complete legal fourth families after
+the ordinary scopes and before the projected fifth join.
+An additional 897 of the 24,807 archived projected fourths of
+`4047` fail the stronger scopes. That frontier already has
+a complete proof. On the saved native journal for `8033`,
+161 of 678,648 projected fourths from 127 open partitions
+fail the stronger scopes. Every one of those partitions
+still has a projected fourth after the check.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/six_layer_preparation.py
 ~~~
 
 ### Sparse images require incompatible fifth matchings
