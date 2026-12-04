@@ -56,13 +56,15 @@ def effective_edges(columns):
                  if columns[a] & ~columns[b] and columns[b] & ~columns[a])
 
 
-def placement_bank(prefix, widths=range(9, WIDTH + 1), *, include_ten_wire_equality=False):
+def placement_bank(prefix, widths=range(9, WIDTH + 1), *,
+                   include_nine_wire_equality=False, include_ten_wire_equality=False):
     """Prepare the cut-two restrictions once for an entire third family."""
     first, second = prefix
     second = tuple(edge for edge in second if edge not in first)
     states = {}
     for width in widths:
-        bound = minimum_comparisons(width) - (width != 10)
+        include_equality = width == 10 or (width == 9 and include_nine_wire_equality)
+        bound = minimum_comparisons(width) - (not include_equality)
         second_minimum = max(0, len(second) - (WIDTH - width))
         for initial in normalized_placements(first, WIDTH, (width,)):
             first_count = sum(initial[a] == initial[b] == 0 for a, b in first)

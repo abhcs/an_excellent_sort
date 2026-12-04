@@ -47,6 +47,16 @@ class PeakPair(NamedTuple):
         return scope, min(max(left, right - 1), max(right, left - 1))
 
 
+def preparation_view(state, third, available, minimum):
+    columns, _ = after_matching(state.columns, state.signs, state.used, third)
+    real = sum(1 << v for v, values in enumerate(columns) if values is not None)
+    signs = type_step(state.signs, third)
+    scope = sum(BITS[edge] for edge in effective_edges(columns)) & available
+    crossing = sum(bit for (a, b), bit in BITS.items() if (real >> a ^ real >> b) & 1) & available
+    swaps = sum(bit for (a, b), bit in BITS.items() if crossing & bit and signs[a] > signs[b])
+    return PeakView(real, crossing, swaps, scope, minimum)
+
+
 def ten_wire_views(states, third, available):
     """Project disjoint ten-real preparations from cut two to cut three."""
     chosen = sum(BITS[edge] for edge in third)
@@ -57,13 +67,8 @@ def ten_wire_views(states, third, available):
         # A total of four at cut four can only be attained with disjoint gates.
         if count > 4 or effective & state.touches:
             continue
-        columns, _ = after_matching(state.columns, state.signs, state.used, third)
-        real = sum(1 << v for v, values in enumerate(columns) if values is not None)
-        signs = type_step(state.signs, third)
-        scope = sum(BITS[edge] for edge in effective_edges(columns)) & available
-        crossing = sum(bit for (a, b), bit in BITS.items() if (real >> a ^ real >> b) & 1) & available
-        swaps = sum(bit for (a, b), bit in BITS.items() if crossing & bit and signs[a] > signs[b])
-        views.setdefault(PeakView(real, crossing, swaps, scope, 5 - count), initial)
+        view = preparation_view(state, third, available, 5 - count)
+        views.setdefault(view, initial)
     return views
 
 

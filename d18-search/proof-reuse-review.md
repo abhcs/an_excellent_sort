@@ -1021,6 +1021,114 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/five_layer_preparation.py
 ~~~
 
+### Joint omission budgets transfer across thirds
+
+Let $R_i$ be the routed real support of a signed restriction
+after the fourth. If the restriction retains $g_i$ effective
+preparation comparisons, its fifth must use at least
+$C_5(|R_i|)-g_i$ effective comparisons. Give $R_i$ a budget
+of $|R_i|-2(C_5(|R_i|)-g_i)$ omissions. An idle real wire
+or one paired outside $R_i$ spends one omission.
+Ignoring comparisons that are ordered inside the restriction
+gives a relaxation. An obstruction in this complete mate
+graph therefore excludes every possible fifth.
+
+For any list of supports and omission budgets, the
+complete mate graph can be checked on just the membership
+patterns with odd multiplicity. A wire has one membership
+bit for each support. Pad the ambient wire count to even
+with a wire outside all supports if necessary. Completing
+a partial matching to a perfect matching can only lower
+its omissions. Now contract the perfect matching to a
+multigraph on the membership patterns and discard loops.
+Pairings between different patterns spend one omission in
+each bit where they differ. The odd-degree vertices of
+the multigraph are precisely the patterns of odd
+multiplicity. Decompose its edges into trails pairing
+odd-degree vertices and closed trails. Replace each trail
+between odd patterns by a single pair of its endpoints.
+In every coordinate the new pair spends at most what the
+trail spent. Conversely, a matching on the odd patterns
+can be realized on one wire from each such pattern, with
+all other wires paired inside their own patterns. Deleting
+the dummy wire leaves the same omission counts. This gives
+an exact dynamic program on remaining odd patterns and
+remaining budget per support. It allows unequal budgets
+and supports of both parities.
+[Omission checker](matching_omission_budgets.py) ·
+[D(17) Hamming costs](d17_feedback_round9_frontier.md#3-a-cheap-exact-construction-from-hamming-costs)
+
+The fourth matters to this test through the effective
+comparison counts and changes in membership-pattern parity.
+Outside the effective scopes, a comparison changes parity
+only if some of the views with exactly one real endpoint
+move their real endpoint and some keep it. If all such
+views swap, the two membership
+patterns exchange and their parities are unchanged. Thus
+fixing the fourth's projection on the effective scopes and
+these differing swaps suffices to exclude an entire family.
+
+The same proof transports across a family of thirds. Return
+to the original signed placements at cut two and record any
+comparison that is effective in a view, or that has conflicting
+fixed routing among the views. Fix the seed third's projection
+on those comparisons. Each other selected comparison acts
+as one common identity or swap across all views, including
+their fixed values. Undo the seed's common swaps and apply
+those of the new third. This carries the same views, effective
+counts and semantic comparison scopes to the new third.
+Relabel a family of fourths by this permutation. If a moved
+comparison reverses orientation, its outputs undergo one
+additional common swap, which leaves all membership-pattern
+parities unchanged.
+
+On the full 24,807-fourth archived residual of `n18-r0169/4047`,
+509 nine- and ten-real views exclude 17 fourths at peak
+budgets and 10 more when views one comparison below peak
+are allowed into the join. The exclusions come from 19
+distinct fourth projections. The largest peak-only proof
+has a broad legal family before count scopes, and every
+member of that family already fails the earlier count scopes.
+
+The largest proof using relaxed budgets has seven nine-real
+views, four with budget one and three with budget three.
+It fixes a single fourth comparison in a scope of 63.
+At its source third, 115,701 legal fourths satisfy that
+projection. The ordinary and preparation count scopes
+leave 272, including 258 of sizes eight and nine. Four
+are in the archived projected residual. At cut two, the
+same signed placements can be transported across 1,568
+labelled size-eight thirds and 32 size-nine thirds. The
+specific size-eight seed fourth remains nonredundant on
+518 of those size-eight thirds and on zero of those
+size-nine thirds. Each of those 518 seed fourths fails an
+earlier count scope. For eight separately sampled size-eight
+thirds, transporting the entire family and applying the
+earlier count scopes leaves 374 size-eight or size-nine
+fourths across four of those thirds. The same proof excludes
+all 374. The existing projected nine-wire catalogue join
+also excludes all 374. The transported proof certifies
+them before that join. Eight sampled size-nine thirds
+give zero fourths after the count scopes.
+The other fourths at those thirds remain to be accounted for.
+[Archive and transport check](preparation_omissions.py)
+
+For an earlier test on `n18-r0000`, two saturated ten-real
+supports split the fifth into four membership blocks. A
+third saturated nine-real support that meets three blocks
+oddly would spend three omissions despite a budget of one.
+Among all 22,054 perfect-third classes, 442 supplied
+1,642 candidate scopes beyond the earlier two-view
+parity test. In every candidate the older fourth requirements
+already force at least one restriction below its peak.
+The three-support version therefore adds no early fourth
+exclusion on that complete control.
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3 d18-search/preparation_omissions.py --check-transport
+~~~
+
 ### Sparse images require incompatible fifth matchings
 
 Suppose the Boolean image after layer four contains a signed copy
