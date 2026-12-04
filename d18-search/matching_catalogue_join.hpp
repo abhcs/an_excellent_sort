@@ -87,6 +87,13 @@ struct MatchingConflicts {
     std::array<int, 2 * (width - 2)> adjacent{};
 };
 
+struct ConditionalHit {
+    // A forbidden projection P on S requires an edge of S minus P
+    // once every edge of P has been selected.
+    EdgeSet trigger;
+    EdgeSet extensions;
+};
+
 struct CatalogueJoin {
     std::vector<ChoiceView> views;
     std::array<std::vector<EdgeUpdate>, ambient_edges> updates;
@@ -146,9 +153,22 @@ struct CatalogueJoin {
 
     // Once a view rejects the selected matching, every extension must add
     // an edge in that view. Branch on the first such edge in this order.
-    bool search(EdgeSet available, EdgeSet selected) {
+    bool search(EdgeSet available, EdgeSet selected, const std::vector<ConditionalHit>* conditions = nullptr) {
         const ChoiceView* tight = nullptr;
         unsigned smallest = std::numeric_limits<unsigned>::max();
+        EdgeSet required;
+        if (conditions) {
+            for (const auto& [trigger, extensions] : *conditions) {
+                if ((selected & trigger) != trigger || (selected & extensions).any()) continue;
+                const auto next = extensions & available;
+                const auto count = next.count();
+                if (!count) return false;
+                if (count < smallest) {
+                    smallest = count;
+                    required = next;
+                }
+            }
+        }
         for (const auto& view : views) {
             // The domain already contains only supersets of the selected
             // projection. A row of the same size equals that projection.
@@ -165,12 +185,15 @@ struct CatalogueJoin {
         }
         std::vector<std::pair<int, const Words*>> extensions;
         if (!tight) {
-            if (!enumerate) return true;
-            emit(selected);
-            if (solutions == solution_limit) return true;
-            // Unscoped edges can still matter to a later layer.
+            if (required.none()) {
+                if (!enumerate) return true;
+                emit(selected);
+                if (solutions == solution_limit) return true;
+                // Unscoped edges can still matter to a later layer.
+                required = available;
+            }
             for (int edge = 0; edge < ambient_edges; ++edge)
-                if (available[edge]) extensions.emplace_back(edge, nullptr);
+                if (required[edge]) extensions.emplace_back(edge, nullptr);
         }
         const auto& candidates = tight ? tight->choices : extensions;
         const auto mark = undo.size();
@@ -186,7 +209,7 @@ struct CatalogueJoin {
             }
             auto chosen = selected;
             chosen.set(edge);
-            if (possible && search(available & ~conflicts_now, chosen)) {
+            if (possible && search(available & ~conflicts_now, chosen, conditions)) {
                 rewind(mark);
                 return true;
             }

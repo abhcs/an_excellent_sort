@@ -212,9 +212,11 @@ public:
 class ScopedSearch {
     CatalogueJoin& join;
     const std::vector<EdgeSet>& scopes;
+    const std::vector<ConditionalHit>* conditions;
 
 public:
-    ScopedSearch(CatalogueJoin& join, const std::vector<EdgeSet>& scopes) : join(join), scopes(scopes) {}
+    ScopedSearch(CatalogueJoin& join, const std::vector<EdgeSet>& scopes,
+                 const std::vector<ConditionalHit>* conditions) : join(join), scopes(scopes), conditions(conditions) {}
 
     bool search(EdgeSet available, const EdgeSet& selected) {
         EdgeSet required;
@@ -229,7 +231,7 @@ public:
                 required = next;
             }
         }
-        if (required.none()) return join.search(available, selected);
+        if (required.none()) return join.search(available, selected, conditions);
 
         // When a catalogue view has fewer remaining rows, branch on that view.
         for (const auto& view : join.views) {
@@ -279,7 +281,8 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
                                               const std::vector<MatchRows>& atlas, EdgeSet available,
                                               unsigned limit, std::vector<EdgeSet> scopes,
                                               const SharedTrackScopes* tracks = nullptr, const Fourth& fourth = {},
-                                              Enumeration* enumeration = nullptr) {
+                                              Enumeration* enumeration = nullptr,
+                                              const std::vector<ConditionalHit>* conditions = nullptr) {
     CatalogueJoin join(conflicts, enumeration ? enumeration->id : 0, enumeration != nullptr);
     if (enumeration) join.solution_limit = enumeration->limit;
     EdgeSet forbidden;
@@ -311,7 +314,7 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
             return join.updates[a.first].size() > join.updates[b.first].size();
         });
     if (tracks) scopes = tracks->scopes(fourth, available, mandatory);
-    ScopedSearch search(join, scopes);
+    ScopedSearch search(join, scopes, conditions);
     if (enumeration) {
         search.search(available, mandatory);
         enumeration->solutions = join.solutions;
@@ -363,14 +366,26 @@ std::optional<std::array<Wires, width>> mates(const std::vector<ProjectedView>& 
     }
     return result;
 }
+
+bool read_edge_set(std::istream& input, EdgeSet& edges) {
+    int size;
+    if (!(input >> size) || size < 0 || size > ambient_edges) return false;
+    for (int i = 0, number; i < size; ++i) {
+        if (!(input >> number) || number < 0 || number >= ambient_edges) return false;
+        edges.set(number);
+    }
+    return true;
+}
 }
 
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
     const std::string option = argc > 1 ? argv[1] : "";
-    const bool scoped = option == "--one-hit" || option == "--enumerate-one-hit";
+    const bool conditional = option == "--projection-cuts" || option == "--enumerate-projection-cuts";
+    const bool scoped = option == "--one-hit" || option == "--enumerate-one-hit" || conditional;
     const bool track_mode = option == "--shared-tracks" || option == "--enumerate-shared-tracks";
-    const bool enumerate = option == "--enumerate-shared-tracks" || option == "--enumerate-one-hit";
+    const bool enumerate = option == "--enumerate-shared-tracks" || option == "--enumerate-one-hit"
+        || option == "--enumerate-projection-cuts";
     const int limit_index = scoped || track_mode ? 2 : 1;
     if (argc > limit_index + 1) return 1;
     const auto limit = argc > limit_index ? std::stoull(argv[limit_index]) : width * width;
@@ -420,14 +435,16 @@ int main(int argc, char** argv) {
         if (scoped) {
             if (!(std::cin >> count) || count < 0) return 1;
             scopes.resize(count);
-            for (auto& scope : scopes) {
-                int size;
-                if (!(std::cin >> size) || size < 0 || size > ambient_edges) return 1;
-                for (int i = 0, number; i < size; ++i) {
-                    if (!(std::cin >> number) || number < 0 || number >= ambient_edges) return 1;
-                    scope.set(number);
-                }
-            }
+            for (auto& scope : scopes)
+                if (!read_edge_set(std::cin, scope)) return 1;
+        }
+        std::vector<ConditionalHit> conditions;
+        if (conditional) {
+            if (!(std::cin >> count) || count < 0) return 1;
+            conditions.resize(count);
+            for (auto& [trigger, extensions] : conditions)
+                if (!read_edge_set(std::cin, trigger) || !read_edge_set(std::cin, extensions)
+                    || (trigger & extensions).any()) return 1;
         }
         Fourth fourth;
         if (track_mode) {
@@ -441,15 +458,16 @@ int main(int argc, char** argv) {
                 fourth.emplace_back(a, b);
             }
         }
+        const auto* cuts = conditions.empty() ? nullptr : &conditions;
         if (enumerate) {
             // One excess solution distinguishes exhaustion at the limit from truncation.
             Enumeration listing{id, limit + 1};
-            mates(views, atlas, available, 0, std::move(scopes), track_mode ? &tracks : nullptr, fourth, &listing);
+            mates(views, atlas, available, 0, std::move(scopes), track_mode ? &tracks : nullptr, fourth, &listing, cuts);
             std::cout << "s " << id << ' ' << listing.solutions << '\n';
             continue;
         }
         const auto domains = mates(views, atlas, available, static_cast<unsigned>(limit), std::move(scopes),
-                                   track_mode ? &tracks : nullptr, fourth);
+                                   track_mode ? &tracks : nullptr, fourth, nullptr, cuts);
         std::cout << id;
         if (domains)
             for (Wires options : *domains) std::cout << ' ' << options;

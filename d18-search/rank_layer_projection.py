@@ -297,26 +297,41 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False, 
     return finals
 
 
-def write_mate_problem(request, index, atlas, problem, scopes=None):
+def write_mate_edge_set(request, mask):
+    if type(mask) is not int or mask < 0 or mask >> len(BITS):
+        raise ValueError('Invalid edge set in the mate query')
+    edges = tuple(bit_positions(mask))
+    print(len(edges), *edges, file=request)
+
+
+def write_mate_problem(request, index, atlas, problem, scopes=None, cuts=None):
     views, active = problem[-2:]
     # Dropping surplus views only adds possible mates.
     views = sorted(views, key=lambda view: view_priority(atlas, view))[:VIEW_COUNTS[-1]]
     write_bounded_views(request, index, views, atlas, active)
+    if cuts is not None and scopes is None:
+        scopes = ()
     if scopes is not None:
         scopes = tuple(scopes)
         print(len(scopes), file=request)
         for scope in scopes:
-            if type(scope) is not int or scope < 0 or scope >> len(BITS):
-                raise ValueError('Invalid one-hit scope in the mate query')
-            edges = tuple(bit_positions(scope))
-            print(len(edges), *edges, file=request)
+            write_mate_edge_set(request, scope)
+    if cuts is not None:
+        print(len(cuts), file=request)
+        for scope, pattern in cuts:
+            if pattern & ~scope:
+                raise ValueError('A forbidden projection is outside its scope')
+            write_mate_edge_set(request, pattern)
+            write_mate_edge_set(request, scope & ~pattern)
 
 
-def projected_mates(screen, atlas, problems, *, max_options=None, one_hit_scopes=None):
+def projected_mates(screen, atlas, problems, *, max_options=None, one_hit_scopes=None, projection_cuts=None):
     """Get each permitted edge and idle wire from feasibility queries on the fifth catalogue."""
     problems = iter(problems)
     command = [str(screen)]
-    if one_hit_scopes is not None:
+    if projection_cuts is not None:
+        command.append('--projection-cuts')
+    elif one_hit_scopes is not None:
         command.append('--one-hit')
     if max_options is not None:
         command.append(str(max_options))
@@ -325,7 +340,8 @@ def projected_mates(screen, atlas, problems, *, max_options=None, one_hit_scopes
         write_atlas(request, atlas)
         for index, problem in enumerate(batch):
             scopes = None if one_hit_scopes is None else one_hit_scopes(problem)
-            write_mate_problem(request, index, atlas, problem, scopes)
+            cuts = None if projection_cuts is None else projection_cuts(problem)
+            write_mate_problem(request, index, atlas, problem, scopes, cuts)
         result = subprocess.run(command, input=request.getvalue(), text=True, capture_output=True, check=True)
         lines = result.stdout.splitlines()
         for index, (problem, line) in enumerate(zip(batch, lines, strict=True)):
@@ -466,19 +482,18 @@ def replay_mate_tree(screen, atlas, problem, domains, row, *, scopes=None):
                for (job, narrowed), child in zip(projected, children, strict=True))
 
 
-def prepare_rank_mate_replay(directory, checkpoints, prefix, third, fourths, *, catalogue_width=9):
+def prepare_rank_mate_replay(directory, checkpoints, prefix, third, fourths, *, on_sorted_rejection=None):
     proof = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     token = compile_token(directory, replay_cache=None if checkpoints is None else checkpoints / 'narrow-replays')
     screen = directory / 'matching_atlas_mates'
-    subprocess.run(['c++', '-O3', '-std=c++17', f'-DD18_CATALOGUE_NARROW={catalogue_width}',
-                    str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
+    subprocess.run(['c++', '-O3', '-std=c++17', str(HERE / f'{screen.name}.cpp'), '-o', str(screen)], check=True)
     counter = compile_fiber_counter(directory)
     templates, atlas = replay_catalogues(token, proof['templates'], 2, 1)
     mergers = {shape: merge_catalogue(token, shape, 1)[:2] for shape in (3, 4)}
     refs = {shape: len(atlas) + i for i, shape in enumerate(mergers)}
     problems = prepare_fifth_problems(
         prefix, [(third, fourth) for fourth in fourths], counter, image_lookup(templates, allow_missing=True), refs,
-        rich_slices=True, fixed_sixth_products=None, saved_fibers=None,
+        rich_slices=True, fixed_sixth_products=None, saved_fibers=None, on_sorted_rejection=on_sorted_rejection,
     )
     atlas = [*atlas, *mergers.values()]
     return counter, screen, atlas, problems

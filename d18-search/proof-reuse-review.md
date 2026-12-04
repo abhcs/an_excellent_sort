@@ -5103,6 +5103,12 @@ candidates and 1,612 projected fourths. The cut-four views leave
 matchings before an exact sixth-layer join. At least 256 of 442
 partitions now have complete proofs.
 
+The cold replay of partition `11341` regenerates 25,672 fourth
+candidates and 1,827 projected fourths. The cut-four views leave
+1,623 fourths, and the suffix proof excludes all 51,967 fifth
+matchings before an exact sixth-layer join. At least 257 of 442
+partitions now have complete proofs.
+
 [Partition archive](results/r0381-8033-checked-partitions.json)
 
 ~~~sh
@@ -5147,6 +5153,38 @@ The same replay closes one sampled fourth in each of partitions
 census left 137 fifths across these four branches. This adds 586
 checked local rows to the proof archive. Each of the four
 partitions still needs a proof covering its other fourths.
+
+#### Join only the forbidden projections
+
+Let `P` be a forbidden projection on an edge scope `S`. A matching
+that takes every edge of `P` must also take an edge of `S ∖ P`.
+The join checks this implication as it builds a partial matching.
+When the trigger has been selected and no such extension remains,
+that branch fails. Otherwise any available hit is a possible next
+edge. This uses ambient edge sets and allows wider fibres with
+the same nine-wire proof bank.
+
+Twelve-wire fibres close the next twenty busiest fourth branches
+of partition `11035` with 6,498 checked forbidden projections.
+Of those local masks, 1,445 use more than 64 bits. Fixing three
+output bits reduces each check to the same nine-wire bank. Together
+with the ten- and eleven-wire proofs, this covers the 32 busiest
+fourth branches, whose ordinary census contains 18,304 fifth
+matchings. The replay lists none of those matchings.
+
+On fixed third `4047`, twelve-wire fibres exclude three of eight
+sampled fourth branches. Keeping the checked cuts and adding
+thirteen-wire fibres excludes two more. The other three branches
+remain outside this projection proof and have the earlier rank
+proof. Fixing four output bits of a thirteen-wire projection
+again leaves a nine-wire check.
+[Mixed-width archive](results/r0169-4047-signed-fifth-projections.json)
+
+Relabelling entire ten- and eleven-wire tables into a held-out
+sample removed 12 of 7,501 fifths and closed no additional fourth
+branch. At cut three, a separate test on 384 fourths that survived
+the existing cut-four checks found no new six-layer refutation
+using the selected eleven-, twelve-, and thirteen-wire fibres.
 
 Discovery samples feasible fifths to select useful local rows. The
 saved proof records only signed placements and forbidden narrow

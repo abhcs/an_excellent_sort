@@ -622,21 +622,30 @@ def ten_wire_fibers(image, seeds):
         yield narrow, wires
 
 
-def has_nine_wire_refutation(bank, image, projected, *, width=10):
-    rejects = (bank.excludes_image if width == 10
-               else partial(has_nine_wire_refutation, bank, projected=(), width=width - 1))
-    endpoints = tuple(dict.fromkeys(wire for edge in projected for wire in edge))
-    for wire in (*endpoints, *(i for i in range(width) if i not in endpoints)):
+def has_smaller_signed_refutation(bank, image, order, remove):
+    """Check each choice of output wires to fix once, in the given order."""
+    for index, wire in enumerate(order[:len(order) - remove + 1]):
         bit = 1 << wire
         low = bit - 1
         groups = [], []
         for word in image:
             groups[bool(word & bit)].append((word & low) | ((word >> 1) & ~low))
-        if width > 10:
-            groups = sorted(groups, key=len, reverse=True)
-        if any(map(rejects, groups)):
-            return True
+        if remove == 1:
+            if any(map(bank.excludes_image, groups)):
+                return True
+        else:
+            remaining = tuple(other - (other > wire) for other in order[index + 1:])
+            for group in sorted(groups, key=len, reverse=True):
+                if (len(group) >= bank.library.minimum
+                        and has_smaller_signed_refutation(bank, group, remaining, remove - 1)):
+                    return True
     return False
+
+
+def has_nine_wire_refutation(bank, image, projected, *, width=10):
+    endpoints = tuple(dict.fromkeys(wire for edge in projected for wire in edge))
+    order = (*endpoints, *(i for i in range(width) if i not in endpoints))
+    return has_smaller_signed_refutation(bank, image, order, width - 9)
 
 
 def preimage_placements(matching, real, fixed):

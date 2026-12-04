@@ -736,7 +736,7 @@ def enumerate_shifted_fifths_batch(screen, atlas, problems):
 
 
 def prepare_fifth_problems(prefix, residual, counter, locate, refs, *, rich_slices, fixed_sixth_products, saved_fibers,
-                           saved_nine_views=None):
+                           saved_nine_views=None, on_sorted_rejection=None):
     current_third = None
     for third, fourth in residual:
         if third != current_third:
@@ -753,6 +753,8 @@ def prepare_fifth_problems(prefix, residual, counter, locate, refs, *, rich_slic
             fibers = list(matching_slices(counter, output, 4, oriented=True))
         extra = list(sorted_pair_views(fibers, refs))
         if None in extra:
+            if on_sorted_rejection is not None:
+                on_sorted_rejection(third, fourth)
             continue
         views = set(extra) | set(signed_views(fourth, states, locate))
         if saved_nine_views is not None:
