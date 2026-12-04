@@ -2,7 +2,8 @@
 fastcore.so with $CC (default cc) when it is missing or older than the source. Every function has a
 pure-Python counterpart that it must agree with (test_fastcore.py); the prover only uses them to
 search, and check_facts.py re-checks every proof step without them. Set SP_PURE=1 to keep everything
-in Python, SP_FC_VERBOSE=1 to see why the core did not load."""
+in Python, SP_FC_VERBOSE=1 to see why the core did not load. Native row helpers support up to
+20 channels, and the native quick-cover helper supports up to 16."""
 import ctypes, os, subprocess, sys
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -47,10 +48,18 @@ def _load():
 
 LIB = _load()
 available = LIB is not None
+MAX_WIDTH = 20
 
 
-def _u32(X):
+def _check_width(n, maximum=MAX_WIDTH):
+    if not 0 <= n <= maximum:
+        raise ValueError(f'fastcore supports widths from 0 through {maximum}, got {n}')
+
+
+def _u32(X, n):
     xs = sorted(X)
+    if xs and (xs[0] < 0 or xs[-1] >= 1 << n):
+        raise ValueError(f'Boolean rows must fit in {n} bits')
     return (ctypes.c_uint32 * max(1, len(xs)))(*xs), len(xs)
 
 
@@ -59,30 +68,44 @@ def _ints(v):
     return (ctypes.c_int * max(1, len(v)))(*v)
 
 
+def _layer_indices(n, layer):
+    flat = []
+    for a, b in layer:
+        if not (0 <= a < n and 0 <= b < n):
+            raise ValueError(f'Comparator endpoints must be in the range of the {n} channels')
+        flat.extend((a, b))
+    return flat
+
+
 def outputs(n, layers):
+    _check_width(n)
     sizes = [len(L) for L in layers]
-    flat = [v for L in layers for c in L for v in c]
+    flat = [v for L in layers for v in _layer_indices(n, L)]
     out = (ctypes.c_uint32 * (1 << n))()
     k = LIB.fc_outputs(n, len(layers), _ints(sizes), _ints(flat), out)
     return frozenset(out[:k])
 
 
 def apply_layer(n, X, L):
-    arr, m = _u32(X)
+    _check_width(n)
+    flat = _layer_indices(n, L)
+    arr, m = _u32(X, n)
     out = (ctypes.c_uint32 * max(1, m))()
-    k = LIB.fc_apply_layer(n, arr, m, len(L), _ints([v for c in L for v in c]), out)
+    k = LIB.fc_apply_layer(n, arr, m, len(L), _ints(flat), out)
     return frozenset(out[:k])
 
 
 def chan_sigs(X, n):
-    arr, m = _u32(X)
+    _check_width(n)
+    arr, m = _u32(X, n)
     sig = (ctypes.c_int * (n * (n + 1)))()
     LIB.fc_chan_sigs(n, arr, m, sig)
     return [tuple(sig[i * (n + 1):(i + 1) * (n + 1)]) for i in range(n)]
 
 
 def nonredundant(n, X):
-    arr, m = _u32(X)
+    _check_width(n)
+    arr, m = _u32(X, n)
     out = (ctypes.c_int * (n * n))()
     k = LIB.fc_nonredundant(n, arr, m, out)
     return [(out[2 * i], out[2 * i + 1]) for i in range(k)]
@@ -90,10 +113,11 @@ def nonredundant(n, X):
 
 def equivalent(A, B, n, budget=50000):
     """(perm, comp) with B = perm(A) or perm(complement A), else None (also when the budget runs out)."""
+    _check_width(n)
     if len(A) != len(B):
         return None
-    a, na = _u32(A)
-    b, nb = _u32(B)
+    a, na = _u32(A, n)
+    b, nb = _u32(B, n)
     perm = (ctypes.c_int * n)()
     comp = ctypes.c_int(0)
     r = LIB.fc_equivalent(n, a, na, b, nb, budget, perm, ctypes.byref(comp))
@@ -103,7 +127,8 @@ def equivalent(A, B, n, budget=50000):
 def automorphisms(X, n, maxg=2000, budget=200000):
     """Relabelings (perm, comp) with perm(X) = X (comp: perm(complement X) = X), identity included;
     (list, complete?)."""
-    arr, m = _u32(X)
+    _check_width(n)
+    arr, m = _u32(X, n)
     perms = (ctypes.c_int * (maxg * n))()
     comps = (ctypes.c_int * maxg)()
     r = LIB.fc_automorphisms(n, arr, m, maxg, budget, perms, comps)
@@ -117,8 +142,9 @@ def canonical_layers(n, pairs, cap, auts, *, requirements=()):
 
     Each requirement pairs a set of edges with a minimum number of retained edges from that set.
     """
+    _check_width(n)
     pairs = sorted(pairs, key=lambda p: p[0] * 32 + p[1])
-    flat = _ints([v for p in pairs for v in p])
+    flat = _ints(_layer_indices(n, pairs))
     perms = _ints([v for p, _ in auts for v in p])
     if len(requirements) > 64:
         raise ValueError('The canonical layer enumerator supports at most 64 requirements')
@@ -146,7 +172,8 @@ def canonical_layers(n, pairs, cap, auts, *, requirements=()):
 def child_keys(n, X, layers):
     """Per layer: (|Y|, hash, hash, invariant) for its child Y = layer(X); equal children give
     equal keys, equivalent children equal sizes and invariants."""
-    arr, m = _u32(X)
+    _check_width(n)
+    arr, m = _u32(X, n)
     pairs = sorted({c for L in layers for c in L})
     idx = {p: k for k, p in enumerate(pairs)}
     cap = max((len(L) for L in layers), default=1)
@@ -156,7 +183,7 @@ def child_keys(n, X, layers):
         lay.extend(idx[c] for c in L)
         lay.extend([0] * (cap - len(L)))
     keys = (ctypes.c_uint64 * (4 * max(1, len(layers))))()
-    LIB.fc_child_keys(n, arr, m, len(pairs), _ints([v for p in pairs for v in p]), cap, len(layers),
+    LIB.fc_child_keys(n, arr, m, len(pairs), _ints(_layer_indices(n, pairs)), cap, len(layers),
                       _ints(lay), keys)
     return [tuple(keys[4 * l:4 * l + 4]) for l in range(len(layers))]
 
@@ -165,7 +192,7 @@ def qcover(n, t2, states, layers, lp=0):
     """The greedy choice of sprove.Prover._qcover: states are its (S, r, (content, chlvl, asap, h), bad,
     lemmas, residual caps, real comparisons per prefix layer) entries, lp the prefix length.
     Returns (indices of the chosen states, indices of open layers)."""
-    assert n <= 16
+    _check_width(n, 16)
     QMAXH = 64
     hasbad, bad, real, chlvl, asap, hh, rr = [], [], [], [], [], [], []
     lemoff, lemcnt, lem, capoff, caplen, caps = [], [], [], [], [], []

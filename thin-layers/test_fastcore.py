@@ -103,6 +103,19 @@ for trial in range(60):
     check(fc.nonredundant(n, X) == nonred, 'nonredundant')
 print(f'outputs, layers, signatures, pairs: done ({time.time() - t0:.0f}s)')
 
+# Width, row, and endpoint bounds must be checked before calling C.
+for args in ((34, {1 << 17}, [(17, 33)]),
+             (18, {1 << 18}, []),
+             (18, {1 << 17}, [(17, 18)])):
+    try:
+        fc.apply_layer(*args)
+    except ValueError:
+        pass
+    else:
+        check(False, f'unsafe apply_layer accepted {args!r}')
+check(fc.apply_layer(fc.MAX_WIDTH, {1}, [(0, fc.MAX_WIDTH - 1)]) == {1 << (fc.MAX_WIDTH - 1)},
+      'apply_layer accepts the documented maximum width')
+
 # 5: equivalence (positive cases from relabelings, negative from different prefixes)
 for trial in range(80):
     n = rng.randint(5, 14)
@@ -185,7 +198,9 @@ print(f'child keys: done ({time.time() - t0:.0f}s)')
 # 9: quick covers -- the C greedy loop makes the Python loop's choices
 import shutil, tempfile, sprove
 tmp = tempfile.mkdtemp()
-shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'facts', 'statements.jsonl'), tmp)
+base_statements = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                               'results', 'descent_base_statements.jsonl')
+shutil.copyfile(base_statements, os.path.join(tmp, 'statements.jsonl'))
 prover = sprove.Prover(sprove.Store(tmp))
 qcases = [(10, ((0, 1), (3, 4), (5, 6)), 5), (11, None, 6), (12, None, 5), (12, None, 6), (13, None, 6)]
 for n, first, t in qcases * 2:
