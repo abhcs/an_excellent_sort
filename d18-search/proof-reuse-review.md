@@ -84,6 +84,13 @@ comparisons through cut five, and an unrestricted five-layer suffix.
 The remaining obligation is to constrain every seventeen-wire order
 that could arise by deletion.
 
+The [stationary rank proof](stationary-rank-prefix.md) uses a hard
+row set before choosing the remaining preparation matchings. An
+18-wire depth-ten sorter must compare incomparable labels of the
+checked order by layer five. A placement survives the first two
+layers at each of the 411 starts, so the condition reaches the
+complete cover.
+
 The signed restriction to D(13) has a uniform limit at this
 cut. For a perfect first matching on $n$ wires, suppose $m$
 sentinels leave the two restricted layers schedulable in one

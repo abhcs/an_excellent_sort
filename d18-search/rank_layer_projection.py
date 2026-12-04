@@ -19,7 +19,7 @@ from d17_cut_four import (
 from fifth_reference_deficits import ADAPTIVE_PREFIX, PREFIX, trigger_view
 from fifth_slice_families import checked_layers
 from r0381_sparse_thirds import HERE, WIDTH, edge_bits, fastcore, image_lookup, write_atlas
-from rank_activity import bit_positions, covers_required_wires, final_support, rank_columns, shared_final_activity
+from rank_activity import bit_positions, covers_required_wires, final_support, rank_columns, shared_final_columns
 from rank_activity_join import activity_guards, joint_activity_finals
 from signed_branch_replay import (
     CERTIFICATE, VIEW_COUNTS, compile_fiber_counter, merge_catalogue,
@@ -71,7 +71,8 @@ def second_layer_events(width, after_first, remaining, interval, pair_support, *
                     yield (a, b, left & right, left | right), mask, mate, partner
 
 
-def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False, first_feasible=None):
+def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False, first_feasible=None,
+                     packed=None, joint_limit=None):
     """Return final matchings consistent with relaxed local activities in the first three layers."""
     if depth < 4:
         raise ValueError('The rank projection needs three layers before the final matching')
@@ -86,13 +87,15 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False, 
             left, right = guards[a][mate], guards[b][partner]
             return first_feasible(left[0] | right[0], left[1] | right[1])
 
-    finals, activities = shared_final_activity(
-        width, image, active, remaining=remaining + 1, required=required,
+    if packed is None:
+        packed = rank_columns(width, image)
+    finals, activities = shared_final_columns(
+        packed, active, remaining=remaining + 1, required=required,
         maximal_first=maximal, matching_check=True, first_compatible=first_compatible,
     )
     if not finals:
         return 0
-    columns, interval, pair_support = rank_columns(width, image)
+    columns, interval, pair_support = packed
     after_first = []
     for wire, options in enumerate(activities):
         column = columns[wire]
@@ -209,7 +212,7 @@ def rank_mate_finals(width, image, mates, depth, *, maximal=False, joint=False, 
             finals = narrowed
             revised = {event: mask & finals for event, mask in revised.items() if mask & finals}
         events = revised
-    if joint and finals:
+    if joint and finals and (joint_limit is None or finals.bit_count() <= joint_limit):
         constructions = second_layer_events(
             width, after_first, remaining, interval, pair_support, maximal=maximal, first_compatible=first_compatible,
         )

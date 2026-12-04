@@ -84,7 +84,7 @@ def lifted_images(width, layers, *, saturate_first=False, optional_layers=()):
     return current, counts
 
 
-def ending_rank_obstruction(width, image, depth, three_activity):
+def ending_rank_obstruction(width, image, depth, three_activity, *, joint_limit=None):
     packed = rank_columns(width, image)
     columns, interval, _ = packed
     finals = (1 << len(final_matchings(width))) - 1
@@ -105,7 +105,8 @@ def ending_rank_obstruction(width, image, depth, three_activity):
         for a, b in active:
             neighbors[a].append(b)
             neighbors[b].append(a)
-        if not finals & rank_mate_finals(width, image, neighbors, depth, joint=True):
+        if not finals & rank_mate_finals(width, image, neighbors, depth, joint=True,
+                                       packed=packed, joint_limit=joint_limit):
             return 'three-layer rank activities'
     return None
 
