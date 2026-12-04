@@ -52,6 +52,16 @@ one output rank. On the [known eighteen-wire sorter](results/dobbelaere18-78-11.
 at cut seven the rank with $k=7$ gives $6864/784>8$, proving
 that its seven-layer prefix still requires four layers.
 
+The Hamming-one certificate has an early-cut ceiling.
+On any image, each positive row has at most $k$ incident
+edges and each negative row at most $n-k+1$. Hence
+$\lVert A\rVert_2^2\le k(n-k+1)$. At width eighteen
+this is at most 90, below the 128 leaves allowed with
+seven layers remaining. This test alone therefore excludes
+zero third-layer prefixes of a depth-ten candidate. Using
+multiple output ranks with a common suffix, or a different
+weight matrix, asks a stronger question.
+
 One can weight arbitrary pairs of positive and negative rows.
 For a real weight matrix $A$, let $A_i$ keep only entries
 where the positive row has a one on wire $i$ and the negative

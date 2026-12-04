@@ -96,6 +96,114 @@ within the scale of the ordinary replay of that partition.
 These controls give no evidence of a useful speedup or of a
 reduction of the open dense third families.
 
+### Which preparation counts reach the third layer
+
+Let $B_d(r)$ be a proved lower bound on the preparation count
+$C_d(r)$ for a suffix of depth $d$. In a signed restriction to
+$r$ reals at cut three, let $g$ count the effective comparisons
+already used and let $k$ count those retained in the fourth
+layer. The six-layer bound requires $g+k\ge B_6(r)$. The
+five-layer bound alone requires
+
+$$
+g+k\ \ge\ B_5(r)-\lfloor r/2\rfloor.
+$$
+
+The subtraction permits a largest possible fifth matching.
+For $r\ge11$, even raising $B_5(r)$ from $2r-10$ to $2r-9$
+would give $B_5(r)-\lfloor r/2\rfloor\le B_6(r)=2r-14$.
+Thus tightening the eleven-wire five-layer bound by one
+cannot add a count scope on the fourth by itself. It can add
+one when the projected fifth has a stricter capacity, or
+when several restrictions constrain the same fifth. The
+twelve-comparison eleven-wire pilot was stopped during its
+partial cover. The proved interval $12\le C_5(11)\le13$
+still applies.
+
+There is a stronger seven-layer bound that uses saturation.
+For even $r$, suppose $C_d(r)\ge q+r/2$ and
+$C_d(r-1)\ge q+r/2-2$. In a preparation with $q$
+comparisons followed by $d+1$ sorting layers, the first
+of those layers must be perfect. If a prep wire occurs
+twice, start a signed sentinel on that wire and choose its
+sign so it stays there after its first comparison. It meets
+at least two preparation gates and one gate of the perfect
+layer. Removing it leaves at most $q+r/2-3$ comparisons
+before $d$ sorting layers on $r-1$ reals, a contradiction.
+Consequently all $q$ preparation comparisons are disjoint.
+In particular, $C_7(14)\ge7$, with disjoint preparation
+comparisons at equality, by $C_6(14)\ge14$ and
+$C_6(13)\ge12$.
+
+At width fifteen the ordinary count gives $C_7(15)\ge9$,
+since $C_6(15)\ge16$ and one layer has at most seven
+comparisons. Suppose exactly nine preparation comparisons
+suffice. The first of the seven sorting layers has size
+seven. Since $C_6(14)\ge14$, every signed singleton can
+meet at most two comparisons in the combined nine-gate
+preparation and seven-gate layer. Any path that has met
+two preparation comparisons therefore stays on its second
+output wire, which must be the unique idle wire in that
+layer.
+
+The first preparation gate to reuse a wire creates such a
+path. Until then, the gates are disjoint and each used
+wire can be reached by a singleton of one sign. The gate
+can use one fresh input or two used inputs of the same
+sign. Opposite signs would create two paths with distinct
+terminal wires. In the one-fresh case both outputs can be
+reached by singletons. In the same-sign case only the
+terminal wire can be reached and the other output is
+unreachable. Every later gate must avoid all reachable
+used wires. The sole unreachable used wire can compare
+once with a fresh wire, which makes both outputs reachable
+again. All other comparisons are disjoint from these
+gates and from each other.
+
+The component with a repeated wire thus has at most
+two gates on three wires, three on four, or four on five.
+The first two shapes fit at most eight gates on fifteen
+wires after adding disjoint pairs. To reach nine, the
+five-wire shape must use two disjoint gates, a comparison
+of their same-sign outputs, and a comparison of the
+unreachable output with a fresh wire. Place a singleton
+in the original pair supplying the terminal side of the
+merge. It removes that original comparison and the
+merge. The other original comparison still shares a track
+with the comparison to the fresh wire. They both remain
+effective because the fresh input is independent.
+This gives a seven-comparison preparation with a repeated
+wire on fourteen reals, contrary to the equality condition.
+The resulting bound and the two-comparison recurrence give
+
+$$
+C_7(15)\ge10,\qquad C_7(r)\ge 2r-20\quad(r\ge15).
+$$
+
+To measure the reach before choosing the third, every
+restriction to $r$ reals loses at most $18-r$ comparisons
+in each of the first two layers. All surviving second-layer
+comparisons join different first pairs, so they are effective
+on the restricted image. Thus at cut two there are at least
+$2r-27+|L_2|$ effective comparisons. The new bound is
+already satisfied when $|L_2|\ge7$, which covers 410
+of the 411 starts. In the sole remaining start, each
+relevant signed restriction requires one effective
+third comparison. Its forbidden graph consists of the
+active edges that miss that restriction, and each such
+graph has maximum matching size at most six. The full
+audit therefore excludes zero thirds of sizes seven,
+eight and nine. It rejects 2,848 labelled size-six thirds
+of `n18-r0410`. Existing augmentation rules account
+for 2,846. The two remaining labelled thirds form one
+cut-two symmetry class under the checked relabellings.
+[Full-cover checker](seven_layer_preparation.py)
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3 d18-search/seven_layer_preparation.py
+~~~
+
 ### Switching two occupied third comparisons
 
 Let $X$ be the image before a matching and let $W$ be four
