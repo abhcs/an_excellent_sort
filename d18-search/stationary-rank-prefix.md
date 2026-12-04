@@ -110,6 +110,11 @@ relabelling, so the same count applies at the next layer. The rule
 excludes all three-layer continuations of that form at every start,
 before imposing other reductions.
 
+The [effective comparison proof](effective-rank-prefix.md) also
+refutes all one-comparison variants of this support. It combines
+the resulting two-comparison requirement with a dependency-chain
+bound from the Green reference image.
+
 An explicit limit comes from sorting three disjoint six-wire blocks
 in five layers. To route the support deterministically through that
 prefix, each block must receive a chain of six labels. Otherwise two
