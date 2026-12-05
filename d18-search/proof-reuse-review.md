@@ -981,6 +981,59 @@ python3 d18-search/sparse_third_projections.py --cover "$size_seven_cover" \
   --families d18-search/results/r0410-perfect-third-families.json.gz --filter-output "$filtered_cover"
 ~~~
 
+#### Composing witnesses from independent components
+
+The interaction components of the first two matchings have disjoint
+inputs and outputs. Their images form a Cartesian product, and fixing
+some output wires to constants gives the product of the corresponding
+local fibers. In each local fiber, look for an included two-layer image
+on its free wires and record the number of comparisons in each layer.
+A choice of local images composes to a valid two-layer preparation
+because the layers on different components are disjoint. Width and both
+layer sizes add. If the resulting width is $r\in\{11,12,13,14\}$ and
+both sizes are at most $r-9$, the sparse-start lower bound supplies
+a D(17) witness at cut two. An empty third on the narrow instance
+would leave seven layers, so every admissible actual third must hit
+the witness's unordered-pair scope.
+
+The search caches the local fiber proofs under checked signed image
+equivalence. A table indexed by remaining width and the two remaining
+comparison budgets determines which local choices can be combined.
+When packing a certificate, extra disjoint comparisons on first-layer
+idle wires can pad that layer to its cap. Padding restricts the
+preparation image, preserving its inclusion. Every final placement is
+replayed directly against the original cut-two image.
+
+The ten starts made from three six-wire components use just three
+signed component images between them. At width 11, the direct
+whole-fiber search excluded 981,764 of their 19,652,627 legal perfect
+third classes. Adding the component witnesses raises the union to
+1,792,735 classes across eight starts. After removing the overlap
+with the earlier closed-component transfers, the count rises from
+959,737 to 1,749,906, a gain of 790,169 classes. The
+[per-start census](results/component-eleven-perfect-census.json)
+compares only these width-eleven families and the earlier transfers.
+
+For `n18-r0410`, composing on 11 through 14 reals gives
+[12,784 checked placements](results/r0410-component-third-families.json.gz).
+Together with the four existing archives, they exclude **695,820**
+perfect third classes, up from 588,955, or 30.36% of that start's legal
+perfect thirds. The union covers 4,173,526 labelled matchings.
+On the 71,309 previously open size-seven source thirds, the same
+component archive excludes 48 and leaves 71,261.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/component_sparse_families.py --case n18-r0410 \
+  --width 11 --width 12 --width 13 --width 14 --output-dir "$component_families"
+python3 d18-search/sparse_third_projections.py \
+  --families d18-search/results/r0410-perfect-third-families.json.gz \
+  --families d18-search/results/r0410-size-seven-effective-families.json.gz \
+  --families d18-search/results/r0410-size-six-lifted-families.json.gz \
+  --families d18-search/results/r0410-size-seven-width12-families.json.gz \
+  --families d18-search/results/r0410-component-third-families.json.gz --perfect-census
+~~~
+
 ### Balancing an alternating path before applying S11
 
 Take a component of two consecutive matchings that is an
@@ -1046,9 +1099,9 @@ projected join from 1,180,632 to 824,987. Both replays
 leave zero fourth matchings, and neither generates any
 fifths for a tail search.
 
-Sixty-four fixed thirds now have complete exclusions by
-the projected join. Across them, 81,552,458 fourths reach
-that join and zero survive. This leaves 130 of the size-six
+Ninety fixed thirds now have complete exclusions by
+the projected join. Across them, 118,112,223 fourths reach
+that join and zero survive. This leaves 104 of the size-six
 targets open at this checkpoint. The [archive](results/r0410-balanced-six-thirds.json)
 stores the three-layer prefixes and exact census counts.
 The Python and native peak checks also agree on 4,928

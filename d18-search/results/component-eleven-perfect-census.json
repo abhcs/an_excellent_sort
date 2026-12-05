@@ -1,0 +1,12 @@
+[
+  {"case":"n18-r0111","total_labels":11588896,"total_orbits":5603,"direct_labels":0,"direct_orbits":0,"union_labels":0,"union_orbits":0,"direct_after":0,"union_after":0},
+  {"case":"n18-r0112","total_labels":11489952,"total_orbits":85690,"direct_labels":0,"direct_orbits":0,"union_labels":0,"union_orbits":0,"direct_after":0,"union_after":0},
+  {"case":"n18-r0114","total_labels":11392628,"total_orbits":490686,"direct_labels":18779,"direct_orbits":919,"union_labels":122491,"union_orbits":5287,"direct_after":919,"union_after":4786},
+  {"case":"n18-r0116","total_labels":11296835,"total_orbits":944552,"direct_labels":261126,"direct_orbits":21875,"union_labels":431754,"union_orbits":36134,"direct_after":20990,"union_after":33667},
+  {"case":"n18-r0343","total_labels":12262400,"total_orbits":181055,"direct_labels":96006,"direct_orbits":1521,"union_labels":296773,"union_orbits":4649,"direct_after":1184,"union_after":3832},
+  {"case":"n18-r0344","total_labels":12155860,"total_orbits":2081290,"direct_labels":125224,"direct_orbits":22101,"union_labels":437184,"union_orbits":75981,"direct_after":20766,"union_after":71491},
+  {"case":"n18-r0345","total_labels":12051125,"total_orbits":6026065,"direct_labels":306963,"direct_orbits":153514,"union_labels":657033,"union_orbits":328593,"direct_after":147382,"union_after":314577},
+  {"case":"n18-r0405","total_labels":12980100,"total_orbits":1113182,"direct_labels":492451,"direct_orbits":42914,"union_labels":1222770,"union_orbits":105918,"direct_after":40093,"union_after":101425},
+  {"case":"n18-r0406","total_labels":12865275,"total_orbits":6432969,"direct_labels":738399,"direct_orbits":369223,"union_labels":1379661,"union_orbits":689872,"direct_after":358706,"union_after":673827},
+  {"case":"n18-r0410","total_labels":13745325,"total_orbits":2291535,"direct_labels":2217484,"direct_orbits":369697,"union_labels":3276632,"union_orbits":546301,"direct_after":369697,"union_after":546301}
+]

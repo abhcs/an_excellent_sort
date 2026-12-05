@@ -28,16 +28,20 @@ def sparse_first(cap):
     return tuple((2 * i, 2 * i + 1) for i in range(cap))
 
 
-def sparse_two_layer_images(width, cap):
+def sparse_two_layer_images(width, cap, *, second_cap=None):
     """It suffices to pad the first layer to cap and relabel it to adjacent pairs."""
     first = sparse_first(cap)
     initial = fastcore.outputs(width, (first,))
+    maximum = cap if second_cap is None else min(second_cap, width // 2)
+    if not first:
+        return {sparse_first(size): fastcore.apply_layer(width, initial, sparse_first(size))
+                for size in range(maximum + 1)}
     active = set(fastcore.nonredundant(width, initial))
     group = [(tuple(wire for pair in pairs for wire in pair) + idle, dual)
              for dual in (False, True)
              for pairs in permutations(tuple(edge[::-1] if dual else edge for edge in first))
              for idle in permutations(range(2 * cap, width))]
-    seconds = [(), *fastcore.canonical_layers(width, active, cap, group)]
+    seconds = [(), *fastcore.canonical_layers(width, active, maximum, group)]
     return {second: fastcore.apply_layer(width, initial, second) for second in seconds}
 
 
