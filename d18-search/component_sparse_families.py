@@ -2,7 +2,7 @@
 
 from argparse import ArgumentParser
 from collections import defaultdict
-from functools import cache
+from functools import cache, lru_cache
 from itertools import combinations, product
 import json
 from pathlib import Path
@@ -103,6 +103,7 @@ class ComponentWitnesses:
                      for wires, fixed, fiber in local_fibers(width, image)
                      for first, second in self.preparations(len(wires), fiber))
 
+    @cache
     def representative(self, width, image):
         _, _, _, signature = fastcore.child_keys(width, image, ((),))[0]
         matches = self.images[width, signature]
@@ -116,7 +117,7 @@ class ComponentWitnesses:
         matches.append(image)
         return image, (tuple(range(width)), False)
 
-    def placed(self, block, prefix, condition=()):
+    def placed(self, block, prefix, condition=(), *, tail=()):
         position = {wire: i for i, wire in enumerate(block)}
         layers = tuple(tuple((position[a], position[b]) for a, b in layer if a in position)
                        for layer in prefix)
@@ -128,6 +129,15 @@ class ComponentWitnesses:
             image = frozenset(word for word in image if word & mask == fixed)
             if not image:
                 return {}
+        if tail:
+            tail = tuple((position[a], position[b]) for a, b in tail if a in position)
+            if tail:
+                image = fastcore.apply_layer(width, image, tail)
+        return self.placed_image(block, image)
+
+    @lru_cache(maxsize=4096)
+    def placed_image(self, block, image):
+        width = len(block)
         representative, (order, dual) = self.representative(width, image)
         destination = tuple(block[i] for i in order)
         options = defaultdict(list)
@@ -242,22 +252,31 @@ def compact_families(records, group):
         remaining.difference_update(visited)
 
 
-def assemble_families(prefix, blocks, witness_bank, widths, *, retain_slots=False, required=()):
+def packed_products(parts, widths, *, swaps=0, required=()):
     used = {wire for edge in required for wire in edge}
     allowed = sum(bit for edge, bit in BITS.items() if used.isdisjoint(edge))
     anchor = sum(BITS[edge] for edge in required)
+    transport = edge_transport(swaps)
+    for width in widths:
+        for selected in fitting_products(parts, width, D17_CAPS[width]):
+            witness = packed_witness(width, selected)
+            if swaps:
+                witness['fixed'], witness['order'] = route_placement(witness['fixed'], witness['order'], swaps)
+                witness['scope'] = sum(transport[i] for i in edges_in(witness['scope']))
+            witness['scope'] = (witness['scope'] & allowed) | anchor
+            witness['required'] = required
+            yield witness
+
+
+def assemble_families(prefix, blocks, witness_bank, widths, *, retain_slots=False, required=()):
     if required:
         prefix = (*prefix, required)
     parts = tuple(witness_bank.placed(block, prefix) for block in blocks)
     records = {}
     products = 0
-    for width in widths:
-        for selected in fitting_products(parts, width, D17_CAPS[width]):
-            record = packed_witness(width, selected)
-            record['scope'] = (record['scope'] & allowed) | anchor
-            record['required'] = required
-            remember_witness(records, record, retain_slots)
-            products += 1
+    for witness in packed_products(parts, widths, required=required):
+        remember_witness(records, witness, retain_slots)
+        products += 1
     return records, products
 
 
@@ -273,10 +292,12 @@ def image_of_edge(edge, permutation):
     return tuple(sorted((permutation[a], permutation[b])))
 
 
-def internal_anchor_families(prefix, blocks, bank, widths, image, *, retain_slots, all_scopes):
-    """Require one third comparison without joining different cut-two components."""
+def component_anchor_families(prefix, blocks, bank, widths, image, *, crossing, max_cutsets,
+                              retain_slots, all_scopes):
+    """Require one third comparison and reuse the local component images."""
     active = set(fastcore.nonredundant(WIDTH, image))
-    available = active & {edge for block in blocks for edge in combinations(block, 2)}
+    internal = {edge for block in blocks for edge in combinations(block, 2)}
+    available = active - internal if crossing else active & internal
     group = third_symmetries(image)
     families = []
     anchors = products = profiles = 0
@@ -286,8 +307,12 @@ def internal_anchor_families(prefix, blocks, bank, widths, image, *, retain_slot
         available.remove(edge)
         if not all_scopes:
             available.difference_update(image_of_edge(edge, order) for order, _ in group)
-        records, count = assemble_families(prefix, blocks, bank, widths, retain_slots=retain_slots,
-                                           required=(edge,))
+        if crossing:
+            records, count = crossing_anchor_records(prefix, bank, widths, (edge,), max_cutsets=max_cutsets,
+                                                      retain_slots=retain_slots)
+        else:
+            records, count = assemble_families(prefix, blocks, bank, widths, retain_slots=retain_slots,
+                                               required=(edge,))
         stabilizer = {(order, dual) for order, dual in group if image_of_edge(edge, order) == edge}
         kept, profile_count = retain_families(records, stabilizer, retain_slots=retain_slots,
                                               all_scopes=all_scopes)
@@ -318,6 +343,47 @@ def edge_transport(swaps):
     return tuple(BITS[tuple(sorted((permutation[a], permutation[b])))] for a, b in BITS)
 
 
+def minimum_anchor_separations(prefix, required, maximum):
+    """Choose minimum separators after pulling required gates back through their routing."""
+    first, second = prefix
+    for size in range(maximum + 1):
+        choices = []
+        for cut in combinations(second, size):
+            reduced = first, tuple(edge for edge in second if edge not in cut)
+            routes = []
+            for swapped in product((0, 1), repeat=size):
+                swaps = sum(BITS[edge] for edge, swap in zip(cut, swapped, strict=True) if swap)
+                _, permutation = route_placement(0, range(WIDTH), swaps)
+                pulled = oriented(required, permutation)
+                blocks = components((*reduced, pulled))
+                if max(map(len, blocks)) <= MAX_LOCAL_WIDTH:
+                    routes.append((swapped, swaps, pulled, blocks))
+            if routes:
+                choices.append((cut, reduced, routes))
+        if choices:
+            yield from sorted(choices, key=lambda row: (
+                min(sum(len(block) ** 2 for block in blocks) for _, _, _, blocks in row[2]), -len(row[2])))
+            return
+
+
+def crossing_anchor_records(prefix, bank, widths, required, *, max_cutsets, retain_slots):
+    records = {}
+    products = 0
+    choices = minimum_anchor_separations(prefix, required, WIDTH - min(widths))
+    for cutsets, (cut, reduced, routes) in enumerate(choices):
+        if cutsets == max_cutsets:
+            break
+        for swapped, swaps, pulled, blocks in routes:
+            for sides in product((0, 1), repeat=len(cut)):
+                fixed = {edge[side]: side ^ swap for edge, side, swap in zip(cut, sides, swapped, strict=True)}
+                parts = tuple(bank.placed(block, reduced, tuple((v, fixed[v]) for v in block if v in fixed),
+                                          tail=pulled) for block in blocks)
+                for witness in packed_products(parts, widths, swaps=swaps, required=required):
+                    remember_witness(records, witness, retain_slots)
+                    products += 1
+    return records, products
+
+
 def separated_families(prefix, bank, widths, *, max_cutsets=None, retain_slots=False):
     """Freeze one input of each separator and combine the independent conditioned images."""
     records = {}
@@ -333,17 +399,11 @@ def separated_families(prefix, bank, widths, *, max_cutsets=None, retain_slots=F
             pairs = tuple(zip(cut, states, strict=True))
             fixed = {edge[side]: value for edge, (side, value) in pairs}
             swaps = sum(BITS[edge] for edge, (side, value) in pairs if side != value)
-            transport = edge_transport(swaps)
             parts = tuple(bank.placed(block, reduced, tuple((v, fixed[v]) for v in block if v in fixed))
                           for block in blocks)
-            for width in widths:
-                for factors in fitting_products(parts, width, D17_CAPS[width]):
-                    witness = packed_witness(width, factors)
-                    if swaps:
-                        witness['fixed'], witness['order'] = route_placement(witness['fixed'], witness['order'], swaps)
-                        witness['scope'] = sum(transport[i] for i in edges_in(witness['scope']))
-                    remember_witness(records, witness, retain_slots)
-                    products += 1
+            for witness in packed_products(parts, widths, swaps=swaps):
+                remember_witness(records, witness, retain_slots)
+                products += 1
     return records, products, cutsets
 
 
@@ -358,17 +418,21 @@ def main():
                       help='split long alternating components by freezing one input of each separator')
     mode.add_argument('--internal-anchors', action='store_true',
                       help='require one internal third comparison on starts with components of at most eight wires')
+    mode.add_argument('--cross-component-anchors', action='store_true',
+                      help='require a third comparison that joins different cut-two components')
     parser.add_argument('--max-cutsets', type=int, help='limit the number of minimum separators checked per start')
     parser.add_argument('--retain-slot-profiles', action='store_true',
                         help='keep incomparable spare-slot profiles for the same unordered-pair scope')
     args = parser.parse_args()
-    if args.max_cutsets is not None and (not args.separate_components or args.max_cutsets < 1):
-        parser.error('--max-cutsets requires --separate-components and a positive limit')
+    if args.max_cutsets is not None and (
+            not (args.separate_components or args.cross_component_anchors) or args.max_cutsets < 1):
+        parser.error('--max-cutsets requires a separator mode and a positive limit')
     requested = set(args.case)
     rows = [row for row in map(json.loads, COVER.read_bytes().splitlines()) if row['case_id'] in requested]
     if len(rows) != len(requested):
         parser.error('The selection contains an unknown two-layer start')
     widths = tuple(sorted(set(args.width or (11,))))
+    anchored = args.internal_anchors or args.cross_component_anchors
     args.output_dir.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='d18-component-sparse-') as directory:
         search = opened_search(compile_search(directory))
@@ -381,12 +445,12 @@ def main():
             image = prefix_image(prefix)
             blocks = components(prefix)
             cutsets = 0
-            if args.internal_anchors:
-                if max(map(len, blocks)) > MAX_LOCAL_WIDTH:
+            if anchored:
+                if args.internal_anchors and max(map(len, blocks)) > MAX_LOCAL_WIDTH:
                     parser.error(f'{case} has a component that is too large for --internal-anchors')
-                kept, products, profiles, anchors = internal_anchor_families(
-                    prefix, blocks, bank, widths, image, retain_slots=args.retain_slot_profiles,
-                    all_scopes=args.all_scopes,
+                kept, products, profiles, anchors = component_anchor_families(
+                    prefix, blocks, bank, widths, image, crossing=args.cross_component_anchors,
+                    max_cutsets=args.max_cutsets, retain_slots=args.retain_slot_profiles, all_scopes=args.all_scopes,
                 )
                 suffix = f' From {anchors:,} required comparisons.'
             elif max(map(len, blocks)) <= MAX_LOCAL_WIDTH:
@@ -409,7 +473,7 @@ def main():
                     rules, _ = find_projections(visitor, image, *direct[width])
                     for rule in rules:
                         remember_witness(records, rule.family_record(), args.retain_slot_profiles)
-            if not args.internal_anchors:
+            if not anchored:
                 group = None if args.all_scopes else third_symmetries(image)
                 kept, profiles = retain_families(records, group, retain_slots=args.retain_slot_profiles,
                                                  all_scopes=args.all_scopes)

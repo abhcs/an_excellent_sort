@@ -1,7 +1,7 @@
 """Use signed cut-two fibers to refute families of third matchings."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache
 import gzip
 from hashlib import sha256
@@ -221,16 +221,18 @@ def find_projections(visitor, image, bank, lookup, *, observed=None, maximum=Non
 
 def matching_columns(thirds):
     """Index each comparison by the matching rows that contain it."""
-    size = (len(thirds) + 7) // 8
+    masks = [sum(BITS[edge] for edge in third) for third in thirds]
+    return masks, columns_from_masks(masks)
+
+
+def columns_from_masks(masks):
+    size = (len(masks) + 7) // 8
     columns = [bytearray(size) for _ in EDGES]
-    masks = []
-    for row, third in enumerate(thirds):
+    for row, mask in enumerate(masks):
         offset, bit = divmod(row, 8)
-        mask = sum(BITS[edge] for edge in third)
         for edge in edges_in(mask):
             columns[edge][offset] |= 1 << bit
-        masks.append(mask)
-    return masks, [int.from_bytes(column, 'little') for column in columns]
+    return [int.from_bytes(column, 'little') for column in columns]
 
 
 def covered_masks(thirds, patterns):
@@ -414,16 +416,11 @@ def symmetric_slot_patterns(rules, active, group):
             for required, forbidden, chargeable, capacity in patterns if not required & ~allowed}
 
 
-def covered_slot_rows(thirds, patterns):
-    """Find rows with the required gates and at most the prepared spare slots."""
-    _, containing = matching_columns(thirds)
-    uncovered = (1 << len(thirds)) - 1
-    for required, forbidden, chargeable, capacity in sorted(patterns):
+def covered_slot_columns(containing, uncovered, profiles):
+    """Check profiles on columns whose rows already contain their required gates."""
+    covered = 0
+    for forbidden, chargeable, capacity in sorted(profiles):
         matches = uncovered
-        for edge in edges_in(required):
-            matches &= containing[edge]
-            if not matches:
-                break
         for edge in edges_in(forbidden):
             if not matches:
                 break
@@ -437,8 +434,35 @@ def covered_slot_rows(thirds, patterns):
                     for j in range(capacity + 1, 0, -1):
                         levels[j] |= levels[j - 1] & column
             matches &= ~levels[-1]
-        yield from edges_in(matches)
+        covered |= matches
         uncovered ^= matches
+        if not uncovered:
+            break
+    return covered
+
+
+def covered_slot_rows(thirds, patterns):
+    """Test each set of required gates on its own smaller matching columns."""
+    masks, containing = matching_columns(thirds)
+    groups = defaultdict(list)
+    for required, forbidden, chargeable, capacity in patterns:
+        groups[required].append((forbidden, chargeable, capacity))
+    uncovered = (1 << len(masks)) - 1
+    for required, profiles in sorted(groups.items()):
+        candidates = uncovered
+        for edge in edges_in(required):
+            candidates &= containing[edge]
+        if not candidates:
+            continue
+        if required:
+            indices = tuple(edges_in(candidates))
+            local_columns = columns_from_masks([masks[i] for i in indices])
+            covered = covered_slot_columns(local_columns, (1 << len(indices)) - 1, profiles)
+            covered = sum(1 << indices[i] for i in edges_in(covered))
+        else:
+            covered = covered_slot_columns(containing, candidates, profiles)
+        yield from edges_in(covered)
+        uncovered ^= covered
         if not uncovered:
             return
 

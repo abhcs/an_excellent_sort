@@ -1166,6 +1166,90 @@ python3 d18-search/cut_three_sparse_images.py \
   --proofs d18-search/results/r0410-size-seven-component-anchor-proofs.json.gz
 ~~~
 
+#### Required comparisons between components
+
+A required third comparison can join two cut-two components.
+Temporarily omit a set of second-layer comparisons and fix one input
+of each. Let $Y$ be the restricted image of the retained two-layer
+prefix and let $\sigma$ be the fixed wire permutation performed by
+the omitted comparisons on this restriction. If $P$ is the required
+part of the third, pull it back through $\sigma$ with its comparator
+directions intact. Write the resulting matching as $P^\sigma$. The
+actual image after $P$ contains
+
+$$
+\sigma(P^\sigma(Y)).
+$$
+
+The right side factors on the interaction components of the retained
+layers and $P^\sigma$ before applying the final wire permutation.
+Impose the fixed bits before applying $P^\sigma$, as a required
+comparison may itself move a fixed bit. This permits separate small
+component proofs even when $P$ would join the original components
+into a block too large for the local search. The construction works
+for a partial matching $P$. The current search uses one required
+comparison at a time.
+
+At `n18-r0410`, using one minimum separator set per representative
+of all 21 crossing comparisons gives 238,331 checked placements.
+These exclude **2,208** of the 68,978 size-seven source thirds left by
+the internal-comparison pass, leaving **66,770**. An independent
+cut-three image check verifies each of the
+[2,208 exclusions](results/r0410-size-seven-cross-anchor-proofs.json.gz).
+The same families add 20,696 perfect-third exclusions. The union
+now excludes 1,795,207 of the 2,291,535 legal perfect-third classes.
+At `n18-r0381`, 1,700 checked placements from all four crossing
+representatives give zero additional exclusions on its saved set
+of 6,717 open source thirds.
+
+The frontier checker groups profiles by their required comparisons.
+It applies each group's forbidden and charged edges to columns of
+just the source rows that contain all the required comparisons.
+Both the checks and the resulting proof obligations are the same as
+applying every profile to all the source rows. On 60,000 checked
+profiles and 68,978 source rows, the grouped matching filter takes
+1.22 seconds compared with 7.45 seconds for the previous filter.
+Both return the same 38 exclusions on that subset of profiles.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/component_sparse_families.py --case n18-r0381 --case n18-r0410 \
+  --width 11 --width 12 --width 13 --width 14 --cross-component-anchors \
+  --max-cutsets 1 --retain-slot-profiles --output-dir "$crossing_families"
+python3 d18-search/sparse_third_projections.py --cover "$after_internal_anchors" \
+  --families "$crossing_families/n18-r0410-component-families.json.gz" \
+  --second-slots --filter-output "$remaining_size_seven"
+python3 d18-search/cut_three_sparse_images.py \
+  --proofs d18-search/results/r0410-size-seven-cross-anchor-proofs.json.gz
+~~~
+
+#### Carrying the spare slots into layer four
+
+For a checked cut-two witness with cap $a$, apply the effective
+comparisons $E_3$ of the remaining third on its real wires. If
+$|E_3|\le a$, the routed cut-three witness has a three-layer
+preparation within the sparse D(17) cap. A fourth that uses at most
+$a-|E_3|$ effective comparisons on that witness can be absorbed into
+the last preparation layer when all their endpoints are idle in
+$E_3$. Six layers would then finish a forbidden depth-nine narrow
+sorter. This reuses the same cut-two witnesses on different thirds
+and gives a test before the fifth-matching join.
+
+In a four-parent `n18-r0410` sample, the ordinary fourth scopes,
+eleven-wire comparison counts, and direct D(17) cut scopes leave
+849 sampled fourths. The carried profiles exclude 16 more. Each
+retained cut-three placement was checked directly, and the sampled
+exclusions have [independent cut-four image certificates](results/r0410-carried-fourth-slot-proofs.json.gz).
+This sample precedes the other fourth and fifth matching tests.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/sparse_fourth_slots.py --cover "$after_internal_anchors" \
+  --families d18-search/results/r0410-component-slot-profiles.json.gz --output "$fourth_proofs"
+python3 d18-search/sparse_fourth_slots.py \
+  --replay d18-search/results/r0410-carried-fourth-slot-proofs.json.gz
+~~~
+
 #### Separating long components with fixed inputs
 
 Choose some second-layer comparisons and omit them temporarily.
@@ -1294,9 +1378,9 @@ projected join from 1,180,632 to 824,987. Both replays
 leave zero fourth matchings, and neither generates any
 fifths for a tail search.
 
-One hundred forty-one fixed thirds now have complete exclusions by
-the projected join. Across them, 180,860,276 fourths reach
-that join and zero survive. This leaves 53 of the size-six
+One hundred fifty-six fixed thirds now have complete exclusions by
+the projected join. Across them, 202,205,776 fourths reach
+that join and zero survive. This leaves 38 of the size-six
 targets open at this checkpoint. The [archive](results/r0410-balanced-six-thirds.json)
 stores the three-layer prefixes and exact census counts.
 The Python and native peak checks also agree on 4,928
