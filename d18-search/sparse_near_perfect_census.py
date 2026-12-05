@@ -4,6 +4,7 @@ from argparse import ArgumentParser
 from functools import lru_cache
 import json
 from pathlib import Path
+import subprocess
 from tempfile import TemporaryDirectory
 
 from augmentation_cover import adjacency, third_symmetries
@@ -42,7 +43,31 @@ def counted_graphs(legal_mask, dummy, profiles):
     return baseline, sorted(certificates)
 
 
-def idle_census(prefix, image, group, profiles, counter):
+def remaining_masks(counter, baseline, certificates, orders, legal, dummy):
+    """Enumerate one real matching per surviving orbit without building its image."""
+    run = subprocess.run([str(counter), '--remaining'],
+                         input=request(0, (baseline, *certificates), orders, ()),
+                         text=True, capture_output=True, check=True)
+    lines = run.stdout.splitlines()
+    marker, index, count, labelled = lines.pop().split()
+    if marker != 'c' or index != '0' or int(count) != len(lines) or int(labelled) < len(lines):
+        raise ValueError('The remaining-matching counter returned an inconsistent census')
+    masks = []
+    for line in lines:
+        kind, *words = line.split()
+        words = tuple(map(int, words))
+        if kind != 'm' or len(words) != 3 or any(not 0 <= word < 1 << 64 for word in words):
+            raise ValueError('The remaining-matching counter returned an invalid mask')
+        mask = sum(word << (64 * i) for i, word in enumerate(words))
+        if not mask & dummy or mask & ~(legal | dummy) or mask.bit_count() != WIDTH // 2:
+            raise ValueError('A remaining matching is outside the idle-set graph')
+        masks.append(mask ^ dummy)
+    if len(set(masks)) != len(masks):
+        raise ValueError('The remaining-matching counter repeated a representative')
+    return masks, int(labelled)
+
+
+def idle_census(prefix, image, group, profiles, counter, *, frontier_dir=None, start=None):
     identity = tuple(range(WIDTH))
     for idle, multiplicity, graph, stabilizer in idle_orbit_jobs(image, prefix, WIDTH // 2 - 1, group=group):
         pair = tuple(edges_in(idle))
@@ -51,21 +76,34 @@ def idle_census(prefix, image, group, profiles, counter):
         legal = sum(BITS[edge] for edge in real_edges)
         baseline, certificates = counted_graphs(legal, BITS[pair], profiles)
         orders = {(order, False) for order in stabilizer}
-        total, ruled_out = count_unions(counter, (request(0, (baseline,), orders, ()),
-                                                 request(1, certificates, orders, ())), budgeted=True)
         fixed = {order: fixed_matchings(real_edges, order, idle_sets=(idle,))[WIDTH // 2 - 1]
                  for order in stabilizer}
-        if (total[2] != fixed[identity] or total[3] * len(stabilizer) != sum(fixed.values())
-                or not ruled_out[2] <= total[2] or not ruled_out[3] <= total[3]):
+        labelled, classes = fixed[identity], sum(fixed.values()) // len(stabilizer)
+        if frontier_dir is None:
+            total, ruled_out = count_unions(counter, (request(0, (baseline,), orders, ()),
+                                                     request(1, certificates, orders, ())), budgeted=True)
+            if (total[2], total[3]) != (labelled, classes):
+                raise ValueError('The dummy-edge baseline disagrees with the idle-set count')
+            excluded_labels, excluded_classes = ruled_out[2:4]
+        else:
+            masks, left_labels = remaining_masks(counter, baseline, certificates, orders, legal, BITS[pair])
+            excluded_labels, excluded_classes = labelled - left_labels, classes - len(masks)
+        if (classes * len(stabilizer) != sum(fixed.values()) or not 0 <= excluded_labels <= labelled
+                or not 0 <= excluded_classes <= classes):
             raise ValueError('The dummy-edge census disagrees with the idle-set matching count')
-        yield dict(idle=pair, orbit=multiplicity, legal_labels=total[2] * multiplicity, legal_orbits=total[3],
-                   excluded_labels=ruled_out[2] * multiplicity, excluded_orbits=ruled_out[3])
+        row = dict(idle=pair, orbit=multiplicity, legal_labels=labelled * multiplicity, legal_orbits=classes,
+                   excluded_labels=excluded_labels * multiplicity, excluded_orbits=excluded_classes)
+        if frontier_dir is not None:
+            path = frontier_dir / f'idle-{pair[0]:02}-{pair[1]:02}.json.gz'
+            write_records(path, dict(start=start, census=row, masks=masks))
+        yield row
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--families', type=Path, action='append', required=True)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--frontier-dir', type=Path, help='save canonical remaining matching masks by idle pair')
     args = parser.parse_args()
     bank = merge_families(args.families, keep_slot_profiles=True)
     prefix = next(layers_key(row['layers']) for row in map(json.loads, COVER.read_bytes().splitlines())
@@ -75,8 +113,11 @@ def main():
     active = set(fastcore.nonredundant(WIDTH, image))
     profiles = symmetric_slot_patterns(checked_families(bank['rules'], image), active, group)
     rows = []
+    if args.frontier_dir is not None:
+        args.frontier_dir.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='d18-near-perfect-slots-') as temporary:
-        for row in idle_census(prefix, image, group, profiles, compile_counter(temporary)):
+        for row in idle_census(prefix, image, group, profiles, compile_counter(temporary),
+                               frontier_dir=args.frontier_dir, start=bank['start']):
             rows.append(row)
             print(json.dumps(row), flush=True)
     if args.output is not None:

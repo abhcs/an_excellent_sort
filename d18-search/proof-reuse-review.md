@@ -1325,6 +1325,14 @@ python3 d18-search/sparse_near_perfect_census.py \
   --families d18-search/results/r0410-component-slot-profiles.json.gz --output "$size_eight_census"
 ~~~
 
+Add `--frontier-dir "$size_eight_frontier"` to export the remaining
+matchings as edge masks, with one canonical representative per orbit.
+The exporter checks the entire idle-pair stabilizer for exclusions
+before retaining a representative and removes the bookkeeping edge
+from each exported mask. The exported run reproduces the published
+census exactly. A later rule can scan these masks without regenerating
+the matchings or constructing their individual cut-three images.
+
 #### Separating long components with fixed inputs
 
 Choose some second-layer comparisons and omit them temporarily.

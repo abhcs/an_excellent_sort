@@ -46,36 +46,47 @@ Ports matching_at(int index) {
     return mates;
 }
 
+Ports transported(const Ports& mates, const Ports& order) {
+    Ports moved;
+    for (int a = 0; a < width; ++a) moved[order[a]] = order[mates[a]];
+    return moved;
+}
+
+template<bool Budgeted, class Visitor>
+void collect(const Graph& graph, const Graph& charged, unsigned budget,
+             unsigned free, int index, int length, const Visitor& visit) {
+    if (!free) {
+        visit(index);
+        return;
+    }
+    const unsigned first = free & -free;
+    const int vertex = __builtin_ctz(first);
+    const unsigned rest = free ^ first;
+    unsigned choices = graph[vertex] & rest;
+    while (choices) {
+        const unsigned partner = choices & -choices;
+        choices ^= partner;
+        unsigned remaining = budget;
+        if constexpr (Budgeted) {
+            if (charged[vertex] & partner) {
+                if (!remaining) continue;
+                --remaining;
+            }
+        }
+        const int prefix = __builtin_popcount(rest & (partner - 1)) * counts[length - 1];
+        collect<Budgeted>(graph, charged, remaining, rest ^ partner, index + prefix, length - 1, visit);
+    }
+}
+
 class Census {
     std::vector<bool> selected = std::vector<bool>(counts.back());
     std::vector<int> seeds;
     std::array<std::array<std::vector<Pattern>, width>, width> earlier;
 
-    template<bool Budgeted>
-    void collect(const Graph& graph, const Graph& charged, unsigned budget,
-                 unsigned free, int index, int length) {
-        if (!free) {
-            if (!selected[index]) {
-                selected[index] = true;
-                seeds.push_back(index);
-            }
-            return;
-        }
-        const unsigned first = free & -free;
-        const unsigned rest = free ^ first;
-        unsigned choices = graph[__builtin_ctz(first)] & rest;
-        while (choices) {
-            const unsigned partner = choices & -choices;
-            choices ^= partner;
-            unsigned remaining = budget;
-            if constexpr (Budgeted) {
-                if (charged[__builtin_ctz(first)] & partner) {
-                    if (!remaining) continue;
-                    --remaining;
-                }
-            }
-            const int prefix = __builtin_popcount(rest & (partner - 1)) * counts[length - 1];
-            collect<Budgeted>(graph, charged, remaining, rest ^ partner, index + prefix, length - 1);
+    void add_rank(int rank) {
+        if (!selected[rank]) {
+            selected[rank] = true;
+            seeds.push_back(rank);
         }
     }
 
@@ -91,11 +102,11 @@ class Census {
 public:
     void add_graph(const Graph& graph) {
         const Graph uncharged{};
-        collect<false>(graph, uncharged, 0, full, 0, width / 2);
+        collect<false>(graph, uncharged, 0, full, 0, width / 2, [this](int rank) { add_rank(rank); });
     }
 
     void add_graph(const Graph& graph, const Graph& charged, unsigned budget) {
-        collect<true>(graph, charged, budget, full, 0, width / 2);
+        collect<true>(graph, charged, budget, full, 0, width / 2, [this](int rank) { add_rank(rank); });
     }
 
     void add_earlier_rule(Pattern pattern) {
@@ -113,8 +124,7 @@ public:
             bool covered = false;
             unsigned orbit_size = 0;
             for (const auto& order : group) {
-                Ports moved;
-                for (int a = 0; a < width; ++a) moved[order[a]] = order[mates[a]];
+                const auto moved = transported(mates, order);
                 const int rank = matching_index(moved);
                 if (!visited[rank]) {
                     visited[rank] = true;
@@ -132,17 +142,59 @@ public:
         std::cout << index << ' ' << seeds.size() << ' ' << labelled << ' ' << orbits << ' '
                   << further_labelled << ' ' << further << '\n';
     }
+
+    bool report_remaining(int index, const Graph& graph, const Graph& charged, unsigned budget,
+                          const std::vector<Ports>& group) const {
+        for (const auto& order : group)
+            for (int a = 0; a < width; ++a)
+                for (int b = a + 1; b < width; ++b)
+                    if ((graph[a] >> b & 1) != (graph[order[a]] >> order[b] & 1)
+                        || (charged[a] >> b & 1) != (charged[order[a]] >> order[b] & 1)) return false;
+
+        std::uint64_t labelled = 0, orbits = 0;
+        std::vector<int> orbit;
+        orbit.reserve(group.size());
+        const auto remaining = [&](int rank) {
+            if (selected[rank]) return;
+            const auto mates = matching_at(rank);
+            orbit.clear();
+            for (const auto& order : group) {
+                const auto moved = transported(mates, order);
+                const int relative = matching_index(moved);
+                if (relative < rank || selected[relative] || uses_earlier_rule(moved)) return;
+                orbit.push_back(relative);
+            }
+            std::sort(orbit.begin(), orbit.end());
+            labelled += std::unique(orbit.begin(), orbit.end()) - orbit.begin();
+            ++orbits;
+            std::array<std::uint64_t, 3> words{};
+            for (int a = 0; a < width; ++a) {
+                const int b = mates[a];
+                if (b <= a) continue;
+                const int edge = a * (2 * width - a - 1) / 2 + b - a - 1;
+                words[edge / 64] |= std::uint64_t{1} << (edge % 64);
+            }
+            std::cout << 'm' << ' ' << words[0] << ' ' << words[1] << ' ' << words[2] << '\n';
+        };
+        collect<true>(graph, charged, budget, full, 0, width / 2, remaining);
+        std::cout << 'c' << ' ' << index << ' ' << orbits << ' ' << labelled << '\n';
+        return true;
+    }
 };
 }
 
 int main(int argc, char** argv) {
-    const bool budgeted = argc == 2 && std::string_view(argv[1]) == "--capacities";
+    const std::string_view mode = argc == 2 ? argv[1] : "";
+    const bool remaining = mode == "--remaining";
+    const bool budgeted = mode == "--capacities" || remaining;
     if (argc != 1 && !budgeted) return 1;
     std::ios::sync_with_stdio(false);
     int id, ngraphs, nperms, nrules;
     while (std::cin >> id >> ngraphs >> nperms >> nrules) {
-        if (ngraphs < 0 || nperms < 1 || nrules < 0) return 1;
+        if (ngraphs < (remaining ? 1 : 0) || nperms < 1 || nrules < 0) return 1;
         Census census;
+        Graph baseline{}, baseline_charged{};
+        unsigned baseline_capacity = 0;
         for (int i = 0; i < ngraphs; ++i) {
             Graph graph;
             for (unsigned& mask : graph)
@@ -164,7 +216,13 @@ int main(int argc, char** argv) {
             for (int a = 0; a < width; ++a)
                 for (int b = a + 1; b < width; ++b)
                     if ((charged[a] >> b & 1) != (charged[b] >> a & 1)) return 1;
-            census.add_graph(graph, charged, capacity);
+            if (remaining && !i) {
+                baseline = graph;
+                baseline_charged = charged;
+                baseline_capacity = capacity;
+            } else {
+                census.add_graph(graph, charged, capacity);
+            }
         }
         std::vector<Ports> group(nperms);
         bool identity = false;
@@ -193,7 +251,11 @@ int main(int argc, char** argv) {
             }
             census.add_earlier_rule(std::move(rule));
         }
-        census.report(id, group);
+        if (remaining) {
+            if (!census.report_remaining(id, baseline, baseline_charged, baseline_capacity, group)) return 1;
+        } else {
+            census.report(id, group);
+        }
     }
     return std::cin.eof() ? 0 : 1;
 }

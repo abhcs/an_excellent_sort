@@ -443,7 +443,11 @@ def covered_slot_columns(containing, uncovered, profiles):
 
 def covered_slot_rows(thirds, patterns):
     """Test each set of required gates on its own smaller matching columns."""
-    masks, containing = matching_columns(thirds)
+    return covered_slot_masks([sum(BITS[edge] for edge in third) for third in thirds], patterns)
+
+
+def covered_slot_masks(masks, patterns):
+    containing = columns_from_masks(masks)
     groups = defaultdict(list)
     for required, forbidden, chargeable, capacity in patterns:
         groups[required].append((forbidden, chargeable, capacity))
