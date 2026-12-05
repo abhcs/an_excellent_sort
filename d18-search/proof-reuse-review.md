@@ -1083,6 +1083,62 @@ python3 d18-search/cut_three_sparse_images.py \
   --proofs d18-search/results/r0410-size-seven-checked-slot-proofs.json.gz
 ~~~
 
+#### Separating long components with fixed inputs
+
+Choose some second-layer comparisons and omit them temporarily.
+Fix one input of each omitted comparison at the output of the
+first layer. That wire is idle in the retained second matching,
+so the condition can be imposed on its local output instead.
+The resulting restricted image factors over the components of
+the two retained matchings. Applying the omitted comparisons
+routes the fixed bits and the other endpoints by a single
+permutation. For an omitted comparison, a fixed zero goes to
+its low output and a fixed one goes to its high output, regardless
+of the other input. Thus every product prepared inside the
+conditioned component images routes into the original cut-two
+image. The construction fixes one designated wire per separator.
+Earlier order constraints may fix further wires.
+
+The interaction graph of two matchings consists of alternating
+paths and cycles. Choosing the separators in the second matching
+keeps all earlier comparison constraints within the resulting
+components. The same component templates and width and budget
+table therefore apply even to starts whose interaction graph is
+connected. The implementation tries every endpoint and bit for
+each chosen separator and verifies each retained product against
+the actual cut-two image.
+
+Testing up to three minimum separator sets on each of six starts
+with a long component gives 25,923 checked placements on widths
+11 through 14. With the spare-slot rule on both sides of the
+comparison, the direct whole-fiber families alone exclude 307,302
+perfect third classes. Adding the separated families raises the
+union to 2,014,444. After accounting for the earlier closed-component
+transfers, the count rises from 297,305 to 1,942,819, a gain of
+**1,645,514** across four starts. Three of those starts have a
+single interaction component. The two other tested starts add no
+perfect-third exclusions. The [per-start census](results/component-separators/perfect-third-census.json)
+and [checked families](results/component-separators/) record the
+bounded comparison.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/component_sparse_families.py --case n18-r0307 \
+  --width 11 --width 12 --width 13 --width 14 \
+  --separate-components --max-cutsets 3 --output-dir "$component_families"
+for width in 11 12 13 14; do
+  python3 d18-search/sparse_third_projections.py --case n18-r0307 \
+    --width "$width" --maximum 0 --family-output "$component_families/r0307-direct-$width.json.gz"
+done
+python3 d18-search/sparse_third_projections.py \
+  --families "$component_families/r0307-direct-11.json.gz" \
+  --families "$component_families/r0307-direct-12.json.gz" \
+  --families "$component_families/r0307-direct-13.json.gz" \
+  --families "$component_families/r0307-direct-14.json.gz" \
+  --families d18-search/results/component-separators/n18-r0307-families.json.gz \
+  --perfect-census --second-slots
+~~~
+
 ### Balancing an alternating path before applying S11
 
 Take a component of two consecutive matchings that is an
@@ -1148,9 +1204,9 @@ projected join from 1,180,632 to 824,987. Both replays
 leave zero fourth matchings, and neither generates any
 fifths for a tail search.
 
-Ninety fixed thirds now have complete exclusions by
-the projected join. Across them, 118,112,223 fourths reach
-that join and zero survive. This leaves 104 of the size-six
+One hundred eleven fixed thirds now have complete exclusions by
+the projected join. Across them, 144,836,484 fourths reach
+that join and zero survive. This leaves 83 of the size-six
 targets open at this checkpoint. The [archive](results/r0410-balanced-six-thirds.json)
 stores the three-layer prefixes and exact census counts.
 The Python and native peak checks also agree on 4,928

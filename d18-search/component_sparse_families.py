@@ -3,6 +3,7 @@
 from argparse import ArgumentParser
 from collections import defaultdict
 from functools import cache
+from itertools import combinations, product
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -18,7 +19,10 @@ from r0381_obligation_cover import COVER, WIDTH, fastcore, layers_key, prefix_im
 from r0381_sparse_thirds import generators
 from signed_fourth_cover import BITS, edges_in
 from sparse_merger_scopes import D17_CAPS
-from sparse_third_projections import checked_families, find_projections, projection_lookup, write_records
+from sparse_third_projections import checked_families, find_projections, projection_lookup, route_placement, write_records
+
+
+MAX_LOCAL_WIDTH = 8
 
 
 class Factor(NamedTuple):
@@ -111,12 +115,18 @@ class ComponentWitnesses:
         matches.append(image)
         return image, (tuple(range(width)), False)
 
-    def placed(self, block, prefix):
+    def placed(self, block, prefix, condition=()):
         position = {wire: i for i, wire in enumerate(block)}
         layers = tuple(tuple((position[a], position[b]) for a, b in layer if a in position)
                        for layer in prefix)
         width = len(block)
         image = fastcore.outputs(width, layers)
+        if condition:
+            mask = sum(1 << position[wire] for wire, _ in condition)
+            fixed = sum(1 << position[wire] for wire, value in condition if value)
+            image = frozenset(word for word in image if word & mask == fixed)
+            if not image:
+                return {}
         representative, (order, dual) = self.representative(width, image)
         destination = tuple(block[i] for i in order)
         options = defaultdict(list)
@@ -219,13 +229,68 @@ def assemble_families(prefix, blocks, witness_bank, widths):
     return records, products
 
 
+def minimum_separations(prefix, maximum):
+    """Enumerate the smallest sets of second-layer gates that split long components."""
+    first, second = prefix
+    for size in range(1, maximum + 1):
+        choices = []
+        for cut in combinations(second, size):
+            reduced = first, tuple(edge for edge in second if edge not in cut)
+            blocks = components(reduced)
+            if max(map(len, blocks)) <= MAX_LOCAL_WIDTH:
+                choices.append((cut, reduced, blocks))
+        if choices:
+            yield from sorted(choices, key=lambda row: sum(len(block) ** 2 for block in row[2]))
+            return
+
+
+@cache
+def edge_transport(swaps):
+    _, permutation = route_placement(0, range(WIDTH), swaps)
+    return tuple(BITS[tuple(sorted((permutation[a], permutation[b])))] for a, b in BITS)
+
+
+def separated_families(prefix, bank, widths, *, max_cutsets=None):
+    """Freeze one input of each separator and combine the independent conditioned images."""
+    records = {}
+    products = 0
+    cutsets = 0
+    choices = minimum_separations(prefix, WIDTH - min(widths))
+    for cut, reduced, blocks in choices:
+        if cutsets == max_cutsets:
+            break
+        cutsets += 1
+        for states in product(((0, 0), (1, 1), (0, 1), (1, 0)), repeat=len(cut)):
+            # Every frozen input is idle in the reduced second layer.
+            pairs = tuple(zip(cut, states, strict=True))
+            fixed = {edge[side]: value for edge, (side, value) in pairs}
+            swaps = sum(BITS[edge] for edge, (side, value) in pairs if side != value)
+            transport = edge_transport(swaps)
+            parts = tuple(bank.placed(block, reduced, tuple((v, fixed[v]) for v in block if v in fixed))
+                          for block in blocks)
+            for width in widths:
+                for factors in fitting_products(parts, width, D17_CAPS[width]):
+                    witness = packed_witness(width, factors)
+                    if swaps:
+                        witness['fixed'], witness['order'] = route_placement(witness['fixed'], witness['order'], swaps)
+                        witness['scope'] = sum(transport[i] for i in edges_in(witness['scope']))
+                    records.setdefault(witness['scope'], witness)
+                    products += 1
+    return records, products, cutsets
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--case', action='append', required=True)
     parser.add_argument('--width', type=int, action='append', choices=tuple(D17_CAPS))
     parser.add_argument('--output-dir', type=Path, required=True)
     parser.add_argument('--all-scopes', action='store_true', help='retain physical placements before orbit compression')
+    parser.add_argument('--separate-components', action='store_true',
+                        help='split long alternating components by freezing one input of each separator')
+    parser.add_argument('--max-cutsets', type=int, help='limit the number of minimum separators checked per start')
     args = parser.parse_args()
+    if args.max_cutsets is not None and (not args.separate_components or args.max_cutsets < 1):
+        parser.error('--max-cutsets requires --separate-components and a positive limit')
     requested = set(args.case)
     rows = [row for row in map(json.loads, COVER.read_bytes().splitlines()) if row['case_id'] in requested]
     if len(rows) != len(requested):
@@ -242,8 +307,11 @@ def main():
             prefix = layers_key(row['layers'])
             image = prefix_image(prefix)
             blocks = components(prefix)
-            if max(map(len, blocks)) <= 8:
+            cutsets = 0
+            if max(map(len, blocks)) <= MAX_LOCAL_WIDTH:
                 records, products = assemble_families(prefix, blocks, bank, widths)
+            elif args.separate_components:
+                records, products, cutsets = separated_families(prefix, bank, widths, max_cutsets=args.max_cutsets)
             else:
                 # A complete fiber scan avoids enumerating every small-real subset of a large component.
                 if visitor is None:
@@ -261,7 +329,8 @@ def main():
             kept = list(records.values() if args.all_scopes else compact_families(records, third_symmetries(image)))
             checked = tuple(checked_families(kept, image))
             write_records(args.output_dir / f'{case}-component-families.json.gz', dict(start=case, rules=kept))
-            print(f'{case}. {products:,} products, {len(records):,} scopes, {len(checked):,} checked placements.',
+            suffix = f' From {cutsets:,} separator sets.' if cutsets else ''
+            print(f'{case}. {products:,} products, {len(records):,} scopes, {len(checked):,} checked placements.{suffix}',
                   flush=True)
         print(f'{sum(map(len, bank.images.values())):,} distinct component images across {len(rows):,} starts.')
 
