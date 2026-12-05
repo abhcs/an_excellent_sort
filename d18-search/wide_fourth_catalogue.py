@@ -2,10 +2,11 @@
 """Measure the reuse of narrow fourth catalogues on checked eighteen-wire placements."""
 
 from argparse import ArgumentParser
-from collections import defaultdict
+from collections import Counter, defaultdict
 import gzip
 from hashlib import sha256
 from io import StringIO
+from itertools import combinations
 import json
 from pathlib import Path
 import subprocess
@@ -19,7 +20,7 @@ from narrow_fourth_catalogue import (
 )
 from preparation_comparisons import minimal_scopes
 from r0381_obligation_cover import COVER, IDENTITY, fastcore, layers_key
-from r0381_sparse_thirds import CERTIFICATE, cut_three_symmetry_orders
+from r0381_sparse_thirds import CERTIFICATE, cut_three_symmetry_orders, image_lookup
 from signed_branch_replay import compile_fiber_counter, replay_catalogues
 from signed_fourth_cover import (
     BITS, edges_in, first_native_signed_fiber, prepare_fourth_list, projection_input, projection_request,
@@ -126,7 +127,7 @@ def count_projections(screen, legal, scopes, symmetries, tables, basic, refined,
     return total, basic_count, refined_count, joint_count, replayed
 
 
-def count_anchored(screen, legal, scopes, symmetries, factors, replay):
+def count_anchored(screen, legal, scopes, symmetries, factors, replay, *, guards=None):
     """Fix an allowed narrow projection and search only its wide extensions."""
     request = StringIO()
     print(len(legal), *(INDICES[edge] for edge in sorted(legal)), file=request)
@@ -145,6 +146,15 @@ def count_anchored(screen, legal, scopes, symmetries, factors, replay):
     command = [str(screen)]
     if replay is None:
         command.append('--count')
+    if guards is not None:
+        command.append('--fourth-guards')
+        frequency = Counter(pair for required, _ in guards for pair in combinations(edges_in(required), 2))
+        print(len(guards), file=request)
+        for required, extensions in guards:
+            trigger = tuple(edges_in(required))
+            anchor, partner = (min(combinations(trigger, 2), key=frequency.__getitem__)
+                               if len(trigger) > 1 else (trigger[0], len(EDGES)))
+            print(anchor, partner, len(trigger), extensions.bit_count(), *trigger, *edges_in(extensions), file=request)
     batch = []
     streamed = survivors = 0
     census = None
@@ -171,27 +181,30 @@ def count_anchored(screen, legal, scopes, symmetries, factors, replay):
                     raise ValueError('Invalid anchored matching census output')
             if process.wait():
                 raise RuntimeError('The anchored matching search failed')
-    if census is None or len(census) != 4 or (replay is not None and streamed != census[0]):
+    fields = 4 if guards is None else 5
+    if census is None or len(census) != fields or (replay is not None and streamed != census[0]):
         raise ValueError('The anchored matching census did not report all requested fourths')
     flush()
     return (*census, survivors)
 
 
-def join_header(directory, replay_cache):
+def checked_nine_catalogues(directory, replay_cache):
     from diamond_block_replay import compile_token
 
     stock = json.loads(gzip.decompress(CERTIFICATE.read_bytes()))
     if sha256(COVER.read_bytes()).hexdigest() != stock['cover_sha256']:
         raise ValueError('The nine-wire atlas belongs to another two-layer cover')
     token = compile_token(directory, replay_cache=replay_cache)
-    templates, atlas = replay_catalogues(token, stock['templates'], 2, 1)
-    return projection_input(templates, atlas, require_complete=True)
+    return replay_catalogues(token, stock['templates'], 2, 1)
 
 
 def census(images, controls, *, replay_five, join_placements, projected_join=False, replay_cache=None,
-           anchored=False, retained_fourths=None):
+           anchored=False, retained_fourths=None, fifth_pair_rules=None, force_donors=None):
     if retained_fourths is not None and not projected_join:
         raise ValueError('Retaining fourths requires a projected-join replay')
+    guarded = fifth_pair_rules is not None or force_donors is not None
+    if guarded and not anchored:
+        raise ValueError('Fifth-layer guards require anchored fourth enumeration')
     require_sparse_suffix(6)
     placements = {}
     counts = defaultdict(set)
@@ -214,11 +227,22 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
         visitor = compile_visitor(directory)
         counter = compile_fiber_counter(directory)
         bank = D17CutBank(directory)
-        header = join_header(directory, replay_cache) if projected_join else None
-        if join_placements:
+        if projected_join or fifth_pair_rules is not None:
+            nine_templates, nine_atlas = checked_nine_catalogues(directory, replay_cache)
+        header = projection_input(nine_templates, nine_atlas, require_complete=True) if projected_join else None
+        if join_placements or guarded:
             templates = {second: fastcore.outputs(NARROW_WIDTH, (FIRST, second)) for second in SECOND_LAYERS}
             placement_bank = SignedImageBank(bank.search, templates, NARROW_WIDTH, None,
                                              min(map(len, templates.values())), budget=-1)
+        if guarded:
+            from conditional_fifth_catalogue import FifthCatalogues, checked_families
+            from fifth_pair_incompatibilities import FifthPairIncompatibilities
+            from fifth_preimage_guards import forced_edge_guards, fourth_guards
+
+            conditional = FifthCatalogues(bank, replay_cache=replay_cache)
+            if fifth_pair_rules is not None:
+                pair_rules = FifthPairIncompatibilities(fifth_pair_rules, nine_atlas, conditional)
+                locate = image_lookup(nine_templates, allow_missing=True)
 
         def catalogue(second):
             if second not in catalogues:
@@ -269,13 +293,29 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
             bounds = minimal_scopes(scopes, symmetries)
             record = dict(layers=layers, second=second, placements=len(tables))
             if anchored:
-                count, nodes, anchors, capacity_refutations, projected_after = count_anchored(
-                    anchored_screen, frontier.legal, bounds, symmetries, joined, replay)
+                guards = None
+                if guarded:
+                    checked = tuple(checked_families(frontier.image, row, visitor, placement_bank))
+                    guards = set()
+                    if fifth_pair_rules is not None:
+                        guards.update(fourth_guards(checked, pair_rules, conditional, ambient,
+                                                   states=frontier.states, locate=locate))
+                    if force_donors is not None:
+                        forced = forced_edge_guards(checked, force_donors.get(layers, ()), conditional, ambient)
+                        record['forced_edge_guards'] = len(forced)
+                        guards.update(forced)
+                    guards = tuple(sorted(guards))
+                count, nodes, anchors, capacity_refutations, *other, projected_after = count_anchored(
+                    anchored_screen, frontier.legal, bounds, symmetries, joined, replay, guards=guards)
                 expected = control.get('after_catalogues')
                 if expected is None and join_placements and replay_five:
                     expected = control.get('after_join')
-                if expected is not None and count != expected:
+                if guards is None and expected is not None and count != expected:
                     raise ValueError('The anchored search disagrees with the checked catalogue census')
+                if guards is not None:
+                    if expected is not None and count > expected:
+                        raise ValueError('Fifth guards increased the anchored census')
+                    record.update(fifth_guards=len(guards), guard_refutations=other[0])
                 record.update(after_catalogues=count, search_nodes=nodes, anchor_projections=anchors,
                               capacity_refutations=capacity_refutations)
             else:
@@ -315,11 +355,15 @@ def main():
     parser.add_argument('--replay-five', action='store_true', help='also use the five-layer catalogue refinement')
     parser.add_argument('--join-placements', action='store_true', help='discover and combine overlapping placements')
     parser.add_argument('--anchored', action='store_true', help='branch on a checked narrow projection first')
+    parser.add_argument('--fifth-pair-rules', type=Path, help='turn checked fifth pairs into fourth-layer guards')
+    parser.add_argument('--fifth-force-donors', type=Path, help='learn two-wire fifth guards from these fourths')
     parser.add_argument('--projected-join', action='store_true', help='replay the checked nine-wire atlas on the survivors')
     parser.add_argument('--replay-cache', type=Path, help='reuse checked nine-wire and eleven-wire catalogue results')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--surviving-fourths', type=Path, help='save fourths still open after the projected join')
     args = parser.parse_args()
+    if (args.fifth_pair_rules or args.fifth_force_donors) and not args.anchored:
+        parser.error('Fifth-layer guards require --anchored')
     if args.surviving_fourths and not (args.projected_join or args.proof):
         parser.error('--surviving-fourths requires a projected-join replay')
     if args.surviving_fourths and args.output and args.output.resolve() == args.surviving_fourths.resolve():
@@ -334,6 +378,19 @@ def main():
     else:
         controls = json.loads(args.controls.read_bytes())
 
+    donors = None
+    if args.fifth_force_donors is not None:
+        from fifth_slice_families import checked_layers
+        from sparse_third_projections import read_records
+
+        donors = {}
+        for record in read_records(args.fifth_force_donors):
+            layers = checked_layers(len(IDENTITY), record['layers'], 3)
+            fourths = tuple(checked_layers(len(IDENTITY), (fourth,), 1)[0] for fourth in record['fourths'])
+            if layers in donors or len(set(fourths)) != len(fourths):
+                raise ValueError('The donor archive repeats a prefix or fourth')
+            donors[layers] = fourths
+
     residuals = []
 
     def retain(layers, fourths):
@@ -343,15 +400,17 @@ def main():
     rows = []
     for row in census(args.images, controls, replay_five=args.replay_five, join_placements=args.join_placements,
                       projected_join=args.projected_join or proof is not None, replay_cache=args.replay_cache,
-                      anchored=args.anchored, retained_fourths=retain if args.surviving_fourths else None):
+                      anchored=args.anchored, retained_fourths=retain if args.surviving_fourths else None,
+                      fifth_pair_rules=args.fifth_pair_rules, force_donors=donors):
         rows.append(row)
         if args.output and proof is None:
             save_results(args.output, rows)
         print(row['layers'][2], *(row[key] for key in
               ('placements', 'before', 'after', 'after_five', 'after_join', 'after_catalogues',
-               'search_nodes', 'anchor_projections', 'capacity_refutations', 'after_projected_join') if key in row), flush=True)
+               'search_nodes', 'anchor_projections', 'capacity_refutations', 'fifth_guards', 'forced_edge_guards',
+               'guard_refutations', 'after_projected_join') if key in row), flush=True)
     if proof is not None:
-        metrics = {'search_nodes', 'anchor_projections', 'capacity_refutations'}
+        metrics = {'search_nodes', 'anchor_projections', 'capacity_refutations', 'guard_refutations'}
         def conclusions(records):
             return [{key: value for key, value in row.items() if key not in metrics} for row in records]
 

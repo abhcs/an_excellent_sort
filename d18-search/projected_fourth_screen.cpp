@@ -111,7 +111,11 @@ struct Search {
     std::vector<Scope> scopes;
     std::vector<MatchRows> rows;
     std::vector<std::array<unsigned, edge_count>> symmetries;
-    std::uint64_t candidates = 0, nodes = 0, anchors = 0, capacity_refutations = 0;
+    std::array<std::vector<ConditionalHit>, edge_count> single_guards;
+    std::array<EdgeSet, edge_count> guard_partners;
+    std::unordered_map<unsigned, std::vector<ConditionalHit>> paired_guards;
+    std::uint64_t candidates = 0, nodes = 0, anchors = 0, capacity_refutations = 0, guard_refutations = 0;
+    bool use_guards = false;
     bool count_only;
 
     explicit Search(bool count_only) : count_only(count_only) {}
@@ -173,6 +177,38 @@ struct Search {
                 branch = options;
                 best_options = count;
                 best_need = need;
+            }
+        }
+        if (use_guards) {
+            bool survives = true;
+            const auto check = [&](const std::vector<ConditionalHit>& rules) {
+                for (const auto& [trigger, extensions] : rules) {
+                    if ((trigger & selected) != trigger || (extensions & selected).any()) continue;
+                    const auto options = extensions & available;
+                    const auto count = options.count();
+                    if (!count) {
+                        survives = false;
+                        return;
+                    }
+                    if (std::uint64_t(count) * best_need < best_options) {
+                        branch = options;
+                        best_options = count;
+                        best_need = 1;
+                    }
+                }
+            };
+            each_edge(selected, [&](unsigned edge) {
+                if (!survives) return;
+                check(single_guards[edge]);
+                const auto partners = selected & guard_partners[edge];
+                if (partners.any())
+                    each_edge(partners, [&](unsigned partner) {
+                        if (survives) check(paired_guards.at(edge * edge_count + partner));
+                    });
+            });
+            if (!survives) {
+                ++guard_refutations;
+                return std::nullopt;
             }
         }
         for (const auto& view : join.views) {
@@ -261,10 +297,16 @@ struct Search {
 
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
-    if (argc > 2 || (argc == 2 && std::string_view(argv[1]) != "--count")) return 1;
+    bool count_only = false, guarded = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string_view option = argv[i];
+        if (option == "--count" && !count_only) count_only = true;
+        else if (option == "--fourth-guards" && !guarded) guarded = true;
+        else return 1;
+    }
     unsigned size;
     EdgeSet legal;
-    Search search(argc == 2);
+    Search search(count_only);
     if (!(std::cin >> size) || !read_edges(legal, size) || !(std::cin >> size)) return 1;
     search.scopes.resize(size);
     for (auto& scope : search.scopes) {
@@ -284,6 +326,27 @@ int main(int argc, char** argv) {
     std::vector<Factor> factors(size);
     for (auto& factor : factors)
         if (!read_factor(factor)) return 1;
+    if (guarded) {
+        if (!(std::cin >> size)) return 1;
+        search.use_guards = size != 0;
+        for (unsigned i = 0; i < size; ++i) {
+            unsigned edge, partner, required, escapes;
+            ConditionalHit guard;
+            if (!(std::cin >> edge >> partner >> required >> escapes) || edge >= edge_count
+                || !required || required > unsigned(width / 2)
+                || !read_edges(guard.trigger, required) || !read_edges(guard.extensions, escapes)
+                || !guard.trigger[edge] || (guard.trigger & guard.extensions).any()
+                || ((guard.trigger | guard.extensions) & ~legal).any()) return 1;
+            if (required == 1) {
+                if (partner != edge_count) return 1;
+                search.single_guards[edge].push_back(guard);
+            } else {
+                if (partner >= edge_count || edge >= partner || !guard.trigger[partner]) return 1;
+                search.guard_partners[edge].set(partner);
+                search.paired_guards[edge * edge_count + partner].push_back(guard);
+            }
+        }
+    }
     const auto anchor = std::min_element(factors.begin(), factors.end(), [](const auto& a, const auto& b) {
         return a.patterns.size() < b.patterns.size();
     });
@@ -297,5 +360,7 @@ int main(int argc, char** argv) {
         if (it != anchor) search.place(*it);
     search.anchor(*anchor, legal);
     std::cout << "c " << search.candidates << ' ' << search.nodes << ' '
-              << search.anchors << ' ' << search.capacity_refutations << '\n';
+              << search.anchors << ' ' << search.capacity_refutations;
+    if (guarded) std::cout << ' ' << search.guard_refutations;
+    std::cout << '\n';
 }

@@ -1403,6 +1403,71 @@ Add `--pair-rules d18-search/results/r0169-fifth-pair-rules.json`
 to the propagation command to check the pair rules and apply
 them before the graph and exact stages.
 
+#### Using fifth-pair proofs during fourth enumeration
+
+For a placed smaller image, the effective real comparisons
+of a fourth determine its local catalogue reference. The
+comparisons that deterministically swap a real position
+determine its output placement. Comparisons outside those
+two sets leave the reference and its real-wire placement
+unchanged. This gives a preimage rule for a checked pair of
+incompatible fifth catalogues.
+
+Let $P$ be the selected fourth comparisons needed for the
+two views. Let $Q$ be the remaining comparisons that could
+change either view. Comparisons touching a wire already
+used by $P$ can be dropped from $Q$. Every fourth containing
+$P$ and disjoint from $Q$ is excluded. The anchored search
+therefore requires a comparison in $Q$ as soon as it has
+selected all of $P$. It can refute the entire subtree when
+the required comparison is unavailable.
+
+A two-wire conflict needs less routing information. If one
+view forces a comparison and another forbids it on the
+same two real positions, retain the effective projections
+and the routing on those two positions. The other swaps
+can vary freely. The compiler checks the forced and forbidden
+comparisons on the smaller tables before emitting each rule.
+
+| Perfect fixed third of `n18-r0169` | Rules | Fourths before the nine-wire join | Fourths after the nine-wire join |
+| --- | ---: | ---: | ---: |
+| Original 5,126-survivor control | 3,485 | 66,659 to 63,887 | 5,126 to 4,557 |
+| 286-survivor control | 274 | 946 to 581 | 286 to 160 |
+
+The first replay reproduces exactly the exclusions of the
+nineteen fifth-pair rules. The second learns from 64 donor
+fourths and excludes 82 additional fourths outside those
+donors, besides the 44 exclusions among the donors.
+[Early guard censuses](results/r0169-early-fifth-guard-censuses.json)
+
+The nineteen rules reduce the before-join count on two
+of fifteen archived perfect `n18-r0169` controls. The
+count on the second drops from 122,374 to 122,319.
+The other thirteen perfect controls and two size-seven
+`n18-r0171` controls have the same counts.
+[Cross-start census](results/cross-start-fifth-preimage-census.json)
+
+Counting the first control alone took median native CPU
+times of 0.84 seconds before guard propagation and 0.91
+seconds with the guards. The timing excludes guard
+construction and the nine-wire join. The guarded search
+visits 667,698 partial matchings and detects 5,553
+guard cutoffs. The unguarded search visits 683,057.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --controls d18-search/results/r0169-perfect-third-fifth-control.json \
+  --anchored --join-placements --replay-five --projected-join \
+  --fifth-pair-rules d18-search/results/r0169-fifth-pair-rules.json
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --controls d18-search/results/r0169-286-survivor-control.json \
+  --anchored --join-placements --replay-five --projected-join \
+  --fifth-force-donors d18-search/results/r0169-fifth-force-donors.json
+~~~
+
 #### Closing further fixed thirds with the same replay
 
 Three additional fixed thirds close. The size-seven
@@ -1440,6 +1505,27 @@ python3 d18-search/conditional_fifth_catalogue.py \
   --images d18-search/results/r0169-sparse-cut-three.json.gz \
   --residuals d18-search/results/r0169-830-survivor-fourths.json.gz \
   --proof d18-search/results/r0169-830-survivor-proof.json
+~~~
+
+Three more fixed thirds also close. The other perfect
+`n18-r0169` proof leaves 286 fourths after the nine-wire
+join and 60 after the mixed fifth join. The terminal replay
+excludes all 90,693 fifths. Two size-seven `n18-r0171`
+proofs close at the nine-wire join, after respectively
+284,685 and 73,962 fourths from the anchored catalogue.
+[286-survivor proof](results/r0169-286-survivor-proof.json) ·
+[Size-seven anchored proofs](results/r0171-anchored-size-seven-proofs.json)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/conditional_fifth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --residuals d18-search/results/r0169-286-survivor-fourths.json.gz \
+  --proof d18-search/results/r0169-286-survivor-proof.json
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0171-size-seven-sparse-cut-three.json.gz \
+  --proof d18-search/results/r0171-anchored-size-seven-proofs.json \
+  --anchored --join-placements --replay-five
 ~~~
 
 #### Six catalogues for unbalanced eleven-wire preparations
