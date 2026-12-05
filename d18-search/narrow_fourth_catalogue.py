@@ -88,14 +88,8 @@ def five_layer_witness(image, banks):
     return None
 
 
-def fourth_catalogue(second, bank, *, replay_five=False):
-    """Return labelled fourths still possible for a two-by-two preparation, and orbit counts."""
-    if (len(second) != 2 or len({wire for edge in second for wire in edge}) != 4
-            or any(not 0 <= a < b < WIDTH for a, b in second)):
-        raise ValueError('Expected two disjoint ascending comparisons on eleven wires')
-    prefix = FIRST, second
-    image = fastcore.outputs(WIDTH, prefix)
-    active = unordered_pairs(WIDTH, image)
+def checked_symmetries(prefix, image):
+    """Return a verified signed symmetry group for a narrow preparation."""
     group, complete = fastcore.automorphisms(image, WIDTH, budget=2_000_000)
     if complete:
         if (IDENTITY, False) not in group or any(
@@ -119,6 +113,19 @@ def fourth_catalogue(second, bank, *, replay_five=False):
             for wire, mapped in zip(free, permutation):
                 order[wire] = mapped
             group.append((tuple(order), False))
+
+    return group
+
+
+def fourth_catalogue(second, bank, *, replay_five=False):
+    """Return labelled fourths still possible for a two-by-two preparation, and orbit counts."""
+    if (len(second) != 2 or len({wire for edge in second for wire in edge}) != 4
+            or any(not 0 <= a < b < WIDTH for a, b in second)):
+        raise ValueError('Expected two disjoint ascending comparisons on eleven wires')
+    prefix = FIRST, second
+    image = fastcore.outputs(WIDTH, prefix)
+    active = unordered_pairs(WIDTH, image)
+    group = checked_symmetries(prefix, image)
 
     minimum = minimum_comparisons(WIDTH) - sum(map(len, prefix))
     fourths = fastcore.canonical_layers(WIDTH, active, 5, group, requirements=[(active, minimum)])
@@ -161,17 +168,36 @@ def catalogue_cache(directory):
     return directory / 'projected-fourths' / identity.hexdigest()
 
 
+def load_catalogue_record(directory):
+    """Read a locally generated catalogue receipt after checking its content digest."""
+    for path in sorted(directory.glob('*.json')):
+        data = path.read_bytes()
+        if sha256(data).hexdigest() == path.stem:
+            return json.loads(data)
+    return None
+
+
+def save_catalogue_record(directory, record):
+    data = (json.dumps(record, separators=(',', ':')) + '\n').encode()
+    directory.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=directory, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(data)
+            stream.close()
+            temporary.replace(directory / (sha256(data).hexdigest() + '.json'))
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
 def replay_catalogue(second, bank, *, replay_five=False, cache=None):
     if cache is None:
         return fourth_catalogue(second, bank, replay_five=replay_five)
 
     key = sha256(json.dumps([second, replay_five], separators=(',', ':')).encode()).hexdigest()
     directory = cache / key
-    for path in sorted(directory.glob('*.json')):
-        data = path.read_bytes()
-        if sha256(data).hexdigest() != path.stem:
-            continue
-        record = json.loads(data)
+    record = load_catalogue_record(directory)
+    if record is not None:
         scope = unordered_pairs(WIDTH, fastcore.outputs(WIDTH, (FIRST, second)))
         allowed = {tuple(map(tuple, layer)) for layer in record['allowed']}
         if len(allowed) != len(record['allowed']) or any(
@@ -185,16 +211,7 @@ def replay_catalogue(second, bank, *, replay_five=False, cache=None):
         return allowed, Counter(counts)
 
     allowed, counts = fourth_catalogue(second, bank, replay_five=replay_five)
-    data = (json.dumps(dict(allowed=sorted(allowed), counts=counts), separators=(',', ':')) + '\n').encode()
-    directory.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(dir=directory, delete=False) as stream:
-        temporary = Path(stream.name)
-        try:
-            stream.write(data)
-            stream.close()
-            temporary.replace(directory / (sha256(data).hexdigest() + '.json'))
-        finally:
-            temporary.unlink(missing_ok=True)
+    save_catalogue_record(directory, dict(allowed=sorted(allowed), counts=counts))
     return allowed, counts
 
 

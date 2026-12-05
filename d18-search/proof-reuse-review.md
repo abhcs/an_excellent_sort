@@ -1274,6 +1274,86 @@ catalogues across runs. The catalogue receipts are keyed by the
 preparation and by a digest of the proof inputs and implementation.
 A replay without that cache reconstructs the catalogues.
 
+#### Conditioning a fifth catalogue on the preceding projection
+
+Take a checked signed inclusion at cut three. For a wide
+fourth $M$, project its effective real comparisons onto
+the narrow preparation $A,B$, obtaining $E$. Route the
+deterministic swaps and reverse any comparator whose
+orientation changes under the signed relabelling. Applying
+$M$ to the inclusion now gives a signed inclusion of the
+output image of $A,B,E$ at cut four.
+
+On this image, retain every projected fifth that meets the
+preparation bounds and survives the checked five-layer
+refutations. Any wide fifth must project to one of these
+rows. The row set depends only on $A,B,E$. Two projected
+fourths related by a signed symmetry of $A,B$ share a row
+set. The output relabelling after $E$ carries those rows
+to either wide placement.
+
+The eleven-wire views and the existing nine-wire views
+constrain the **same** wide fifth matching. Joining them
+can rule out a fourth even when each collection of views
+admits a matching on its own. The join applies the same
+left-shift edge restriction as the earlier nine-wire replay.
+
+A cheaper necessary check also follows from the row sets.
+Given a current wide edge graph, delete rows that use any
+edge outside it. Edges in a scope absent from all remaining
+rows can be deleted from the graph. A wire used in every
+remaining row must also get a mate in that scope, so delete
+its other incident edges. Repeating these two deletions
+preserves every feasible wide fifth. An empty row set gives
+a refutation without an exact join. On a diagnostic sample
+of 64 fourths rejected by the mixed join and 64 it retained,
+this propagation found 35 of the rejections and retained
+all 64 of the latter fourths. A single pass of mate support
+followed by a matching covering the mandatory wires found
+none of those 64 rejections.
+
+The first perfect-third control of `n18-r0169` used 16
+checked placements and 115 distinct canonical preparation
+and projected-fourth pairs. The 115 catalogues supplied
+20,483 views across the 5,126 fourths from the nine-wire
+join. The combined replay closes this fixed third.
+
+| Stage | Fourths remaining |
+| --- | ---: |
+| Anchored fourth catalogue | 66,659 |
+| Nine-wire projected join | 5,126 |
+| Mixed conditional fifth join | 2,340 |
+| New cut-four views | 2,233 |
+| Direct D(17) image inclusions | 1,741 |
+| Completed fifth and sixth replay | 0 |
+
+The final replay checks 740,912 fifths. The cut-four rules
+exclude 515,937, the cut-five bank excludes 224,938, and
+the sixth-layer mate and rank checks exclude the remaining 37.
+The [control](results/r0169-perfect-third-fifth-control.json),
+[nine-wire survivors](results/r0169-perfect-third-nine-survivors.json.gz)
+and [terminal proof record](results/r0169-perfect-third-conditional-proof.json)
+give the two-stage replay. The terminal proof checks the
+digest of the exact fourth list as well as the census.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --controls d18-search/results/r0169-perfect-third-fifth-control.json \
+  --anchored --replay-five --join-placements --projected-join \
+  --surviving-fourths "$residuals"
+python3 d18-search/conditional_fifth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --residuals "$residuals" \
+  --proof d18-search/results/r0169-perfect-third-conditional-proof.json
+~~~
+
+Both commands can share a local replay cache. The conditional
+fifth cache is keyed by the proof implementation, the smaller
+proof inputs, the preparation, and its canonical fourth.
+A replay without a cache reconstructs the catalogues.
+
 #### Six catalogues for unbalanced eleven-wire preparations
 
 Suppose a projected fourth adds three effective comparisons

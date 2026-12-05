@@ -189,7 +189,9 @@ def join_header(directory, replay_cache):
 
 
 def census(images, controls, *, replay_five, join_placements, projected_join=False, replay_cache=None,
-           anchored=False):
+           anchored=False, retained_fourths=None):
+    if retained_fourths is not None and not projected_join:
+        raise ValueError('Retaining fourths requires a projected-join replay')
     require_sparse_suffix(6)
     placements = {}
     counts = defaultdict(set)
@@ -252,8 +254,18 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
                         factors.add(place_catalogue(template, placed, matchings))
             factors = sorted(factors, key=lambda factor: (factor.scope, sorted(factor.patterns)))
             joined = prune_catalogues(factors)
-            replay = (prepare_fourth_list(screen, header, frontier.states, eleven_slices=frontier.eleven)
-                      if projected_join else None)
+            check = (prepare_fourth_list(screen, header, frontier.states, eleven_slices=frontier.eleven)
+                     if projected_join else None)
+            replay = check
+            remaining_fourths = []
+            if retained_fourths is not None:
+                def retain_survivors(batch):
+                    flags = check(batch)
+                    remaining_fourths.extend(fourth for fourth, flag in zip(batch, flags, strict=True) if flag)
+                    return flags
+
+                replay = retain_survivors
+
             bounds = minimal_scopes(scopes, symmetries)
             record = dict(layers=layers, second=second, placements=len(tables))
             if anchored:
@@ -279,6 +291,8 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
                               supported_sizes=[len(factor.patterns) for factor in joined])
             if projected_join:
                 record['after_projected_join'] = projected_after
+            if retained_fourths is not None:
+                retained_fourths(layers, remaining_fourths)
             yield record
 
 
@@ -304,7 +318,12 @@ def main():
     parser.add_argument('--projected-join', action='store_true', help='replay the checked nine-wire atlas on the survivors')
     parser.add_argument('--replay-cache', type=Path, help='reuse checked nine-wire and eleven-wire catalogue results')
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--surviving-fourths', type=Path, help='save fourths still open after the projected join')
     args = parser.parse_args()
+    if args.surviving_fourths and not (args.projected_join or args.proof):
+        parser.error('--surviving-fourths requires a projected-join replay')
+    if args.surviving_fourths and args.output and args.output.resolve() == args.surviving_fourths.resolve():
+        parser.error('Census counts and surviving fourths need separate output paths')
     proof = None
     if args.proof:
         proof = json.loads(args.proof.read_bytes())
@@ -315,10 +334,16 @@ def main():
     else:
         controls = json.loads(args.controls.read_bytes())
 
+    residuals = []
+
+    def retain(layers, fourths):
+        residuals.append(dict(layers=layers, fourths=fourths))
+        save_results(args.surviving_fourths, residuals)
+
     rows = []
     for row in census(args.images, controls, replay_five=args.replay_five, join_placements=args.join_placements,
                       projected_join=args.projected_join or proof is not None, replay_cache=args.replay_cache,
-                      anchored=args.anchored):
+                      anchored=args.anchored, retained_fourths=retain if args.surviving_fourths else None):
         rows.append(row)
         if args.output and proof is None:
             save_results(args.output, rows)
