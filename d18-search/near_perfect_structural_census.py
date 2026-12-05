@@ -18,7 +18,7 @@ from sparse_third_projections import EDGES, write_records
 from two_layer_path_shift import local_six_wire_layer_replacement
 
 
-def structural_census(prefix, directory):
+def structural_jobs(prefix, directory):
     image = prefix_image(prefix)
     active = set(fastcore.nonredundant(WIDTH, image))
     group = third_symmetries(image)
@@ -27,7 +27,6 @@ def structural_census(prefix, directory):
     strict = {tuple(sorted(permute_edge(edge, perm) for edge in layer))
               for layer in switches for perm, _ in group}
     replace = local_six_wire_layer_replacement(prefix, image, active)
-    counter = compile_counter(directory)
     for idle, _, graph, orders in idle_orbit_jobs(image, prefix, WIDTH // 2 - 1, group=group):
         pair = tuple(edges_in(idle))
         a, b = pair
@@ -40,16 +39,22 @@ def structural_census(prefix, directory):
             if set(first).isdisjoint(second) and replace((first, second), pair):
                 additions.add((first, second))
         stabilizer = {(p, False) for p in orders}
-        requests = [request(i, (tuple(padded),), stabilizer, bans)
+        yield idle, allowed, tuple(padded), stabilizer, local_switches, additions
+
+
+def structural_census(prefix, directory):
+    counter = compile_counter(directory)
+    for idle, allowed, padded, stabilizer, local_switches, additions in structural_jobs(prefix, directory):
+        requests = [request(i, (padded,), stabilizer, bans)
                     for i, bans in enumerate((local_switches, local_switches | additions))]
         switched, augmented = count_unions(counter, requests)
         fixed = {order: fixed_matchings(allowed, order, idle_sets=(idle,))[WIDTH // 2 - 1]
-                 for order in orders}
-        classes, remainder = divmod(sum(fixed.values()), len(orders))
+                 for order, _ in stabilizer}
+        classes, remainder = divmod(sum(fixed.values()), len(stabilizer))
         if (remainder or (switched[2], switched[3]) != (fixed[IDENTITY], classes)
                 or augmented[2:4] != switched[2:4] or not 0 <= augmented[5] <= switched[5] <= classes):
             raise ValueError('The structural count disagrees with the independent fixed-matching census')
-        yield dict(idle=pair, legal_orbits=classes, strict_excluded=classes - switched[5],
+        yield dict(idle=tuple(edges_in(idle)), legal_orbits=classes, strict_excluded=classes - switched[5],
                    additional_augmentations=switched[5] - augmented[5], remaining_orbits=augmented[5])
 
 

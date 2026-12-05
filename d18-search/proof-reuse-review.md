@@ -747,6 +747,185 @@ At width eighteen no such target has thirteen or more real
 wires. This argument places no conditions on the signed
 preimages at the cut.
 
+### Signed pair products that exclude whole thirds
+
+The eleven-wire bound $C_6(11)=8$ implies that a product
+of two sorted pairs and seven free wires needs more than
+seven sorting layers. With seven layers, its first layer
+could add at most five comparisons, leaving a preparation
+of at most seven comparisons before six sorting layers.
+Thus a signed copy of this product at cut three excludes
+the entire third. This uses the comparison bound on the
+smaller image, with no fourth matching to choose.
+
+For a perfect third on eighteen wires, a signed copy of
+this product must take both outputs from exactly two
+comparators. It takes one output from each of the other
+seven. Encode a comparator output `00`, `01`, or `11`
+by 0, 1, or 2. The two full coordinates admit all three
+values. Each remaining coordinate must admit either
+$\{0,1\}$ or $\{1,2\}$. The resulting box has
+$3^2 2^7=1,152$ words. All these boxes contain the word
+with every coordinate equal to 1. The checker branches on
+the full coordinates and then on the two possible sides
+of each remaining coordinate. It checks a signed fiber
+directly for each successful box.
+
+The analogous candidate with twelve reals and three pairs
+reduces to the eleven-wire product by fixing one endpoint
+of a sorted pair to its consistent extreme. The search only
+needs the eleven-wire boxes for these two product shapes.
+
+| Two-layer start | Active labelled perfect thirds | Cut-two symmetry classes | Classes excluded by a signed product |
+| --- | ---: | ---: | ---: |
+| `n18-r0410` | 13,745,325 | 2,291,535 | 12,055 |
+| `n18-r0406` | 12,865,275 | 6,432,969 | 6,289 |
+| `n18-r0169` | 11,589,764 | 4,917 | 0 |
+
+An independent Burnside count verifies the size of each
+complete matching census. Each exclusion has a signed
+restriction that can be checked from its three layers.
+These are direct closures within the active perfect-third
+cover, before crediting any overlap with other reductions.
+[Eleven-wire census checker](third_matching_products.py) ·
+[n18-r0410 certificates](results/r0410-hard-matching-product-thirds.json.gz) ·
+[n18-r0406 certificates](results/r0406-hard-matching-product-thirds.json.gz)
+
+#### Carrying the exclusion back to cut two
+
+For each word of the hard product choose a preimage
+under its third matching. Their union $Y$ lies in the
+cut-two image. Write $S$ for the unordered pairs on $Y$
+and $P$ for the selected comparisons in $S$. Any third
+that agrees on $P$ and selects no other edge in $S$
+acts on $Y$ by the same effective comparisons followed by
+fixed routing. This is independent of the third's size.
+In the matching graph, retain $P$ and delete both the
+other edges of $S$ and the other edges at endpoints of $P$.
+All matchings in that graph extending $P$ are excluded.
+
+Eighteen checked preimage supports cover 10,327 perfect
+classes of `n18-r0410`. One checked support covers 1,300
+perfect classes of `n18-r0406`. The two family unions
+agree with the corresponding subsets of the independent
+product census. The first support bank was selected from
+48 sampled perfect thirds. The second came from one.
+[Checked preimage supports](results/third-product-families.json.gz) ·
+[Family union checker](third_product_families.py)
+
+The same supports exclude **230,290 size-eight classes**
+across the two starts after the idle-pair, local-switch and
+augmentation rules. The counter takes the union inside
+each idle-pair orbit and applies the earlier bans before
+counting exclusions.
+
+| Start | Supports | Structural size-eight classes | Excluded by the supports | Remaining |
+| --- | ---: | ---: | ---: | ---: |
+| `n18-r0410` | 18 | 11,356,862 | 190,331 | 11,166,531 |
+| `n18-r0406` | 1 | 33,946,081 | 39,959 | 33,906,122 |
+
+[n18-r0410 near-perfect census](results/r0410-hard-product-size-eight-census.json) ·
+[n18-r0406 near-perfect census](results/r0406-hard-product-size-eight-census.json)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/third_matching_products.py \
+  --proof d18-search/results/r0410-hard-matching-product-thirds.json.gz
+python3 d18-search/third_matching_products.py \
+  --proof d18-search/results/r0406-hard-matching-product-thirds.json.gz
+python3 d18-search/third_product_families.py \
+  d18-search/results/third-product-families.json.gz
+python3 d18-search/third_product_families.py \
+  d18-search/results/third-product-families.json.gz --size 8
+~~~
+
+#### Reducing sparse preparations to the eleven-wire product
+
+Suppose a perfect third on $2m$ wires contains a signed
+copy of an $r$-wire comparator preparation with at most
+$r-m$ comparisons. At least $r-m$ comparators of the
+wide third have both outputs real. They force that many
+disjoint ordered pairs in the copy. Every wire in such
+a pair must have been used in the preparation, since
+an untouched input varies independently. Its comparisons
+therefore use at least $2(r-m)$ distinct wires. Equality
+forces exactly $r-m$ disjoint comparisons.
+
+Deleting a singleton from a preparation with $r-m+1$
+comparisons and a reused wire puts its smaller copy at
+the same equality condition. Choose the sign of the
+singleton to remain on that wire after its first
+comparison. It removes at least two comparisons. The
+resulting copy has $r-1$ reals and at most $(r-1)-m$
+comparisons, so the disjointness argument applies.
+
+With $m=9$, a disjoint product can be reduced to
+eleven reals by fixing one endpoint of a different
+ordered pair for each wire removed. This leaves exactly
+two sorted pairs. Thus twelve-real preparations with
+four comparisons and a repeated wire, and thirteen-real
+preparations with at most five comparisons and a
+repeated wire, already imply an eleven-wire witness.
+Among thirteen-real preparations with at most five
+comparisons, the additional witness shape to search is
+five disjoint pairs.
+
+#### A stronger bound on higher-width pair products
+
+Use the antichain $A$ of endpoints of the $k$ full
+comparators from the width bound above. Let $h_-$ and
+$h_+$ be the numbers of half-free comparators with a
+free minimum and maximum respectively. Let $q_-$ and
+$q_+$ count target sorted pairs entirely among the
+corresponding half-free outputs. Here the third is
+perfect and $r=2k+h_-+h_+$.
+
+Choose $h_- - q_-$ independent minimum outputs by
+taking at most one from each such target pair. For each
+chosen output in turn, set it to zero, the other chosen
+minima to one, and the full pairs to ones. In a preimage
+one endpoint of the zero minimum is zero. This endpoint
+cannot be above any element of $A$ or any input of
+another chosen minimum. If it were below an element of
+$A$, the valid product word with that minimum one and
+the full pairs zero could have no preimage. Thus the
+chosen endpoints form an antichain among the wires
+incomparable to $A$. Applying the dual argument to
+maxima gives a disjoint antichain of size $h_+ - q_+$.
+
+If the product has at most $p$ sorted pairs,
+$q_-+q_+\le p-k$. The wires incomparable to $A$ must
+therefore contain a subset of height at most two of size
+at least $r-k-p$. In particular,
+
+$$
+r+3k\le 2w+p .
+$$
+
+The audit also checks the exact maximum size of a
+height-two subset on those wires. It branches on deleting
+at least one element of any remaining three-element chain
+and caches the results by the available wires.
+
+| Real wires | Largest pair count below the seven-layer bound | Starts permitted by the width and height bound | Starts permitted by the polarity bound |
+| ---: | ---: | ---: | ---: |
+| 11 | 2 | 411 | 411 |
+| 12 | 3 | 411 | 399 |
+| 13 | 5 | 223 | 31 |
+| 14 | 6 | 1 | 0 |
+
+These are necessary conditions for finding a signed product
+after a perfect third. An excluded start in this table
+cannot supply that witness shape, and still requires its
+own sorting-depth proof. At width thirteen the remaining
+possibilities occur on starts with at most seven second
+comparisons.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/third_matching_products.py --audit-polarity
+~~~
+
 ### Direct two-layer sparse images in the first start
 
 For `n18-r0000` the semantic check tests all two-layer
