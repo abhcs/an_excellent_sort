@@ -1034,6 +1034,55 @@ python3 d18-search/sparse_third_projections.py \
   --families d18-search/results/r0410-component-third-families.json.gz --perfect-census
 ~~~
 
+#### Absorbing comparisons into the narrow preparation
+
+Suppose a checked witness, after the required comparisons $P$,
+uses narrow preparation layers $A,B$ of cap $a=r-9$. In an
+extension of $P$, let $E$ be the comparisons on unordered
+pairs of the witness. If all their endpoints are idle in $B$
+and $|E|\le a-|B|$, pull $E$ back to the narrow wires and
+combine it with $B$ in the same layer. The other comparisons
+of the extension have fixed routing on the witness. They
+are disjoint from $E$, so the same routing applies after
+$E$. The cut-three image contains a signed copy of the
+two-layer preparation $A,B\cup E$. The sparse D(17) depth
+bound again rules out a seven-layer suffix.
+
+Each witness therefore forces a comparison on an unordered
+pair incident to $B$, or more than $a-|B|$ comparisons on
+unordered pairs between wires idle in $B$. On a family
+with required comparisons this applies to the remaining
+matching once those comparisons are selected. The census
+deletes the first set of pairs and charges the second set
+against the spare slots while enumerating perfect matchings.
+The saved-frontier checker applies the same constraints
+to its indexed matching rows.
+
+On `n18-r0410`, the five archives from the preceding command
+exclude **1,314,528** perfect classes with `--second-slots`,
+compared with 695,820 with fixed routing alone. The expanded
+union covers 7,884,834 labelled matchings, or 57.36% of the
+legal perfect thirds, leaving **977,007** classes open to this
+test. Across the ten three-component starts, the eleven-wire
+witnesses exclude 6,559,296 classes after overlap with the
+earlier closed-component transfers, up from 1,749,906. The
+[census](results/component-eleven-perfect-census.json) records
+the additional exclusions in seven starts.
+
+Among the 71,261 `n18-r0410` size-seven source thirds left by
+the component archive, the five archives jointly exclude 597
+by fixed routing and another 20 by absorption. The
+[617 resulting narrow images](results/r0410-size-seven-checked-slot-proofs.json.gz)
+were independently materialized and checked for inclusion in
+the actual cut-three images. There are 70,644 source thirds
+left after applying these archives to that frontier.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/cut_three_sparse_images.py \
+  --proofs d18-search/results/r0410-size-seven-checked-slot-proofs.json.gz
+~~~
+
 ### Balancing an alternating path before applying S11
 
 Take a component of two consecutive matchings that is an

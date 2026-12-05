@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <iostream>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -50,7 +51,9 @@ class Census {
     std::vector<int> seeds;
     std::array<std::array<std::vector<Pattern>, width>, width> earlier;
 
-    void collect(const Graph& graph, unsigned free, int index, int length) {
+    template<bool Budgeted>
+    void collect(const Graph& graph, const Graph& charged, unsigned budget,
+                 unsigned free, int index, int length) {
         if (!free) {
             if (!selected[index]) {
                 selected[index] = true;
@@ -64,8 +67,15 @@ class Census {
         while (choices) {
             const unsigned partner = choices & -choices;
             choices ^= partner;
+            unsigned remaining = budget;
+            if constexpr (Budgeted) {
+                if (charged[__builtin_ctz(first)] & partner) {
+                    if (!remaining) continue;
+                    --remaining;
+                }
+            }
             const int prefix = __builtin_popcount(rest & (partner - 1)) * counts[length - 1];
-            collect(graph, rest ^ partner, index + prefix, length - 1);
+            collect<Budgeted>(graph, charged, remaining, rest ^ partner, index + prefix, length - 1);
         }
     }
 
@@ -80,7 +90,12 @@ class Census {
 
 public:
     void add_graph(const Graph& graph) {
-        collect(graph, full, 0, width / 2);
+        const Graph uncharged{};
+        collect<false>(graph, uncharged, 0, full, 0, width / 2);
+    }
+
+    void add_graph(const Graph& graph, const Graph& charged, unsigned budget) {
+        collect<true>(graph, charged, budget, full, 0, width / 2);
     }
 
     void add_earlier_rule(Pattern pattern) {
@@ -120,7 +135,9 @@ public:
 };
 }
 
-int main() {
+int main(int argc, char** argv) {
+    const bool budgeted = argc == 2 && std::string_view(argv[1]) == "--capacities";
+    if (argc != 1 && !budgeted) return 1;
     std::ios::sync_with_stdio(false);
     int id, ngraphs, nperms, nrules;
     while (std::cin >> id >> ngraphs >> nperms >> nrules) {
@@ -135,7 +152,19 @@ int main() {
                 for (int b = a + 1; b < width; ++b)
                     if ((graph[a] >> b & 1) != (graph[b] >> a & 1)) return 1;
             }
-            census.add_graph(graph);
+            if (!budgeted) {
+                census.add_graph(graph);
+                continue;
+            }
+            unsigned capacity;
+            Graph charged;
+            if (!(std::cin >> capacity) || capacity > width / 2) return 1;
+            for (int a = 0; a < width; ++a)
+                if (!(std::cin >> charged[a]) || (charged[a] & ~graph[a])) return 1;
+            for (int a = 0; a < width; ++a)
+                for (int b = a + 1; b < width; ++b)
+                    if ((charged[a] >> b & 1) != (charged[b] >> a & 1)) return 1;
+            census.add_graph(graph, charged, capacity);
         }
         std::vector<Ports> group(nperms);
         bool identity = false;

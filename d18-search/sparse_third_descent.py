@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+from typing import NamedTuple
 
 from augmentation_cover import adjacency, third_symmetries
 from dense_third_switches import COVER, FULL, WIDTH, fastcore
@@ -13,6 +14,12 @@ from perfect_third_transfers import closed_transfers
 from prefix_compression import restriction_state, two_layer_schedules
 from rank_activity import covers_required_wires, required_matchings
 from sparse_merger_scopes import D17_CAPS
+
+
+class BudgetedGraph(NamedTuple):
+    adjacency: tuple
+    charged: tuple
+    capacity: int
 
 
 def sparse_placements(prefix):
@@ -82,7 +89,11 @@ def earlier_patterns(prefix, name, image, active):
 
 def request(index, graphs, group, earlier):
     contents = [f'{index} {len(graphs)} {len(group)} {len(earlier)}']
-    contents.extend(' '.join(map(str, graph)) for graph in graphs)
+    for graph in graphs:
+        if isinstance(graph, BudgetedGraph):
+            contents.append(' '.join(map(str, (*graph.adjacency, graph.capacity, *graph.charged))))
+        else:
+            contents.append(' '.join(map(str, graph)))
     contents.extend(' '.join(map(str, order)) for order, _ in sorted(group))
     contents.extend(f'{len(pattern)} ' + ' '.join(str(wire) for edge in pattern for wire in edge)
                     for pattern in sorted(earlier))
@@ -96,8 +107,9 @@ def compile_counter(directory):
     return counter
 
 
-def count_unions(counter, requests):
-    run = subprocess.run([str(counter)], input=''.join(requests), capture_output=True, text=True, check=True)
+def count_unions(counter, requests, *, budgeted=False):
+    command = [str(counter), '--capacities'] if budgeted else [str(counter)]
+    run = subprocess.run(command, input=''.join(requests), capture_output=True, text=True, check=True)
     answers = [tuple(map(int, line.split())) for line in run.stdout.splitlines()]
     if len(answers) != len(requests):
         raise ValueError('The matching-union counter returned an incomplete census')

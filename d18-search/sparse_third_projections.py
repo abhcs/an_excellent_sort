@@ -5,6 +5,7 @@ from collections import Counter
 from functools import lru_cache
 import gzip
 from hashlib import sha256
+from itertools import combinations
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -43,6 +44,25 @@ class Projection(NamedTuple):
         fixed, order = route_placement(self.fixed, self.order, mask & self.swaps)
         return dict(layers=(*prefix, third), width=len(self.order), second=self.second,
                     fixed=fixed, order=order, complement=self.complement)
+
+
+class SecondSlots(NamedTuple):
+    required: int
+    forbidden: int
+    chargeable: int
+    capacity: int
+
+
+def second_slots(rule):
+    """Allow effective third comparisons on spare wires of the narrow second layer."""
+    capacity = D17_CAPS[len(rule.order)] - len(rule.second)
+    scope = rule.scope ^ rule.required
+    if not capacity:
+        return SecondSlots(rule.required, scope, 0, 0)
+    occupied = {rule.order[i] for edge in rule.second for i in edge}
+    idle = sorted(set(rule.order) - occupied)
+    chargeable = scope & sum(BITS[edge] for edge in combinations(idle, 2))
+    return SecondSlots(rule.required, scope ^ chargeable, chargeable, capacity if chargeable else 0)
 
 
 def route_placement(fixed, order, swaps):
@@ -190,7 +210,7 @@ def find_projections(visitor, image, bank, lookup, *, observed=None, maximum=Non
     return tuple(ordered), eligible
 
 
-def covered_masks(thirds, patterns):
+def matching_columns(thirds):
     """Index each comparison by the matching rows that contain it."""
     size = (len(thirds) + 7) // 8
     columns = [bytearray(size) for _ in EDGES]
@@ -201,7 +221,11 @@ def covered_masks(thirds, patterns):
         for edge in edges_in(mask):
             columns[edge][offset] |= 1 << bit
         masks.append(mask)
-    containing = [int.from_bytes(column, 'little') for column in columns]
+    return masks, [int.from_bytes(column, 'little') for column in columns]
+
+
+def covered_masks(thirds, patterns):
+    masks, containing = matching_columns(thirds)
     uncovered = (1 << len(thirds)) - 1
     for index, (scope, required) in enumerate(patterns):
         matches = uncovered
@@ -351,10 +375,59 @@ def symmetric_patterns(rules, active, group):
                 yield scope, required
 
 
-def perfect_family_counts(prefix, name, records, directory):
+def symmetric_slot_patterns(rules, active, group):
+    from r0381_sparse_thirds import generators
+
+    allowed = sum(BITS[edge] for edge in active)
+    maps = [tuple(BITS[tuple(sorted((order[a], order[b])))] for a, b in EDGES)
+            for order, _ in generators(group)]
+    patterns = set(map(second_slots, rules))
+    pending = list(patterns)
+    for required, forbidden, chargeable, capacity in pending:
+        r, f, c = (tuple(edges_in(mask)) for mask in (required, forbidden, chargeable))
+        for order in maps:
+            moved = SecondSlots(sum(order[i] for i in r), sum(order[i] for i in f),
+                                sum(order[i] for i in c), capacity)
+            if moved not in patterns:
+                patterns.add(moved)
+                pending.append(moved)
+    return {SecondSlots(required, forbidden & allowed, chargeable & allowed, capacity)
+            for required, forbidden, chargeable, capacity in patterns if not required & ~allowed}
+
+
+def covered_slot_rows(thirds, patterns):
+    """Find rows with the required gates and at most the prepared spare slots."""
+    _, containing = matching_columns(thirds)
+    uncovered = (1 << len(thirds)) - 1
+    for required, forbidden, chargeable, capacity in sorted(patterns):
+        matches = uncovered
+        for edge in edges_in(required):
+            matches &= containing[edge]
+            if not matches:
+                break
+        for edge in edges_in(forbidden):
+            if not matches:
+                break
+            matches &= ~containing[edge]
+        if matches and chargeable:
+            # Entry j tracks rows with at least j charged comparisons so far.
+            levels = [matches] + [0] * (capacity + 1)
+            for edge in edges_in(chargeable):
+                column = containing[edge] & matches
+                if column:
+                    for j in range(capacity + 1, 0, -1):
+                        levels[j] |= levels[j - 1] & column
+            matches &= ~levels[-1]
+        yield from edges_in(matches)
+        uncovered ^= matches
+        if not uncovered:
+            return
+
+
+def perfect_family_counts(prefix, name, records, directory, *, use_second_slots=False):
     """Count the full union of checked families without building any third images."""
     from augmentation_cover import adjacency, third_symmetries
-    from sparse_third_descent import compile_counter, count_unions, earlier_patterns, request
+    from sparse_third_descent import BudgetedGraph, compile_counter, count_unions, earlier_patterns, request
 
     image = prefix_image(prefix)
     active = set(fastcore.nonredundant(WIDTH, image))
@@ -366,21 +439,29 @@ def perfect_family_counts(prefix, name, records, directory):
         if not required <= active:
             continue
         occupied = {v for edge in required for v in edge}
-        allowed = required | {edge for edge in active
-                              if occupied.isdisjoint(edge) and not BITS[edge] & rule.scope}
-        graphs.add(tuple(adjacency(allowed)))
+        if use_second_slots:
+            pattern = second_slots(rule)
+            extra = {edge for edge in active if occupied.isdisjoint(edge) and not BITS[edge] & pattern.forbidden}
+            charged = {edge for edge in extra if BITS[edge] & pattern.chargeable}
+            graphs.add(BudgetedGraph(tuple(adjacency(required | extra)), tuple(adjacency(charged)), pattern.capacity))
+        else:
+            allowed = required | {edge for edge in active
+                                  if occupied.isdisjoint(edge) and not BITS[edge] & rule.scope}
+            graphs.add(tuple(adjacency(allowed)))
     full_graph = tuple(adjacency(active))
+    if use_second_slots:
+        full_graph = BudgetedGraph(full_graph, (0,) * WIDTH, 0)
     total, ruled_out = count_unions(compile_counter(directory), (
         request(0, (full_graph,), group, previous),
         request(1, sorted(graphs), group, previous),
-    ))
+    ), budgeted=use_second_slots)
     return dict(family_graphs=len(graphs), labelled=total[2], orbits=total[3],
                 excluded_labels=ruled_out[2], excluded_orbits=ruled_out[3],
                 after_earlier_transfers=dict(labelled=total[4], orbits=total[5],
                                              excluded_labels=ruled_out[4], excluded_orbits=ruled_out[5]))
 
 
-def filter_cover(cover, prefix, saved):
+def filter_cover(cover, prefix, saved, *, use_second_slots=False):
     """Apply the symmetry closure of the checked families to a saved frontier."""
     from augmentation_cover import third_symmetries
 
@@ -388,10 +469,16 @@ def filter_cover(cover, prefix, saved):
     active = set(fastcore.nonredundant(WIDTH, image))
     if saved['start'] != cover['start']:
         raise ValueError('The signed families belong to another start')
-    patterns = tuple(symmetric_patterns(checked_families(saved['rules'], image), active, third_symmetries(image)))
+    rules = checked_families(saved['rules'], image)
+    group = third_symmetries(image)
     rows = cover['coverage']
     thirds = [layers_key((entry['third'],))[0] for entry in rows]
-    excluded = {row for row, _, _ in covered_masks(thirds, patterns)}
+    if use_second_slots:
+        patterns = symmetric_slot_patterns(rules, active, group)
+        excluded = set(covered_slot_rows(thirds, patterns))
+    else:
+        patterns = tuple(symmetric_patterns(rules, active, group))
+        excluded = {row for row, _, _ in covered_masks(thirds, patterns)}
     kept = [row for i, row in enumerate(rows) if i not in excluded]
     previous = cover['targets']
     indices = {row['target'] for row in kept}
@@ -430,6 +517,8 @@ def main():
                         help='save the cover remaining after the symmetry-closed families')
     parser.add_argument('--perfect-census', action='store_true',
                         help='count the union of saved families on the full perfect-third cover')
+    parser.add_argument('--second-slots', action='store_true',
+                        help='absorb effective comparisons into spare slots of the narrow second preparation')
     args = parser.parse_args()
     if args.budget != -1 and args.budget < 1:
         parser.error('--budget must be positive or -1')
@@ -441,6 +530,8 @@ def main():
         parser.error('--filter-output requires --families and --cover, with no other output option')
     if args.perfect_census and (not args.families or args.cover or args.family_output):
         parser.error('--perfect-census requires a family archive instead of a cover')
+    if args.second_slots and not (args.perfect_census or args.filter_output):
+        parser.error('--second-slots requires --perfect-census or --filter-output')
     if args.family_output and args.cover is None and len(args.case or ()) != 1:
         parser.error('Saving families without a cover requires one --case')
     rows = list(map(json.loads, COVER.read_bytes().splitlines()))
@@ -463,12 +554,13 @@ def main():
     thirds = None if cover is None else [layers_key((entry['third'],))[0] for entry in cover['coverage']]
     observed = tuple(sum(BITS[edge] for edge in third) for third in thirds) if args.targeted else None
     if args.filter_output is not None:
-        print(json.dumps(filter_cover(cover, layers_key(rows[0]['layers']), saved)), flush=True)
-        history = cover.setdefault('filtered_families', [])
+        print(json.dumps(filter_cover(cover, layers_key(rows[0]['layers']), saved,
+                                     use_second_slots=args.second_slots)), flush=True)
         previous = cover.pop('filtered_family_sha256', None)
         if previous is not None:
-            history.append([previous])
-        history.append([sha256(path.read_bytes()).hexdigest() for path in args.families])
+            cover.setdefault('filtered_families', []).append([previous])
+        history = 'filtered_second_slot_families' if args.second_slots else 'filtered_families'
+        cover.setdefault(history, []).append([sha256(path.read_bytes()).hexdigest() for path in args.families])
         args.filter_output.write_text(json.dumps(cover) + '\n')
         return
     with TemporaryDirectory(prefix='d18-sparse-third-projections-') as directory:
@@ -476,7 +568,8 @@ def main():
             if names != {start}:
                 parser.error('The requested case must match the saved family start')
             prefix = layers_key(rows[0]['layers'])
-            print(json.dumps(perfect_family_counts(prefix, start, saved['rules'], directory)), flush=True)
+            print(json.dumps(perfect_family_counts(prefix, start, saved['rules'], directory,
+                                                   use_second_slots=args.second_slots)), flush=True)
             return
         if saved is None and args.lift_cut_three is None:
             visitor = compile_visitor(directory)
