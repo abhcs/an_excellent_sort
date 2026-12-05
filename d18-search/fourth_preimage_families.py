@@ -6,9 +6,15 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from d17_cut_four import D17CutBank, NARROW, checked_fifth_pattern, fourth_family_screen, mapped_image
+from d17_cut_four import (
+    D17CutBank, NARROW, checked_fifth_pattern, fourth_family_screen, mapped_image, unordered_pairs,
+)
+from fifth_preimage_guards import incident_mask
 from fifth_slice_families import checked_layers, preimage_rules, read_journal_fourths, signed_rules
-from r0381_sparse_thirds import COVER, HERE, WIDTH, fastcore
+from r0381_obligation_cover import third_image
+from r0381_sparse_thirds import COVER, HERE, WIDTH, edges_in, fastcore
+from signed_fourth_cover import BITS
+from sparse_third_projections import read_records
 
 
 PROOF = HERE / 'results' / 'r0169-4667-fourth-preimage-families.json'
@@ -59,6 +65,69 @@ def checked_families(parent, records, references):
             raise ValueError('The transported preimages are absent from cut three')
         families[scope].add(pattern)
     return tuple(families.items())
+
+
+def require_placement(source, placement, ambient, width, target):
+    fixed, dual, order = placement
+    if (type(fixed) is not int or not 0 <= fixed < 1 << ambient or type(dual) is not bool
+            or len(order) != width or len(set(order)) != width
+            or any(type(v) is not int or not 0 <= v < ambient or fixed >> v & 1 for v in order)):
+        raise ValueError('Invalid signed preimage placement')
+    if any((fixed | word) not in target for word in mapped_image(source, order, dual)):
+        raise ValueError('A signed preimage placement is absent from its target')
+    return tuple(order)
+
+
+def checked_portable_preimages(path, references):
+    """Check each narrow refutation once and return placed fourth projections."""
+    archive = read_records(path)
+    proofs = []
+    for record in archive['proofs']:
+        width = record['width']
+        packed = int(record['image'], 16)
+        if type(width) is not int or not NARROW <= width <= WIDTH or packed <= 0 or packed.bit_length() > 1 << width:
+            raise ValueError('Invalid portable preimage image')
+        source = frozenset(edges_in(packed))
+        scope = unordered_pairs(width, source)
+        fourth, = checked_layers(width, (record['fourth'],), 1)
+        if not scope.issuperset(fourth):
+            raise ValueError('The portable projection uses an ordered edge')
+        ref, *placement = record['witness']
+        if type(ref) is not int or ref not in references:
+            raise ValueError('Unknown six-layer refutation in portable preimage')
+        require_placement(references[ref], placement, width, NARROW, fastcore.apply_layer(width, source, fourth))
+        proofs.append((width, source, scope, fourth))
+
+    placed = {}
+    for record in archive['starts']:
+        layers = checked_layers(WIDTH, record['layers'], 3)
+        if layers in placed:
+            raise ValueError('Repeated cut-three image in the portable preimage archive')
+        parent = third_image(layers)
+        rules = set()
+        for index, *placement in record['copies']:
+            if type(index) is not int or not 0 <= index < len(proofs):
+                raise ValueError('Unknown portable preimage')
+            width, source, scope, fourth = proofs[index]
+            order = require_placement(source, placement, WIDTH, width, parent)
+            lift = {edge: BITS[tuple(sorted((order[edge[0]], order[edge[1]])))] for edge in scope}
+            rules.add((sum(lift.values()), sum(lift[edge] for edge in fourth)))
+        placed[layers] = tuple(sorted(rules))
+    return placed
+
+
+def anchored_preimage_requirements(rules, legal):
+    """Express an excluded projection as a required hit or an anchored guard."""
+    scopes, guards = set(), set()
+    for scope, pattern in rules:
+        if pattern & ~legal:
+            continue
+        escapes = scope & legal & ~incident_mask(pattern)
+        if pattern:
+            guards.add((pattern, escapes))
+        else:
+            scopes.add((escapes, 1))
+    return sorted(scopes), guards
 
 
 def cut_three_image(record):

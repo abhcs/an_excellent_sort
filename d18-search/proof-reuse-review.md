@@ -1468,6 +1468,65 @@ python3 d18-search/wide_fourth_catalogue.py \
   --fifth-force-donors d18-search/results/r0169-fifth-force-donors.json
 ~~~
 
+#### Using transported six-layer proofs during fourth enumeration
+
+A checked proof consists of a support image $A$, a matching
+$P$ on its unordered pairs $S$, and a D(17) refutation
+embedded in $P(A)$. Every signed placement of $A$ at cut
+three gives the same exclusion. A fourth with projection
+$P$ on $S$ uses the same effective comparisons. The other
+comparisons on $A$ act by fixed routing, and reversing a
+transported comparison only swaps its outputs.
+
+Consequently, after the search selects all of $P$, it must
+select at least one more comparison in $S$. Comparisons
+incident to $P$ cannot supply that escape. With $P$ empty,
+this is an ordinary hit requirement. Otherwise it is an
+anchored guard. The verifier checks the narrow refutation
+once per support and checks each signed placement before
+passing any of its constraints to the search.
+
+From three donor thirds, 22 narrow proofs on eleven to
+thirteen wires give 79 placements on four other thirds of
+`n18-r0169`. Ten proofs apply to at least two destinations.
+For every placement, an independent check applies an actual
+fourth and verifies the resulting D(17) image in its output.
+The middle three columns count the anchored search before
+the nine-wire join. The last column counts coverage of
+the previously saved nine-wire survivors.
+
+| Saved fourths after the nine-wire join | Before preimages | With preimages | Early exclusions | Exclusions in saved fourths |
+| ---: | ---: | ---: | ---: | ---: |
+| 180,348 | 1,305,192 | 1,290,617 | 14,575 | 895 |
+| 65,544 | 369,209 | 364,193 | 5,016 | 339 |
+| 43,770 | 3,096,057 | 3,070,407 | 25,650 | 484 |
+| 60,460 | 2,893,619 | 2,857,108 | 36,511 | 951 |
+| **350,122** | **7,664,077** | **7,582,325** | **81,752** | **2,669** |
+
+On the 65,544-fourth control, a full native run through the
+nine-wire join leaves 64,898 fourths. The archived
+placements account for 339 exclusions. Symmetries of the
+cut-three image extend the empty-projection requirements
+to another 307. The exact native residual matches that
+set difference. All 421 previously checked singleton
+landing exclusions remain in this residual. Applying them
+too leaves 64,477 fourths.
+
+The same discovery scan supplied no exclusions on separate
+14-fourth and three-fourth controls. The table measures early
+pruning within four fixed thirds of one two-layer start.
+[Portable proofs](results/r0169-portable-fourth-preimages.json.gz) ·
+[Controls](results/r0169-portable-preimage-controls.json)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --controls d18-search/results/r0169-portable-preimage-controls.json \
+  --anchored --join-placements --replay-five \
+  --fourth-preimages d18-search/results/r0169-portable-fourth-preimages.json.gz
+~~~
+
 #### Closing further fixed thirds with the same replay
 
 Three additional fixed thirds close. The size-seven
@@ -1556,6 +1615,13 @@ python3 d18-search/conditional_fifth_catalogue.py \
   --residuals /tmp/r0169-17523-replayed-fourths.json.gz \
   --proof d18-search/results/r0169-17523-survivor-proof.json
 ~~~
+
+On the perfect third beginning `0–4 1–8 2–6 3–12`,
+the mixed fifth join reduces 39,526 saved fourths to 21,998.
+The cut-four catalogue then leaves 20,469, and the direct
+D(17) image test leaves 18,178. The checkpoint retains
+their exact matching identities for suffix replay.
+[Cut-four residual](results/r0169-39526-cut-four-residual.json.gz)
 
 The same preparation count can prune individual edges of an
 anchored fourth before enumeration. Suppose a rule still

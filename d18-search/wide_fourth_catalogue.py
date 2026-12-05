@@ -199,12 +199,14 @@ def checked_nine_catalogues(directory, replay_cache):
 
 
 def census(images, controls, *, replay_five, join_placements, projected_join=False, replay_cache=None,
-           anchored=False, retained_fourths=None, fifth_pair_rules=None, force_donors=None):
+           anchored=False, retained_fourths=None, fifth_pair_rules=None, force_donors=None,
+           fourth_preimages=None):
     if retained_fourths is not None and not projected_join:
         raise ValueError('Retaining fourths requires a projected-join replay')
-    guarded = fifth_pair_rules is not None or force_donors is not None
+    fifth_guarded = fifth_pair_rules is not None or force_donors is not None
+    guarded = fifth_guarded or fourth_preimages is not None
     if guarded and not anchored:
-        raise ValueError('Fifth-layer guards require anchored fourth enumeration')
+        raise ValueError('Fourth guards require anchored fourth enumeration')
     require_sparse_suffix(6)
     placements = {}
     counts = defaultdict(set)
@@ -227,14 +229,18 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
         visitor = compile_visitor(directory)
         counter = compile_fiber_counter(directory)
         bank = D17CutBank(directory)
+        if fourth_preimages is not None:
+            from fourth_preimage_families import anchored_preimage_requirements, checked_portable_preimages
+
+            preimages = checked_portable_preimages(fourth_preimages, bank.images)
         if projected_join or fifth_pair_rules is not None:
             nine_templates, nine_atlas = checked_nine_catalogues(directory, replay_cache)
         header = projection_input(nine_templates, nine_atlas, require_complete=True) if projected_join else None
-        if join_placements or guarded:
+        if join_placements or fifth_guarded:
             templates = {second: fastcore.outputs(NARROW_WIDTH, (FIRST, second)) for second in SECOND_LAYERS}
             placement_bank = SignedImageBank(bank.search, templates, NARROW_WIDTH, None,
                                              min(map(len, templates.values())), budget=-1)
-        if guarded:
+        if fifth_guarded:
             from conditional_fifth_catalogue import FifthCatalogues, checked_families
             from fifth_pair_incompatibilities import FifthPairIncompatibilities
             from fifth_preimage_guards import forced_edge_guards, fourth_guards
@@ -290,13 +296,17 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
 
                 replay = retain_survivors
 
-            bounds = minimal_scopes(scopes, symmetries)
             record = dict(layers=layers, second=second, placements=len(tables))
+            guards = set()
+            if fourth_preimages is not None:
+                hits, guards = anchored_preimage_requirements(preimages.get(layers, ()), ambient)
+                scopes = (*scopes, *hits)
+                record.update(fourth_preimage_hits=len(hits), fourth_preimage_guards=len(guards))
+            bounds = minimal_scopes(scopes, symmetries)
             if anchored:
-                guards = None
-                if guarded:
+                if fifth_guarded:
                     checked = tuple(checked_families(frontier.image, row, visitor, placement_bank))
-                    guards = set()
+                    previous = len(guards)
                     if fifth_pair_rules is not None:
                         guards.update(fourth_guards(checked, pair_rules, conditional, ambient,
                                                    states=frontier.states, locate=locate))
@@ -304,7 +314,8 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
                         forced = forced_edge_guards(checked, force_donors.get(layers, ()), conditional, ambient)
                         record['forced_edge_guards'] = len(forced)
                         guards.update(forced)
-                    guards = tuple(sorted(guards))
+                    record['fifth_guards'] = len(guards) - previous
+                guards = tuple(sorted(guards)) if guarded else None
                 count, nodes, anchors, capacity_refutations, *other, projected_after = count_anchored(
                     anchored_screen, frontier.legal, bounds, symmetries, joined, replay, guards=guards)
                 expected = control.get('after_catalogues')
@@ -314,8 +325,8 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
                     raise ValueError('The anchored search disagrees with the checked catalogue census')
                 if guards is not None:
                     if expected is not None and count > expected:
-                        raise ValueError('Fifth guards increased the anchored census')
-                    record.update(fifth_guards=len(guards), guard_refutations=other[0])
+                        raise ValueError('Fourth guards increased the anchored census')
+                    record['guard_refutations'] = other[0]
                 record.update(after_catalogues=count, search_nodes=nodes, anchor_projections=anchors,
                               capacity_refutations=capacity_refutations)
             else:
@@ -357,13 +368,14 @@ def main():
     parser.add_argument('--anchored', action='store_true', help='branch on a checked narrow projection first')
     parser.add_argument('--fifth-pair-rules', type=Path, help='turn checked fifth pairs into fourth-layer guards')
     parser.add_argument('--fifth-force-donors', type=Path, help='learn two-wire fifth guards from these fourths')
+    parser.add_argument('--fourth-preimages', type=Path, help='apply checked six-layer preimage proofs early')
     parser.add_argument('--projected-join', action='store_true', help='replay the checked nine-wire atlas on the survivors')
     parser.add_argument('--replay-cache', type=Path, help='reuse checked nine-wire and eleven-wire catalogue results')
     parser.add_argument('--output', type=Path)
     parser.add_argument('--surviving-fourths', type=Path, help='save fourths still open after the projected join')
     args = parser.parse_args()
-    if (args.fifth_pair_rules or args.fifth_force_donors) and not args.anchored:
-        parser.error('Fifth-layer guards require --anchored')
+    if (args.fifth_pair_rules or args.fifth_force_donors or args.fourth_preimages) and not args.anchored:
+        parser.error('Fourth guards require --anchored')
     if args.surviving_fourths and not (args.projected_join or args.proof):
         parser.error('--surviving-fourths requires a projected-join replay')
     if args.surviving_fourths and args.output and args.output.resolve() == args.surviving_fourths.resolve():
@@ -401,14 +413,15 @@ def main():
     for row in census(args.images, controls, replay_five=args.replay_five, join_placements=args.join_placements,
                       projected_join=args.projected_join or proof is not None, replay_cache=args.replay_cache,
                       anchored=args.anchored, retained_fourths=retain if args.surviving_fourths else None,
-                      fifth_pair_rules=args.fifth_pair_rules, force_donors=donors):
+                      fifth_pair_rules=args.fifth_pair_rules, force_donors=donors, fourth_preimages=args.fourth_preimages):
         rows.append(row)
         if args.output and proof is None:
             save_results(args.output, rows)
         print(row['layers'][2], *(row[key] for key in
               ('placements', 'before', 'after', 'after_five', 'after_join', 'after_catalogues',
                'search_nodes', 'anchor_projections', 'capacity_refutations', 'fifth_guards', 'forced_edge_guards',
-               'guard_refutations', 'after_projected_join') if key in row), flush=True)
+               'fourth_preimage_hits', 'fourth_preimage_guards', 'guard_refutations', 'after_projected_join')
+              if key in row), flush=True)
     if proof is not None:
         metrics = {'search_nodes', 'anchor_projections', 'capacity_refutations', 'guard_refutations'}
         def conclusions(records):
