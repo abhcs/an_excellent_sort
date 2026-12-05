@@ -943,10 +943,10 @@ projected join from 1,180,632 to 824,987. Both replays
 leave zero fourth matchings, and neither generates any
 fifths for a tail search.
 
-Eight fixed thirds now have complete exclusions by the
-projected join. Across them, 8,455,608 fourths reach that
-join and zero survive. This leaves 186 of the size-six
-targets open. The [archive](results/r0410-balanced-six-thirds.json)
+Thirty-seven fixed thirds now have complete exclusions by
+the projected join. Across them, 41,865,952 fourths reach
+that join and zero survive. This leaves 157 of the size-six
+targets open at this checkpoint. The [archive](results/r0410-balanced-six-thirds.json)
 stores the three-layer prefixes and exact census counts.
 The Python and native peak checks also agree on 4,928
 perfect fourths in a separate control.
@@ -958,6 +958,85 @@ python3 d18-search/balanced_eleven_views.py \
   --proof d18-search/results/r0410-balanced-six-thirds.json \
   --fourth-checkpoints "$checkpoints"
 ~~~
+
+#### Six catalogues for unbalanced eleven-wire preparations
+
+Suppose a projected fourth adds three effective comparisons
+to an eleven-wire product of five sorted pairs. If the
+preparation cannot balance by the preceding path argument,
+all five earlier pairs meet the projected fourth. If the
+remaining singleton participates, each earlier pair is met
+once. The interaction components are paths on three, four
+and four wires. If the singleton does not participate,
+one earlier pair is met twice and the other four once.
+The components are paths on six and four wires, plus the
+singleton. An alternating cycle would require at least two
+earlier pairs to be met twice.
+
+Checking the orientations of these two path patterns gives
+160 cases without a balancing path. Untangling and checking
+signed image equivalence leaves six representatives. Their
+next layer must have four or five effective comparisons,
+by $C_5(11)\ge12$. Reuse the nine- and ten-real preparation
+bounds and the checked D(17) five-layer images on the
+children. The resulting [catalogues](results/unbalanced-eleven-catalogues.json)
+contain every feasible projected fifth. Each retained row
+is allowed in this check, with its own completion still
+subject to the later layers.
+
+| Form | Fifths before the smaller-width tests | Retained size four | Retained size five |
+| ---: | ---: | ---: | ---: |
+| 1 | 6,000 | 0 | 10 |
+| 2 | 6,000 | 0 | 11 |
+| 3 | 7,380 | 8 | 67 |
+| 4 | 7,815 | 43 | 175 |
+| 5 | 7,815 | 7 | 127 |
+| 6 | 7,815 | 23 | 139 |
+| Total | 42,825 | 81 | 529 |
+
+The first two forms force a fifth-layer peak even though
+their preparations have no balancing path. The other forms
+give restrictions on which wires can meet in the fifth.
+The same six checked tables apply to a copy in any signed
+placement. The verifier checks the projected image map and
+transports the table through the deterministic fourth
+comparisons before joining it with the other views.
+
+In the same size-six sample of `n18-r0410`, 4,580 fourths
+pass the count scopes and 693 of them fail the earlier
+balanced-peak test. Of the remaining fourths, 676 admit a
+placement of the new tables. The tables exclude 137 by
+themselves and 377 when joined with the balanced-peak
+requirements. This measures pruning before the existing
+nine-wire join, which already closes this sample. The
+`n18-r0169/4047` control has no qualifying eleven-wire
+product. A trial using the new tables to forbid partial
+fourth projections transferred only one exclusion to
+912 held-out fourths, and the balanced-peak test also
+excluded that fourth.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/unbalanced_eleven_catalogues.py
+python3 d18-search/unbalanced_eleven_catalogues.py --cover "$remaining_cover" --sample 96
+~~~
+
+The opposite profile of three then five comparisons always
+balances to four then four. Their interaction graph has at
+least two paths that start and end with second-layer
+comparisons, by subtracting the matching sizes component by
+component. With only three first-layer comparisons, one of
+these paths has at most one first-layer comparison. At a
+path endpoint untouched in the first layer, the preimage
+choice has no earlier order inequality to satisfy. Choose
+the endpoint value so the bridge relaxes the inequality at
+its other end. The preceding path proof therefore interchanges
+the two matchings on this component and moves one comparison
+into the first layer. More generally, for first and second
+sizes $a<b$, at least $b-a-\lfloor a/2\rfloor$ disjoint
+second-heavy paths can be moved this way when this number
+is positive. A nonmovable second-heavy path must contain
+two or more first-layer comparisons.
 
 ### Counting preparation comparisons before a six-layer suffix
 
