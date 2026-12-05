@@ -174,11 +174,32 @@ def earlier_cover_targets(first, at_one, case, *, target_case=None):
     return earlier_case, target
 
 
-def verified_third_transfer(at_two, third, earlier, new_second, new_third, wires, order, *, fourth=()):
+def extend_third_transfer(new_third, permutation, remainder):
+    """Conjugate the remaining comparisons and correct their output orientations."""
+    undo = [0] * WIDTH
+    for wire, placed in enumerate(permutation):
+        undo[placed] = wire
+    continued = list(new_third)
+    routing = list(range(WIDTH))
+    for a, b in remainder:
+        left, right = undo[a], undo[b]
+        if left > right:
+            routing[a], routing[b] = b, a
+        continued.append(tuple(sorted((left, right))))
+    if len({wire for edge in continued for wire in edge}) != 2 * len(continued):
+        raise ValueError('A third replacement uses an open port twice')
+    return tuple(sorted(continued)), tuple(routing[wire] for wire in permutation)
+
+
+def verified_third_transfer(at_two, third, earlier, new_second, new_third, wires, order, *,
+                            fourth=(), remainder=()):
     name, new_image = earlier
     permutation = list(range(WIDTH))
     for wire, i in zip(wires, order, strict=True):
         permutation[wire] = wires[i]
+    if remainder:
+        new_third, permutation = extend_third_transfer(new_third, permutation, remainder)
+        third = tuple(sorted((*third, *remainder)))
     original = set(fastcore.apply_layer(WIDTH, at_two, third))
     revised = {relabel_word(word, permutation) for word in fastcore.apply_layer(WIDTH, new_image, new_third)}
     if fourth:
@@ -605,9 +626,16 @@ def local_rank_slack(width, old, new):
 
 
 @lru_cache(maxsize=32_768)
-def local_output_inclusion(width, fibers):
-    """Find one output permutation that embeds the new image of every fiber."""
+def local_output_inclusion(width, fibers, occupied=None):
+    """Embed every new fiber under one permutation, optionally preserving occupied ports."""
     possible = [set(range(width)) for _ in range(width)]
+    if occupied is not None:
+        old_used, new_used = occupied
+        for wire, choices in enumerate(possible):
+            if wire in new_used:
+                choices.intersection_update(old_used)
+            else:
+                choices.difference_update(old_used)
     for old, new in fibers:
         spare = local_rank_slack(width, old, new)
         if min(spare) < 0:
@@ -643,7 +671,7 @@ def local_output_inclusion(width, fibers):
 
 
 @lru_cache(maxsize=16384)
-def relabeled_local_replacement(width, fibers, first, old_first, old_second):
+def relabeled_local_replacement(width, fibers, first, old_first, old_second, *, preserve_ports=False):
     old = [apply_local_layer(width, apply_local_layer(width, words, old_first), old_second)
            for words in fibers]
     middle = [apply_local_layer(width, words, first) for words in fibers]
@@ -651,7 +679,7 @@ def relabeled_local_replacement(width, fibers, first, old_first, old_second):
                      key=lambda pair: (-pair[1].bit_count() / pair[0].bit_count(), pair))
     first_edges = set(first)
     for second in local_layer_options(width, old_second):
-        if first_edges.intersection(second):
+        if first_edges.intersection(second) or (preserve_ports and len(second) != len(old_second)):
             continue
         pairs = []
         for target, words in targets:
@@ -660,7 +688,13 @@ def relabeled_local_replacement(width, fibers, first, old_first, old_second):
                 break
             pairs.append((target, child))
         else:
-            if order := local_output_inclusion(width, tuple(pairs)):
+            if preserve_ports:
+                occupied = (frozenset(v for edge in old_second for v in edge),
+                            frozenset(v for edge in second for v in edge))
+                order = local_output_inclusion(width, tuple(pairs), occupied)
+            else:
+                order = local_output_inclusion(width, tuple(pairs))
+            if order is not None:
                 return first, second, order
     return None
 

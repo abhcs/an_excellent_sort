@@ -51,8 +51,8 @@ every start. The per-start perfect counts range from 9,389,344
 to 13,745,325, with a median of 12,044,852. The standalone
 cover of `n18-r0381` shows how much symmetry and transfers
 can change the scale on one start. Its 13,894 augmented
-third orbits have 12,322 proof targets, of which 12,302 were
-still open in the last recorded cover. A partition under one
+third orbits have 12,301 open proof targets after the latest
+fixed-third transfers. A partition under one
 such target measures only work within that target.
 [Labelled census](r0381-third-cover.md#augmentation-across-the-full-d18-cover) ·
 [Standalone obligation cover](three-layer-endings.md#reusing-the-fixed-cut-three-image)
@@ -409,6 +409,66 @@ starts, including 112 of the 113 with perfect seconds.
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/perfect_third_transfers.py --eight-unreached
+~~~
+
+#### Transferring a path with open endpoints
+
+Take a set $S$ of wires closed under the second matching
+and a partial third matching $P$ on $S$. Call the vertices
+of $S$ unused by $P$ its open ports. Replace the second
+comparisons on $S$ and replace $P$ by a matching $P'$ of
+equal size. For each exterior assignment at cut one, check
+that the new local output image embeds in the old image
+under one wire permutation $\pi$ of $S$. The same $\pi$
+must take the open ports of $P'$ to those of $P$.
+
+Let $Q$ be the rest of any third matching containing $P$.
+All its endpoints in $S$ are open ports. In the revised
+third matching use $P'$ and the pairs of $Q$ carried back
+through $\pi$. These comparisons remain disjoint. If a
+carried comparison has its endpoint order reversed, swap
+its output labels when carrying the image forward. The
+local inclusion now persists after applying $Q$, since
+the two remainders implement the same comparisons up to
+that output relabelling. The same witness therefore
+transfers every extension of $P$, including crossings
+between $S$ and its exterior. The proof uses only the
+local fiber inclusions and holds at arbitrary width.
+
+On six wires in the D(18) cover, take three second-layer
+comparisons and two local third comparisons. The two unused
+wires may compare outward in the full third. For example,
+on `n18-r0011` the pattern `10–12 14–16` transfers to
+`n18-r0000`. The revised local third uses
+`10–14 12–16`. The checker verifies the earlier cut-two
+map, the local fiber inclusions, and a full matching
+extension for every retained pattern.
+
+The audit of all 113 perfect-second starts finds 1,800
+direct patterns across 109 starts. After symmetry and
+the closed four-wire transfers, 440 additional patterns
+transfer 20,724,568 labelled perfect thirds in 7,483,853
+cut-two symmetry classes. The previous six- and eight-wire
+closed-cycle tests leave 20,667,134 of those labelled
+transfers across 88 starts. At most 57,434 of the transferred
+classes can intersect the earlier cycle exclusions. A class
+that intersects must contribute at least one of the 57,434
+labelled matchings removed by the cycle tests, because the
+new family is invariant under cut-two symmetry.
+
+The D(17) sparse-start rules below cover at most 4,143,013
+symmetry classes among all perfect-second starts. Subtracting
+both possible overlaps leaves at least 3,283,406 classes
+transferred beyond these previous tests. On `n18-r0011`,
+an independent matching count gives 93,748 labelled
+transfers in 2,335 symmetry classes that survive the earlier
+closed-cycle and signed sparse-start checks. The new relations
+are dependencies on earlier proof obligations. The cover still
+has open branches.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/perfect_third_transfers.py --open-paths
 ~~~
 
 ### Using the D(17) sparse starts before choosing a perfect third

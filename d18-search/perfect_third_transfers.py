@@ -11,8 +11,9 @@ from dense_third_switches import (
     COVER, EDGE_NUMBER, FULL, PAIRINGS, WIDTH, checked_switches, compile_switch_counter,
     count_line, fastcore, native_counts, perfect_orbit_counts, permute_edge,
 )
+from rank_activity import required_matchings
 from two_layer_path_shift import (
-    EIGHT_LAYERS, LAYERS, SIX_PERFECT, earlier_cover_targets, local_input_fibers,
+    EIGHT_LAYERS, LAYERS, SIX_LAYERS, SIX_PERFECT, earlier_cover_targets, local_input_fibers,
     relabeled_local_replacement, replacement, verified_third_transfer,
 )
 
@@ -67,6 +68,103 @@ def closed_transfers(prefix, case, image, active, *, width=4):
                                                   wires, order)
                 yield old_third, witness
                 break
+
+
+def open_transfers(prefix, case, image, active):
+    """Transfer a six-wire pattern with two third comparisons and two open ports."""
+    first, second = prefix
+    at_one = fastcore.outputs(WIDTH, (first,))
+    fibers = local_input_fibers((first,), at_one)
+    earlier_case, target = earlier_cover_targets(first, at_one, case)
+    found = set()
+    seconds = tuple(layer for layer in SIX_LAYERS if len(layer) >= 2)
+    thirds = tuple(layer for layer in seconds if len(layer) == 2)
+    for inside in combinations(second, 3):
+        wires = tuple(sorted(wire for edge in inside for wire in edge))
+        position = {wire: index for index, wire in enumerate(wires)}
+        old_second = tuple((position[a], position[b]) for a, b in inside)
+        exterior = set(second).difference(inside)
+        options = []
+        for local_second in seconds:
+            if local_second == old_second:
+                continue
+            new_second = tuple(sorted(exterior | {(wires[a], wires[b]) for a, b in local_second}))
+            if (earlier := earlier_case(new_second)) is not None:
+                options.append((earlier['case_id'], local_second, new_second))
+        if not options:
+            continue
+        options.sort()
+        for local_third in thirds:
+            old_third = tuple((wires[a], wires[b]) for a, b in local_third)
+            if old_third in found or not active.issuperset(old_third):
+                continue
+            for _, local_second, new_second in options:
+                proof = relabeled_local_replacement(
+                    6, fibers(wires), local_second, old_second, local_third, preserve_ports=True,
+                )
+                if proof is None or (earlier := target(new_second)) is None:
+                    continue
+                _, local_following, order = proof
+                new_third = tuple((wires[a], wires[b]) for a, b in local_following)
+                free = set(range(WIDTH)).difference(wire for edge in old_third for wire in edge)
+                available = tuple(sorted(edge for edge in active if free.issuperset(edge)))
+                remainder = next(required_matchings(WIDTH, available, free), None)
+                if remainder is None:
+                    break
+                verified_third_transfer(image, old_third, earlier, new_second, new_third,
+                                        wires, order, remainder=remainder)
+                witness = verified_third_transfer(image, old_third, earlier, new_second, new_third,
+                                                  wires, order)
+                found.add(old_third)
+                yield old_third, witness
+                break
+
+
+def symmetry_patterns(patterns, group):
+    return {tuple(sorted(permute_edge(edge, order) for edge in pattern))
+            for order, _ in group for pattern in patterns}
+
+
+def audit_open_paths(binary, cases):
+    requests = []
+    inputs = []
+    for case in cases:
+        name = case['case_id']
+        prefix = tuple(tuple(map(tuple, layer)) for layer in case['layers'])
+        if len(prefix[1]) != WIDTH // 2:
+            continue
+        image = fastcore.outputs(WIDTH, prefix)
+        active = set(fastcore.nonredundant(WIDTH, image))
+        direct = dict(open_transfers(prefix, name, image, active))
+        if not direct:
+            continue
+        group = third_symmetries(image)
+        closed = dict(closed_transfers(prefix, name, image, active))
+        baseline = symmetry_patterns(closed, group)
+        combined = baseline | symmetry_patterns(direct, group)
+        cycles = tuple(cycle for cycle, _ in closed_transfers(prefix, name, image, active, width=6))
+        if not (closed or cycles):
+            cycles = tuple(cycle for cycle, _ in closed_transfers(prefix, name, image, active, width=8))
+        inputs.append((name, prefix, active, group, len(direct), baseline, combined, cycles))
+        for bans in (baseline, combined):
+            requests.append(count_line(len(requests), active, sorted(bans), (FULL,)))
+
+    counts = native_counts(binary, requests)
+    cycle_requests = []
+    for _, prefix, active, _, _, baseline, combined, cycles in inputs:
+        for bans in (baseline, combined):
+            cycle_requests.append(cycle_line(len(cycle_requests), active, sorted(bans), prefix[1], cycles))
+    cycle_counts = native_counts(binary, cycle_requests, mode='--cycle-count')
+    for i, (name, prefix, active, group, direct, baseline, combined, _) in enumerate(inputs):
+        before, after = counts[2 * i:2 * i + 2]
+        (check_before, cycle_before), (check_after, cycle_after) = cycle_counts[2 * i:2 * i + 2]
+        if before[1] != check_before or after[1] != check_after or cycle_after > cycle_before:
+            raise ValueError('The closed-cycle and open-path matching counts disagree')
+        _, orbit_before = perfect_orbit_counts(prefix, active, sorted(baseline), before, group=group)
+        _, orbit_after = perfect_orbit_counts(prefix, active, sorted(combined), after, group=group)
+        yield dict(case=name, direct=direct, extra_patterns=len(combined - baseline),
+                   removed=before[1] - after[1], orbit_removed=orbit_before - orbit_after,
+                   removed_after_cycles=cycle_before - cycle_after)
 
 
 def cycle_line(index, active, pair_bans, second, cycles):
@@ -175,6 +273,8 @@ def main():
                         help='also count six-wire alternating components on perfect second layers')
     parser.add_argument('--eight-unreached', action='store_true',
                         help='also count eight-wire components when four and six find no transfers')
+    parser.add_argument('--open-paths', action='store_true',
+                        help='count open-port transfers on starts with a perfect second layer')
     args = parser.parse_args()
     cases = list(map(json.loads, COVER.read_bytes().splitlines()))
     if args.case:
@@ -182,8 +282,21 @@ def main():
         cases = [case for case in cases if case['case_id'] in wanted]
         if len(cases) != len(wanted):
             parser.error('An unknown case was requested')
+        if args.open_paths and any(len(case['layers'][1]) != WIDTH // 2 for case in cases):
+            parser.error('--open-paths counts starts with a perfect second layer')
     with TemporaryDirectory(prefix='d18-perfect-transfers-') as temporary:
-        records = list(audit(compile_switch_counter(temporary), cases,
+        binary = compile_switch_counter(temporary)
+        if args.open_paths:
+            records = list(audit_open_paths(binary, cases))
+            fields = ('direct', 'extra_patterns', 'removed', 'orbit_removed', 'removed_after_cycles')
+            if args.case:
+                for row in records:
+                    print(json.dumps(row))
+            print(json.dumps({'starts_with_rules': len(records),
+                              'starts_reduced': sum(row['removed_after_cycles'] > 0 for row in records),
+                              **{field: sum(row[field] for row in records) for field in fields}}))
+            return
+        records = list(audit(binary, cases,
                              six_perfect_seconds=args.six_perfect_seconds,
                              eight_unreached=args.eight_unreached))
     direct = sum(row['direct'] for row in records)
