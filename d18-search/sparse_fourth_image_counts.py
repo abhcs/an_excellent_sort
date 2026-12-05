@@ -26,18 +26,22 @@ def template_scope(width, second):
     return unordered_pairs(width, image)
 
 
+def witness_count_scope(row):
+    """Apply the capped-depth and preparation-count bounds to a checked placement."""
+    width, order = row['width'], tuple(row['order'])
+    second = layers_key((row['second'],))[0]
+    cap = D17_CAPS[width]
+    floor = max(cap + 1, minimum_comparisons(width) - cap - len(second))
+    scope = sum(BITS[tuple(sorted((order[a], order[b])))] for a, b in template_scope(width, second))
+    return scope, floor
+
+
 def checked_count_scopes(paths):
-    """A fourth must pass both the capped-depth and the preparation-count tests."""
     require_sparse_suffix(6)
     by_prefix = defaultdict(set)
     for path in paths:
         for layers, row in checked_images(path).items():
-            width, order = row['width'], tuple(row['order'])
-            second = layers_key((row['second'],))[0]
-            cap = D17_CAPS[width]
-            floor = max(cap + 1, minimum_comparisons(width) - cap - len(second))
-            scope = sum(BITS[tuple(sorted((order[a], order[b])))] for a, b in template_scope(width, second))
-            by_prefix[layers].add((scope, floor))
+            by_prefix[layers].add(witness_count_scope(row))
     return by_prefix
 
 

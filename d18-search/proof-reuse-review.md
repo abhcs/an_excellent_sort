@@ -1209,7 +1209,46 @@ The [fixed-third proof](results/r0410-wide-fourth-catalogue-proof.json)
 checks a separate end-to-end result on the second control. Its basic
 catalogue reduces 708,864 wide fourths to 475,873. Each remaining
 fourth fails the checked nine-wire join, closing that fixed third
-without a direct tail search.
+without a direct tail search. The other seven controls also
+[close by that join](results/r0410-anchored-catalogue-proofs.json).
+Their refined and combined catalogues leave 1,921,345 fourths
+in total, and the nine-wire join rejects all of them.
+
+#### Completing the fourth after fixing one narrow projection
+
+Choose an anchor scope $A$ whose checked catalogue is small.
+Every wide fourth has a unique pattern $P=M\cap A$ in that
+catalogue. Fix $P$ and delete the other edges in $A$ and all
+edges touching a wire used by $P$. The remaining search uses
+at most ten wires for the eleven-wire catalogues above.
+For another scope $S$ requiring at least $b$ fourth comparisons,
+let $U$ be the wires free after fixing $P$. Its remaining
+comparisons lie in the graph $G[S\setminus A]$ restricted to $U$,
+where $G$ is the graph of legal fourth comparisons. Thus
+the whole branch for $P$ is excluded if
+
+$$
+|P\cap S|+\nu\bigl((G\cap(S\setminus A))[U]\bigr)<b,
+$$
+
+where $\nu$ is maximum matching size. For each scope, the
+value for $U$ is computed from smaller free sets by leaving
+one wire idle or matching it to one of its neighbours.
+It is memoized by $U$, so different projected matchings
+with the same free wires share the calculation.
+
+While extending $P$, a placed catalogue keeps a bitset of
+its remaining patterns. Choosing or discarding an edge
+intersects this bitset with the rows that agree with the
+decision. An empty bitset rules out the entire subtree.
+The unfiltered structural search remains available as an
+independent census. Catalogue-first branching reproduced all
+eight combined fourth counts above. It visited 3,430,969
+partial matchings for the eight controls, compared with the
+9,429,208 complete matchings streamed into the previous filter.
+The residual capacity check refuted 1,053 of 64,453 anchor
+projections at the root. All 2,193,533 fourths accepted by
+the anchored search failed the nine-wire join.
 
 ~~~sh
 export PYTHONPATH=thin-layers:thin-layers/hand
@@ -1220,7 +1259,20 @@ python3 d18-search/wide_fourth_catalogue.py \
 python3 d18-search/wide_fourth_catalogue.py \
   --images d18-search/results/r0410-size-eight-smallest-sparse-proof.json.gz \
   --proof d18-search/results/r0410-wide-fourth-catalogue-proof.json
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0410-size-eight-smallest-sparse-proof.json.gz \
+  --proof d18-search/results/r0410-anchored-catalogue-proofs.json \
+  --replay-five --join-placements --anchored
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0410-size-eight-smallest-sparse-proof.json.gz \
+  --controls d18-search/results/r0410-wide-fourth-catalogue-join.json \
+  --replay-five --join-placements --anchored
 ~~~
+
+Supplying an existing replay cache shares the checked eleven-wire
+catalogues across runs. The catalogue receipts are keyed by the
+preparation and by a digest of the proof inputs and implementation.
+A replay without that cache reconstructs the catalogues.
 
 #### Six catalogues for unbalanced eleven-wire preparations
 

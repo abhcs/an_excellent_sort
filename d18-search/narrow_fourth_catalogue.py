@@ -4,9 +4,11 @@
 from argparse import ArgumentParser
 from array import array
 from collections import Counter
-from itertools import chain, combinations
+from hashlib import sha256
+from itertools import chain, combinations, permutations
+import json
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from cut_three_sparse_images import sparse_first
 from d17_cut_four import D17CutBank, unordered_pairs
@@ -95,13 +97,28 @@ def fourth_catalogue(second, bank, *, replay_five=False):
     image = fastcore.outputs(WIDTH, prefix)
     active = unordered_pairs(WIDTH, image)
     group, complete = fastcore.automorphisms(image, WIDTH, budget=2_000_000)
-    if not complete:
-        raise ValueError('Incomplete symmetry enumeration for the narrow image')
-    if (IDENTITY, False) not in group or any(
-        tuple(sorted(order)) != IDENTITY or mapped_image(image, order, dual) != image
-        for order, dual in group
-    ):
-        raise ValueError('Invalid symmetry of the narrow image')
+    if complete:
+        if (IDENTITY, False) not in group or any(
+            tuple(sorted(order)) != IDENTITY or mapped_image(image, order, dual) != image
+            for order, dual in group
+        ):
+            raise ValueError('Invalid symmetry of the narrow image')
+    else:
+        # The subgroup permuting untouched wires already quotients the large
+        # factorial symmetry. Adjacent transpositions generate that subgroup.
+        occupied = {wire for layer in prefix for edge in layer for wire in edge}
+        free = tuple(wire for wire in IDENTITY if wire not in occupied)
+        for a, b in zip(free, free[1:]):
+            swap = list(IDENTITY)
+            swap[a], swap[b] = b, a
+            if mapped_image(image, swap, False) != image:
+                raise ValueError('An untouched-wire transposition fails the image check')
+        group = []
+        for permutation in permutations(free):
+            order = list(IDENTITY)
+            for wire, mapped in zip(free, permutation):
+                order[wire] = mapped
+            group.append((tuple(order), False))
 
     minimum = minimum_comparisons(WIDTH) - sum(map(len, prefix))
     fourths = fastcore.canonical_layers(WIDTH, active, 5, group, requirements=[(active, minimum)])
@@ -128,6 +145,56 @@ def fourth_catalogue(second, bank, *, replay_five=False):
         # A signed image relabelling transports unordered pairs. Any
         # deterministic output swaps can be routed into the next layer.
         allowed.update(relabel_matching(fourth, order) for order, _ in group)
+    return allowed, counts
+
+
+def catalogue_cache(directory):
+    """Namespace reusable catalogue results by the proof implementation and inputs."""
+    from r0381_sparse_thirds import CERTIFICATE
+    from signed_branch_replay import fixed_third_receipt_directory
+
+    shared = fixed_third_receipt_directory(directory, sha256(CERTIFICATE.read_bytes()).hexdigest())
+    local = Path(__file__).parent
+    identity = sha256(f'projected-fourth-v1 {shared.name}'.encode())
+    for path in (Path(__file__), local / 'cut_three_sparse_images.py', local / 'local_fourth_switches.py'):
+        identity.update(sha256(path.read_bytes()).digest())
+    return directory / 'projected-fourths' / identity.hexdigest()
+
+
+def replay_catalogue(second, bank, *, replay_five=False, cache=None):
+    if cache is None:
+        return fourth_catalogue(second, bank, replay_five=replay_five)
+
+    key = sha256(json.dumps([second, replay_five], separators=(',', ':')).encode()).hexdigest()
+    directory = cache / key
+    for path in sorted(directory.glob('*.json')):
+        data = path.read_bytes()
+        if sha256(data).hexdigest() != path.stem:
+            continue
+        record = json.loads(data)
+        scope = unordered_pairs(WIDTH, fastcore.outputs(WIDTH, (FIRST, second)))
+        allowed = {tuple(map(tuple, layer)) for layer in record['allowed']}
+        if len(allowed) != len(record['allowed']) or any(
+            len(layer) not in (4, 5) or len({v for edge in layer for v in edge}) != 2 * len(layer)
+            or not scope.issuperset(layer) for layer in allowed
+        ):
+            raise ValueError('Invalid cached eleven-wire catalogue')
+        counts = record['counts']
+        if any(type(value) is not int or value < 0 for value in counts.values()):
+            raise ValueError('Invalid cached eleven-wire orbit count')
+        return allowed, Counter(counts)
+
+    allowed, counts = fourth_catalogue(second, bank, replay_five=replay_five)
+    data = (json.dumps(dict(allowed=sorted(allowed), counts=counts), separators=(',', ':')) + '\n').encode()
+    directory.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(dir=directory, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(data)
+            stream.close()
+            temporary.replace(directory / (sha256(data).hexdigest() + '.json'))
+        finally:
+            temporary.unlink(missing_ok=True)
     return allowed, counts
 
 

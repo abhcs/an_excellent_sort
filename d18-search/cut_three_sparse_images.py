@@ -93,8 +93,8 @@ def audit(visitor, search, row, widths):
         yield width, len(refs), minimum, len(thirds), fibers, hits
 
 
-def checked_images(path):
-    """Verify the signed image inclusions without making a seven-layer exclusion."""
+def checked_images(path, *, requested=None):
+    """Check the signed placements for the requested prefixes, or the entire archive."""
     from fifth_slice_families import checked_layers
 
     raw = path.read_bytes()
@@ -103,6 +103,8 @@ def checked_images(path):
     templates = {}
     for i, row in enumerate(records, 1):
         layers = checked_layers(WIDTH, row['layers'], 3)
+        if requested is not None and layers not in requested:
+            continue
         width, fixed = row['width'], row['fixed']
         order, dual = tuple(row['order']), row['complement']
         if (layers in known or type(width) is not int or width not in D17_CAPS

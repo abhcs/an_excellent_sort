@@ -2,17 +2,21 @@
 """Measure the reuse of narrow fourth catalogues on checked eighteen-wire placements."""
 
 from argparse import ArgumentParser
+from collections import defaultdict
 import gzip
 from hashlib import sha256
+from io import StringIO
 import json
 from pathlib import Path
 import subprocess
-from tempfile import TemporaryDirectory, TemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory, TemporaryFile
 
 from cut_three_sparse_images import checked_images, compile_visitor
 from d17_cut_four import D17CutBank, SignedImageBank
 from fourth_catalogue_join import accepts_fourth, place_catalogue, prune_catalogues
-from narrow_fourth_catalogue import BITS as NARROW_BITS, FIRST, SECOND_LAYERS, WIDTH as NARROW_WIDTH, fourth_catalogue
+from narrow_fourth_catalogue import (
+    BITS as NARROW_BITS, FIRST, SECOND_LAYERS, WIDTH as NARROW_WIDTH, catalogue_cache, replay_catalogue,
+)
 from preparation_comparisons import minimal_scopes
 from r0381_obligation_cover import COVER, IDENTITY, fastcore, layers_key
 from r0381_sparse_thirds import CERTIFICATE, cut_three_symmetry_orders
@@ -20,7 +24,8 @@ from signed_branch_replay import compile_fiber_counter, replay_catalogues
 from signed_fourth_cover import (
     BITS, edges_in, first_native_signed_fiber, prepare_fourth_list, projection_input, projection_request,
 )
-from sparse_fourth_image_counts import checked_count_scopes, template_scope
+from sparse_fourth_image_counts import template_scope, witness_count_scope
+from sparse_merger_scopes import require_sparse_suffix
 from sparse_fourth_slots import fourth_frontier
 from sparse_third_projections import write_records
 
@@ -121,6 +126,57 @@ def count_projections(screen, legal, scopes, symmetries, tables, basic, refined,
     return total, basic_count, refined_count, joint_count, replayed
 
 
+def count_anchored(screen, legal, scopes, symmetries, factors, replay):
+    """Fix an allowed narrow projection and search only its wide extensions."""
+    request = StringIO()
+    print(len(legal), *(INDICES[edge] for edge in sorted(legal)), file=request)
+    print(len(scopes), file=request)
+    for scope, minimum in scopes:
+        print(scope.bit_count(), minimum, *edges_in(scope), file=request)
+    print(len(symmetries), file=request)
+    for order in symmetries:
+        print(*(INDICES[tuple(sorted((order[a], order[b])))] for a, b in EDGES), file=request)
+    print(len(factors), file=request)
+    for scope, patterns in factors:
+        print(scope.bit_count(), len(patterns), *edges_in(scope), file=request)
+        for pattern in sorted(patterns):
+            print(pattern.bit_count(), *edges_in(pattern), file=request)
+
+    command = [str(screen)]
+    if replay is None:
+        command.append('--count')
+    batch = []
+    streamed = survivors = 0
+    census = None
+
+    def flush():
+        nonlocal survivors
+        if batch:
+            survivors += sum(replay(batch))
+            batch.clear()
+
+    with TemporaryFile() as stream:
+        stream.write(request.getvalue().encode())
+        stream.seek(0)
+        with subprocess.Popen(command, stdin=stream, stdout=subprocess.PIPE) as process:
+            for line in process.stdout:
+                if line.startswith(b'm ') and census is None and replay is not None:
+                    batch.append(tuple(EDGES[int(edge)] for edge in line.split()[1:]))
+                    streamed += 1
+                    if len(batch) == 8192:
+                        flush()
+                elif line.startswith(b'c ') and census is None:
+                    census = tuple(map(int, line.split()[1:]))
+                else:
+                    raise ValueError('Invalid anchored matching census output')
+            if process.wait():
+                raise RuntimeError('The anchored matching search failed')
+    if census is None or len(census) != 4 or (replay is not None and streamed != census[0]):
+        raise ValueError('The anchored matching census did not report all requested fourths')
+    flush()
+    return (*census, survivors)
+
+
 def join_header(directory, replay_cache):
     from diamond_block_replay import compile_token
 
@@ -132,15 +188,27 @@ def join_header(directory, replay_cache):
     return projection_input(templates, atlas, require_complete=True)
 
 
-def census(images, controls, *, replay_five, join_placements, projected_join=False, replay_cache=None):
-    placements = checked_images(images)
-    counts = checked_count_scopes([images])
+def census(images, controls, *, replay_five, join_placements, projected_join=False, replay_cache=None,
+           anchored=False):
+    require_sparse_suffix(6)
+    placements = {}
+    counts = defaultdict(set)
+    requested = {layers_key(control['layers']) for control in controls}
+    for path in images:
+        for layers, row in checked_images(path, requested=requested).items():
+            placements.setdefault(layers, row)
+            counts[layers].add(witness_count_scope(row))
     catalogues = {}
+    shared_catalogues = catalogue_cache(replay_cache) if replay_cache is not None else None
     with TemporaryDirectory(prefix='d18-wide-fourth-catalogue-') as temporary:
         directory = Path(temporary)
         screen = directory / 'signed_mate_screen'
         source = Path(__file__).with_name('signed_mate_screen.cpp')
         subprocess.run(['c++', '-O3', '-std=c++17', str(source), '-o', str(screen)], check=True)
+        if anchored:
+            anchored_screen = directory / 'projected_fourth_screen'
+            anchor_source = source.with_name('projected_fourth_screen.cpp')
+            subprocess.run(['c++', '-O3', '-std=c++17', str(anchor_source), '-o', str(anchored_screen)], check=True)
         visitor = compile_visitor(directory)
         counter = compile_fiber_counter(directory)
         bank = D17CutBank(directory)
@@ -152,8 +220,9 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
 
         def catalogue(second):
             if second not in catalogues:
-                basic, _ = fourth_catalogue(second, bank)
-                refined = fourth_catalogue(second, bank, replay_five=True)[0] if replay_five else basic
+                basic, _ = replay_catalogue(second, bank, cache=shared_catalogues)
+                refined = (replay_catalogue(second, bank, replay_five=True, cache=shared_catalogues)[0]
+                           if replay_five else basic)
                 catalogues[second] = matching_masks(basic), matching_masks(refined), refined
             return catalogues[second]
 
@@ -173,8 +242,8 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
             scopes = (*frontier.counts, *((scope, 1) for scope in frontier.direct_hits),
                       *((scope & ambient, bound) for scope, bound in counts[layers]))
             factors = set()
-            if join_placements:
-                copies = checked_placements(visitor, frontier.image, placement_bank)
+            if join_placements or anchored:
+                copies = checked_placements(visitor, frontier.image, placement_bank) if join_placements else set()
                 copies.add((second, order))
                 for template, placement in copies:
                     matchings = catalogue(template)[2]
@@ -185,31 +254,55 @@ def census(images, controls, *, replay_five, join_placements, projected_join=Fal
             joined = prune_catalogues(factors)
             replay = (prepare_fourth_list(screen, header, frontier.states, eleven_slices=frontier.eleven)
                       if projected_join else None)
-            before, after, refined_after, joint_after, projected_after = count_projections(
-                screen, frontier.legal, minimal_scopes(scopes, symmetries),
-                symmetries, tables, basic, refined, joined, replay=replay)
-            if before != control['fourths_after']:
-                raise ValueError('The streamed census disagrees with the structural control')
-            record = dict(layers=layers, second=second, placements=len(tables), before=before,
-                          after=after, after_five=refined_after)
+            bounds = minimal_scopes(scopes, symmetries)
+            record = dict(layers=layers, second=second, placements=len(tables))
+            if anchored:
+                count, nodes, anchors, capacity_refutations, projected_after = count_anchored(
+                    anchored_screen, frontier.legal, bounds, symmetries, joined, replay)
+                expected = control.get('after_catalogues')
+                if expected is None and join_placements and replay_five:
+                    expected = control.get('after_join')
+                if expected is not None and count != expected:
+                    raise ValueError('The anchored search disagrees with the checked catalogue census')
+                record.update(after_catalogues=count, search_nodes=nodes, anchor_projections=anchors,
+                              capacity_refutations=capacity_refutations)
+            else:
+                before, after, refined_after, joint_after, projected_after = count_projections(
+                    screen, frontier.legal, bounds, symmetries, tables, basic, refined, joined, replay=replay)
+                if before != control['fourths_after']:
+                    raise ValueError('The streamed census disagrees with the structural control')
+                record.update(before=before, after=after, after_five=refined_after)
+                if join_placements:
+                    record['after_join'] = joint_after
             if join_placements:
-                record.update(after_join=joint_after, factor_sizes=[len(factor.patterns) for factor in factors],
+                record.update(factor_sizes=[len(factor.patterns) for factor in factors],
                               supported_sizes=[len(factor.patterns) for factor in joined])
             if projected_join:
                 record['after_projected_join'] = projected_after
             yield record
 
 
+def save_results(path, rows):
+    with NamedTemporaryFile(dir=path.parent, suffix=path.suffix, delete=False) as stream:
+        temporary = Path(stream.name)
+    try:
+        write_records(temporary, rows)
+        temporary.replace(path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--images', type=Path, required=True, help='checked signed cut-three placements')
+    parser.add_argument('--images', type=Path, action='append', required=True, help='checked signed cut-three placements')
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--controls', type=Path, help='census with scoped comparison bounds')
     mode.add_argument('--proof', type=Path, help='replay an archive of completed fixed thirds')
     parser.add_argument('--replay-five', action='store_true', help='also use the five-layer catalogue refinement')
     parser.add_argument('--join-placements', action='store_true', help='discover and combine overlapping placements')
+    parser.add_argument('--anchored', action='store_true', help='branch on a checked narrow projection first')
     parser.add_argument('--projected-join', action='store_true', help='replay the checked nine-wire atlas on the survivors')
-    parser.add_argument('--replay-cache', type=Path, help='reuse checked nine-wire atlas receipts')
+    parser.add_argument('--replay-cache', type=Path, help='reuse checked nine-wire and eleven-wire catalogue results')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     proof = None
@@ -217,20 +310,30 @@ def main():
         proof = json.loads(args.proof.read_bytes())
         if not proof or any(row.get('after_projected_join') != 0 for row in proof):
             parser.error('A proof archive must contain only completed projected joins')
-        controls = [dict(layers=row['layers'], fourths_after=row['before']) for row in proof]
+        controls = (proof if args.anchored else
+                    [dict(layers=row['layers'], fourths_after=row['before']) for row in proof])
     else:
         controls = json.loads(args.controls.read_bytes())
 
     rows = []
     for row in census(args.images, controls, replay_five=args.replay_five, join_placements=args.join_placements,
-                      projected_join=args.projected_join or proof is not None, replay_cache=args.replay_cache):
+                      projected_join=args.projected_join or proof is not None, replay_cache=args.replay_cache,
+                      anchored=args.anchored):
         rows.append(row)
+        if args.output and proof is None:
+            save_results(args.output, rows)
         print(row['layers'][2], *(row[key] for key in
-              ('placements', 'before', 'after', 'after_five', 'after_join', 'after_projected_join') if key in row), flush=True)
-    if proof is not None and json.loads(json.dumps(rows)) != proof:
-        raise ValueError('The projected-join replay disagrees with the archived proof')
-    if args.output:
-        write_records(args.output, rows)
+              ('placements', 'before', 'after', 'after_five', 'after_join', 'after_catalogues',
+               'search_nodes', 'anchor_projections', 'capacity_refutations', 'after_projected_join') if key in row), flush=True)
+    if proof is not None:
+        metrics = {'search_nodes', 'anchor_projections', 'capacity_refutations'}
+        def conclusions(records):
+            return [{key: value for key, value in row.items() if key not in metrics} for row in records]
+
+        if conclusions(json.loads(json.dumps(rows))) != conclusions(proof):
+            raise ValueError('The projected-join replay disagrees with the archived proof')
+        if args.output:
+            save_results(args.output, rows)
 
 
 if __name__ == '__main__':
