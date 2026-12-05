@@ -51,8 +51,8 @@ every start. The per-start perfect counts range from 9,389,344
 to 13,745,325, with a median of 12,044,852. The standalone
 cover of `n18-r0381` shows how much symmetry and transfers
 can change the scale on one start. Its 13,894 augmented
-third orbits have 12,301 open proof targets after the latest
-fixed-third transfers. A partition under one
+third orbits have 6,016 open proof targets after checking
+the eleven-wire slices below. A partition under one
 such target measures only work within that target.
 [Labelled census](r0381-third-cover.md#augmentation-across-the-full-d18-cover) ·
 [Standalone obligation cover](three-layer-endings.md#reusing-the-fixed-cut-three-image)
@@ -546,8 +546,7 @@ the other third comparisons are considered.
 
 Four transferred source thirds recover
 already checked suffix proofs. These transfers reuse earlier
-proof obligations, and the standalone cover still has 12,301
-open targets. The idle-orbit command below applies the two
+proof obligations. The idle-orbit command below applies the two
 isolated-pair rules before enumeration and gives 491 perfect
 thirds up to symmetry. The count of 322 also applies the
 earlier transfer rules in the native census.
@@ -557,6 +556,38 @@ export PYTHONPATH=thin-layers:thin-layers/hand
 python3 d18-search/perfect_third_transfers.py --isolated-pairs
 python3 d18-search/dense_third_census.py --case n18-r0381 \
   --idle-orbit-frontier --size 9 --isolated-pairs --jobs 1
+~~~
+
+#### Transferring contacts with different diamonds
+
+Take two independent four-wire diamonds and an isolated first
+pair. On ten local wires each diamond has two lower and two
+upper wires, with every lower wire below every upper wire.
+Consider a third that connects the isolated pair's lower
+wire to an upper wire of the first diamond and its upper
+wire to a lower wire of the other diamond. The certificates
+use one of the following extensions and give a replacement
+with a perfect second layer.
+
+| Extra third comparisons between the diamonds | Old local image size | New local image size |
+| --- | ---: | ---: |
+| One comparison from a lower wire of the first diamond to an upper wire of the second | 107 | 95 |
+| One lower-to-lower and one upper-to-upper comparison | 96 | 83 |
+
+The ten-wire certificates verify strict image inclusion and
+map every open port to an open port. The other components
+are independent, so the replacement and the port relabelling
+transfer the whole family of third matchings. On the seven
+cover starts containing the blocks, the checker verifies
+896 patterns and counts **4,212 additional perfect-third
+symmetry classes** after the earlier local transfer rules.
+In `n18-r0381`, 89 of the 322 classes transfer to
+`n18-r0162` or `n18-r0163`. These earlier suffix
+obligations remain open.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/diamond_pair_transfers.py
 ~~~
 
 ### Using the D(17) sparse starts before choosing a perfect third
@@ -716,6 +747,58 @@ test.
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/cut_three_sparse_images.py
+~~~
+
+#### Closing cut-three images by eleven-wire inclusions
+
+A signed slice of an eighteen-wire cut-three image can
+contain an eleven-wire image prepared by two layers of at
+most two comparisons each. A seven-layer suffix for the
+wide image would restrict to a sorter for that narrow
+image. Prepending the two narrow layers and an empty third
+would produce a depth-nine sorter counted by $T_3(11,2)$,
+contradicting the checked bound of ten.
+[Eleven-wire bound](../thin-layers/d17-residual-cover.md#assembling-the-descent)
+
+The [standalone `n18-r0381` archive](results/r0381-sparse-cut-three.json.gz)
+records 7,148 checked eleven-wire placements from eight
+narrow templates. The scan found 3,273 on existing proof
+targets and 3,875 on the remaining source thirds. Applying
+the proofs and exact image equivalences grows the settled
+source count from 27 to **7,177 of 13,894** and reduces the
+referenced open targets from **12,301 to 6,016**.
+
+| Third comparisons | Settled source thirds | Open source thirds |
+| ---: | ---: | ---: |
+| 7 | 773 | 101 |
+| 8 | 6,355 | 4,262 |
+| 9 | 49 | 2,354 |
+
+Four of the direct closures belong to the 322 perfect-third
+classes in the ordered census above. These four are disjoint
+from the two-diamond transfers, leaving 229 in that census.
+With 11 reals checked, the follow-up scans with 12, 13 and 14
+found zero new inclusions in the standalone cover.
+
+The same eleven-wire verifier closes **1,993 of 30,890**
+canonical size-seven through size-nine thirds in the
+`n18-r0169` inventory. It closes 1,697 size-seven,
+281 size-eight and 15 size-nine thirds.
+[Checked `n18-r0169` archive](results/r0169-sparse-cut-three.json.gz)
+
+The checker reconstructs each narrow image and validates
+its complete signed copy in the wide image. It can also
+register the checked images as completed fixed-third
+proofs for the signed branch replay.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/cut_three_sparse_images.py --proofs \
+  --cover "$standalone_cover" --output "$checked_cover" \
+  --fourth-checkpoints "$checkpoints"
+python3 d18-search/cut_three_sparse_images.py \
+  --proofs d18-search/results/r0169-sparse-cut-three.json.gz \
+  --fourth-checkpoints "$checkpoints"
 ~~~
 
 ### Counting preparation comparisons before a six-layer suffix

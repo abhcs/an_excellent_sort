@@ -1,6 +1,8 @@
 """Audit direct signed copies of two-layer D(17) sparse-start images."""
 
 from argparse import ArgumentParser
+import gzip
+from hashlib import sha256
 from itertools import permutations
 import json
 from pathlib import Path
@@ -10,16 +12,25 @@ from tempfile import TemporaryDirectory
 from augmentation_cover import third_symmetries
 from d17_cut_four import SignedImageBank
 from dense_third_switches import COVER, WIDTH, fastcore
+from diamond_classes import mapped_image
 from diamond_slice_discover import compile_search, opened_search
+from r0381_obligation_cover import IDENTITY, fixed_matches, image_keys, layers_key, map_image, third_image
 from r0381_sparse_thirds import generators
 from r0381_third_cover import burnside
 from signed_fourth_cover import fiber_visitor_path, first_native_signed_fiber, load_fiber_visitor
 from sparse_merger_scopes import D17_CAPS
 
 
+PROOFS = Path(__file__).with_name('results') / 'r0381-sparse-cut-three.json.gz'
+
+
+def sparse_first(cap):
+    return tuple((2 * i, 2 * i + 1) for i in range(cap))
+
+
 def sparse_two_layer_images(width, cap):
     """It suffices to pad the first layer to cap and relabel it to adjacent pairs."""
-    first = tuple((2 * i, 2 * i + 1) for i in range(cap))
+    first = sparse_first(cap)
     initial = fastcore.outputs(width, (first,))
     active = set(fastcore.nonredundant(width, initial))
     group = [(tuple(wire for pair in pairs for wire in pair) + idle, dual)
@@ -50,34 +61,204 @@ def perfect_thirds(prefix):
     return image, thirds
 
 
+def matching_slice(visitor, bank, image):
+    eligible = 0
+
+    def check(real, high, fiber):
+        nonlocal eligible
+        # Every comparator-prefix image contains both constant real words.
+        if not (fiber & 1 and fiber >> ((1 << bank.width) - 1) & 1):
+            return None
+        eligible += 1
+        return bank.match_signed_fiber(image, real, high, fiber)
+
+    return first_native_signed_fiber(visitor, image, bank.width, bank.library.minimum, check), eligible
+
+
 def audit(visitor, search, row, widths):
     image, thirds = perfect_thirds(row['layers'])
     for width in widths:
         refs = sparse_two_layer_images(width, D17_CAPS[width])
         minimum = min(map(len, refs.values()))
         bank = SignedImageBank(search, refs, width, None, minimum, budget=-1)
-        all_ones_index = (1 << width) - 1
         fibers = hits = 0
         for third in thirds:
             child = fastcore.apply_layer(WIDTH, image, third)
-
-            def check(real, high, fiber):
-                nonlocal fibers
-                # Each template contains the all-zero and all-one words.
-                if not (fiber & 1 and fiber >> all_ones_index & 1):
-                    return None
-                fibers += 1
-                return bank.match_signed_fiber(child, real, high, fiber)
-
-            hits += first_native_signed_fiber(visitor, child, width, minimum, check) is not None
+            hit, eligible = matching_slice(visitor, bank, child)
+            fibers += eligible
+            hits += hit is not None
         yield width, len(refs), minimum, len(thirds), fibers, hits
+
+
+def checked_proofs(path):
+    from fifth_slice_families import checked_layers
+
+    raw = path.read_bytes()
+    records = json.loads(gzip.decompress(raw) if path.suffix == '.gz' else raw)
+    known = {}
+    templates = {}
+    for i, row in enumerate(records, 1):
+        layers = checked_layers(WIDTH, row['layers'], 3)
+        width, fixed = row['width'], row['fixed']
+        order, dual = tuple(row['order']), row['complement']
+        if (layers in known or type(width) is not int or width not in D17_CAPS
+                or type(fixed) is not int or not 0 <= fixed < 1 << WIDTH
+                or type(dual) is not bool or len(order) != width or len(set(order)) != width
+                or any(type(wire) is not int or not 0 <= wire < WIDTH or fixed >> wire & 1 for wire in order)):
+            raise ValueError(f'Invalid sparse cut-three certificate {i}')
+        second, = checked_layers(width, (row['second'],), 1)
+        cap = D17_CAPS[width]
+        if len(second) > cap:
+            raise ValueError(f'Sparse cut-three certificate {i} exceeds its preparation cap')
+        key = width, second
+        if key not in templates:
+            templates[key] = fastcore.outputs(width, (sparse_first(cap), second))
+        lifted = {fixed | word for word in mapped_image(templates[key], order, dual)}
+        if not lifted <= third_image(layers):
+            raise ValueError(f'Sparse cut-three certificate {i} fails signed image inclusion')
+        known[layers] = f'D(17) sparse cut-three certificate {i}'
+    return known
+
+
+def cover_layers(cover, prefixes):
+    if ((cover.get('width', WIDTH), cover.get('remaining_layers', 7)) != (WIDTH, 7)
+            or cover['start'] not in prefixes):
+        raise ValueError('Sparse cut-three proofs need an eighteen-wire, seven-layer cover')
+    targets = [layers_key(layers) for layers in cover['targets']]
+    prefix = prefixes[cover['start']]
+    sources = [(*prefix, layers_key((row['third'],))[0]) for row in cover['coverage']]
+    if (len(set(targets)) != len(targets) or len(set(sources)) != len(sources)
+            or any(type(row['target']) is not int or not 0 <= row['target'] < len(targets)
+                   for row in cover['coverage'])):
+        raise ValueError('The cover repeats a prefix or refers to a missing proof target')
+    return targets, sources
+
+
+def apply_proofs(cover, prefixes, known):
+    """Add verified target proofs and reuse verified images on source-only rows."""
+    targets, sources = cover_layers(cover, prefixes)
+    rows = cover['coverage']
+    fixed = {int(index): proof for index, proof in cover['fixed_lemmas'].items()}
+    pending = {row['target'] for row in rows}
+    before_open = len(pending - fixed.keys())
+    before_sources = sum(row['target'] in fixed for row in rows)
+    open_targets = [targets[index] for index in pending - fixed.keys()]
+    open_sources = [source for source, row in zip(sources, rows, strict=True)
+                    if row['target'] not in fixed]
+    wanted = set(open_targets).union(open_sources)
+    matches = {layers: dict(lemma=known[layers], output_permutation=IDENTITY, complement=False)
+               for layers in wanted & known.keys()}
+    matches.update(fixed_matches(image_keys(wanted - known.keys()), known))
+    indices = {layers: i for i, layers in enumerate(targets)}
+    by_name = {name: layers for layers, name in known.items()}
+    for index in pending - fixed.keys():
+        if targets[index] in matches:
+            fixed[index] = matches[targets[index]]
+    for source, row in zip(sources, rows, strict=True):
+        if row['target'] in fixed or source not in matches:
+            continue
+        witness = matches[source]
+        proof = by_name[witness['lemma']]
+        index = indices.setdefault(proof, len(targets))
+        if index == len(targets):
+            targets.append(proof)
+        fixed.setdefault(index, dict(lemma=witness['lemma'], output_permutation=IDENTITY, complement=False))
+        row.update(target=index, output_permutation=witness['output_permutation'],
+                   complement=witness['complement'])
+    for source, row in zip(sources, rows, strict=True):
+        if row['target'] not in fixed:
+            continue
+        if not map_image(third_image(targets[row['target']]), tuple(row['output_permutation']),
+                         row['complement']) <= third_image(source):
+            raise ValueError('A settled source third does not contain its proof target')
+    cover['targets'], cover['fixed_lemmas'] = targets, fixed
+    settled = sum(row['target'] in fixed for row in rows)
+    open_targets = len({row['target'] for row in rows} - fixed.keys())
+    cover['counts'].update(proof_targets=len(targets), reused_targets=len(fixed), reused_thirds=settled)
+    return dict(open_targets_before=before_open, open_targets_after=open_targets,
+                settled_sources_before=before_sources, settled_sources_after=settled)
+
+
+def discover_cover(visitor, search, cover, prefixes, widths):
+    targets, sources = cover_layers(cover, prefixes)
+    fixed = set(map(int, cover['fixed_lemmas']))
+    proofs = {}
+    for width in widths:
+        refs = sparse_two_layer_images(width, D17_CAPS[width])
+        bank = SignedImageBank(search, refs, width, None, min(map(len, refs.values())), budget=-1)
+        checked = set()
+
+        def discover(layers):
+            if layers in proofs or layers in checked:
+                return
+            checked.add(layers)
+            hit, _ = matching_slice(visitor, bank, third_image(layers))
+            if hit is not None:
+                (second, fixed_bits, dual, order), _ = hit
+                proofs[layers] = dict(layers=layers, width=width, second=second,
+                                     fixed=fixed_bits, complement=dual, order=order)
+
+        before = len(proofs)
+        for i, layers in enumerate(targets):
+            if i not in fixed:
+                discover(layers)
+                if layers in proofs:
+                    fixed.add(i)
+        for source, row in zip(sources, cover['coverage'], strict=True):
+            if row['target'] not in fixed:
+                discover(source)
+        print(f'{width} reals. {len(proofs) - before:,} inclusions on {len(checked):,} images.', flush=True)
+    return list(proofs.values())
+
+
+def register_proofs(known, checkpoints):
+    from r0381_sparse_thirds import CERTIFICATE
+    from signed_branch_replay import fixed_third_receipt_directory, save_fixed_third_receipt
+
+    receipts = fixed_third_receipt_directory(checkpoints, sha256(CERTIFICATE.read_bytes()).hexdigest())
+    for layers in known:
+        save_fixed_third_receipt(receipts, layers)
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--proofs', type=Path, nargs='?', const=PROOFS,
+                      help='verify the saved signed inclusions')
+    mode.add_argument('--scan-cover', type=Path,
+                      help='discover signed proofs for the open rows of an image cover')
     parser.add_argument('--case', default='n18-r0000')
     parser.add_argument('--width', type=int, choices=tuple(D17_CAPS), action='append')
+    parser.add_argument('--cover', type=Path, help='apply checked proofs to this existing image cover')
+    parser.add_argument('--fourth-checkpoints', type=Path,
+                        help='register checked proofs for reuse by the signed branch replay')
+    parser.add_argument('--output', type=Path)
     args = parser.parse_args()
+    if (args.cover is not None or args.fourth_checkpoints is not None) and args.proofs is None:
+        parser.error('--cover and --fourth-checkpoints require --proofs')
+    if (args.cover is not None or args.scan_cover is not None) != (args.output is not None):
+        parser.error('--output is required when applying proofs or scanning a cover')
+    if args.proofs is not None or args.scan_cover is not None:
+        prefixes = {row['case_id']: layers_key(row['layers'])
+                    for row in map(json.loads, COVER.read_bytes().splitlines())}
+        if args.proofs is not None:
+            known = checked_proofs(args.proofs)
+            print(f'{len(known):,} sparse cut-three images verified.', flush=True)
+            if args.fourth_checkpoints is not None:
+                register_proofs(known, args.fourth_checkpoints)
+                print(f'{len(known):,} fixed-third proofs registered for reuse.', flush=True)
+            if args.cover is not None:
+                cover = json.loads(args.cover.read_bytes())
+                print(json.dumps(apply_proofs(cover, prefixes, known)), flush=True)
+                args.output.write_text(json.dumps(cover) + '\n')
+        else:
+            cover = json.loads(args.scan_cover.read_bytes())
+            with TemporaryDirectory(prefix='d18-sparse-cut-three-') as temporary:
+                records = discover_cover(compile_visitor(temporary), opened_search(compile_search(temporary)),
+                                         cover, prefixes, args.width or D17_CAPS)
+            raw = (json.dumps(records, separators=(',', ':')) + '\n').encode()
+            args.output.write_bytes(gzip.compress(raw, mtime=0) if args.output.suffix == '.gz' else raw)
+        return
     row = next((row for row in map(json.loads, COVER.read_bytes().splitlines())
                 if row['case_id'] == args.case and len(row['layers'][1]) == WIDTH // 2), None)
     if row is None:
