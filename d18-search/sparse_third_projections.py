@@ -55,14 +55,18 @@ class SecondSlots(NamedTuple):
 
 def second_slots(rule):
     """Allow effective third comparisons on spare wires of the narrow second layer."""
-    capacity = D17_CAPS[len(rule.order)] - len(rule.second)
-    scope = rule.scope ^ rule.required
+    return slot_profile(rule.scope, rule.required, rule.order, rule.second)
+
+
+def slot_profile(scope, required, order, second):
+    capacity = D17_CAPS[len(order)] - len(second)
+    scope ^= required
     if not capacity:
-        return SecondSlots(rule.required, scope, 0, 0)
-    occupied = {rule.order[i] for edge in rule.second for i in edge}
-    idle = sorted(set(rule.order) - occupied)
+        return SecondSlots(required, scope, 0, 0)
+    occupied = {order[i] for edge in second for i in edge}
+    idle = sorted(set(order) - occupied)
     chargeable = scope & sum(BITS[edge] for edge in combinations(idle, 2))
-    return SecondSlots(rule.required, scope ^ chargeable, chargeable, capacity if chargeable else 0)
+    return SecondSlots(required, scope ^ chargeable, chargeable, capacity if chargeable else 0)
 
 
 def route_placement(fixed, order, swaps):
@@ -261,7 +265,7 @@ def write_records(path, rows):
     path.write_bytes(gzip.compress(raw, mtime=0) if path.suffix == '.gz' else raw)
 
 
-def merge_families(paths):
+def merge_families(paths, *, keep_slot_profiles=False):
     archives = [read_records(path) for path in paths]
     start = archives[0]['start']
     rules = {}
@@ -270,6 +274,8 @@ def merge_families(paths):
             raise ValueError('The family archives describe different two-layer starts')
         for rule in archive['rules']:
             key = rule['scope'], tuple(map(tuple, rule['required']))
+            if keep_slot_profiles:
+                key = (*key, tuple(map(tuple, rule['second'])), rule['fixed'], tuple(rule['order']), rule['complement'])
             rules.setdefault(key, rule)
     return dict(start=start, rules=list(rules.values()))
 
@@ -296,7 +302,8 @@ def checked_families(records, image):
         pattern = sum(BITS[edge] for edge in required)
         second, = checked_layers(width, (record['second'],), 1)
         cap = D17_CAPS[width]
-        if len(second) > cap or (scope, pattern) in seen:
+        placement = scope, pattern, second, fixed, order, dual
+        if len(second) > cap or placement in seen:
             raise ValueError('An invalid or repeated sparse preparation family')
         key = width, second
         if key not in templates:
@@ -310,7 +317,7 @@ def checked_families(records, image):
             raise ValueError('A family omits a comparison that can alter its witness')
         swaps = sum(BITS[edge] for edge in fastcore.nonredundant(WIDTH, witness)
                     if edge not in unordered and used.isdisjoint(edge))
-        seen.add((scope, pattern))
+        seen.add(placement)
         yield Projection(scope, pattern, swaps, second, fixed, order, dual)
 
 
@@ -536,7 +543,7 @@ def main():
         parser.error('Saving families without a cover requires one --case')
     rows = list(map(json.loads, COVER.read_bytes().splitlines()))
     cover = None if args.cover is None else json.loads(args.cover.read_bytes())
-    saved = None if args.families is None else merge_families(args.families)
+    saved = None if args.families is None else merge_families(args.families, keep_slot_profiles=args.second_slots)
     if saved is not None and cover is not None and saved['start'] != cover['start']:
         parser.error('The saved families belong to a different two-layer start')
     start = cover['start'] if cover is not None else saved['start'] if saved is not None else None

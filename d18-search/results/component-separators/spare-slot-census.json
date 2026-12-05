@@ -1,0 +1,6 @@
+[
+  {"start":"n18-r0072","split_families":702,"total_labels":11187087,"total_orbits":5598843,"direct_labels":106257,"direct_orbits":53178,"joined_labels":339281,"joined_orbits":169760,"direct_after":47415,"joined_after":145203,"previous_joined_orbits":169760,"previous_joined_after":145203},
+  {"start":"n18-r0244","split_families":13191,"total_labels":12262355,"total_orbits":12262355,"direct_labels":41272,"direct_orbits":41272,"joined_labels":657541,"joined_orbits":657541,"direct_after":41101,"joined_after":647597,"previous_joined_orbits":503584,"previous_joined_after":495444},
+  {"start":"n18-r0307","split_families":9366,"total_labels":12163705,"total_orbits":12163705,"direct_labels":198854,"direct_orbits":198854,"joined_labels":1560327,"joined_orbits":1560327,"direct_after":195937,"joined_after":1527733,"previous_joined_orbits":1182834,"previous_joined_after":1160988},
+  {"start":"n18-r0325","split_families":4474,"total_labels":12146640,"total_orbits":1040440,"direct_labels":159984,"direct_orbits":13998,"joined_labels":1974258,"joined_orbits":170699,"direct_after":12852,"joined_after":152700,"previous_joined_orbits":158266,"previous_joined_after":141184}
+]

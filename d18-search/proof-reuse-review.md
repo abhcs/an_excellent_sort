@@ -1083,6 +1083,39 @@ python3 d18-search/cut_three_sparse_images.py \
   --proofs d18-search/results/r0410-size-seven-checked-slot-proofs.json.gz
 ~~~
 
+#### Keeping the spare-slot profiles of a scope
+
+Two witnesses can induce the same unordered-pair scope and spend
+their second-layer comparisons on different wires. A scope alone
+therefore identifies the fixed-routing rule but loses some of the
+absorption rules. For a fixed scope, record its chargeable subset
+and the number of available slots. One profile covers another when
+it has a superset of the chargeable pairs and at least as many
+slots. Keep the undominated profiles and act on the scope and its
+chargeable subset together under the cut-two symmetries. Each
+retained placement still passes the signed image inclusion check.
+
+At `n18-r0410` this keeps
+[14,204 checked placements](results/r0410-component-slot-profiles.json.gz).
+Replacing the original component archive in the spare-slot census
+raises the exclusions from 1,314,528 to **1,727,131** perfect third
+classes. This leaves 564,404 of the 2,291,535 legal classes. The
+70,644 size-seven source thirds left by the previous absorption
+pass all survive this profile refinement.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/component_sparse_families.py --case n18-r0410 \
+  --width 11 --width 12 --width 13 --width 14 \
+  --retain-slot-profiles --output-dir "$component_families"
+python3 d18-search/sparse_third_projections.py \
+  --families d18-search/results/r0410-perfect-third-families.json.gz \
+  --families d18-search/results/r0410-size-seven-effective-families.json.gz \
+  --families d18-search/results/r0410-size-six-lifted-families.json.gz \
+  --families d18-search/results/r0410-size-seven-width12-families.json.gz \
+  --families d18-search/results/r0410-component-slot-profiles.json.gz --perfect-census --second-slots
+~~~
+
 #### Separating long components with fixed inputs
 
 Choose some second-layer comparisons and omit them temporarily.
@@ -1120,6 +1153,13 @@ single interaction component. The two other tested starts add no
 perfect-third exclusions. The [per-start census](results/component-separators/perfect-third-census.json)
 and [checked families](results/component-separators/) record the
 bounded comparison.
+
+On four of the same starts and with the same separator limit,
+retaining the slot profiles excludes another **530,414** perfect
+third classes after earlier transfers. The additional exclusions
+are on `n18-r0244`, `n18-r0307`, and `n18-r0325`. The
+[profile census](results/component-separators/spare-slot-census.json)
+records the overlap and keeps the improved archives alongside it.
 
 ~~~sh
 export PYTHONPATH=thin-layers:thin-layers/hand
@@ -1204,9 +1244,9 @@ projected join from 1,180,632 to 824,987. Both replays
 leave zero fourth matchings, and neither generates any
 fifths for a tail search.
 
-One hundred eleven fixed thirds now have complete exclusions by
-the projected join. Across them, 144,836,484 fourths reach
-that join and zero survive. This leaves 83 of the size-six
+One hundred twenty-nine fixed thirds now have complete exclusions by
+the projected join. Across them, 162,710,966 fourths reach
+that join and zero survive. This leaves 65 of the size-six
 targets open at this checkpoint. The [archive](results/r0410-balanced-six-thirds.json)
 stores the three-layer prefixes and exact census counts.
 The Python and native peak checks also agree on 4,928

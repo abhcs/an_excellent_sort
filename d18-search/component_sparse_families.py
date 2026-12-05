@@ -19,7 +19,8 @@ from r0381_obligation_cover import COVER, WIDTH, fastcore, layers_key, prefix_im
 from r0381_sparse_thirds import generators
 from signed_fourth_cover import BITS, edges_in
 from sparse_merger_scopes import D17_CAPS
-from sparse_third_projections import checked_families, find_projections, projection_lookup, route_placement, write_records
+from sparse_third_projections import (checked_families, find_projections, projection_lookup, route_placement,
+                                     slot_profile, write_records)
 
 
 MAX_LOCAL_WIDTH = 8
@@ -195,36 +196,59 @@ def packed_witness(width, factors):
     return dict(scope=scope, required=(), second=standard, fixed=fixed, order=tuple(order), complement=False)
 
 
+def remember_witness(records, witness, retain_slots):
+    chargeable = capacity = 0
+    if retain_slots:
+        pattern = slot_profile(witness['scope'], 0, witness['order'], witness['second'])
+        chargeable, capacity = pattern.chargeable, pattern.capacity
+    records.setdefault((witness['scope'], chargeable, capacity), witness)
+
+
+def undominated_slots(records):
+    """Within a common scope, more chargeable edges and slots cover more thirds."""
+    groups = defaultdict(list)
+    for scope, chargeable, capacity in records:
+        groups[scope].append((chargeable, capacity))
+    for scope, choices in groups.items():
+        frontier = []
+        for chargeable, capacity in sorted(choices, key=lambda item: (-item[1], -item[0].bit_count(), item[0])):
+            if any(chargeable & ~other == 0 for other in frontier):
+                continue
+            frontier.append(chargeable)
+            yield (scope, chargeable, capacity)
+
+
 def compact_families(records, group):
-    """Keep one verified-placement candidate per orbit of a zero-comparison scope."""
+    """Keep one checked candidate per orbit of a scope and its spare-slot profile."""
     edges = tuple(BITS)
     maps = [tuple(BITS[tuple(sorted((order[a], order[b])))] for a, b in edges)
             for order, _ in generators(group)]
     remaining = set(records)
-    for scope in sorted(records):
-        if scope not in remaining:
+    for profile in sorted(records):
+        if profile not in remaining:
             continue
-        yield records[scope]
-        visited = {scope}
-        pending = [scope]
-        for current in pending:
+        yield records[profile]
+        visited = {profile}
+        pending = [profile]
+        for current, chargeable, capacity in pending:
             positions = tuple(edges_in(current))
+            charged = tuple(edges_in(chargeable))
             for mapping in maps:
-                moved = sum(mapping[i] for i in positions)
+                moved = (sum(mapping[i] for i in positions), sum(mapping[i] for i in charged), capacity)
                 if moved not in visited:
                     visited.add(moved)
                     pending.append(moved)
         remaining.difference_update(visited)
 
 
-def assemble_families(prefix, blocks, witness_bank, widths):
+def assemble_families(prefix, blocks, witness_bank, widths, *, retain_slots=False):
     parts = tuple(witness_bank.placed(block, prefix) for block in blocks)
     records = {}
     products = 0
     for width in widths:
         for selected in fitting_products(parts, width, D17_CAPS[width]):
             record = packed_witness(width, selected)
-            records.setdefault(record['scope'], record)
+            remember_witness(records, record, retain_slots)
             products += 1
     return records, products
 
@@ -250,7 +274,7 @@ def edge_transport(swaps):
     return tuple(BITS[tuple(sorted((permutation[a], permutation[b])))] for a, b in BITS)
 
 
-def separated_families(prefix, bank, widths, *, max_cutsets=None):
+def separated_families(prefix, bank, widths, *, max_cutsets=None, retain_slots=False):
     """Freeze one input of each separator and combine the independent conditioned images."""
     records = {}
     products = 0
@@ -274,7 +298,7 @@ def separated_families(prefix, bank, widths, *, max_cutsets=None):
                     if swaps:
                         witness['fixed'], witness['order'] = route_placement(witness['fixed'], witness['order'], swaps)
                         witness['scope'] = sum(transport[i] for i in edges_in(witness['scope']))
-                    records.setdefault(witness['scope'], witness)
+                    remember_witness(records, witness, retain_slots)
                     products += 1
     return records, products, cutsets
 
@@ -288,6 +312,8 @@ def main():
     parser.add_argument('--separate-components', action='store_true',
                         help='split long alternating components by freezing one input of each separator')
     parser.add_argument('--max-cutsets', type=int, help='limit the number of minimum separators checked per start')
+    parser.add_argument('--retain-slot-profiles', action='store_true',
+                        help='keep incomparable spare-slot profiles for the same unordered-pair scope')
     args = parser.parse_args()
     if args.max_cutsets is not None and (not args.separate_components or args.max_cutsets < 1):
         parser.error('--max-cutsets requires --separate-components and a positive limit')
@@ -309,9 +335,11 @@ def main():
             blocks = components(prefix)
             cutsets = 0
             if max(map(len, blocks)) <= MAX_LOCAL_WIDTH:
-                records, products = assemble_families(prefix, blocks, bank, widths)
+                records, products = assemble_families(prefix, blocks, bank, widths,
+                                                     retain_slots=args.retain_slot_profiles)
             elif args.separate_components:
-                records, products, cutsets = separated_families(prefix, bank, widths, max_cutsets=args.max_cutsets)
+                records, products, cutsets = separated_families(prefix, bank, widths, max_cutsets=args.max_cutsets,
+                                                               retain_slots=args.retain_slot_profiles)
             else:
                 # A complete fiber scan avoids enumerating every small-real subset of a large component.
                 if visitor is None:
@@ -325,12 +353,14 @@ def main():
                         direct[width] = library, projection_lookup(library, 0)
                     rules, _ = find_projections(visitor, image, *direct[width])
                     for rule in rules:
-                        records.setdefault(rule.scope, rule.family_record())
+                        remember_witness(records, rule.family_record(), args.retain_slot_profiles)
+            if args.retain_slot_profiles:
+                records = {key: records[key] for key in undominated_slots(records)}
             kept = list(records.values() if args.all_scopes else compact_families(records, third_symmetries(image)))
             checked = tuple(checked_families(kept, image))
             write_records(args.output_dir / f'{case}-component-families.json.gz', dict(start=case, rules=kept))
             suffix = f' From {cutsets:,} separator sets.' if cutsets else ''
-            print(f'{case}. {products:,} products, {len(records):,} scopes, {len(checked):,} checked placements.{suffix}',
+            print(f'{case}. {products:,} products, {len(records):,} profiles, {len(checked):,} checked placements.{suffix}',
                   flush=True)
         print(f'{sum(map(len, bank.images.values())):,} distinct component images across {len(rows):,} starts.')
 
