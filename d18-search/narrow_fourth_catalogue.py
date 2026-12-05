@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Reuse six- and five-layer bounds on fourth matchings projected to eleven wires."""
 
+from argparse import ArgumentParser
+from array import array
 from collections import Counter
-from itertools import combinations
+from itertools import chain, combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -12,6 +14,7 @@ from diamond_classes import fastcore, mapped_image
 from local_fourth_switches import relabel_matching
 from prefix_compression import restriction_state, restrictions, two_layer_schedules
 from preparation_comparisons import minimum_comparisons, minimum_five_layer_comparisons
+from signed_fourth_cover import edges_in
 
 
 WIDTH = 11
@@ -43,13 +46,13 @@ def fifth_scopes(prefix, available):
             yield scope, minimum
 
 
-def fifth_possible(prefix, image):
-    """Check whether any projected fifth can satisfy every necessary count."""
+def possible_fifths(prefix, image):
+    """Generate the projected fifths that meet every necessary count."""
     available = frozenset(unordered_pairs(WIDTH, image))
     bounds = {}
     for scope, minimum in fifth_scopes(prefix, available):
         if minimum > min(5, len(scope)):
-            return False
+            return
         bounds[scope] = max(bounds.get(scope, 0), minimum)
     scopes = sorted(bounds.items(), key=lambda row: (len(row[0]) / row[1], -row[1], sorted(row[0])))
     reduced = []
@@ -61,11 +64,29 @@ def fifth_possible(prefix, image):
     for fifth in fifths:
         mask = sum(BITS[edge] for edge in fifth)
         if all((mask & scope).bit_count() >= minimum for scope, minimum in extra):
-            return True
-    return False
+            yield fifth
 
 
-def fourth_catalogue(second, bank):
+def five_layer_witness(image, banks):
+    """Find a checked five-layer refutation on the whole image or a signed slice."""
+    states = array('H', sorted(image))
+    for source in banks:
+        width = source.width
+        if width == WIDTH:
+            if source.excludes_image(image):
+                return width
+            continue
+        match = source.library.signed(width, states, budget=350, ambient=WIDTH)
+        if match is not None:
+            ref, real, fixed, dual, order = match
+            if real.bit_count() != width or real & fixed or (real | fixed) >> WIDTH:
+                raise ValueError('Invalid signed slice in the five-layer refutation')
+            source.checked_map((ref, dual, order), tuple(edges_in(real)), fixed, image)
+            return width
+    return None
+
+
+def fourth_catalogue(second, bank, *, replay_five=False):
     """Return labelled fourths still possible for a two-by-two preparation, and orbit counts."""
     if (len(second) != 2 or len({wire for edge in second for wire in edge}) != 4
             or any(not 0 <= a < b < WIDTH for a, b in second)):
@@ -86,25 +107,39 @@ def fourth_catalogue(second, bank):
     fourths = fastcore.canonical_layers(WIDTH, active, 5, group, requirements=[(active, minimum)])
     counts = Counter()
     allowed = set()
+    five_layer_banks = tuple(bank.five_layer_bank(width) for width in (WIDTH, 9, 10)) if replay_five else ()
     for fourth in fourths:
         child = fastcore.apply_layer(WIDTH, image, fourth)
         if bank.excludes_image(child):
             counts['six-layer image inclusion'] += 1
-        elif not fifth_possible((*prefix, fourth), child):
+            continue
+        fifths = possible_fifths((*prefix, fourth), child)
+        first = next(fifths, None)
+        if first is None:
             counts['no fifth satisfying the comparison bounds'] += 1
-        else:
-            counts['remaining'] += 1
-            # A signed image relabelling transports unordered pairs. Any
-            # deterministic output swaps can be routed into the next layer.
-            allowed.update(relabel_matching(fourth, order) for order, _ in group)
+            continue
+        if five_layer_banks and all(
+            five_layer_witness(fastcore.apply_layer(WIDTH, child, fifth), five_layer_banks)
+            for fifth in chain((first,), fifths)
+        ):
+            counts['all fifths refuted by five-layer images'] += 1
+            continue
+        counts['remaining'] += 1
+        # A signed image relabelling transports unordered pairs. Any
+        # deterministic output swaps can be routed into the next layer.
+        allowed.update(relabel_matching(fourth, order) for order, _ in group)
     return allowed, counts
 
 
 def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--replay-five', action='store_true',
+                        help='use checked D(17) five-layer refutations on each possible fifth')
+    args = parser.parse_args()
     with TemporaryDirectory(prefix='d18-narrow-fourth-catalogue-') as temporary:
         bank = D17CutBank(Path(temporary))
         for second in SECOND_LAYERS:
-            allowed, counts = fourth_catalogue(second, bank)
+            allowed, counts = fourth_catalogue(second, bank, replay_five=args.replay_five)
             print(second, dict(counts), len(allowed), 'labelled fourths remain', flush=True)
 
 

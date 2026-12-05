@@ -1150,21 +1150,76 @@ cut-three image can use the same catalogue after relabelling
 the unordered pairs. A wider fourth must project to one of
 the retained labelled matchings.
 
+For a fourth that passes the counts, form the child image after
+each admissible fifth. That image has five sorting layers left.
+The checked D(17) cut-five bank can exclude it on eleven wires or
+on a signed nine- or ten-wire slice. If it excludes every fifth,
+the fourth is impossible. This composes the smaller-depth
+refutations into a reusable eleven-wire fourth catalogue.
+
 The three templates below have first layer $\{(0,1),(2,3)\}$.
 The counts are classes under checked signed image symmetries.
 
-| Second layer | Fourth classes | Six-layer exclusions | Fifth-matching exclusions | Retained |
-| --- | ---: | ---: | ---: | ---: |
-| $(0,4),(5,6)$ | 481 | 93 | 0 | 388 |
-| $(4,5),(6,7)$ | 143 | 33 | 0 | 110 |
-| $(0,2),(4,5)$ | 271 | 7 | 15 | 249 |
+| Second layer | Fourth classes | Six-layer image exclusions | Fifth count exclusions | Five-layer image exclusions | Retained |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| $(0,4),(5,6)$ | 481 | 93 | 0 | 142 | 246 |
+| $(4,5),(6,7)$ | 143 | 33 | 0 | 40 | 70 |
+| $(0,2),(4,5)$ | 271 | 7 | 15 | 86 | 163 |
 
-The catalogue excludes 148 of 895 narrow fourth classes. Its
-effect on the wide frontier remains to be measured.
+The catalogue excludes 416 of 895 narrow fourth classes. The three
+templates occur in 17,711 checked placement records across the
+five sparse archives for `n18-r0169`, `n18-r0171`, `n18-r0381` and
+`n18-r0410`. The `n18-r0381` archive also contains placements on
+other two-layer starts.
+
+A fourth must pass every placed catalogue simultaneously. If
+two scopes $S$ and $T$ allow patterns $P$ and $Q$ respectively,
+the patterns must agree on $S\cap T$, and $P\cup Q$ must be a
+matching. Equivalently, write $R=P\cap T=Q\cap S$. Then
+$V(Q)\cap(V(P)\setminus V(R))=\varnothing$, where $V$ lists the
+wires of a matching. A pattern with no compatible partner in
+another catalogue can be deleted. Repeat the deletions until
+they stop. If any catalogue empties, no wide fourth can satisfy
+the placements. Every deletion is checked on eleven-wire
+patterns without enumerating completions of the wide fourth.
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
-  python3 d18-search/narrow_fourth_catalogue.py
+  python3 d18-search/narrow_fourth_catalogue.py --replay-five
+~~~
+
+On the same eight `n18-r0410` size-eight controls used for the
+comparison-floor test, the [catalogue census](results/r0410-wide-fourth-catalogue-join.json)
+gives these counts of eighteen-wire fourth matchings.
+
+| Requirements applied | Fourths remaining |
+| --- | ---: |
+| Structural counts and sparse comparison floors | 9,429,208 |
+| One checked placement per control | 6,344,390 |
+| The same placements with five-layer refinements | 3,464,261 |
+| All discovered placements with compatible projections | 2,193,533 |
+
+Four controls had additional placements. Before the wide matching
+census, enforcing pairwise support across the discovered placements
+removed 52,523 of 155,910 narrow patterns. On the control with five
+placements, the wide count fell from 385,116 after the individual
+refined catalogue to 33,545 after combining the placements.
+
+The [fixed-third proof](results/r0410-wide-fourth-catalogue-proof.json)
+checks a separate end-to-end result on the second control. Its basic
+catalogue reduces 708,864 wide fourths to 475,873. Each remaining
+fourth fails the checked nine-wire join, closing that fixed third
+without a direct tail search.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0410-size-eight-smallest-sparse-proof.json.gz \
+  --controls d18-search/results/r0410-sparse-fourth-image-counts.json \
+  --replay-five --join-placements
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0410-size-eight-smallest-sparse-proof.json.gz \
+  --proof d18-search/results/r0410-wide-fourth-catalogue-proof.json
 ~~~
 
 #### Six catalogues for unbalanced eleven-wire preparations
