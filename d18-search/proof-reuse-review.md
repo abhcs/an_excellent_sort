@@ -20,16 +20,16 @@ suffix also needs the relevant cap on the wider restriction.
 
 ## Correction to the sparse cut-three results
 
-The D(17) premise is (T_3(r,r-9)\ge10) for (11\le r\le14).
+The D(17) premise is $T_3(r,r-9)\ge10$ for $11\le r\le14$.
 It excludes **six** remaining layers after three capped preparation
 layers. Two capped layers, an empty third, and seven suffix layers
 total ten. A seven-layer exclusion does not follow. The repository's
 eight-layer eleven-wire sorter with first matching size three gives
 a counterexample. Split that matching into two capped layers of
 sizes one and two, and its seven-layer suffix still sorts the
-resulting signed-image template. It also proves (C_7(11)=3):
-a matching on eleven wires adds at most five comparisons, so
-(C_6(11)=8) gives the matching lower bound of three.
+resulting signed-image template. It also proves $C_7(11)=3$.
+A matching on eleven wires adds at most five comparisons, so
+$C_6(11)=8$ gives the matching lower bound of three.
 
 More generally, an eleven-wire witness with three disjoint
 ordered pairs embeds into the positive sorter's first-layer
@@ -628,18 +628,18 @@ PYTHONPATH=thin-layers:thin-layers/hand \
 ### Using the D(17) sparse starts to constrain the fourth
 
 Suppose the cut-three image contains a signed copy of a narrow image
-prepared by two matchings of at most (a=r-9) comparisons each,
-where (11\le r\le14). For a fourth matching, remove comparisons
+prepared by two matchings of at most $a=r-9$ comparisons each,
+where $11\le r\le14$. For a fourth matching, remove comparisons
 involving a sentinel or an ordered pair of that image. Their action is
 fixed routing and is disjoint from the retained comparisons. If the
-projected fourth has at most (a) effective comparisons, it supplies
+projected fourth has at most $a$ effective comparisons, it supplies
 a third preparation layer within the cap. Six sorting layers would
-give a depth-nine narrow sorter, contradicting (T_3(r,a)\ge10).
-Thus every fourth matching must use at least (a+1) unordered
+give a depth-nine narrow sorter, contradicting $T_3(r,a)\ge10$.
+Thus every fourth matching must use at least $a+1$ unordered
 pairs of that witness.
 
-Let (g) count the comparisons in the two narrow preparation
-layers. The six-layer preparation lower bound (C_6(r)) applies
+Let $g$ count the comparisons in the two narrow preparation
+layers. The six-layer preparation lower bound $C_6(r)$ applies
 to those comparisons and the effective projected fourth together.
 Thus their fourth matching needs at least
 
@@ -649,7 +649,7 @@ $$
 
 effective comparisons on the witness. In particular, two
 two-comparison layers on eleven wires require at least four
-effective fourth comparisons by (C_6(11)=8). This can strengthen
+effective fourth comparisons by $C_6(11)=8$. This can strengthen
 the existing fourth scopes even when the same witness already
 supplies a one-hit constraint.
 
@@ -658,6 +658,9 @@ witness archive, the [exact fourth census](results/r0410-sparse-fourth-image-cou
 falls from 10,543,478 to 9,429,208 classes after adding these counts.
 The reduction occurs on two of the eight thirds. The other six
 already satisfy the new count throughout their baseline frontier.
+Further restricting the same witnesses by one or two sentinels and
+applying the six-layer comparison bounds, including the ten-wire
+equality condition, leaves the counts identical on all eight controls.
 
 ~~~sh
 export PYTHONPATH=thin-layers:thin-layers/hand
@@ -1105,8 +1108,12 @@ An independent projected-join replay of the twelve reopened
 thirds with the smallest cut-three images excludes all twelve.
 Across [these replays](results/r0410-reopened-six-exact-proofs.json),
 8,131,891 fourth candidates reach the exact join and zero survive.
-The 206 checked size-six exclusions now leave 6,527 classes
-unsettled by these proofs.
+A second [exact replay](results/r0410-varied-six-exact-proofs.json)
+takes three additional thirds from each of four signed-image
+templates. All twelve close. Across them, 5,417,741 fourth
+candidates reach the exact join and zero survive. The 218
+checked size-six exclusions leave 6,515 classes unsettled
+by these proofs.
 The Python and native peak checks also agree on 4,928
 perfect fourths in a separate control.
 
@@ -1119,6 +1126,45 @@ python3 d18-search/balanced_eleven_views.py \
 python3 d18-search/balanced_eleven_views.py \
   --proof d18-search/results/r0410-reopened-six-exact-proofs.json \
   --fourth-checkpoints "$checkpoints"
+python3 d18-search/balanced_eleven_views.py \
+  --proof d18-search/results/r0410-varied-six-exact-proofs.json \
+  --fourth-checkpoints "$checkpoints"
+~~~
+
+#### Reusing allowed fourths on two-by-two eleven-wire preparations
+
+For a fixed eleven-wire preparation with two comparisons in each
+layer, $C_6(11)=8$ restricts an effective projected fourth to size
+four or five. Its child image has six layers left. A checked
+six-layer image inclusion excludes that fourth. Otherwise, any
+projected fifth must satisfy the $C_5$ preparation bounds on the
+full image and on its signed nine- and ten-wire restrictions.
+When the preparation through the fourth can be scheduled in two
+layers of size at most four, S11 also forces five effective
+comparisons in the fifth. If the resulting requirements admit
+no matching, the projected fourth is excluded.
+
+These checks depend only on the narrow preparation and projected
+matching. A signed copy of the same preparation in any wider
+cut-three image can use the same catalogue after relabelling
+the unordered pairs. A wider fourth must project to one of
+the retained labelled matchings.
+
+The three templates below have first layer $\{(0,1),(2,3)\}$.
+The counts are classes under checked signed image symmetries.
+
+| Second layer | Fourth classes | Six-layer exclusions | Fifth-matching exclusions | Retained |
+| --- | ---: | ---: | ---: | ---: |
+| $(0,4),(5,6)$ | 481 | 93 | 0 | 388 |
+| $(4,5),(6,7)$ | 143 | 33 | 0 | 110 |
+| $(0,2),(4,5)$ | 271 | 7 | 15 | 249 |
+
+The catalogue excludes 148 of 895 narrow fourth classes. Its
+effect on the wide frontier remains to be measured.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/narrow_fourth_catalogue.py
 ~~~
 
 #### Six catalogues for unbalanced eleven-wire preparations
