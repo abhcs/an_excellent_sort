@@ -14,7 +14,7 @@ def additional_fourth_scopes(known, proposed):
     proposed = set(proposed) - known
     if not proposed or 0 in known:
         return []
-    ordered = sorted(known | proposed, key=lambda scope: (scope.bit_count(), scope))
+    ordered = sorted(proposed, key=lambda scope: (scope.bit_count(), scope))
     byte_count = (len(ordered) + 7) // 8
     containing = [bytearray(byte_count) for _ in BITS]
     for index, scope in enumerate(ordered):
@@ -22,25 +22,31 @@ def additional_fourth_scopes(known, proposed):
         for edge in edges_in(scope):
             containing[edge][byte] |= 1 << bit
 
-    # A scope can only have a proper subset earlier in this order.
-    # Filtering out every earlier scope that uses an outside edge answers
-    # the subset test for all earlier scopes with one bitset.
-    columns = [(1 << edge, int.from_bytes(rows, 'little'))
-               for edge, rows in enumerate(containing) if any(rows)]
-    filters = [(edge, ~rows) for edge, rows in
-               sorted(columns, key=lambda column: column[1].bit_count(), reverse=True)]
+    columns = tuple(int.from_bytes(rows, 'little') for rows in containing)
+    frequency = tuple(column.bit_count() for column in columns)
+
+    def discard_supersets(pending, scope):
+        supersets = pending
+        for edge in sorted(edges_in(scope), key=frequency.__getitem__):
+            supersets &= columns[edge]
+            if not supersets:
+                return pending
+        return pending ^ supersets
+
+    pending = (1 << len(ordered)) - 1
+    for scope in sorted(known, key=lambda scope: (scope.bit_count(), scope)):
+        pending = discard_supersets(pending, scope)
+        if not pending:
+            return []
+
+    # The smallest surviving scope cannot contain any other surviving scope.
+    # Retain it and discard all of its supersets together.
     extra = []
-    for index, scope in enumerate(ordered):
-        if scope not in proposed:
-            continue
-        subsets = (1 << index) - 1
-        for edge, keep in filters:
-            if not scope & edge:
-                subsets &= keep
-                if not subsets:
-                    break
-        if not subsets:
-            extra.append(scope)
+    while pending:
+        index = (pending & -pending).bit_length() - 1
+        scope = ordered[index]
+        extra.append(scope)
+        pending = discard_supersets(pending, scope)
     return extra
 
 

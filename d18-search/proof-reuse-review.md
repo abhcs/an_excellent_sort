@@ -1250,6 +1250,81 @@ python3 d18-search/sparse_fourth_slots.py \
   --replay d18-search/results/r0410-carried-fourth-slot-proofs.json.gz
 ~~~
 
+The slot rule can use the existing exact fourth-matching search.
+Let $F$ be the effective pairs touching the last preparation layer,
+$C$ the other effective pairs, and $k$ the number of spare slots.
+Every feasible fourth must hit $F$ or take more than $k$ edges in
+$C$. For each inclusion-maximal matching $T$ inside $C$ with at
+most $k$ edges, impose one ordinary requirement to hit
+$F\cup(C\setminus T)$. These requirements are equivalent to the slot
+rule. If a fourth fails the rule, its charged comparisons extend to
+one of the matchings $T$. A fourth missing one requirement uses
+only the charged comparisons in its $T$ and misses $F$.
+
+The compiler removes any requirement containing a smaller one.
+It indexes the proposed scopes by their edges and removes the
+supersets of each known or retained scope together. On the
+[three complete counts](results/r0410-fourth-slot-census.json)
+with positive results in the sample, the compiled rules remove
+**190,326** of 6,884,736 canonical fourths. Ordinary hits on the
+whole witness scopes remove 1,602 of those. These counts use the
+earlier count and direct-hit bounds before any atlas pruning.
+
+Any comparisons in $E_3$ disjoint from the narrow second layer can
+move into its spare slots. They commute with that layer and with
+one another. Moving a maximum such subset frees both comparisons
+and wires in the last preparation. On one previously open
+size-seven source third of `n18-r0410`, this gives a full proof.
+With the checked atlas available, the structural census drops
+from 1,322,012 fourths to 1,159,901, and the projected fifth join
+leaves **zero**. The
+[complete replay record](results/r0410-fourth-slot-closed-third.json)
+closes one of the 66,770 source thirds left by the crossing pass.
+Applying the finished size-six proof bank and this new replay to
+that frontier by exact signed equivalence and recorded inclusions
+settles the joined source and leaves 66,769.
+
+On four sampled open size-seven thirds of `n18-r0381`, the carried
+rules exclude five of 1,483 fourths passing the same earlier counts
+and direct-hit scopes. Each exclusion has a checked
+[cut-four image certificate](results/r0381-carried-fourth-slot-proofs.json.gz).
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/sparse_fourth_slots.py --census d18-search/results/r0410-fourth-slot-census.json \
+  --families d18-search/results/r0410-component-slot-profiles.json.gz
+python3 d18-search/sparse_fourth_slots.py --census d18-search/results/r0410-fourth-slot-closed-third.json \
+  --families d18-search/results/r0410-component-slot-profiles.json.gz \
+  --advance-comparisons --join --narrow-replay-cache "$checkpoints/narrow-replays"
+~~~
+
+#### Applying the same families to near-perfect thirds
+
+For a fixed idle pair, add a bookkeeping edge joining its two wires
+and remove their real incident edges. The size-eight matchings then
+correspond bijectively to perfect matchings of the resulting graph.
+The added edge contributes zero to every witness budget. An anchored
+family can apply only if its required comparisons lie in the real
+graph. The stabilizer of the idle pair gives the matching orbits for
+that graph, and the overall class count sums them over the idle-pair
+orbits of the cut-two image. The checker verifies the baseline counts
+again by fixed-matchings enumeration on the original idle sets.
+
+At `n18-r0410`, the [size-eight census](results/r0410-size-eight-slot-census.json)
+uses the original unanchored witness archive and the component slot
+profiles. After static idle augmentation and the local replacement
+rules, these two archives exclude **12,047,347 of 13,244,530**
+size-eight classes. They close eight nonempty idle-pair orbits
+completely. The remaining 1,197,183 classes are counted before the
+actual-image augmentation and further reuse checks.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/sparse_near_perfect_census.py \
+  --families d18-search/results/r0410-perfect-third-families.json.gz \
+  --families d18-search/results/r0410-component-slot-profiles.json.gz --output "$size_eight_census"
+~~~
+
 #### Separating long components with fixed inputs
 
 Choose some second-layer comparisons and omit them temporarily.
@@ -1378,11 +1453,14 @@ projected join from 1,180,632 to 824,987. Both replays
 leave zero fourth matchings, and neither generates any
 fifths for a tail search.
 
-One hundred fifty-six fixed thirds now have complete exclusions by
-the projected join. Across them, 202,205,776 fourths reach
-that join and zero survive. This leaves 38 of the size-six
-targets open at this checkpoint. The [archive](results/r0410-balanced-six-thirds.json)
+All 194 remaining fixed thirds now have complete exclusions by
+the projected join. Across them, 242,595,879 fourths reach
+that join and zero survive. The [archive](results/r0410-balanced-six-thirds.json)
 stores the three-layer prefixes and exact census counts.
+Regenerating the frontier with the early scopes leaves 201 thirds
+after the augmentation checks. The direct image certificates close
+seven of those, and the projected join closes the other 194. Together
+the rules cover all **6,733** canonical size-six thirds of `n18-r0410`.
 The Python and native peak checks also agree on 4,928
 perfect fourths in a separate control.
 
