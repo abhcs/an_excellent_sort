@@ -5,6 +5,7 @@ import argparse
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from functools import cache, partial
+from hashlib import sha256
 from itertools import combinations
 import json
 from multiprocessing import get_all_start_methods, get_context
@@ -145,6 +146,35 @@ def perfect_masks(free, neighbours, bits, scopes=(), selected=0, *, conflicts=No
                                  conflicts=conflicts)
 
 
+def scoped_perfect_masks(free, neighbours, bits, hits, unmet, conflicts):
+    """Generate only matchings that can still meet every checked edge-hit requirement."""
+    @cache
+    def reachable(remaining):
+        if not remaining:
+            return 0
+        a = (remaining & -remaining).bit_length() - 1
+        rest = remaining ^ (1 << a)
+        possible = reachable(rest)
+        for b in edges_in(neighbours[a] & rest):
+            possible |= hits[a, b]
+        return possible
+
+    def match(remaining, selected, unmet):
+        if unmet & ~reachable(remaining):
+            return
+        if not remaining:
+            yield selected
+            return
+        a = (remaining & -remaining).bit_length() - 1
+        rest = remaining ^ (1 << a)
+        for b in edges_in(neighbours[a] & rest):
+            bit = bits[a, b]
+            if conflicts is None or not selected & conflicts.get(bit, 0):
+                yield from match(rest ^ (1 << b), selected | bit, unmet & ~hits[a, b])
+
+    yield from match(free, 0, unmet)
+
+
 def matching_orbits(labels, bits, group):
     """Yield the least matching in each orbit, consuming the labelled set."""
     edges = tuple(bits)
@@ -255,10 +285,14 @@ def idle_orbit_jobs(image, prefix, size, *, allowed=None, group=None):
         yield idle, len(graphs), graph, stabilizer
 
 
-def count_idle_orbit(job, *, image, packed, active, collect=False, conflicts=None):
+def count_idle_orbit(job, *, image, packed, active, collect=False, conflicts=None, early_hits=None):
     idle, multiplicity, graph, stabilizer = job
     bits = edge_bits(WIDTH)
-    labels = set(perfect_masks(FULL ^ idle, graph, bits, conflicts=conflicts))
+    if early_hits is not None:
+        hits, unmet = early_hits
+        labels = set(scoped_perfect_masks(FULL ^ idle, graph, bits, hits, unmet, conflicts))
+    else:
+        labels = set(perfect_masks(FULL ^ idle, graph, bits, conflicts=conflicts))
     labelled = multiplicity * len(labels)
     orbits = maximal = 0
     retained = []
@@ -278,7 +312,18 @@ def count_idle_orbit(job, *, image, packed, active, collect=False, conflicts=Non
     return labelled, orbits, maximal, surviving
 
 
-def idle_orbit_frontier(row, size, pool, *, isolated_pairs=False, output=None):
+def checked_early_scopes(path, case, image, active, group):
+    """Close checked zero-comparison families under the cut-two symmetries."""
+    from sparse_third_projections import checked_families, read_records, symmetric_patterns
+
+    saved = read_records(path)
+    if saved['start'] != case:
+        raise ValueError('The signed families belong to another start')
+    rules = (rule for rule in checked_families(saved['rules'], image) if not rule.required)
+    return tuple(scope for scope, _ in symmetric_patterns(rules, active, group))
+
+
+def idle_orbit_frontier(row, size, pool, *, isolated_pairs=False, output=None, family_path=None):
     prefix = row['layers']
     image = fastcore.outputs(WIDTH, prefix)
     active = set(fastcore.nonredundant(WIDTH, image))
@@ -295,8 +340,17 @@ def idle_orbit_frontier(row, size, pool, *, isolated_pairs=False, output=None):
             for a, b in symmetry_patterns(crossed, group):
                 conflicts[bits[a]] = conflicts.get(bits[a], 0) | bits[b]
                 conflicts[bits[b]] = conflicts.get(bits[b], 0) | bits[a]
+    early_hits = None
+    if family_path is not None:
+        if group is None:
+            group = third_symmetries(image)
+        early_scopes = checked_early_scopes(family_path, row['case_id'], image, active, group)
+        hits = {edge: sum(1 << i for i, scope in enumerate(early_scopes) if bit & scope)
+                for edge, bit in edge_bits(WIDTH).items()}
+        early_hits = hits, (1 << len(early_scopes)) - 1
+        print(f'{row["case_id"]}. {len(early_scopes):,} checked early third-layer scopes.', flush=True)
     count = partial(count_idle_orbit, image=image, packed=pack_image(image),
-                    active=active, conflicts=conflicts, collect=output is not None)
+                    active=active, conflicts=conflicts, collect=output is not None, early_hits=early_hits)
     jobs = list(idle_orbit_jobs(image, prefix, size, allowed=allowed, group=group))
     totals = [0, 0, 0, 0]
     thirds = []
@@ -315,6 +369,8 @@ def idle_orbit_frontier(row, size, pool, *, isolated_pairs=False, output=None):
                                  reused_targets=0, reused_thirds=0),
                      coverage=[dict(third=third, target=i, output_permutation=order, complement=False)
                                for i, third in enumerate(thirds)])
+        if family_path is not None:
+            cover['early_family_sha256'] = sha256(family_path.read_bytes()).hexdigest()
         output.write_text(json.dumps(cover) + '\n')
     return totals
 
@@ -363,6 +419,8 @@ def main():
                         help='also try edits that apply the shared second comparisons before the rewrite')
     parser.add_argument('--isolated-pairs', action='store_true',
                         help='transfer isolated-pair families to earlier starts before enumerating thirds')
+    parser.add_argument('--cut-two-families', type=Path,
+                        help='apply checked zero-comparison families while generating thirds')
     parser.add_argument('--output', type=Path, help='save one idle-orbit frontier as an image cover')
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
@@ -377,6 +435,8 @@ def main():
         parser.error('--shared-second applies to --earlier-six-frontier')
     if args.isolated_pairs and not args.idle_orbit_frontier:
         parser.error('--isolated-pairs applies to --idle-orbit-frontier')
+    if args.cut_two_families and (not args.idle_orbit_frontier or len(args.case or ()) != 1):
+        parser.error('--cut-two-families requires one idle-orbit start')
     sizes = (7,) if args.idle_orbit_frontier else SIZES
     if args.size:
         sizes = tuple(sorted(set(args.size)))
@@ -422,6 +482,7 @@ def main():
                 for size in sizes:
                     labelled, orbits, maximal, surviving = idle_orbit_frontier(
                         row, size, pool, isolated_pairs=args.isolated_pairs, output=args.output,
+                        family_path=args.cut_two_families,
                     )
                     print(f'{row["case_id"]}. Size {size}. {labelled:,} labelled thirds give {orbits:,} orbits. '
                           f'{maximal:,} survive actual-image augmentation and {surviving:,} remain after '

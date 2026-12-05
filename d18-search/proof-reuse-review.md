@@ -878,6 +878,107 @@ The same commands generate and check the `n18-r0410`
 frontier with `--case n18-r0410 --size 6` and its
 corresponding proof archive.
 
+#### Scopes from the certified image
+
+Let $X$ be the cut-two image and let $P$ be a partial
+third matching. Suppose $P(X)$ contains a signed placement
+of a two-layer sparse-start image $W$ from the D(17) proof.
+For any extension $P\cup R$, the comparisons in $R$ are
+disjoint from $P$ and can be applied after it. If none
+compares an unordered pair on the placed $W$, they act on
+that image by fixed routing. The cut-three image still
+contains the signed D(17) witness, and seven more layers
+cannot sort it. Thus a third containing $P$ must hit an
+unordered pair of $W$ disjoint from the endpoints of $P$.
+
+A family certificate records $P$ and the signed placement.
+Replay checks the entire placed image against $P(X)$
+once for the family. Each zero-comparison family gives an
+ordinary edge-hit requirement on the third. Its checked
+cut-two symmetry translates give the same requirements on
+the other matchings of the orbit. The generator can prune
+a partial matching as soon as one of its unhit scopes has
+no eligible edge left between unassigned wires.
+
+On the size-six census of `n18-r0410`, 207 zero-comparison
+witnesses account for all 6,532 early closures. Closing
+their scopes under cut-two symmetry and discarding implied
+scopes gives 708 requirements. The generator sends only
+215 orbits to the actual-image augmentation step, with 201
+left after the paired-augmentation step. Comparing the
+full lists gives exactly the same 201 targets as the old
+census followed by the early exclusions.
+
+The same lemma reaches perfect thirds at the same start.
+The table counts the union of the matching families under
+cut-two symmetry, without constructing third-layer images
+for the counted matchings. There are 13,745,325 legal
+labelled perfect thirds in 2,291,535 symmetry classes.
+
+| Scope rule and signed widths | Labelled perfect thirds excluded | Symmetry classes excluded |
+| --- | ---: | ---: |
+| Whole cut-two fiber, 11 reals | 0 | 0 |
+| Certified witness, 11 reals | 2,217,484 | 369,697 |
+| Certified witnesses, 11 through 13 reals | 2,288,349 | 381,524 |
+| Certified witnesses, 11 through 14 reals | 2,288,573 | 381,562 |
+
+The [perfect-third archive](results/r0410-perfect-third-families.json.gz)
+keeps 3,986 checked placements, one per orbit of a scope.
+These direct exclusions cover 16.65% of the legal perfect
+third classes at this start.
+
+The 708 early scopes leave 212,675 size-seven orbits after
+the two augmentation steps. Applying the symmetry closure
+of the full archive to those source matchings excludes
+another 131,535 and leaves 81,140. That second check
+operates on indexed matching edges and uses no cut-three
+image scans. Allowing one effective comparison in the
+eleven-wire cut-two projection yields 658 additional
+[families](results/r0410-size-seven-effective-families.json.gz).
+Their symmetry closure excludes 9,763 of the 81,140 and
+leaves 71,377. Three of the exclusions use the symmetry
+closure, and each also has a directly checked cut-three
+inclusion.
+
+Targeted discovery can examine the effective projections
+of the requested thirds on each cut-two fiber. It recovers
+the known width-twelve exclusion among the 201 residual
+size-six thirds. On eleven reals, checking every effective
+projection of those 201 thirds found no further witness
+from a single cut-two fiber.
+
+There is a complementary way to obtain the same family
+certificates. Start from a signed witness already checked
+at cut three. Choose preimages of its rows with a common
+orientation on as many third comparisons as possible.
+Apply just the remaining, effective comparisons to the
+preimages. Undo the fixed routing on the witness and
+check the resulting signed placement against that partial
+third's image. This allows the witness rows to come from
+different signed fibers at cut two. The seven direct
+size-six proofs give [eleven such families](results/r0410-size-six-lifted-families.json.gz),
+eight with empty $P$ and three with one required comparison.
+
+Combining the perfect-third archive with the families
+learned on the size-six and size-seven frontiers raises
+the exact perfect-third exclusion count to 585,943
+classes, or 25.57% of the legal perfect thirds of this
+start. The union contains 3,514,601 distinct labelled
+matchings.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/sparse_third_projections.py \
+  --families d18-search/results/r0410-perfect-third-families.json.gz \
+  --families d18-search/results/r0410-size-seven-effective-families.json.gz \
+  --families d18-search/results/r0410-size-six-lifted-families.json.gz --perfect-census
+python3 d18-search/dense_third_census.py --case n18-r0410 \
+  --idle-orbit-frontier --size 6 --jobs 1 \
+  --cut-two-families d18-search/results/r0410-size-six-early-families.json.gz --output "$remaining_cover"
+python3 d18-search/sparse_third_projections.py --cover "$size_seven_cover" \
+  --families d18-search/results/r0410-perfect-third-families.json.gz --filter-output "$filtered_cover"
+~~~
+
 ### Balancing an alternating path before applying S11
 
 Take a component of two consecutive matchings that is an
@@ -943,9 +1044,9 @@ projected join from 1,180,632 to 824,987. Both replays
 leave zero fourth matchings, and neither generates any
 fifths for a tail search.
 
-Thirty-seven fixed thirds now have complete exclusions by
-the projected join. Across them, 41,865,952 fourths reach
-that join and zero survive. This leaves 157 of the size-six
+Sixty-four fixed thirds now have complete exclusions by
+the projected join. Across them, 81,552,458 fourths reach
+that join and zero survive. This leaves 130 of the size-six
 targets open at this checkpoint. The [archive](results/r0410-balanced-six-thirds.json)
 stores the three-layer prefixes and exact census counts.
 The Python and native peak checks also agree on 4,928
