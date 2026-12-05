@@ -938,7 +938,8 @@ eleven-wire cut-two projection yields 658 additional
 Their symmetry closure excludes 9,763 of the 81,140 and
 leaves 71,377. Three of the exclusions use the symmetry
 closure, and each also has a directly checked cut-three
-inclusion.
+inclusion. Another [22 twelve-wire families](results/r0410-size-seven-width12-families.json.gz)
+exclude 68 of those 71,377, leaving 71,309.
 
 Targeted discovery can examine the effective projections
 of the requested thirds on each cut-two fiber. It recovers
@@ -961,9 +962,9 @@ eight with empty $P$ and three with one required comparison.
 
 Combining the perfect-third archive with the families
 learned on the size-six and size-seven frontiers raises
-the exact perfect-third exclusion count to 585,943
-classes, or 25.57% of the legal perfect thirds of this
-start. The union contains 3,514,601 distinct labelled
+the exact perfect-third exclusion count to 588,955
+classes, or 25.70% of the legal perfect thirds of this
+start. The union contains 3,532,670 distinct labelled
 matchings.
 
 ~~~sh
@@ -971,7 +972,8 @@ export PYTHONPATH=thin-layers:thin-layers/hand
 python3 d18-search/sparse_third_projections.py \
   --families d18-search/results/r0410-perfect-third-families.json.gz \
   --families d18-search/results/r0410-size-seven-effective-families.json.gz \
-  --families d18-search/results/r0410-size-six-lifted-families.json.gz --perfect-census
+  --families d18-search/results/r0410-size-six-lifted-families.json.gz \
+  --families d18-search/results/r0410-size-seven-width12-families.json.gz --perfect-census
 python3 d18-search/dense_third_census.py --case n18-r0410 \
   --idle-orbit-frontier --size 6 --jobs 1 \
   --cut-two-families d18-search/results/r0410-size-six-early-families.json.gz --output "$remaining_cover"
