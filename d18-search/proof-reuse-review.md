@@ -839,6 +839,78 @@ python3 d18-search/third_product_families.py \
   d18-search/results/third-product-families.json.gz --size 8
 ~~~
 
+#### Carrying the product across the two-layer cover
+
+The two-comparison bound applies both to two disjoint
+pairs and to two comparisons sharing a minimum or a
+maximum. To find a signed copy at cut two, scan the
+eleven-wire fibers and pack the missing words. A pair
+$a\le b$ forbids exactly the words with $a=1,b=0$.
+The union of the two forbidden sets must cover every
+missing word. Choose one missing word and try its
+possible first inversions. The remaining missing words
+determine the legal second inversions. This checks all
+placements of the two shapes with zero effective third
+comparisons, without listing any third matching.
+
+For a perfect third and the two-disjoint-pair shape,
+the two ordered real pairs must both appear in the third.
+The other seven real wires must be matched to the seven
+fixed wires. This leaves a bipartite mate graph on two
+sets of seven wires. The same projected requirement
+also excludes smaller matchings that leave some of the
+real wires idle.
+
+The cut-two scan across the other 409 starts gives
+1,451 checked placements on 61 starts. One two-pair
+image and three twelve-wire preimages supply all the
+retained proofs. The direct eleven-wire scan is complete
+for the two-comparison shapes. The twelve-wire search
+uses a bounded signed-inclusion check. Their graph
+unions exclude **249,390 perfect-third classes** on
+29 of the other starts. An independent replay applies
+one actual third on each of those 29 starts and
+checks its eleven-wire product directly.
+[Signed placements](results/third-product-transfers.json.gz) ·
+[Placement search](third_product_placements.py)
+
+To count smaller thirds, fix a representative idle set
+$I$ in each cut-two symmetry orbit. Pad each partial
+matching by a fixed pairing of $I$. The setwise
+stabilizer of $I$ acts on the real wires. Its image
+under restriction to those wires has exactly the same
+partial-matching orbits. Extend each restricted
+permutation by the identity on $I$, so it preserves
+the padding. The existing perfect-matching union counter
+now counts the original partial-matching orbits with
+any even number of idle wires. The padding is bookkeeping
+and cannot satisfy a product requirement.
+
+At size seven, the exact union excludes **18,605,024
+classes** across the 63 starts with placements, including
+the two source starts. This is measured among 315,793,175
+classes after the static idle and one-to-two replacement
+rules, before the later structural and suffix screens.
+At `n18-r0410`, the same procedure also permits a
+comparison with the full size-six inventory after both
+augmentation tests. The product rules exclude 4,701 of
+its 6,733 classes. The 218 already verified exact
+projected exclusions are disjoint from these. The
+remaining 1,814 canonical thirds are saved for replay.
+[Size-seven census](results/third-product-size-seven-census.json) ·
+[Normalized size-six residual](results/r0410-hard-product-size-six-residual.json.gz)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/third_product_families.py \
+  d18-search/results/third-product-families.json.gz \
+  --transfers d18-search/results/third-product-transfers.json.gz --size 7
+python3 d18-search/third_product_families.py \
+  d18-search/results/third-product-families.json.gz \
+  --transfers d18-search/results/third-product-transfers.json.gz \
+  --case n18-r0410 --size 6 --normalized-six
+~~~
+
 #### Reducing sparse preparations to the eleven-wire product
 
 Suppose a perfect third on $2m$ wires contains a signed
