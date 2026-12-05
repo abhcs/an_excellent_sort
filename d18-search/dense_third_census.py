@@ -8,6 +8,7 @@ from functools import cache, partial
 from itertools import combinations
 import json
 from multiprocessing import get_all_start_methods, get_context
+from pathlib import Path
 from statistics import median
 
 from augmentation_cover import adjacency, independent_sets, third_representatives, third_symmetries
@@ -277,7 +278,7 @@ def count_idle_orbit(job, *, image, packed, active, collect=False, conflicts=Non
     return labelled, orbits, maximal, surviving
 
 
-def idle_orbit_frontier(row, size, pool, *, isolated_pairs=False):
+def idle_orbit_frontier(row, size, pool, *, isolated_pairs=False, output=None):
     prefix = row['layers']
     image = fastcore.outputs(WIDTH, prefix)
     active = set(fastcore.nonredundant(WIDTH, image))
@@ -295,11 +296,26 @@ def idle_orbit_frontier(row, size, pool, *, isolated_pairs=False):
                 conflicts[bits[a]] = conflicts.get(bits[a], 0) | bits[b]
                 conflicts[bits[b]] = conflicts.get(bits[b], 0) | bits[a]
     count = partial(count_idle_orbit, image=image, packed=pack_image(image),
-                    active=active, conflicts=conflicts)
+                    active=active, conflicts=conflicts, collect=output is not None)
     jobs = list(idle_orbit_jobs(image, prefix, size, allowed=allowed, group=group))
     totals = [0, 0, 0, 0]
+    thirds = []
     for result in pool.map(count, jobs):
+        if output is not None:
+            *result, retained = result
+            thirds.extend(retained)
         totals = [a + b for a, b in zip(totals, result, strict=True)]
+    if output is not None:
+        if not len(set(thirds)) == len(thirds) == totals[-1]:
+            raise ValueError('The idle-orbit frontier has an inconsistent third matching census')
+        order = list(range(WIDTH))
+        cover = dict(start=row['case_id'], width=WIDTH, remaining_layers=7,
+                     targets=[(*prefix, third) for third in thirds], fixed_lemmas={},
+                     counts=dict(source_thirds=len(thirds), proof_targets=len(thirds),
+                                 reused_targets=0, reused_thirds=0),
+                     coverage=[dict(third=third, target=i, output_permutation=order, complement=False)
+                               for i, third in enumerate(thirds)])
+        output.write_text(json.dumps(cover) + '\n')
     return totals
 
 
@@ -347,6 +363,7 @@ def main():
                         help='also try edits that apply the shared second comparisons before the rewrite')
     parser.add_argument('--isolated-pairs', action='store_true',
                         help='transfer isolated-pair families to earlier starts before enumerating thirds')
+    parser.add_argument('--output', type=Path, help='save one idle-orbit frontier as an image cover')
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -363,6 +380,8 @@ def main():
     sizes = (7,) if args.idle_orbit_frontier else SIZES
     if args.size:
         sizes = tuple(sorted(set(args.size)))
+    if args.output is not None and (not args.idle_orbit_frontier or len(sizes) != 1 or len(args.case or ()) != 1):
+        parser.error('--output requires --idle-orbit-frontier, one case and one size')
     rows = list(map(json.loads, COVER.read_text().splitlines()))
     if args.case:
         wanted = set(args.case)
@@ -402,7 +421,7 @@ def main():
             for row in rows:
                 for size in sizes:
                     labelled, orbits, maximal, surviving = idle_orbit_frontier(
-                        row, size, pool, isolated_pairs=args.isolated_pairs,
+                        row, size, pool, isolated_pairs=args.isolated_pairs, output=args.output,
                     )
                     print(f'{row["case_id"]}. Size {size}. {labelled:,} labelled thirds give {orbits:,} orbits. '
                           f'{maximal:,} survive actual-image augmentation and {surviving:,} remain after '

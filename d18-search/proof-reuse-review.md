@@ -801,6 +801,83 @@ python3 d18-search/cut_three_sparse_images.py \
   --fourth-checkpoints "$checkpoints"
 ~~~
 
+#### Proving third families from cut-two fibers
+
+Fix a signed eleven-wire fiber $F$ of a cut-two image.
+Let $U$ be the set of real pairs on which both input orders
+occur in $F$. A third matching $M$ acts on $F$ by applying
+the narrow matching $M\cap U$ and then relabelling wires.
+Each comparison outside $U$ acts on the entire fiber by a
+fixed swap or the identity. Its endpoints are disjoint from
+the selected comparisons of $U$.
+
+If the narrow child $P(F)$ contains a checked eleven-wire
+template for $T_3(11,2)$, then the condition $M\cap U=P$
+excludes every corresponding wide third. The checker
+memoizes the narrow image and its projected comparisons.
+It verifies the narrow inclusion once, checks each lifted
+parent fiber against the actual cut-two image, and transports
+the reference and fixed values through the selected swaps.
+An edge index applies the rules before the corresponding
+third-layer images are built. The materialized certificates
+also pass the independent cut-three image check.
+
+On `n18-r0381`, 2,496 eligible signed fibers use only
+78 distinct narrow images. The zero- and one-comparison
+projections give 8,128 rules and recover 6,907 of the
+already settled source thirds, including 771 at size seven.
+The same rule removes 1,690 size-seven thirds from the
+`n18-r0169` inventory. Testing every two-comparison
+projection finds no additional rule at those two starts
+or at `n18-r0171`.
+
+Across these starts and the `n18-r0000` and `n18-r0042`
+controls, 5,530 signed placements share 184 distinct
+eleven-wire images at cut two.
+
+The complete size-seven frontier of `n18-r0171` has
+11,097 thirds after the established augmentation checks.
+The cut-two rules exclude 7,923. A direct eleven-wire
+scan of the remaining images adds 76 exclusions, leaving
+**3,098**. Wider scans on 12, 13 and 14 reals add zero.
+The previously registered fixed-third proofs close zero
+members of that frontier. The
+[archive](results/r0171-size-seven-sparse-cut-three.json.gz)
+records all 7,999 closures. The 101 open size-seven
+source thirds of `n18-r0381` still require further proofs.
+
+An exploratory scan with two narrow preparation layers each
+capped at three found signed placements on 100 of those 101
+source obligations. The seven-layer replays of the 30
+resulting eleven-wire templates reached their limits. These
+placements add no verified exclusions.
+
+The complete size-six frontier of `n18-r0410` has 6,733
+thirds after the same augmentation checks. The early rules
+exclude 6,532 using at most one projected comparison.
+The two-comparison search finds further rules with the same
+coverage on this frontier. A direct scan then closes six
+more thirds on eleven reals and one on twelve. The
+[archive](results/r0410-size-six-sparse-cut-three.json.gz)
+contains all 6,539 proofs. The checked image-equivalence
+pass keeps all 194 remaining obligations.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/dense_third_census.py --case n18-r0171 \
+  --idle-orbit-frontier --size 7 --jobs 1 --output "$frontier"
+python3 d18-search/sparse_third_projections.py --cover "$frontier" \
+  --output "$projected_proofs"
+python3 d18-search/cut_three_sparse_images.py \
+  --proofs d18-search/results/r0171-size-seven-sparse-cut-three.json.gz \
+  --cover "$frontier" --output "$checked_cover" \
+  --fourth-checkpoints "$checkpoints"
+~~~
+
+The same commands generate and check the `n18-r0410`
+frontier with `--case n18-r0410 --size 6` and its
+corresponding proof archive.
+
 ### Counting preparation comparisons before a six-layer suffix
 
 Let $C_d(n)$ be the minimum total number of comparisons in
