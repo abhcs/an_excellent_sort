@@ -41,6 +41,7 @@
   "native_request_sha256": "0e647bf3fe4914ba76d0142ea76f9ac9cb7cae5bb250a4fd0dbbd8c7ca56a894",
   "native_plan_sha256": "8e34cfdf8d1f99b7d7ae9a15950511845b1f38415ca181c90da3d5e4af3435f9",
   "partitions": [
+    {"index":10264,"native_candidates":70534,"projected":7784,"projected_rows_sha256":"1ab1687a0aa66ee7dcbd3e3ecfbdfe58616fd0a31afb82a824a4c6b775976c9a","after_views":6955,"suffix_counts":[370441,49,67,370325]},
     {"index":10584,"native_candidates":35571,"projected":365,"projected_rows_sha256":"7136523f55927c0ad1c76c9f693f6983d5ca59d6aabb5ad37da5a61aa2c26b5e","after_views":333,"suffix_counts":[3103,0,0,3103]},
     {"index":10605,"native_candidates":47018,"projected":1396,"projected_rows_sha256":"bb614def9bcf8cfcb498d0c7706092d1e4119a6220cfafdc19073793746d571f","after_views":1192,"suffix_counts":[26811,0,0,26811]},
     {"index":10678,"native_candidates":64045,"projected":1543,"projected_rows_sha256":"22504ea581cf47bd7b059bfb8250d05d83f6524688b5047557e63a697d22cc6a","after_views":1447,"suffix_counts":[12723,0,0,12723]},

@@ -308,6 +308,7 @@ def record_fixed_lemmas(cover, matches, prefix, lemmas):
     cover['fixed_lemmas'] = reused
     cover['counts']['reused_targets'] = len(reused)
     cover['counts']['reused_thirds'] = sum(row['target'] in reused for row in cover['coverage'])
+    return targets
 
 
 def reuse_fixed_lemmas(cover, prefixes, *, lemmas=None):
@@ -320,7 +321,7 @@ def reuse_fixed_lemmas(cover, prefixes, *, lemmas=None):
     if lemmas is None:
         lemmas = fixed_lemma_prefixes(prefixes)
     prefix = prefixes[cover['start']]
-    record_fixed_lemmas(cover, fixed_matches(keys, lemmas), prefix, lemmas)
+    targets = record_fixed_lemmas(cover, fixed_matches(keys, lemmas), prefix, lemmas)
     settled = set()
     for row in cover['coverage']:
         index = row['target']

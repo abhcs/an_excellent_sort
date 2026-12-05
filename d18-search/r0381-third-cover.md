@@ -3519,6 +3519,44 @@ representatives from its smallest open tier, leaving 22,640
 of the 22,653 seven-comparison thirds that survived the
 augmentation tests. [Checked image maps](results/r0381-fixed-image-inclusions.json)
 
+#### Sharing preimage placements across cut-two images
+
+Choose a set $S$ of preimages in a cut-two image whose
+outputs under a third matching contain a signed copy of a
+checked seven-layer obstruction. Let $U(S)$ contain the wire
+pairs that take both strict orders on $S$. The effect of
+any third matching $T$ on $S$ is determined up to fixed
+swaps by $T\cap U(S)$. Every other comparison in $T$ acts
+either as the identity or as a fixed swap on $S$. A
+matching with the same intersection therefore gives another
+placement of the obstruction. Placing $S$ under a signed
+relabelling of the cut-two image transports the intersection
+test as well.
+
+The 317 cut-two prefixes in the standalone cover group into
+15 representatives by checked image equality up to signed
+relabelling. A bounded discovery run used 152 preimage
+supports, found 550 placements on the representatives,
+and expanded them to 5,839 rules. It screened 56,845
+distinct thirds from the standalone cover and the dense
+`n18-r0169` inventory. Direct image checks verified three
+new strict inclusions in the standalone cover. Two source
+thirds, rows `743` and `2119`, now use checked proofs.
+Target `739`, which covers row `743`, is closed. Target
+`702` remains referenced by one other source third. The
+cover has 27 settled source thirds and 12,301 referenced
+open targets.
+
+The cut-two grouping shares placement searches. The 12,322
+original cut-three target patterns remain distinct after
+transport to the representatives. To check the grouping
+and the output wire maps on a standalone cover, run
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/cut_two_image_quotient.py "$standalone_cover"
+~~~
+
 ### Reducing the six-comparison frontier of n18-r0040
 
 Static augmentation permits at most seven idle wires, so the
