@@ -508,6 +508,22 @@ def perfect_family_counts(prefix, name, records, directory, *, use_second_slots=
                                              excluded_labels=ruled_out[4], excluded_orbits=ruled_out[5]))
 
 
+def keep_cover_rows(cover, kept):
+    """Keep the referenced proof targets and update their row indices."""
+    previous = cover['targets']
+    indices = {row['target'] for row in kept}
+    if any(type(i) is not int or not 0 <= i < len(previous) for i in indices):
+        raise ValueError('A kept source has an invalid proof target')
+    indices = sorted(indices)
+    moved = {old: new for new, old in enumerate(indices)}
+    fixed = {moved[int(i)]: proof for i, proof in cover['fixed_lemmas'].items() if int(i) in moved}
+    for row in kept:
+        row['target'] = moved[row['target']]
+    cover.update(coverage=kept, fixed_lemmas=fixed, targets=[previous[i] for i in indices])
+    cover['counts'].update(source_thirds=len(kept), proof_targets=len(indices), reused_targets=len(fixed),
+                           reused_thirds=sum(row['target'] in fixed for row in kept))
+
+
 def filter_cover(cover, prefix, saved, *, use_second_slots=False):
     """Apply the symmetry closure of the checked families to a saved frontier."""
     from augmentation_cover import third_symmetries
@@ -527,18 +543,7 @@ def filter_cover(cover, prefix, saved, *, use_second_slots=False):
         patterns = tuple(symmetric_patterns(rules, active, group))
         excluded = {row for row, _, _ in covered_masks(thirds, patterns)}
     kept = [row for i, row in enumerate(rows) if i not in excluded]
-    previous = cover['targets']
-    indices = {row['target'] for row in kept}
-    if any(type(i) is not int or not 0 <= i < len(previous) for i in indices):
-        raise ValueError('A kept source has an invalid proof target')
-    indices = sorted(indices)
-    moved = {old: new for new, old in enumerate(indices)}
-    fixed = {moved[int(i)]: proof for i, proof in cover['fixed_lemmas'].items() if int(i) in moved}
-    for row in kept:
-        row['target'] = moved[row['target']]
-    cover.update(coverage=kept, fixed_lemmas=fixed, targets=[previous[i] for i in indices])
-    cover['counts'].update(source_thirds=len(kept), proof_targets=len(indices), reused_targets=len(fixed),
-                           reused_thirds=sum(row['target'] in fixed for row in kept))
+    keep_cover_rows(cover, kept)
     return dict(scopes=len(patterns), before=len(rows), excluded=len(excluded), remaining=len(kept))
 
 

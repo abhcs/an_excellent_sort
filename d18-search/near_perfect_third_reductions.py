@@ -10,14 +10,12 @@ from tempfile import TemporaryDirectory
 
 from augmentation_cover import third_symmetries
 from dense_third_switches import checked_switches, compile_switch_counter, permute_edge
+from matching_image_families import matching_mate_columns, rows_with_preimage
 from r0381_obligation_cover import COVER, WIDTH, fastcore, layers_key, prefix_image
 from r0381_third_cover import pack_image, packed_augmentable_pairs, packed_layer
 from signed_fourth_cover import BITS, edges_in
 from sparse_third_projections import EDGES, columns_from_masks, covered_slot_masks, read_records, write_records
 from two_layer_path_shift import local_six_wire_layer_replacement
-
-
-EDGE_INDEX = {edge: i for i, edge in enumerate(EDGES)}
 
 
 def matching_mask(layer):
@@ -51,15 +49,9 @@ def idle_augmentation(masks, image, idle, *, direct_limit=1200):
     if not sides[a] or not sides[b]:
         return set()
     columns = columns_from_masks(masks)
+    mates = matching_mate_columns(columns)
     packed = pack_image(image)
     all_rows = (1 << len(masks)) - 1
-
-    @lru_cache(maxsize=4096)
-    def mates(wire, choices):
-        result = 0
-        for mate in edges_in(choices):
-            result |= columns[EDGE_INDEX[tuple(sorted((wire, mate)))]]
-        return result
 
     @lru_cache(maxsize=None)
     def direct(row):
@@ -75,20 +67,7 @@ def idle_augmentation(masks, image, idle, *, direct_limit=1200):
             if live.bit_count() <= direct_limit:
                 live = sum(1 << row for row in edges_in(live) if direct(row))
                 break
-            covered = 0
-            for other in target[weight]:
-                changed = live & ~covered
-                if not changed:
-                    break
-                removed, added = word & ~other, other & ~word
-                if added < removed:
-                    removed, added = added, removed
-                for wire in edges_in(removed):
-                    changed &= mates(wire, added)
-                    if not changed:
-                        break
-                covered |= changed
-            live = covered
+            live = rows_with_preimage(word, target[weight], live, mates)
         augmented |= live
     return set(edges_in(augmented))
 

@@ -3,7 +3,7 @@
 from argparse import ArgumentParser
 import gzip
 from hashlib import sha256
-from itertools import permutations
+from itertools import permutations, product
 import json
 from pathlib import Path
 import subprocess
@@ -224,6 +224,69 @@ def register_proofs(known, checkpoints):
         save_fixed_third_receipt(receipts, layers)
 
 
+def transport_second_layer_proofs(path, prefix):
+    """Reuse cut-three witnesses when disjoint comparisons are added to layer two."""
+    from r0381_third_cover import pack_image, packed_layer, variable_tables
+    from sparse_third_projections import read_records, route_placement
+    from signed_fourth_cover import BITS
+
+    known = checked_proofs(path)
+    parents = {layers[:2] for layers in known}
+    if len(parents) != 1:
+        raise ValueError('Expected cut-three proofs from one two-layer start')
+    parent, = parents
+    if parent[0] != prefix[0] or not set(parent[1]) < set(prefix[1]):
+        raise ValueError('The destination must extend the same first and second matchings')
+    added = tuple(sorted(set(prefix[1]) - set(parent[1])))
+    before = pack_image(fastcore.outputs(WIDTH, parent))
+    after = fastcore.outputs(WIDTH, prefix)
+    active = set(fastcore.nonredundant(WIDTH, after))
+    group = third_symmetries(after)
+    ones = variable_tables(WIDTH)
+    choices = []
+    for reversed_edges in product((False, True), repeat=len(added)):
+        restricted = before
+        swaps = 0
+        for (a, b), reverse in zip(added, reversed_edges, strict=True):
+            if reverse:
+                swaps |= BITS[a, b]
+                a, b = b, a
+            restricted &= ~(ones[a] & ~ones[b])
+        _, order = route_placement(0, IDENTITY, swaps)
+        choices.append((restricted, order, swaps))
+
+    templates = {}
+    transferred = {}
+    for row in read_records(path):
+        width = row['width']
+        second = layers_key((row['second'],))[0]
+        key = width, second
+        if key not in templates:
+            templates[key] = fastcore.outputs(width, (sparse_first(D17_CAPS[width]), second))
+        order = tuple(row['order'])
+        hard = {row['fixed'] | word for word in mapped_image(templates[key], order, row['complement'])}
+        packed = pack_image(hard)
+        third = layers_key(row['layers'])[2]
+        for restricted, permutation, swaps in choices:
+            if packed & ~packed_layer(restricted, third):
+                continue
+            moved = tuple((permutation[a], permutation[b]) for a, b in third)
+            normalized = tuple(sorted(tuple(sorted(edge)) for edge in moved))
+            if not active.issuperset(normalized):
+                continue
+            canonical = min(tuple(sorted(tuple(sorted((p[a], p[b]))) for a, b in normalized)) for p, _ in group)
+            if canonical in transferred:
+                continue
+            fixed, wires = route_placement(row['fixed'], order, swaps)
+            undo = sum(BITS[b, a] for a, b in moved if a > b)
+            fixed, wires = route_placement(fixed, wires, undo)
+            witness = {fixed | word for word in mapped_image(templates[key], wires, row['complement'])}
+            if not witness <= fastcore.apply_layer(WIDTH, after, normalized):
+                raise ValueError('A transported cut-three witness failed direct inclusion')
+            transferred[canonical] = dict(row, layers=(*prefix, normalized), order=wires, fixed=fixed)
+    return list(transferred.values())
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -231,6 +294,8 @@ def main():
                       help='verify the saved signed inclusions')
     mode.add_argument('--scan-cover', type=Path,
                       help='discover signed proofs for the open rows of an image cover')
+    mode.add_argument('--transport-second', type=Path,
+                      help='transport existing proofs to a start with an extended second matching')
     parser.add_argument('--case', default='n18-r0000')
     parser.add_argument('--width', type=int, choices=tuple(D17_CAPS), action='append')
     parser.add_argument('--cover', type=Path, help='apply checked proofs to this existing image cover')
@@ -240,8 +305,19 @@ def main():
     args = parser.parse_args()
     if (args.cover is not None or args.fourth_checkpoints is not None) and args.proofs is None:
         parser.error('--cover and --fourth-checkpoints require --proofs')
-    if (args.cover is not None or args.scan_cover is not None) != (args.output is not None):
-        parser.error('--output is required when applying proofs or scanning a cover')
+    if any(path is not None for path in (args.cover, args.scan_cover, args.transport_second)) != (args.output is not None):
+        parser.error('--output is required when applying, discovering, or transporting proofs')
+    if args.transport_second is not None:
+        from sparse_third_projections import write_records
+
+        prefix = next((layers_key(row['layers']) for row in map(json.loads, COVER.read_bytes().splitlines())
+                       if row['case_id'] == args.case), None)
+        if prefix is None:
+            parser.error('Unknown destination case')
+        records = transport_second_layer_proofs(args.transport_second, prefix)
+        write_records(args.output, records)
+        print(f'{len(records):,} transported cut-three proofs at {args.case}.', flush=True)
+        return
     if args.proofs is not None or args.scan_cover is not None:
         prefixes = {row['case_id']: layers_key(row['layers'])
                     for row in map(json.loads, COVER.read_bytes().splitlines())}

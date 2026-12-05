@@ -1394,9 +1394,101 @@ python3 d18-search/near_perfect_third_reductions.py \
   --frontier-dir "$size_eight_frontier" --remaining-dir "$structural_frontier"
 python3 d18-search/sparse_anchored_thirds.py \
   --frontier-dir "$structural_frontier" --output "$anchored_census" \
+  --remaining-dir "$anchored_frontier" \
   --families "$anchored_families/n18-r0410-component-families.json.gz" \
   --families "$crossing_families/n18-r0410-component-families.json.gz"
 ~~~
+
+#### Sharing witnesses learned from one idle-pair orbit
+
+An exhaustive search of the 8,532 remaining classes for idle wires
+`(0,2)` found [3,129 signed eleven-wire inclusions](results/r0410-size-eight-smallest-sparse-proof.json.gz).
+The twelve-wire search added zero. Pulling the eleven-wire
+witnesses back through their matched comparisons produces 2,274
+checked families, with anchors of sizes one through eight. They
+exclude **61,081** classes across the 14 groups open at `n18-r0410`.
+All 3,129 source exclusions are among them.
+
+There is also a test for the full projected image that allows
+independent preimages for different rows. Let $X$ be the parent
+image, $W$ a prepared narrow image placed on the wide wires, and
+$M$ the candidate matching. For any $w\in W$, $M(w)$ belongs
+to $M(X)$ exactly when some $x\in X$ agrees with $w$ on the idle
+wires and has the same sum on each compared pair. Equivalently, the
+matching pairs each coordinate in $w\setminus x$ with one in
+$x\setminus w$. Equal weight and disjoint comparisons ensure
+that this also pairs every changed coordinate on the opposite side.
+Intersect the compatible matching columns over $w\in W\setminus X$.
+The same row's compatible matchings can be reused across witnesses.
+
+This proves $M(W)\subseteq M(X)$ for the retained matching rows.
+Apply the existing second-layer slot test on $W$ first. Ordered
+comparisons only permute coordinates. Unordered comparisons allowed
+by the slot test fit into the second narrow preparation. Thus
+$M(W)$ carries the same seven-layer exclusion in either case.
+The test verifies a family even when a fixed preimage orientation
+cannot account for all its rows.
+
+With [512 source placements](results/r0410-size-eight-projected-images-sample.json.gz),
+the full projected-image test adds **500** exclusions beyond the
+2,274 pulled-back families. The
+[combined replay](results/r0410-size-eight-shared-preimages-census.json)
+leaves 931,385 classes. Idle wires `(0,2)` leave 5,403 classes.
+The same families exclude 2,854 of the 66,769 open size-seven
+classes, including five from the projected-image test. That
+replay uses `--cover` with the saved size-seven image cover in
+place of `--frontier-dir`.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/matching_image_families.py \
+  --frontier-dir "$anchored_frontier" --output "$projected_census" \
+  --proofs d18-search/results/r0410-size-eight-projected-images-sample.json.gz \
+  --families d18-search/results/r0410-size-eight-pulled-back-families.json.gz
+~~~
+
+#### Transporting a proof through added second comparisons
+
+Let another start add a matching $C$ on wires idle at layer two.
+For each edge of $C$, fix an input order on a subset of the
+original cut-two image $X$. The comparisons of $C$ then act by a
+single permutation $\sigma$ on that subset. If the source third
+$M$ still produces every required row of a sparse witness there,
+conjugate $M$ by $\sigma$ to obtain a third for the extended
+start. Sort its comparator endpoints and compose the resulting
+output swaps with $\sigma$ to transport the witness. This works
+even when $C$ and $M$ share wires. Each transported inclusion
+is checked in the actual image of the extended prefix.
+
+Closing one, two, and three of the alternating paths of
+`n18-r0410` gives respectively `n18-r0406`, `n18-r0345`,
+and `n18-r0116`. The eleven-wire proofs yield 257, 50, and 2
+distinct signed third classes at those starts. Pulling those
+[309 transported proofs](results/r0410-width11-second-transfers.json.gz)
+back to the new cut-two images gives families of much wider reach.
+The [cross-start census](results/r0410-cross-start-size-eight-census.json)
+counts their coverage after static normalization and measures the
+gain over the saved [direct and component families](results/r0410-cross-start-families).
+
+| Two-layer start | Transported proofs | Size-eight classes covered | Additional to prior width-eleven families |
+| --- | ---: | ---: | ---: |
+| `n18-r0406` | 257 | 272,899 | 27,411 |
+| `n18-r0345` | 50 | 729,559 | 69,015 |
+| `n18-r0116` | 2 | 151,490 | 0 |
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/cut_three_sparse_images.py --case n18-r0406 \
+  --transport-second d18-search/results/r0410-size-eight-smallest-sparse-proof.json.gz \
+  --output "$transported_proofs"
+python3 d18-search/sparse_third_projections.py --case n18-r0406 \
+  --lift-cut-three "$transported_proofs" --family-output "$transported_families"
+python3 d18-search/sparse_near_perfect_census.py \
+  --families "$transported_families" --output "$transported_census"
+~~~
+
+For the marginal count, replay the prior family archive first,
+then run the census with both archives.
 
 #### Folding a semantic seventeen-wire witness
 
