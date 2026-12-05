@@ -1,6 +1,7 @@
 """Count earlier-start transfers for families of perfect third matchings."""
 
 from argparse import ArgumentParser
+from collections import defaultdict
 from itertools import combinations
 import json
 from tempfile import TemporaryDirectory
@@ -12,6 +13,7 @@ from dense_third_switches import (
     count_line, fastcore, native_counts, perfect_orbit_counts, permute_edge,
 )
 from rank_activity import required_matchings
+from r0381_third_cover import augmentable_pairs
 from two_layer_path_shift import (
     EIGHT_LAYERS, LAYERS, SIX_LAYERS, SIX_PERFECT, earlier_cover_targets, local_input_fibers,
     relabeled_local_replacement, replacement, verified_third_transfer,
@@ -120,12 +122,69 @@ def open_transfers(prefix, case, image, active):
                 break
 
 
+def isolated_pair_transfers(prefix, case, image, active, *, crossed=False):
+    """Absorb a second-idle first pair into a mixed second comparison."""
+    first, second = (tuple(map(tuple, layer)) for layer in prefix)
+    used = {wire for edge in second for wire in edge}
+    isolated = [edge for edge in first if used.isdisjoint(edge)]
+    if not isolated:
+        return
+    first_minima = {a for a, _ in first}
+    at_one = fastcore.outputs(WIDTH, (first,))
+    earlier_case, target = earlier_cover_targets(first, at_one, case)
+    for u, v in isolated:
+        for a, b in second:
+            if (a in first_minima) == (b in first_minima):
+                continue
+            x, y = (a, b) if a in first_minima else (b, a)
+            new_pairs = tuple(tuple(sorted(edge)) for edge in ((x, v), (y, u)))
+            new_second = tuple(sorted((set(second) - {(a, b)}) | set(new_pairs)))
+            if earlier_case(new_second) is None or (earlier := target(new_second)) is None:
+                continue
+            wires = tuple(sorted((x, y, u, v)))
+            if crossed:
+                old_left, old_right = sorted((a, v)), sorted((b, u))
+                pattern = tuple(sorted(map(tuple, (old_left, old_right))))
+                if not active.issuperset(pattern):
+                    continue
+                new_left = sorted((min(x, v), max(y, u)))
+                new_right = sorted((min(y, u), max(x, v)))
+                new_third = tuple(sorted(map(tuple, (new_left, new_right))))
+                placement = {new_left[0]: old_left[0], new_left[1]: old_right[1],
+                             new_right[0]: old_right[0], new_right[1]: old_left[1]}
+                order = tuple(wires.index(placement[wire]) for wire in wires)
+                yield pattern, verified_third_transfer(
+                    image, pattern, earlier, new_second, new_third, wires, order,
+                )
+                continue
+            for lower, upper, left, right, low_idle, high_idle in (
+                (min, max, x, y, u, v),
+                (max, min, y, x, v, u),
+            ):
+                contact = upper(left, right), high_idle
+                pattern = (tuple(sorted(contact)),)
+                if pattern[0] not in active:
+                    continue
+                comparison = upper(left, high_idle), upper(right, low_idle)
+                new_third = (tuple(sorted(comparison)),)
+                placement = {
+                    lower(left, high_idle): lower(left, right),
+                    lower(right, low_idle): low_idle,
+                    lower(*comparison): lower(*contact),
+                    upper(*comparison): upper(*contact),
+                }
+                order = tuple(wires.index(placement[wire]) for wire in wires)
+                yield pattern, verified_third_transfer(
+                    image, pattern, earlier, new_second, new_third, wires, order,
+                )
+
+
 def symmetry_patterns(patterns, group):
     return {tuple(sorted(permute_edge(edge, order) for edge in pattern))
             for order, _ in group for pattern in patterns}
 
 
-def audit_open_paths(binary, cases):
+def audit_open_paths(binary, cases, *, overlap_counter=None):
     requests = []
     inputs = []
     for case in cases:
@@ -155,6 +214,11 @@ def audit_open_paths(binary, cases):
         for bans in (baseline, combined):
             cycle_requests.append(cycle_line(len(cycle_requests), active, sorted(bans), prefix[1], cycles))
     cycle_counts = native_counts(binary, cycle_requests, mode='--cycle-count')
+    overlaps = {}
+    if overlap_counter is not None:
+        from sparse_third_descent import cycle_sparse_overlaps
+
+        overlaps = cycle_sparse_overlaps(overlap_counter, inputs)
     for i, (name, prefix, active, group, direct, baseline, combined, _) in enumerate(inputs):
         before, after = counts[2 * i:2 * i + 2]
         (check_before, cycle_before), (check_after, cycle_after) = cycle_counts[2 * i:2 * i + 2]
@@ -162,9 +226,71 @@ def audit_open_paths(binary, cases):
             raise ValueError('The closed-cycle and open-path matching counts disagree')
         _, orbit_before = perfect_orbit_counts(prefix, active, sorted(baseline), before, group=group)
         _, orbit_after = perfect_orbit_counts(prefix, active, sorted(combined), after, group=group)
-        yield dict(case=name, direct=direct, extra_patterns=len(combined - baseline),
-                   removed=before[1] - after[1], orbit_removed=orbit_before - orbit_after,
-                   removed_after_cycles=cycle_before - cycle_after)
+        removed, orbit_removed = before[1] - after[1], orbit_before - orbit_after
+        row = dict(case=name, direct=direct, extra_patterns=len(combined - baseline),
+                   removed=removed, orbit_removed=orbit_removed, removed_after_cycles=cycle_before - cycle_after)
+        if overlap_counter is not None:
+            labelled_overlap, orbit_overlap = overlaps.get(name, (0, 0))
+            if not (removed >= labelled_overlap >= removed - row['removed_after_cycles']
+                    and orbit_removed >= orbit_overlap):
+                raise ValueError('The prior exclusion overlap contradicts the transfer counts')
+            row.update(removed_after_sparse=removed - labelled_overlap,
+                       orbits_after_sparse=orbit_removed - orbit_overlap)
+        yield row
+
+
+def audit_isolated_pairs(binary, cases):
+    requests = []
+    labels = []
+    inputs = {}
+    for case in cases:
+        name = case['case_id']
+        prefix = tuple(tuple(map(tuple, layer)) for layer in case['layers'])
+        if len(prefix[1]) == WIDTH // 2:
+            continue
+        image = fastcore.outputs(WIDTH, prefix)
+        active = set(fastcore.nonredundant(WIDTH, image))
+        direct = dict(isolated_pair_transfers(prefix, name, image, active))
+        if not direct:
+            continue
+        group = third_symmetries(image)
+        removed_edges = {edge for (edge,) in symmetry_patterns(direct, group)}
+        crossed = dict(isolated_pair_transfers(prefix, name, image, active, crossed=True))
+        safe = augmentable_pairs(image, active)
+        strict, augmenting = checked_switches(binary, prefix, image, active, safe, after_replacements=True)
+        earlier = dict(closed_transfers(prefix, name, image, active))
+        earlier.update(open_transfers(prefix, name, image, active))
+        bans = tuple(sorted(set(strict) | symmetry_patterns(earlier, group)))
+        extra = {pattern for pattern in symmetry_patterns(crossed, group)
+                 if removed_edges.isdisjoint(pattern)} - set(bans)
+        all_bans = tuple(sorted(set(bans) | extra))
+        inputs[name] = prefix, active, active - removed_edges, group, bans, all_bans, len(direct), len(removed_edges)
+        by_graph = defaultdict(set)
+        for idle in EDGE_NUMBER.keys() - safe:
+            free = FULL ^ sum(1 << wire for wire in idle)
+            by_graph[frozenset(active - augmenting[idle])].add(free)
+        problems = [(9, active, (FULL,))]
+        problems.extend((8, graph, sorted(free)) for graph, free in by_graph.items())
+        for size, graph, free in problems:
+            for after, (edges, excluded) in enumerate(((graph, bans), (graph - removed_edges, bans),
+                                                       (graph - removed_edges, all_bans))):
+                requests.append(count_line(len(requests), edges, excluded, free))
+                labels.append((name, size, after))
+
+    perfect = {}
+    totals = defaultdict(int)
+    for (name, size, after), counts in zip(labels, native_counts(binary, requests), strict=True):
+        if size == 9:
+            perfect[name, after] = counts
+        totals[name, size, after] += counts[1]
+    for name, (prefix, before, after, group, bans, all_bans, direct, edges) in inputs.items():
+        _, before_orbits = perfect_orbit_counts(prefix, before, bans, perfect[name, 0], group=group)
+        _, after_orbits = perfect_orbit_counts(prefix, after, bans, perfect[name, 1], group=group)
+        _, crossed_orbits = perfect_orbit_counts(prefix, after, all_bans, perfect[name, 2], group=group)
+        yield dict(case=name, direct=direct, symmetric=edges, crossed=len(all_bans) - len(bans),
+                   eight=[totals[name, 8, side] for side in range(3)],
+                   nine=[totals[name, 9, side] for side in range(3)],
+                   nine_classes=[before_orbits, after_orbits, crossed_orbits])
 
 
 def cycle_line(index, active, pair_bans, second, cycles):
@@ -273,9 +399,16 @@ def main():
                         help='also count six-wire alternating components on perfect second layers')
     parser.add_argument('--eight-unreached', action='store_true',
                         help='also count eight-wire components when four and six find no transfers')
-    parser.add_argument('--open-paths', action='store_true',
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--open-paths', action='store_true',
                         help='count open-port transfers on starts with a perfect second layer')
+    modes.add_argument('--isolated-pairs', action='store_true',
+                       help='count transfers from second-idle first pairs')
+    parser.add_argument('--after-sparse', action='store_true',
+                        help='subtract the exact union of prior closed-cycle and sparse-start exclusions')
     args = parser.parse_args()
+    if args.after_sparse and not args.open_paths:
+        parser.error('--after-sparse requires --open-paths')
     cases = list(map(json.loads, COVER.read_bytes().splitlines()))
     if args.case:
         wanted = set(args.case)
@@ -286,9 +419,26 @@ def main():
             parser.error('--open-paths counts starts with a perfect second layer')
     with TemporaryDirectory(prefix='d18-perfect-transfers-') as temporary:
         binary = compile_switch_counter(temporary)
+        if args.isolated_pairs:
+            records = list(audit_isolated_pairs(binary, cases))
+            if args.case:
+                for row in records:
+                    print(json.dumps(row))
+            print(json.dumps({'starts_with_rules': len(records),
+                              **{field: sum(row[field] for row in records)
+                                 for field in ('direct', 'symmetric', 'crossed')},
+                              **{field: [sum(row[field][side] for row in records) for side in range(3)]
+                                 for field in ('eight', 'nine', 'nine_classes')}}))
+            return
         if args.open_paths:
-            records = list(audit_open_paths(binary, cases))
+            overlap_counter = None
             fields = ('direct', 'extra_patterns', 'removed', 'orbit_removed', 'removed_after_cycles')
+            if args.after_sparse:
+                from sparse_third_descent import compile_counter
+
+                overlap_counter = compile_counter(temporary)
+                fields += ('removed_after_sparse', 'orbits_after_sparse')
+            records = list(audit_open_paths(binary, cases, overlap_counter=overlap_counter))
             if args.case:
                 for row in records:
                     print(json.dumps(row))

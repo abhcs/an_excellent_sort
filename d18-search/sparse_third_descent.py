@@ -89,6 +89,53 @@ def request(index, graphs, group, earlier):
     return '\n'.join(contents) + '\n'
 
 
+def compile_counter(directory):
+    source = Path(__file__).with_name('sparse_third_union.cpp')
+    counter = Path(directory) / 'sparse_third_union'
+    subprocess.run(['c++', '-std=c++17', '-O3', str(source), '-o', str(counter)], check=True)
+    return counter
+
+
+def count_unions(counter, requests):
+    run = subprocess.run([str(counter)], input=''.join(requests), capture_output=True, text=True, check=True)
+    answers = [tuple(map(int, line.split())) for line in run.stdout.splitlines()]
+    if len(answers) != len(requests):
+        raise ValueError('The matching-union counter returned an incomplete census')
+    for i, (index, seeds, labelled, orbits, remaining, remaining_orbits) in enumerate(answers):
+        if (index != i or not 0 <= seeds <= labelled or not 0 <= orbits <= labelled
+                or bool(seeds) != bool(orbits)
+                or not 0 <= remaining_orbits <= orbits or not 0 <= remaining <= labelled):
+            raise ValueError('The matching-union count is inconsistent')
+    return answers
+
+
+def cycle_sparse_overlaps(counter, cases):
+    """Count new transfer classes that also meet a previous cycle or sparse rule."""
+    requests = []
+    names = []
+    for name, prefix, active, group, _, baseline, combined, cycles in cases:
+        if baseline == combined:
+            continue
+        _, sparse = ordered_graphs(prefix, sorted(active))
+        graphs = set(sparse)
+        for cycle in cycles:
+            used = {wire for edge in cycle for wire in edge}
+            forced = set(cycle) | {edge for edge in active if used.isdisjoint(edge)}
+            graphs.add(tuple(adjacency(forced)))
+        if graphs:
+            for bans in (baseline, combined):
+                requests.append(request(len(requests), sorted(graphs), group, bans))
+            names.append(name)
+    answers = count_unions(counter, requests)
+    overlaps = {}
+    for i, name in enumerate(names):
+        before, after = answers[2 * i:2 * i + 2]
+        if before[1:4] != after[1:4] or any(a < b for a, b in zip(before[4:], after[4:], strict=True)):
+            raise ValueError('The two counts of the prior graph union disagree')
+        overlaps[name] = before[4] - after[4], before[5] - after[5]
+    return overlaps
+
+
 def audit(counter, cases):
     rows = []
     requests = []
@@ -106,18 +153,14 @@ def audit(counter, cases):
         index = len(requests)
         requests.append(request(index, graphs, group, prior))
         rows.append((name, placements, len(graphs), index))
-    run = subprocess.run([str(counter)], input=''.join(requests), capture_output=True, text=True, check=True)
-    answers = [tuple(map(int, line.split())) for line in run.stdout.splitlines()]
-    if len(answers) != len(requests):
-        raise ValueError('The matching-union counter returned an incomplete census')
+    answers = count_unions(counter, requests)
     for name, placements, graphs, i in rows:
         if i is None:
             yield name, placements, graphs, 0, 0, 0, 0, 0
             continue
-        index, seeds, labelled, orbits, further_labelled, further_orbits = answers[i]
-        if (index != i or not 0 < seeds <= labelled or not 0 < orbits <= labelled
-                or not 0 <= further_orbits <= orbits or not 0 <= further_labelled <= labelled):
-            raise ValueError('The matching-union count is inconsistent')
+        _, seeds, labelled, orbits, further_labelled, further_orbits = answers[i]
+        if not seeds:
+            raise ValueError('A certified sparse graph has no perfect matching')
         yield name, placements, graphs, seeds, labelled, orbits, further_labelled, further_orbits
 
 
@@ -132,11 +175,8 @@ def main():
         cases = [row for row in cases if row['case_id'] in wanted]
         if len(cases) != len(wanted):
             parser.error('Every requested case must have a perfect second layer')
-    source = Path(__file__).with_name('sparse_third_union.cpp')
     with TemporaryDirectory(prefix='d18-sparse-third-') as temporary:
-        counter = Path(temporary) / 'sparse_third_union'
-        subprocess.run(['c++', '-std=c++17', '-O3', str(source), '-o', str(counter)], check=True)
-        results = list(audit(counter, cases))
+        results = list(audit(compile_counter(temporary), cases))
     if args.case:
         for result in results:
             print(*result)

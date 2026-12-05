@@ -12,6 +12,7 @@ from statistics import median
 
 from augmentation_cover import adjacency, independent_sets, third_representatives, third_symmetries
 from joint_third_augmentation import joint_third_augmentation
+from perfect_third_transfers import isolated_pair_transfers, symmetry_patterns
 from r0381_sparse_thirds import COVER, WIDTH, edge_bits, edges_in, fastcore, single_sentinel_scopes
 from r0381_third_cover import FULL, augmentable_after_layer, augmentable_pairs, pack_image
 from two_layer_path_shift import (
@@ -128,7 +129,7 @@ def six_replacements(case):
     return case['case_id'], labelled, len(candidates), len(representatives), len(remaining)
 
 
-def perfect_masks(free, neighbours, bits, scopes=(), selected=0):
+def perfect_masks(free, neighbours, bits, scopes=(), selected=0, *, conflicts=None):
     if not free:
         if all(selected & scope for scope in scopes):
             yield selected
@@ -136,7 +137,11 @@ def perfect_masks(free, neighbours, bits, scopes=(), selected=0):
     a = (free & -free).bit_length() - 1
     rest = free ^ (1 << a)
     for b in edges_in(neighbours[a] & rest):
-        yield from perfect_masks(rest ^ (1 << b), neighbours, bits, scopes, selected | bits[a, b])
+        edge = bits[a, b]
+        if conflicts is not None and selected & conflicts.get(edge, 0):
+            continue
+        yield from perfect_masks(rest ^ (1 << b), neighbours, bits, scopes, selected | edge,
+                                 conflicts=conflicts)
 
 
 def matching_orbits(labels, bits, group):
@@ -215,12 +220,16 @@ def earlier_six_frontier(case, *, wide=False, shared_second=False):
     return name, start, checked, transferred, wide_counts, shared_counts, remaining
 
 
-def idle_orbit_jobs(image, prefix, size):
+def idle_orbit_jobs(image, prefix, size, *, allowed=None, group=None):
     """Build one perfect-matching problem per orbit of admissible idle sets."""
     active = set(fastcore.nonredundant(WIDTH, image))
     safe = adjacency(augmentable_pairs(image, active))
     witness = local_third_replacement(prefix, image)
-    orders = [order for order, _ in third_symmetries(image)]
+    if group is None:
+        group = third_symmetries(image)
+    if allowed is not None:
+        active.intersection_update(allowed)
+    orders = [order for order, _ in group]
     idle_sets = set(independent_sets(FULL, safe, WIDTH - 2 * size))
     while idle_sets:
         idle = min(idle_sets)
@@ -245,10 +254,10 @@ def idle_orbit_jobs(image, prefix, size):
         yield idle, len(graphs), graph, stabilizer
 
 
-def count_idle_orbit(job, *, image, packed, active, collect=False):
+def count_idle_orbit(job, *, image, packed, active, collect=False, conflicts=None):
     idle, multiplicity, graph, stabilizer = job
     bits = edge_bits(WIDTH)
-    labels = set(perfect_masks(FULL ^ idle, graph, bits))
+    labels = set(perfect_masks(FULL ^ idle, graph, bits, conflicts=conflicts))
     labelled = multiplicity * len(labels)
     orbits = maximal = 0
     retained = []
@@ -268,12 +277,26 @@ def count_idle_orbit(job, *, image, packed, active, collect=False):
     return labelled, orbits, maximal, surviving
 
 
-def idle_orbit_frontier(row, size, pool):
+def idle_orbit_frontier(row, size, pool, *, isolated_pairs=False):
     prefix = row['layers']
     image = fastcore.outputs(WIDTH, prefix)
+    active = set(fastcore.nonredundant(WIDTH, image))
+    allowed = group = conflicts = None
+    if isolated_pairs:
+        case = row['case_id']
+        group = third_symmetries(image)
+        transfers = dict(isolated_pair_transfers(prefix, case, image, active))
+        crossed = dict(isolated_pair_transfers(prefix, case, image, active, crossed=True))
+        allowed = active - {edge for (edge,) in symmetry_patterns(transfers, group)}
+        if crossed:
+            bits = edge_bits(WIDTH)
+            conflicts = {}
+            for a, b in symmetry_patterns(crossed, group):
+                conflicts[bits[a]] = conflicts.get(bits[a], 0) | bits[b]
+                conflicts[bits[b]] = conflicts.get(bits[b], 0) | bits[a]
     count = partial(count_idle_orbit, image=image, packed=pack_image(image),
-                    active=set(fastcore.nonredundant(WIDTH, image)))
-    jobs = list(idle_orbit_jobs(image, prefix, size))
+                    active=active, conflicts=conflicts)
+    jobs = list(idle_orbit_jobs(image, prefix, size, allowed=allowed, group=group))
     totals = [0, 0, 0, 0]
     for result in pool.map(count, jobs):
         totals = [a + b for a, b in zip(totals, result, strict=True)]
@@ -322,6 +345,8 @@ def main():
                         help='also try eight- and ten-wire transfers on the first and last realization')
     parser.add_argument('--shared-second', action='store_true',
                         help='also try edits that apply the shared second comparisons before the rewrite')
+    parser.add_argument('--isolated-pairs', action='store_true',
+                        help='transfer isolated-pair families to earlier starts before enumerating thirds')
     parser.add_argument('--jobs', type=int, default=2)
     args = parser.parse_args()
     if args.jobs < 1:
@@ -333,6 +358,8 @@ def main():
         parser.error('--wide applies to --earlier-six-frontier')
     if args.shared_second and not args.earlier_six_frontier:
         parser.error('--shared-second applies to --earlier-six-frontier')
+    if args.isolated_pairs and not args.idle_orbit_frontier:
+        parser.error('--isolated-pairs applies to --idle-orbit-frontier')
     sizes = (7,) if args.idle_orbit_frontier else SIZES
     if args.size:
         sizes = tuple(sorted(set(args.size)))
@@ -374,7 +401,9 @@ def main():
         if args.idle_orbit_frontier:
             for row in rows:
                 for size in sizes:
-                    labelled, orbits, maximal, surviving = idle_orbit_frontier(row, size, pool)
+                    labelled, orbits, maximal, surviving = idle_orbit_frontier(
+                        row, size, pool, isolated_pairs=args.isolated_pairs,
+                    )
                     print(f'{row["case_id"]}. Size {size}. {labelled:,} labelled thirds give {orbits:,} orbits. '
                           f'{maximal:,} survive actual-image augmentation and {surviving:,} remain after '
                           'paired augmentation.', flush=True)

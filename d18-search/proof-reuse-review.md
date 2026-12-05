@@ -456,19 +456,107 @@ that intersects must contribute at least one of the 57,434
 labelled matchings removed by the cycle tests, because the
 new family is invariant under cut-two symmetry.
 
-The D(17) sparse-start rules below cover at most 4,143,013
-symmetry classes among all perfect-second starts. Subtracting
-both possible overlaps leaves at least 3,283,406 classes
-transferred beyond these previous tests. On `n18-r0011`,
-an independent matching count gives 93,748 labelled
-transfers in 2,335 symmetry classes that survive the earlier
-closed-cycle and signed sparse-start checks. The new relations
-are dependencies on earlier proof obligations. The cover still
-has open branches.
+The exact overlap audit generates a graph for each earlier
+closed cycle, forcing its comparisons and leaving all legal
+edges on the other wires. It joins those graphs with the
+D(17) sparse-start graphs, expands each orbit once, and counts
+the union before and after adding the open-port patterns.
+This leaves **20,542,433 labelled perfect thirds in 7,416,127
+symmetry classes** transferred beyond the previous cycle and
+sparse-start rules. On `n18-r0011`, an independent matching
+count gives 93,748 labels in 2,335 classes that survive both
+previous tests.
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
-  python3 d18-search/perfect_third_transfers.py --open-paths
+  python3 d18-search/perfect_third_transfers.py --open-paths --after-sparse
+~~~
+
+#### Absorbing a first pair unused in the second layer
+
+Let $u\le v$ be the cut-one values of a first-layer pair
+whose wires are both idle in layer two. Suppose another
+second comparator joins $x$, a first-layer minimum, with
+$y$, a first-layer maximum. Take the family of thirds that
+compare the maximum of $x,y$ with $v$. Replace the one
+second comparison by the pairs $(x,v)$ and $(y,u)$, then
+compare their maxima in the third. The dual construction
+applies to a third comparing the minimum of $x,y$ with $u$.
+
+On Boolean values the revised comparisons give, in the old
+output positions up to a fixed permutation,
+
+$$
+a=x\land v,\qquad
+b=(x\lor v)\land(y\lor u),\qquad
+c=y\land u,\qquad
+d=x\lor y\lor v.
+$$
+
+These outputs occur in the old image with the same exterior
+word. If $d=0$, take all four old inputs zero. If $a=1$,
+give the old second comparison inputs $1,1$. In the remaining
+case $a=0,d=1$, give it inputs $0,1$. In both nonzero cases
+give the isolated first pair values $c,b$. They are ordered
+because $c=1$ implies $u=v=y=1$ and hence $b=1$. The
+replacement inputs satisfy $x'\le x$ and $y'\ge y$, so the
+first comparisons' other outputs can retain their original
+values. The old two comparisons on these inputs give
+$(a,b,c,d)$. The output permutation maps the two unoccupied
+ports to the old unoccupied ports. The earlier open-port
+argument carries every remaining third comparison with it.
+The proof applies at any width and to any third size.
+
+The same second replacement works when the third compares
+the old minimum with $v$ and the old maximum with $u$
+simultaneously. In the revised third, compare $x\land v$
+with $y\lor u$, yielding $A\le B$, and compare $y\land u$
+with $x\lor v$, yielding $C\le D$. We have $C\le B$ and
+$A\le D$ as well. Use $x'=A$ and $y'=B$ as the old
+second inputs, and give the isolated first pair $u'=C$ and
+$v'=D$. This preserves the exterior because $A\le x$
+and $B\ge y$. The old third then compares $(A,D)$
+and $(B,C)$, giving those pairs in their required output
+order. Thus two opposite-role contacts can also transfer
+as a family.
+
+At width eighteen, the checker finds 628 single-edge rules
+in 70 starts. Each gives an independently checked transfer
+to an earlier start with a perfect second layer. The rules
+agree with exhaustive four-wire rewrites using one second
+comparison and two second-idle wires. The census retains
+the earlier idle-pair replacements, strict switches, closed
+four-wire transfers and six-wire open-port transfers.
+
+| Candidate family across the 70 affected starts | Before | After single contacts | After both rules |
+| --- | ---: | ---: | ---: |
+| Labelled size-eight thirds | 4,977,084,611 | 2,876,213,965 | 2,774,890,534 |
+| Labelled perfect thirds | 764,997,148 | 413,326,582 | 394,281,207 |
+| Perfect thirds up to cut-two symmetry | 151,329,804 | 88,253,882 | 85,820,177 |
+
+For `n18-r0381`, its sixteen contacts all transfer to
+`n18-r0169`. The perfect-third symmetry count falls from
+1,581 to 421 after the single-contact rule and to 322 after
+the two-contact rule. In a remaining perfect third, the two
+contacts of the isolated pair must join opposite roles.
+For each contact there are eight partners, and the two
+partners must come from different diamonds. This leaves
+48 possible partner choices for the isolated pair before
+the other third comparisons are considered.
+
+Four transferred source thirds recover
+already checked suffix proofs. These transfers reuse earlier
+proof obligations, and the standalone cover still has 12,301
+open targets. The idle-orbit command below applies the two
+isolated-pair rules before enumeration and gives 491 perfect
+thirds up to symmetry. The count of 322 also applies the
+earlier transfer rules in the native census.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/perfect_third_transfers.py --isolated-pairs
+python3 d18-search/dense_third_census.py --case n18-r0381 \
+  --idle-orbit-frontier --size 9 --isolated-pairs --jobs 1
 ~~~
 
 ### Using the D(17) sparse starts before choosing a perfect third
