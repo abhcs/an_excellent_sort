@@ -1465,6 +1465,64 @@ without a direct tail search. The other seven controls also
 Their refined and combined catalogues leave 1,921,345 fourths
 in total, and the nine-wire join rejects all of them.
 
+#### Deciding compatibility using only smaller projections
+
+For each checked placement choose one allowed row $P_i$ on its
+comparison scope $S_i$. A single matching realizes these rows
+if and only if every pair agrees on the intersection of its
+scopes and their union has no wire conflict. Indeed, their
+union $M=\bigcup_i P_i$ is then a matching. An edge of $M$
+in $S_i$ lies in some $P_j$ and agreement puts it in $P_i$.
+So $M\cap S_i=P_i$ for every $i$. This argument works for
+any ambient width and any mixture of catalogue widths.
+
+One can therefore decide compatibility without completing or
+enumerating a wide fourth. First delete rows with no compatible
+partner in another scope. If a scope empties, follow the
+deletions that led to it to retain a sufficient set of
+placements. Otherwise choose a row from the scope with the
+fewest compatible rows, require its comparisons, forbid its other scoped
+comparisons, and propagate that choice. Every such branch
+decides a new scope. If a branch reaches a compatible union,
+additional checked placements can be tested against that union
+before materializing their translated rows.
+
+A signed inclusion preserves the unordered pairs in each
+scope. Thus the contradiction depends only on the narrow
+preparations and how their wires overlap. Independent replay
+checks the archived signed inclusions and reuses the comparison
+check for equal overlap geometries under relabelling.
+[Projection verifier](projected_catalogue_cover.py)
+
+On the normalized size-six residual of `n18-r0410`, the
+eleven-wire projection check closes 150 of 169 tested classes.
+It reuses eight two-by-two eleven-wire preparations. One more
+class, found in a check of 80 held-out thirds, contains every
+placement of an existing contradiction on the same wires. It
+can use the same overlap proof after its signed inclusions are
+checked. The [projection proofs](results/r0410-size-six-catalogue-proofs.json.gz)
+record the placements for these 151 exclusions. Replay checks
+145 distinct overlap geometries after wire relabelling.
+
+The [anchored replay](results/r0410-size-six-catalogue-anchored-proofs.json)
+closes the other 19 tested classes. Across those classes,
+2,163 fourth matchings reach the nine-wire join and zero
+survive. The 169 tested classes include all 82 residual rows
+whose archived placement has second layer $\{(0,2),(4,5)\}$.
+The projection check closes 81 of those 82. The last reaches
+the nine-wire join with three fourths, which it excludes.
+The two archives are disjoint and leave 1,644 size-six
+classes of this start [open](results/r0410-size-six-catalogue-residual.json.gz).
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/projected_catalogue_cover.py \
+  --proof d18-search/results/r0410-size-six-catalogue-proofs.json.gz
+python3 d18-search/wide_fourth_catalogue.py --anchored --join-placements --replay-five \
+  --images d18-search/results/r0410-size-six-sparse-cut-three.json.gz \
+  --proof d18-search/results/r0410-size-six-catalogue-anchored-proofs.json
+~~~
+
 #### Completing the fourth after fixing one narrow projection
 
 Choose an anchor scope $A$ whose checked catalogue is small.

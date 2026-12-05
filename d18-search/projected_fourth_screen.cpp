@@ -1,7 +1,11 @@
 // Enumerate fourths by fixing one checked projection before branching on wide edges.
 #define D18_CATALOGUE_NARROW 11
 #include "matching_catalogue_join.hpp"
+#include <functional>
+#include <iterator>
+#include <numeric>
 #include <optional>
+#include <queue>
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
@@ -54,9 +58,23 @@ struct ResidualCapacity {
     }
 };
 
+Wires occupied(const EdgeSet& comparisons) {
+    Wires used = 0;
+    each_edge(comparisons, [&](unsigned edge) {
+        const auto [a, b] = edges[edge];
+        used |= (Wires{1} << a) | (Wires{1} << b);
+    });
+    return used;
+}
+
+struct Pattern {
+    EdgeSet edges;
+    Wires wires;
+};
+
 struct Factor {
     EdgeSet scope;
-    std::vector<EdgeSet> patterns;
+    std::vector<Pattern> patterns;
 };
 
 bool read_edges(EdgeSet& mask, unsigned size) {
@@ -79,15 +97,103 @@ bool read_factor(Factor& factor) {
         unsigned length;
         if (!(std::cin >> length) || length > narrow / 2 || !read_edges(pattern, length)
             || (pattern & ~factor.scope).any() || !distinct.insert(pattern).second) return false;
-        Wires used = 0;
-        each_edge(pattern, [&](unsigned edge) {
-            const auto [a, b] = edges[edge];
-            used |= (Wires{1} << a) | (Wires{1} << b);
-        });
+        const Wires used = occupied(pattern);
         if (unsigned(__builtin_popcount(used)) != 2 * length) return false;
-        factor.patterns.push_back(pattern);
+        factor.patterns.push_back({pattern, used});
     }
     return true;
+}
+
+// Two catalogue rows can coexist exactly when their overlap agrees and
+// their remaining comparisons occupy disjoint wires.
+void restrict_factor(Factor& left, const Factor& right, Wires right_wires) {
+    const auto shared = left.scope & right.scope;
+    std::unordered_map<EdgeSet, std::vector<Wires>> support;
+    for (const auto& row : right.patterns)
+        support[row.edges & shared].push_back(row.wires);
+    for (auto& [common, wires] : support) {
+        std::sort(wires.begin(), wires.end());
+        wires.erase(std::unique(wires.begin(), wires.end()), wires.end());
+    }
+    auto unsupported = [&](const Pattern& row) {
+        const auto common = row.edges & shared;
+        const auto found = support.find(common);
+        if (found == support.end()) return true;
+        const auto forbidden = (row.wires & right_wires) & ~occupied(common);
+        return std::none_of(found->second.begin(), found->second.end(),
+                            [&](Wires wires) { return !(wires & forbidden); });
+    };
+    left.patterns.erase(std::remove_if(left.patterns.begin(), left.patterns.end(), unsupported),
+                        left.patterns.end());
+}
+
+std::vector<std::size_t> incompatible_factors(std::vector<Factor>& factors, const EdgeSet& legal) {
+    using Pending = std::pair<std::size_t, std::size_t>;
+    std::priority_queue<Pending, std::vector<Pending>, std::greater<Pending>> pending;
+    std::vector<Wires> wires;
+    std::vector<std::vector<std::size_t>> dependencies(factors.size());
+    for (std::size_t i = 0; i < factors.size(); ++i) {
+        auto& factor = factors[i];
+        wires.push_back(occupied(factor.scope));
+        auto illegal = [&](const Pattern& row) { return (row.edges & ~legal).any(); };
+        factor.patterns.erase(std::remove_if(factor.patterns.begin(), factor.patterns.end(), illegal),
+                              factor.patterns.end());
+        if (factor.patterns.empty()) return {i};
+        dependencies[i] = {i};
+        pending.emplace(factor.patterns.size(), i);
+    }
+    while (!pending.empty()) {
+        const auto [size, right] = pending.top();
+        pending.pop();
+        if (size != factors[right].patterns.size()) continue;
+        for (std::size_t left = 0; left < factors.size(); ++left) {
+            if (left == right || !(wires[left] & wires[right])) continue;
+            const auto before = factors[left].patterns.size();
+            restrict_factor(factors[left], factors[right], wires[right]);
+            const auto after = factors[left].patterns.size();
+            if (after == before) continue;
+            const auto& source = dependencies[right];
+            auto& destination = dependencies[left];
+            std::vector<std::size_t> joined;
+            std::set_union(source.begin(), source.end(), destination.begin(), destination.end(),
+                           std::back_inserter(joined));
+            destination = std::move(joined);
+            if (!after) return destination;
+            pending.emplace(after, left);
+        }
+    }
+    return {};
+}
+
+std::optional<EdgeSet> join_factors(const std::vector<Factor>& factors, const EdgeSet& decided,
+                                    const EdgeSet& selected, Wires used, std::uint64_t& nodes) {
+    ++nodes;
+    std::vector<const Pattern*> choices;
+    EdgeSet next_scope;
+    for (const auto& factor : factors) {
+        const auto shared = factor.scope & decided;
+        const auto common = selected & shared;
+        const auto forbidden = used & ~occupied(common);
+        const bool resolved = (factor.scope & ~decided).none();
+        std::vector<const Pattern*> compatible;
+        for (const auto& row : factor.patterns) {
+            if ((row.edges & shared) == common && !(row.wires & forbidden))
+                compatible.push_back(&row);
+            if (!compatible.empty() && resolved) break;
+            if (!choices.empty() && compatible.size() == choices.size()) break;
+        }
+        if (compatible.empty()) return std::nullopt;
+        if (!resolved && (choices.empty() || compatible.size() < choices.size())) {
+            next_scope = factor.scope;
+            choices = std::move(compatible);
+        }
+    }
+    if (choices.empty()) return selected;
+    for (const auto* row : choices) {
+        auto result = join_factors(factors, decided | next_scope, selected | row->edges, used | row->wires, nodes);
+        if (result) return result;
+    }
+    return std::nullopt;
 }
 
 auto endpoint_conflicts() {
@@ -130,7 +236,7 @@ struct Search {
         std::vector<Mask> patterns;
         for (const auto& pattern : factor.patterns) {
             Mask compact = 0;
-            each_edge(pattern, [&](unsigned edge) { compact |= bits[edge]; });
+            each_edge(pattern.edges, [&](unsigned edge) { compact |= bits[edge]; });
             patterns.push_back(compact);
         }
         const auto& table = rows.emplace_back(next - 1, patterns);
@@ -265,14 +371,13 @@ struct Search {
         const auto residual = legal & ~factor.scope;
         std::vector<ResidualCapacity> capacities;
         for (const auto& scope : scopes) capacities.emplace_back(scope.edges & residual);
-        for (const auto& selected : factor.patterns) {
+        for (const auto& pattern : factor.patterns) {
+            const auto& selected = pattern.edges;
             if ((selected & ~legal).any()) continue;
             ++anchors;
             auto available = residual;
-            Wires unused = (Wires{1} << width) - 1;
+            const Wires unused = ((Wires{1} << width) - 1) & ~pattern.wires;
             each_edge(selected, [&](unsigned edge) {
-                const auto [a, b] = edges[edge];
-                unused &= ~((Wires{1} << a) | (Wires{1} << b));
                 available &= ~conflicts[edge].mask;
             });
             bool supported = true;
@@ -297,11 +402,12 @@ struct Search {
 
 int main(int argc, char** argv) {
     std::ios::sync_with_stdio(false);
-    bool count_only = false, guarded = false;
+    bool count_only = false, guarded = false, projection_join = false;
     for (int i = 1; i < argc; ++i) {
         const std::string_view option = argv[i];
         if (option == "--count" && !count_only) count_only = true;
         else if (option == "--fourth-guards" && !guarded) guarded = true;
+        else if (option == "--projection-join" && !projection_join) projection_join = true;
         else return 1;
     }
     unsigned size;
@@ -326,6 +432,30 @@ int main(int argc, char** argv) {
     std::vector<Factor> factors(size);
     for (auto& factor : factors)
         if (!read_factor(factor)) return 1;
+    if (projection_join) {
+        if (count_only || guarded || !search.scopes.empty() || !search.symmetries.empty()) return 1;
+        std::uint64_t nodes = 0;
+        std::optional<EdgeSet> witness;
+        auto incompatible = incompatible_factors(factors, legal);
+        if (incompatible.empty()) witness = join_factors(factors, {}, {}, 0, nodes);
+        std::cout << "p " << witness.has_value() << ' ' << nodes;
+        for (const auto& factor : factors) std::cout << ' ' << factor.patterns.size();
+        std::cout << '\n';
+        if (witness) {
+            std::cout << 'm';
+            each_edge(*witness, [](unsigned edge) { std::cout << ' ' << edge; });
+            std::cout << '\n';
+        } else {
+            if (incompatible.empty()) {
+                incompatible.resize(factors.size());
+                std::iota(incompatible.begin(), incompatible.end(), 0);
+            }
+            std::cout << 'f';
+            for (auto index : incompatible) std::cout << ' ' << index;
+            std::cout << '\n';
+        }
+        return 0;
+    }
     if (guarded) {
         if (!(std::cin >> size)) return 1;
         search.use_guards = size != 0;
@@ -352,7 +482,7 @@ int main(int argc, char** argv) {
     });
     for (const auto& factor : factors) {
         EdgeSet possible;
-        for (const auto& pattern : factor.patterns) possible |= pattern;
+        for (const auto& pattern : factor.patterns) possible |= pattern.edges;
         legal &= ~(factor.scope & ~possible);
     }
     search.rows.reserve(factors.size() - 1);

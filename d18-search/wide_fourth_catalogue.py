@@ -127,9 +127,8 @@ def count_projections(screen, legal, scopes, symmetries, tables, basic, refined,
     return total, basic_count, refined_count, joint_count, replayed
 
 
-def count_anchored(screen, legal, scopes, symmetries, factors, replay, *, guards=None):
-    """Fix an allowed narrow projection and search only its wide extensions."""
-    request = StringIO()
+def write_anchored_input(request, legal, scopes, symmetries, factors):
+    """Serialize the legal graph and placed rows for the native matching checks."""
     print(len(legal), *(INDICES[edge] for edge in sorted(legal)), file=request)
     print(len(scopes), file=request)
     for scope, minimum in scopes:
@@ -143,6 +142,11 @@ def count_anchored(screen, legal, scopes, symmetries, factors, replay, *, guards
         for pattern in sorted(patterns):
             print(pattern.bit_count(), *edges_in(pattern), file=request)
 
+
+def count_anchored(screen, legal, scopes, symmetries, factors, replay, *, guards=None):
+    """Fix an allowed narrow projection and search only its wide extensions."""
+    request = StringIO()
+    write_anchored_input(request, legal, scopes, symmetries, factors)
     command = [str(screen)]
     if replay is None:
         command.append('--count')
