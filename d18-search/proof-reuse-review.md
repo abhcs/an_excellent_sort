@@ -1333,6 +1333,102 @@ from each exported mask. The exported run reproduces the published
 census exactly. A later rule can scan these masks without regenerating
 the matchings or constructing their individual cut-three images.
 
+#### Testing idle additions by pair sums
+
+Let $X$ be the cut-two image, $M$ the third matching and $u,v$
+its idle wires. Choose an orientation for the proposed comparison
+on $u,v$. For every $x\in X$ whose idle bits it would swap, find
+a row $y\in X$ with the swapped idle bits and the same sum as $x$
+on every pair of $M$. This is equivalent to image inclusion after
+the addition, since the ordered outputs of each comparator are
+determined by their sum. In the real coordinates where $x$ and
+$y$ differ, the matching must pair each disappearing one with an
+appearing one. Thus a proposed $y$ is checked by intersecting
+mate requirements on those coordinates. The same condition tests
+every matching in a batch using columns indexed by their edges.
+An idle addition is tested when its comparison is nonredundant on
+$X$. Its two wires keep their values throughout $M$, so the
+comparison is also nonredundant on the cut-three image.
+Small unfinished batches can be replayed on their packed images.
+
+At `n18-r0410`, this test finds 3,563 idle additions. It includes
+289 beyond all additions triggered by a fixed one- or two-edge
+pattern. Strict changes of two comparisons on the same four wires
+remove 31,655 classes by minimality of the cut-three image. The
+existing six-wire replacement of two comparisons by three reaches
+16,009 classes. Together these rules exclude **44,999** distinct
+classes and leave **1,152,184** for signed descent.
+
+The same pair-sum criterion applies to simultaneous additions on
+any idle set. Use the complete idle output word under the added
+matching in place of the swapped bits of one comparison. Testing
+both additional comparisons in every active pairing and orientation
+on the four idle wires gave zero new additions on the 66,769 open
+size-seven classes of this start.
+
+#### Replaying one-comparison witnesses on the remaining thirds
+
+Use the [internal](#reusing-components-after-one-required-third-comparison) and
+[crossing](#required-comparisons-between-components) families with
+second-layer slots. Group the profiles by their required comparison.
+For each actual anchor, index the eligible profiles by their
+forbidden and charged edges. A matching takes the intersection of
+the permitted witnesses for its edges. For every permitted witness,
+a binary counter counts charged comparisons and checks its spare
+slots. Each bit in a counter plane belongs to one profile, so a
+whole group is updated using integer bit operations. Signed
+symmetries transport the constraints before testing a group's rows.
+
+After the structural pass, the 347,048 checked profiles remove
+**159,218** additional matching classes. The
+[combined census](results/r0410-size-eight-anchored-census.json)
+leaves **992,966** of 13,244,530 size-eight classes across the
+14 remaining idle-pair orbits. The smallest residual orbit is
+`(0,2)` with 8,532 classes. Testing its 40 most frequent
+pairs of required comparisons, with one minimum separator set
+for a crossing pair, gave no additional exclusions.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/near_perfect_third_reductions.py \
+  --frontier-dir "$size_eight_frontier" --remaining-dir "$structural_frontier"
+python3 d18-search/sparse_anchored_thirds.py \
+  --frontier-dir "$structural_frontier" --output "$anchored_census" \
+  --families "$anchored_families/n18-r0410-component-families.json.gz" \
+  --families "$crossing_families/n18-r0410-component-families.json.gz"
+~~~
+
+#### Folding a semantic seventeen-wire witness
+
+Suppose the image after the cut-two prefix and some required third
+comparisons contains a signed copy of the output of two oriented
+matchings $A,B$ on seventeen wires. Let $E$ consist of the remaining
+third comparisons that act on unordered pairs of that witness.
+Ordered pairs and sentinels only route tracks. Mark the wires
+of each comparison of $B$ that touches $A$. A feasible third
+must contain a comparison of $E$ on a marked wire. Otherwise
+move every comparison of $B$ that touches $E$ into the layer of
+$A$. The moved comparisons are disjoint from $A$ and from the
+rest of $B$. All of $E$ now fits beside the rest of $B$.
+Seven sorting layers after this preparation would give a
+nine-layer seventeen-wire sorter, contrary to the proved $D(17)$
+lower bound.
+
+The argument uses image inclusion, so $A,B$ can differ from the
+actual projected preparation. Products of local preparations at
+`n18-r0410` supplied 185 checked witnesses with zero or one
+required third comparison. Their scopes excluded none of the
+1,197,183 classes left after the unanchored size-eight census.
+
+The seven-layer preparation count gives a second consequence.
+A witness on $w$ wires prepared with $g$ comparisons can exclude
+a third if $g+|E|<C_7(w)$ follows from the known lower bound.
+The count allows any ordering of the preparation comparisons.
+At `n18-r0410`, the unanchored product search supplies 348
+checked witnesses on fifteen through eighteen wires. They all
+need $E$ empty to use the bound. The resulting 106 distinct
+scopes exclude none of the 992,966 remaining classes.
+
 #### Separating long components with fixed inputs
 
 Choose some second-layer comparisons and omit them temporarily.
