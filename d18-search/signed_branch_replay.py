@@ -1754,7 +1754,7 @@ def load_fixed_third_receipts(directory):
                 or any(type(word) is not int or word < 0 for word in key)):
             raise ValueError('Invalid image key in a completed fixed-third receipt')
         keys[layers] = tuple(key)
-        names[layers] = f'completed fixed-third receipt {path.stem[:12]}'
+        names[layers] = f'completed fixed-third v2 receipt {path.stem[:12]}'
     return keys, names
 
 

@@ -1,4 +1,4 @@
-"""Reuse the D(17) sparse-start bounds before choosing a perfect third."""
+"""Count perfect thirds that carry sparse preparations to the fourth layer."""
 
 from argparse import ArgumentParser
 from itertools import combinations, product
@@ -198,8 +198,8 @@ def main():
     reached = sum(result[5] > 0 for result in results)
     further = sum(result[7] > 0 for result in results)
     print(f'{placements:,} placements and {graphs:,} distinct nonempty graphs across {len(results):,} starts.')
-    print(f'{seeds:,} direct labelled thirds and {labelled:,} after symmetry. '
-          f'{orbits:,} classes across {reached:,} starts.')
+    print(f'{seeds:,} labelled witness placements and {labelled:,} covered thirds after symmetry. '
+          f'{orbits:,} classes with witnesses across {reached:,} starts.')
     print(f'After earlier transfers. {further_labelled:,} labelled thirds and '
           f'{further_orbits:,} classes across {further:,} starts.')
 

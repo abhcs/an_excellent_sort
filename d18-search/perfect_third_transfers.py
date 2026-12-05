@@ -234,8 +234,8 @@ def audit_open_paths(binary, cases, *, overlap_counter=None):
             if not (removed >= labelled_overlap >= removed - row['removed_after_cycles']
                     and orbit_removed >= orbit_overlap):
                 raise ValueError('The prior exclusion overlap contradicts the transfer counts')
-            row.update(removed_after_sparse=removed - labelled_overlap,
-                       orbits_after_sparse=orbit_removed - orbit_overlap)
+            row.update(removed_outside_sparse_witnesses=removed - labelled_overlap,
+                       orbits_outside_sparse_witnesses=orbit_removed - orbit_overlap)
         yield row
 
 
@@ -437,7 +437,7 @@ def main():
                 from sparse_third_descent import compile_counter
 
                 overlap_counter = compile_counter(temporary)
-                fields += ('removed_after_sparse', 'orbits_after_sparse')
+                fields += ('removed_outside_sparse_witnesses', 'orbits_outside_sparse_witnesses')
             records = list(audit_open_paths(binary, cases, overlap_counter=overlap_counter))
             if args.case:
                 for row in records:

@@ -268,6 +268,7 @@ def replay_thirds(records, directory, checkpoints, *, output=None):
 
 
 def main():
+    from r0381_obligation_cover import require_unfiltered_third_cover
     from signed_branch_replay import compile_fiber_counter
 
     parser = ArgumentParser(description=__doc__)
@@ -291,6 +292,7 @@ def main():
             replay_thirds(json.loads(args.proof.read_bytes()), directory, args.fourth_checkpoints)
             return
         cover = json.loads((args.cover or args.discover_cover).read_bytes())
+        require_unfiltered_third_cover(cover)
         if (cover['width'], cover['remaining_layers']) != (WIDTH, 7):
             parser.error('Expected an eighteen-wire cut-three cover')
         if args.discover_cover is not None:

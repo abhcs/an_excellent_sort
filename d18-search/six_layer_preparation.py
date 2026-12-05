@@ -160,6 +160,16 @@ def check_twelve_wire_sharpness():
     print('Verified C_6(12) = 10, including the rescheduled sorter on all 4,096 binary inputs.')
 
 
+def check_seven_layer_counterexample(network):
+    """A two-layer sparse image can have a seven-layer sorting continuation."""
+    first, *suffix = network
+    split = (first[:2], first[2:], *suffix)
+    if (len(first) != 3 or len(suffix) != 7
+            or fastcore.outputs(WIDTH, split) != frozenset(FULL ^ ((1 << i) - 1) for i in range(WIDTH + 1))):
+        raise ValueError('The seven-layer sparse-image counterexample failed')
+    print('Verified the seven-layer continuation after two capped layers on all 2,048 inputs.')
+
+
 def main():
     with TemporaryDirectory(prefix='d18-six-layer-preparation-') as directory:
         bank = D17CutBank(Path(directory))
@@ -173,9 +183,11 @@ def main():
             witnesses[width] += 1
         print(f'All {len(children):,} distinct five-layer images close. Witness widths {dict(witnesses)}.')
 
-    if sum(map(len, sparse_eleven_sorter()[:2])) != 8:
+    network = sparse_eleven_sorter()
+    if sum(map(len, network[:2])) != 8:
         raise ValueError('The eleven-wire sharpness sorter failed')
     print('Verified C_6(11) = 8, including the positive control on all 2,048 binary inputs.')
+    check_seven_layer_counterexample(network)
     check_twelve_wire_sharpness()
 
 

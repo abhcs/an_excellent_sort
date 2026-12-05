@@ -27,7 +27,17 @@ total ten. A seven-layer exclusion does not follow. The repository's
 eight-layer eleven-wire sorter with first matching size three gives
 a counterexample. Split that matching into two capped layers of
 sizes one and two, and its seven-layer suffix still sorts the
-resulting signed-image template.
+resulting signed-image template. It also proves (C_7(11)=3):
+a matching on eleven wires adds at most five comparisons, so
+(C_6(11)=8) gives the matching lower bound of three.
+
+More generally, an eleven-wire witness with three disjoint
+ordered pairs embeds into the positive sorter's first-layer
+image. Relabel those pairs to the sorter's three pairs and apply
+its seven-layer suffix. Direct binary replay using this rule
+sorts 3,107 of the 3,129 eleven-wire placements in the
+`n18-r0410` size-eight archive. It also sorts 4,776 of the
+6,538 eleven-wire placements in that start's size-six archive.
 
 The cut-three image placements remain usable as evidence about
 the **fourth matching**. The reported third-layer exclusions from
@@ -628,6 +638,33 @@ give a depth-nine narrow sorter, contradicting (T_3(r,a)\ge10).
 Thus every fourth matching must use at least (a+1) unordered
 pairs of that witness.
 
+Let (g) count the comparisons in the two narrow preparation
+layers. The six-layer preparation lower bound (C_6(r)) applies
+to those comparisons and the effective projected fourth together.
+Thus their fourth matching needs at least
+
+$$
+\max\{a+1, C_6(r)-g\}
+$$
+
+effective comparisons on the witness. In particular, two
+two-comparison layers on eleven wires require at least four
+effective fourth comparisons by (C_6(11)=8). This can strengthen
+the existing fourth scopes even when the same witness already
+supplies a one-hit constraint.
+
+On eight fixed size-eight thirds drawn from the eleven-wire
+witness archive, the [exact fourth census](results/r0410-sparse-fourth-image-counts.json)
+falls from 10,543,478 to 9,429,208 classes after adding these counts.
+The reduction occurs on two of the eight thirds. The other six
+already satisfy the new count throughout their baseline frontier.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/sparse_fourth_image_counts.py --sample 8 \
+  --images d18-search/results/r0410-size-eight-smallest-sparse-proof.json.gz
+~~~
+
 The cut-two projection rules discover whole families of thirds on
 which the witness is present. A zero-comparison family requires only
 fixed routing on the witness. A family with a partial third matching
@@ -877,8 +914,23 @@ Small unfinished batches can be replayed on their packed images.
 The pair-sum test and the local replacement rules are independent
 of the sparse-start bound. Earlier numerical results for these
 rules used a frontier that had already been filtered by the
-withdrawn sparse exclusions, so their survivors are not a complete
-frontier. The same pair-sum criterion applies to simultaneous
+withdrawn sparse exclusions. On the regenerated
+[`(0,2)` census](results/r0410-idle-00-02-structural-census.json),
+the valid structural rules remove 80,704 of 408,360 normalized
+size-eight classes and leave 327,656 for further screening.
+Across the [complete structural census](results/r0410-size-eight-valid-structural-census.json),
+strict switches remove 1,783,492 of 13,244,530 normalized classes.
+Six-wire replacements and additions triggered by at most two
+comparisons remove 104,176 more, leaving 11,356,862 classes to
+check by further rules. The census applies the local rules through
+matching masks and checks each baseline independently by Burnside.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/near_perfect_structural_census.py --case n18-r0410
+~~~
+
+The same pair-sum criterion applies to simultaneous
 additions on any idle set, using the idle output word under
 the added matching in place of the two swapped bits.
 
@@ -1045,8 +1097,16 @@ All 194 tested fixed thirds have complete exclusions by
 the projected join. Across them, 242,595,879 fourths reach
 that join and zero survive. The [archive](results/r0410-balanced-six-thirds.json)
 stores the three-layer prefixes and exact census counts.
-These individual exclusions do not cover the size-six frontier
-after restoring the withdrawn sparse third-layer reductions.
+The regenerated size-six frontier contains 6,733 canonical
+thirds after the two augmentation tests. All 194 exact archive
+entries belong to it. The other 6,539 thirds were previously
+removed via the withdrawn sparse third-layer test.
+An independent projected-join replay of the twelve reopened
+thirds with the smallest cut-three images excludes all twelve.
+Across [these replays](results/r0410-reopened-six-exact-proofs.json),
+8,131,891 fourth candidates reach the exact join and zero survive.
+The 206 checked size-six exclusions now leave 6,527 classes
+unsettled by these proofs.
 The Python and native peak checks also agree on 4,928
 perfect fourths in a separate control.
 
@@ -1055,6 +1115,9 @@ export PYTHONPATH=thin-layers:thin-layers/hand
 python3 d18-search/balanced_eleven_views.py --cover "$remaining_cover" --sample 96
 python3 d18-search/balanced_eleven_views.py \
   --proof d18-search/results/r0410-balanced-six-thirds.json \
+  --fourth-checkpoints "$checkpoints"
+python3 d18-search/balanced_eleven_views.py \
+  --proof d18-search/results/r0410-reopened-six-exact-proofs.json \
   --fourth-checkpoints "$checkpoints"
 ~~~
 

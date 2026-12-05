@@ -316,6 +316,10 @@ def require_unfiltered_third_cover(cover):
                  'filtered_second_slot_families', 'projected_image_passes')
     if any(key in cover for key in withdrawn):
         raise ValueError('Regenerate the image cover without the withdrawn sparse third-layer filters')
+    for entry in cover.get('fixed_lemmas', {}).values():
+        name = entry.get('lemma', '') if isinstance(entry, dict) else entry
+        if isinstance(name, str) and name.startswith(('D(17) sparse cut-three certificate', 'completed fixed-third receipt')):
+            raise ValueError('Regenerate fixed-third attachments from the current proof receipts')
 
 
 def reuse_fixed_lemmas(cover, prefixes, *, lemmas=None):
