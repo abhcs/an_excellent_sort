@@ -577,6 +577,15 @@ def fourth_family_request(patterns, data):
     return prefix.getvalue() + data
 
 
+def write_eleven_slices(request, views, indices):
+    print(len(views), file=request)
+    for real, positive, pairs in views:
+        ordered = (indices[tuple(sorted(pair))] for pair in pairs)
+        # Only the five-pair balancing test needs the orientations of the prepared pairs.
+        directions = (sum(1 << i for i, (a, b) in enumerate(pairs) if a > b),) if len(pairs) == 5 else ()
+        print(real, positive, len(pairs), *directions, *ordered, file=request)
+
+
 def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, catalogue_join=False,
                    conflicts=(), path_triples=(), augmentations=(), eleven_slices=(), symmetries=(),
                    count_only=False, fixed_views=False, one_hit_scopes=(), checkpoint_dir=None,
@@ -604,10 +613,7 @@ def screen_fourths(screen, header, views, legal, scopes, *, omissions=False, cat
         for target, trigger in augmentations:
             print(indices[target], len(trigger), *(indices[edge] for edge in trigger), file=request)
     if eleven_slices or symmetries or one_hit_scopes:
-        print(len(eleven_slices), file=request)
-        for real, positive, pairs in eleven_slices:
-            ordered = (indices[tuple(sorted(pair))] for pair in pairs)
-            print(real, positive, len(pairs), *ordered, file=request)
+        write_eleven_slices(request, eleven_slices, indices)
     if symmetries or one_hit_scopes:
         print(len(symmetries), file=request)
         for order in symmetries:
@@ -730,13 +736,19 @@ def checkpointed_fourth_subset(path, permitted, run, *, snapshot):
 
 
 def prepare_fourth_list(screen, header, views, *, omissions=True, checkpoint_dir=None, snapshot=False,
-                        fourth_families=None):
+                        fourth_families=None, eleven_slices=()):
     """Prepare a reusable signed-view request for preset matching batches."""
     if snapshot and checkpoint_dir is None:
         raise ValueError('A preset fourth snapshot requires a checkpoint directory')
+    if eleven_slices and not omissions:
+        raise ValueError('Eleven-wire slices require the omission screen')
     indices = {edge: i for i, edge in enumerate(BITS)}
-    prefix = projection_request(header, views, indices).getvalue()
+    request = projection_request(header, views, indices)
     mode = '--check-list' if omissions else '--check-list-join'
+    if eleven_slices:
+        write_eleven_slices(request, eleven_slices, indices)
+        mode = '--check-list-eleven'
+    prefix = request.getvalue()
     command = [str(screen), mode]
     context = None
     if checkpoint_dir is not None:

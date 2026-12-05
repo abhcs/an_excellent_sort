@@ -78,7 +78,8 @@ def run(args, directory):
     parent, states, count, _, screened = screen_third(
         third, prefix=prefix, counter=counter, mate_screen=mate_screen, header=header,
         catalogue_join=True, rich_slices=True, sparse_eleven=True, fourth_symmetries=True,
-        fixed_views=True, fixed_third=True, early_cut_bank=bank, checkpoint_dir=checkpoints,
+        balanced_eleven=args.balanced_eleven, fixed_views=True, fixed_third=True,
+        early_cut_bank=bank, checkpoint_dir=checkpoints,
         partitioned=checkpoints is not None, family_screen=family_screen,
     )
     fourths = {fourth for _, batch in screened for fourth in batch} if checkpoints is not None else set(screened)
@@ -150,6 +151,8 @@ def main():
     parser.add_argument('--fifth-support', type=Path, action='append', default=[])
     parser.add_argument('--seed-lifts', type=Path)
     parser.add_argument('--batch-size', type=int, default=96)
+    parser.add_argument('--balanced-eleven', action='store_true',
+                        help='use signed eleven-wire five-pair views in the fourth screen')
     args = parser.parse_args()
     if args.batch_size < 1 or (args.seed_lifts is not None and not args.fifth_support):
         parser.error('Use a positive batch size and supply the seed support before its lifts')

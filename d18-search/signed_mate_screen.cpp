@@ -58,18 +58,64 @@ struct ElevenSlice {
     Wires real;
     Wires positive;
     Edges sorted_pairs;
+    std::array<unsigned, width> first_mate{};
+    Wires first_used = 0;
+    Wires first_lower = 0;
+    bool five_pairs = false;
 
-    Wires fifth_support(const std::vector<unsigned>& fourth) const {
-        // S11 forces five real fifth comparisons if the projected fourth uses at most four.
+    bool can_balance(Wires second_used, const std::array<unsigned, width>& second_mate) const {
+        for (Wires starts = first_used & ~second_used; starts; starts &= starts - 1) {
+            unsigned a = __builtin_ctz(starts);
+            const bool forward = first_lower >> a & 1;
+            while (true) {
+                const unsigned b = first_mate[a];
+                if (!(second_used >> b & 1)) return true;
+                a = second_mate[b];
+                if (!(first_used >> a & 1) || bool(first_lower >> a & 1) != forward) break;
+            }
+        }
+        return false;
+    }
+
+    Wires fifth_support(const std::vector<unsigned>& fourth, std::array<Wires, width>& available) const {
+        // S11 applies if both preparation layers can be made to use at most four comparisons.
         Wires routed = real;
         unsigned comparisons = 0;
+        Wires second_used = 0;
+        std::array<unsigned, width> second_mate, route;
+        if (five_pairs)
+            for (unsigned v = 0; v < width; ++v) route[v] = v;
         for (unsigned edge : fourth) {
             const auto [a, b] = edges[edge];
             const Wires left = 1u << a, right = 1u << b;
             if ((real & left) && (real & right)) {
-                if (!sorted_pairs[edge] && ++comparisons == 5) return 0;
+                if (sorted_pairs[edge]) continue;
+                if (++comparisons > (five_pairs ? 3u : 4u)) return 0;
+                if (five_pairs) {
+                    second_used |= left | right;
+                    second_mate[a] = b;
+                    second_mate[b] = a;
+                }
             } else if (((real & left) && !(positive & right)) || ((positive & left) && (real & right))) {
                 routed ^= left | right;
+                if (five_pairs) std::swap(route[a], route[b]);
+            }
+        }
+        if (five_pairs) {
+            if (!can_balance(second_used, second_mate)) return 0;
+            const auto forbid = [&](unsigned a, unsigned b) {
+                available[a] &= ~(1u << b);
+                available[b] &= ~(1u << a);
+            };
+            for (Wires rest = second_used; rest; rest &= rest - 1) {
+                const unsigned a = __builtin_ctz(rest), b = second_mate[a];
+                if (a < b) forbid(a, b);
+            }
+            for (Wires pairs = first_lower; pairs; pairs &= pairs - 1) {
+                const unsigned a = __builtin_ctz(pairs), b = first_mate[a];
+                const unsigned low = (second_used >> a & 1) ? std::min(a, second_mate[a]) : route[a];
+                const unsigned high = (second_used >> b & 1) ? std::max(b, second_mate[b]) : route[b];
+                forbid(low, high);
             }
         }
         return routed;
@@ -293,7 +339,7 @@ bool admits_fifth(const std::vector<Catalogue>& atlas, const Projections& projec
         if (!eleven_slices.empty()) {
             std::vector<Wires> supports;
             for (const auto& slice : eleven_slices)
-                if (const Wires real = slice.fifth_support(fourth)) supports.push_back(real);
+                if (const Wires real = slice.fifth_support(fourth, available)) supports.push_back(real);
             std::sort(supports.begin(), supports.end());
             supports.erase(std::unique(supports.begin(), supports.end()), supports.end());
             if (!supports.empty() && !omission_match(atlas, views, available, required, supports)) return false;
@@ -662,8 +708,11 @@ bool read_eleven_slice(ElevenSlice& slice) {
     unsigned count;
     if (!(std::cin >> slice.real >> slice.positive >> count)
         || (slice.real | slice.positive) > full || (slice.real & slice.positive)
-        || __builtin_popcount(slice.real) != 11 || count > 4)
+        || __builtin_popcount(slice.real) != 11 || count > 5)
         return false;
+    slice.five_pairs = count == 5;
+    unsigned reversed = 0;
+    if (slice.five_pairs && (!(std::cin >> reversed) || reversed >> count)) return false;
     Wires used = 0;
     for (unsigned i = 0; i < count; ++i) {
         unsigned edge;
@@ -673,13 +722,19 @@ bool read_eleven_slice(ElevenSlice& slice) {
         if ((endpoints & ~slice.real) || (used & endpoints)) return false;
         used |= endpoints;
         slice.sorted_pairs.set(edge);
+        if (slice.five_pairs) {
+            slice.first_mate[a] = b;
+            slice.first_mate[b] = a;
+            slice.first_lower |= 1u << ((reversed >> i & 1) ? b : a);
+        }
     }
+    slice.first_used = used;
     return true;
 }
 
 int check_fourth_list(const std::vector<Catalogue>& atlas, const Projections& projections,
                       const std::vector<Slice>& slices, const std::vector<MatchRows>& join_atlas,
-                      bool use_omissions) {
+                      bool use_omissions, const std::vector<ElevenSlice>& eleven_slices) {
     unsigned count;
     if (!(std::cin >> count)) return 1;
     for (unsigned index = 0; index < count; ++index) {
@@ -694,7 +749,8 @@ int check_fourth_list(const std::vector<Catalogue>& atlas, const Projections& pr
             if (used & endpoints) return 1;
             used |= endpoints;
         }
-        std::cout << index << ' ' << admits_fifth(atlas, projections, slices, fourth, use_omissions, join_atlas) << '\n';
+        std::cout << index << ' '
+                  << admits_fifth(atlas, projections, slices, fourth, use_omissions, join_atlas, eleven_slices) << '\n';
     }
     return 0;
 }
@@ -715,7 +771,8 @@ int main(int argc, char** argv) {
     const int arguments = flags_end;
 #endif
     const std::string_view option = arguments == 2 ? argv[1] : "";
-    const bool test_list = option == "--check-list" || option == "--check-list-join";
+    const bool test_eleven = option == "--check-list-eleven";
+    const bool test_list = option == "--check-list" || option == "--check-list-join" || test_eleven;
     const bool count_only = option == "--count";
     const bool use_join = option == "--join" || test_list;
     const bool use_omissions = (use_join && option != "--check-list-join") || option == "--omissions";
@@ -758,7 +815,16 @@ int main(int argc, char** argv) {
     std::vector<Slice> slices(count);
     for (auto& slice : slices)
         if (!read_slice(slice)) return 1;
-    if (test_list) return check_fourth_list(atlas, projections, slices, join_atlas, use_omissions);
+    if (test_list) {
+        std::vector<ElevenSlice> eleven_slices;
+        if (test_eleven) {
+            if (!(std::cin >> count)) return 1;
+            eleven_slices.resize(count);
+            for (auto& slice : eleven_slices)
+                if (!read_eleven_slice(slice)) return 1;
+        }
+        return check_fourth_list(atlas, projections, slices, join_atlas, use_omissions, eleven_slices);
+    }
     Edges available;
     unsigned edge;
     if (!(std::cin >> count) || count > edge_count) return 1;

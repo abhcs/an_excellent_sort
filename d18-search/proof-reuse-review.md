@@ -878,6 +878,87 @@ The same commands generate and check the `n18-r0410`
 frontier with `--case n18-r0410 --size 6` and its
 corresponding proof archive.
 
+### Balancing an alternating path before applying S11
+
+Take a component of two consecutive matchings that is an
+alternating path starting and ending with first-layer
+comparisons. Suppose each second-layer bridge joins the
+high endpoint of one first-layer pair to the low endpoint
+of another. The first layer's image consists of the
+inequalities from its low endpoints to its high endpoints.
+
+Write the bridge output values as $u\le v$, in their
+actual output positions. In testing whether a word is in
+the two-layer image, choose the preimage of each bridge
+with $v$ on the old high endpoint and $u$ on the old low
+endpoint. These choices relax every first-layer inequality
+at once. They are therefore feasible whenever any
+preimage is feasible. The remaining constraints on the
+output word are the bridge inequalities and the
+first-layer inequalities with their endpoint roles
+carried to $u$ and $v$.
+
+Apply the bridges as the new first layer. Use the
+carried first-layer comparisons as the new second layer.
+The carried pairs are disjoint because the endpoint map
+is a permutation on the component. Each $u$ is a low
+endpoint of a carried pair and each $v$ is a high endpoint,
+so the new second layer preserves the bridge inequalities.
+Every word satisfying both sets of inequalities is fixed by
+these two matchings. The two preparations have the same
+image, and this moves one comparison from the first
+layer to the second. A single isolated first-layer pair
+is the path with no bridges.
+
+At cut three of an eighteen-wire candidate, a signed
+eleven-wire product with five sorted pairs supplies the
+first preparation layer. If its projected fourth uses
+three comparisons and contains such a path, balance the
+two preparations to four comparisons each. The same
+move applies if the fourth uses fewer than three
+comparisons. After balancing, S11 forces five
+effective comparisons in the projected fifth. All fifths
+must satisfy the resulting requirements on their routed
+supports simultaneously. An ordered pair cannot count
+toward a peak. Each actual fourth comparison orders its
+own outputs, and each earlier inequality still holds
+from the lower output available to its low endpoint to
+the higher output available to its high endpoint. This
+also supplies ordered pairs on components that were
+unaffected by the balancing move.
+
+The signed product occurs with five pairs on 176 of the
+194 remaining size-six targets of `n18-r0410`. In a
+fixed-seed sample of 8,517 fourths passing the ordinary
+count scopes, the eleven-wire preparation bound
+$C_6(11)=8$ excludes 3,937. The balanced fifth requirements
+exclude another 693 even with the complete fifth mate
+graph. Of those, 137 need a path with at least one bridge.
+The existing nine-wire catalogue join independently
+excludes all 8,517 sampled fourths.
+
+On the first fixed-third control, the new eleven-wire
+count scopes reduce the exact census before the final
+projected join from 1,180,632 to 824,987. Both replays
+leave zero fourth matchings, and neither generates any
+fifths for a tail search.
+
+Eight fixed thirds now have complete exclusions by the
+projected join. Across them, 8,455,608 fourths reach that
+join and zero survive. This leaves 186 of the size-six
+targets open. The [archive](results/r0410-balanced-six-thirds.json)
+stores the three-layer prefixes and exact census counts.
+The Python and native peak checks also agree on 4,928
+perfect fourths in a separate control.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/balanced_eleven_views.py --cover "$remaining_cover" --sample 96
+python3 d18-search/balanced_eleven_views.py \
+  --proof d18-search/results/r0410-balanced-six-thirds.json \
+  --fourth-checkpoints "$checkpoints"
+~~~
+
 ### Counting preparation comparisons before a six-layer suffix
 
 Let $C_d(n)$ be the minimum total number of comparisons in

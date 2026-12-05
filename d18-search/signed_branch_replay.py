@@ -360,7 +360,8 @@ def transport_fourth_bans(singles, pairs, orders):
 
 def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=False, catalogue_join=False,
                  path_shift=False, rich_slices=False, six_wire_paths=False, augment_fourths=False,
-                 retain_fourth=False, sparse_eleven=False, fourth_rewrite_order=None, fourth_symmetries=False,
+                 retain_fourth=False, sparse_eleven=False, balanced_eleven=False,
+                 fourth_rewrite_order=None, fourth_symmetries=False,
                  fixed_views=False, signed_products=None, fourth_bans=(), fourth_pair_bans=(), fixed_third=False,
                  early_cut_bank=None, checkpoint_dir=None, checkpoint_workers=1, partitioned=False,
                  snapshot=False, family_screen=None, fourth_families=()):
@@ -391,7 +392,18 @@ def screen_third(third, *, prefix, counter, mate_screen, header, count_mates=Fal
             legal, scopes, conflicts, path_triples, banned, banned_pairs)
     augmentations = fourth_augmentation_rules(image, legal, set(conflicts)) if augment_fourths else ()
     idle_rules = sorted(set(augmentations).union(fourth_idle_rewrite_rules(rewrites, legal)))
-    eleven_slices = list(matching_slices(counter, image, 4, oriented=True, width=11)) if sparse_eleven else ()
+    if balanced_eleven:
+        from balanced_eleven_views import comparison_scopes, product_views
+        from preparation_comparisons import minimal_scopes
+        from signed_fourth_cover import load_fiber_visitor
+
+        visitor = load_fiber_visitor(counter)
+        if visitor is None:
+            raise ValueError('The balanced eleven-wire screen needs the native signed-fiber visitor')
+        eleven_slices = product_views(visitor, image)
+        scopes = minimal_scopes((*scopes, *comparison_scopes(eleven_slices, legal)))
+    else:
+        eleven_slices = list(matching_slices(counter, image, 4, oriented=True, width=11)) if sparse_eleven else ()
     one_hit_scopes = ()
     if early_cut_bank is not None:
         one_hit_scopes = [scope for scope in early_cut_bank.fourth_scopes(counter, image, legal)
@@ -1702,6 +1714,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         HERE / 'two_run_connectivity.py', HERE / 'two_layer_cover.py', HERE / 'two_layer_topology.py',
         HERE / 'two_layer_path_shift.py', HERE / 'matching_catalogue_join.hpp',
         HERE / 'signed_mate_screen.cpp', HERE / 'matching_atlas_screen.cpp', HERE / 'nine_real_fibers.cpp',
+        HERE / 'balanced_eleven_views.py', HERE / 'preparation_comparisons.py',
         HAND / 'tokcore2.c', HAND / 'diamond_block_replay.py', HAND / 'diamond_slice_search.c',
         HAND / 'diamond_slice_discover.py', HAND / 'component_clauses.py', HAND / 'prefix_compression.py',
         HAND / 'd17_fifth_intersection.py', HAND / 'd17_fourth_compatibility.py', HAND / 'd17_residual_replay.py',
