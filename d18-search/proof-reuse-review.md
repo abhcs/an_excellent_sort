@@ -1305,12 +1305,16 @@ rows can be deleted from the graph. A wire used in every
 remaining row must also get a mate in that scope, so delete
 its other incident edges. Repeating these two deletions
 preserves every feasible wide fifth. An empty row set gives
-a refutation without an exact join. On a diagnostic sample
-of 64 fourths rejected by the mixed join and 64 it retained,
-this propagation found 35 of the rejections and retained
-all 64 of the latter fourths. A single pass of mate support
-followed by a matching covering the mandatory wires found
-none of those 64 rejections.
+a refutation without an exact join. On all 5,126 fourths
+of this control, the [native propagation replay](results/r0169-mate-propagation-census.json)
+finds 1,463 empty catalogues. The exact join rejects a further
+1,323. Both native engines were run on identical placed catalogue
+rows and agree on each of the 5,126 answers. On that run the
+native stage took 9.64 CPU seconds with propagation and 10.80
+without it, excluding the preparation of the signed views.
+A single pass of mate support followed by a matching covering
+the mandatory wires found none of the 64 rejections in the
+earlier diagnostic sample.
 
 The first perfect-third control of `n18-r0169` used 16
 checked placements and 115 distinct canonical preparation
@@ -1353,6 +1357,90 @@ Both commands can share a local replay cache. The conditional
 fifth cache is keyed by the proof implementation, the smaller
 proof inputs, the preparation, and its canonical fourth.
 A replay without a cache reconstructs the catalogues.
+
+The propagation census can be repeated separately from the
+tail proof. The comparison flag checks each projected-join
+answer against the original native engine.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/conditional_fifth_propagation.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --residuals d18-search/results/r0169-perfect-third-nine-survivors.json.gz \
+  --compare-baseline
+~~~
+
+#### Reusing incompatible pairs of fifth catalogues
+
+Two local rows can be the projections of one wide matching
+exactly when they agree on comparisons in both scopes and
+their union is a matching. These conditions depend only on
+which local wire positions are identified between the two
+placements. Any other placements with the same shared-wire
+coordinates inherit the exclusion. Extra wires outside the
+two views leave the test valid.
+
+The [nineteen checked pair rules](results/r0169-fifth-pair-rules.json)
+exclude 569 fourths of the 5,126-fourth control without
+graph propagation or the exact join. Of these, 540 were
+outside the 96-fourth sample used to find the rules.
+Propagation rejects another 894 and the exact join rejects
+1,323, with the same 2,340 survivors as before.
+[Pair-rule census](results/r0169-fifth-pair-census.json)
+
+One pair rule only needs two shared-wire identifications.
+Both eleven-wire templates have second layer
+$\{(0,4),(5,6)\}$. After fourth projection
+$\{(0,7),(1,2),(6,8),(9,10)\}$, every one of the three
+retained fifths compares $(8,10)$. After fourth projection
+$\{(2,7),(3,6),(5,8),(9,10)\}$, the sole retained fifth omits
+$(5,9)$, an unordered pair in that image. Identifying the
+first catalogue's wires $(8,10)$ with the second's $(5,9)$
+forces and forbids the same wide comparison, irrespective
+of the remaining wire identifications.
+
+Add `--pair-rules d18-search/results/r0169-fifth-pair-rules.json`
+to the propagation command to check the pair rules and apply
+them before the graph and exact stages.
+
+#### Closing further fixed thirds with the same replay
+
+Three additional fixed thirds close. The size-seven
+`n18-r0171` case leaves three fourths after the nine-wire
+join. Two lack any conditional fifth on a checked
+eleven-wire placement, and the mixed join rejects the third.
+[Size-seven proof](results/r0171-three-survivor-proof.json)
+
+The two perfect `n18-r0169` cases leave fourteen and 830
+fourths after the nine-wire join. The mixed join reduces
+the first to two fourths, and the five-layer image bank
+excludes all 74 fifths of those fourths. The mixed join
+reduces the second to 249 fourths. The cut-four views and
+direct D(17) inclusions leave 230, and the terminal replay
+excludes all 71,386 fifths.
+[Fourteen-survivor proof](results/r0169-fourteen-survivor-proof.json) ·
+[830-survivor proof](results/r0169-830-survivor-proof.json)
+
+Each terminal proof can be replayed with the corresponding
+stored fourths. All three anchored controls use combined
+placements. The two `n18-r0169` controls also use the
+five-layer refinement during fourth enumeration.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/conditional_fifth_catalogue.py \
+  --images d18-search/results/r0171-size-seven-sparse-cut-three.json.gz \
+  --residuals d18-search/results/r0171-three-survivor-fourths.json \
+  --proof d18-search/results/r0171-three-survivor-proof.json
+python3 d18-search/conditional_fifth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --residuals d18-search/results/r0169-fourteen-survivor-fourths.json \
+  --proof d18-search/results/r0169-fourteen-survivor-proof.json
+python3 d18-search/conditional_fifth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --residuals d18-search/results/r0169-830-survivor-fourths.json.gz \
+  --proof d18-search/results/r0169-830-survivor-proof.json
+~~~
 
 #### Six catalogues for unbalanced eleven-wire preparations
 
