@@ -1528,6 +1528,108 @@ python3 d18-search/wide_fourth_catalogue.py \
   --anchored --join-placements --replay-five
 ~~~
 
+The perfect third `0–4 1–5 2–8 3–9 6–10 7–11 12–16 13–17 14–15`
+of `n18-r0169` also closes. The anchored catalogue leaves
+187,335 fourths and the nine-wire join leaves 17,523. One
+checked eleven-wire placement supplies 15 conditional
+catalogues. Their mixed join with the nine-wire views leaves
+3,753 fourths, and direct D(17) image inclusions leave 1,881.
+The D(17) slices at cut four and their projected fifth checks
+exclude 1,290,078 of the 1,660,896 fifth matchings. The
+five-layer D(17) image bank excludes the remaining 370,818,
+including 339,355 by reusing already checked projections.
+A separate anchored run regenerated the same 17,523
+fourth identities, with the digest checked against the tail
+record. [Anchored census](results/r0169-17523-survivor-control.json) ·
+[Projected fourths](results/r0169-17523-survivor-fourths.json.gz) ·
+[Tail proof](results/r0169-17523-survivor-proof.json)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --controls d18-search/results/r0169-17523-survivor-control.json \
+  --anchored --join-placements --replay-five --projected-join \
+  --surviving-fourths /tmp/r0169-17523-replayed-fourths.json.gz
+python3 d18-search/conditional_fifth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --residuals /tmp/r0169-17523-replayed-fourths.json.gz \
+  --proof d18-search/results/r0169-17523-survivor-proof.json
+~~~
+
+The same preparation count can prune individual edges of an
+anchored fourth before enumeration. Suppose a rule still
+needs $b$ edges from $S$ and $W$ is the set of unused
+wires. If $uv$ is chosen, the residual matching in $S$ has
+capacity at most $\nu(S[W\setminus\{u,v\}])$, using the
+residual edge graph of the anchor. Therefore $uv$ is
+impossible if this capacity plus $1_{uv\in S}$ is below
+$b$. Removing two wires reduces matching capacity by at
+most two, so only rules within one edge of saturation
+need testing. This uses the same cached matching capacities
+as the anchor check. In eight controls across `n18-r0169`
+and `n18-r0171`, it preserved the fourth counts and
+removed 3,301 of 7,120,106 search nodes. This small reduction
+keeps the rule outside the deployed census.
+
+#### Applying the singleton landing bound before the fourth
+
+Fix a signed restriction to $r$ real inputs. After untangling
+deterministic swaps, let $g$ be the number of effective
+comparisons before the next matching $M$. Let $S$ consist of
+the effective edges for $M$, and write $k=|M\cap S|$.
+Let $h$ be the longest path of a low or high singleton
+through the effective preparation. Mark every wire on which
+a path of that length lands.
+
+Fix an input giving such a singleton and remove its path.
+This removes at least $h$ comparisons. If $M\cap S$
+compares a marked wire, use a singleton that lands there.
+That comparison is removed as well. Consequently, with a
+depth-$d$ suffix after $M$ and lower bounds $B_d$ on the
+preparation counts,
+
+$$
+g+k\ \ge\ \max\bigl(B_d(r),\ B_d(r-1)+h+
+  1_{M\cap S\text{ meets a marked wire}}\bigr).
+$$
+
+This is the same reduction used for the fifth, applied one
+layer earlier with $d=6$. A rule with scope $S$ that requires
+$b$ hits, or $b+1$ when a guarded edge is taken, can also be
+used in a matching search. Keep the ordinary requirement
+on $S$ and require $b$ hits in $S\setminus\{e\}$ for each
+guarded edge $e$.
+
+On three selected perfect thirds of `n18-r0169`, the ordinary
+twelve-, thirteen- and fourteen-wire counts leave all
+122,593 saved fourths. The landing rule excludes 421 of
+65,544 for the third beginning `0–4 1–5 2–10 3–12`.
+It excludes zero in the two controls with 17,523 and 39,526.
+One excluded fourth has eleven effective comparisons on a
+twelve-real restriction, clearing $C_6(12)=10$. Fixing
+input 12 low in that restriction leaves seven effective
+comparisons, below $C_6(11)=8$. A direct replay of the
+eleven-wire restrictions checks all 421 exclusions.
+[Anchored controls](results/r0169-fourth-landing-controls.json) ·
+[Signed example](results/r0169-fourth-landing-example.json) ·
+[421 signed restrictions](results/r0169-fourth-landing-proof.json.gz) ·
+[Landing checker](fourth_preparation_landings.py)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/wide_fourth_catalogue.py \
+  --images d18-search/results/r0169-sparse-cut-three.json.gz \
+  --controls d18-search/results/r0169-fourth-landing-controls.json \
+  --anchored --join-placements --replay-five --projected-join \
+  --surviving-fourths /tmp/r0169-fourth-landing-controls.json.gz
+python3 d18-search/fourth_preparation_landings.py \
+  /tmp/r0169-fourth-landing-controls.json.gz \
+  --output /tmp/r0169-fourth-landing-survivors.json.gz
+python3 d18-search/fourth_preparation_landings.py \
+  d18-search/results/r0169-fourth-landing-proof.json.gz --proof
+~~~
+
 #### Six catalogues for unbalanced eleven-wire preparations
 
 Suppose a projected fourth adds three effective comparisons
