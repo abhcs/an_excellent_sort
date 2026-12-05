@@ -199,7 +199,8 @@ def packed_witness(width, factors):
 def remember_witness(records, witness, retain_slots):
     chargeable = capacity = 0
     if retain_slots:
-        pattern = slot_profile(witness['scope'], 0, witness['order'], witness['second'])
+        required = sum(BITS[edge] for edge in witness['required'])
+        pattern = slot_profile(witness['scope'], required, witness['order'], witness['second'])
         chargeable, capacity = pattern.chargeable, pattern.capacity
     records.setdefault((witness['scope'], chargeable, capacity), witness)
 
@@ -241,16 +242,59 @@ def compact_families(records, group):
         remaining.difference_update(visited)
 
 
-def assemble_families(prefix, blocks, witness_bank, widths, *, retain_slots=False):
+def assemble_families(prefix, blocks, witness_bank, widths, *, retain_slots=False, required=()):
+    used = {wire for edge in required for wire in edge}
+    allowed = sum(bit for edge, bit in BITS.items() if used.isdisjoint(edge))
+    anchor = sum(BITS[edge] for edge in required)
+    if required:
+        prefix = (*prefix, required)
     parts = tuple(witness_bank.placed(block, prefix) for block in blocks)
     records = {}
     products = 0
     for width in widths:
         for selected in fitting_products(parts, width, D17_CAPS[width]):
             record = packed_witness(width, selected)
+            record['scope'] = (record['scope'] & allowed) | anchor
+            record['required'] = required
             remember_witness(records, record, retain_slots)
             products += 1
     return records, products
+
+
+def retain_families(records, group, *, retain_slots, all_scopes):
+    if retain_slots:
+        records = {key: records[key] for key in undominated_slots(records)}
+    kept = list(records.values() if all_scopes else compact_families(records, group))
+    return kept, len(records)
+
+
+def image_of_edge(edge, permutation):
+    a, b = edge
+    return tuple(sorted((permutation[a], permutation[b])))
+
+
+def internal_anchor_families(prefix, blocks, bank, widths, image, *, retain_slots, all_scopes):
+    """Require one third comparison without joining different cut-two components."""
+    active = set(fastcore.nonredundant(WIDTH, image))
+    available = active & {edge for block in blocks for edge in combinations(block, 2)}
+    group = third_symmetries(image)
+    families = []
+    anchors = products = profiles = 0
+    while available:
+        edge = min(available)
+        anchors += 1
+        available.remove(edge)
+        if not all_scopes:
+            available.difference_update(image_of_edge(edge, order) for order, _ in group)
+        records, count = assemble_families(prefix, blocks, bank, widths, retain_slots=retain_slots,
+                                           required=(edge,))
+        stabilizer = {(order, dual) for order, dual in group if image_of_edge(edge, order) == edge}
+        kept, profile_count = retain_families(records, stabilizer, retain_slots=retain_slots,
+                                              all_scopes=all_scopes)
+        families.extend(kept)
+        products += count
+        profiles += profile_count
+    return families, products, profiles, anchors
 
 
 def minimum_separations(prefix, maximum):
@@ -309,8 +353,11 @@ def main():
     parser.add_argument('--width', type=int, action='append', choices=tuple(D17_CAPS))
     parser.add_argument('--output-dir', type=Path, required=True)
     parser.add_argument('--all-scopes', action='store_true', help='retain physical placements before orbit compression')
-    parser.add_argument('--separate-components', action='store_true',
-                        help='split long alternating components by freezing one input of each separator')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--separate-components', action='store_true',
+                      help='split long alternating components by freezing one input of each separator')
+    mode.add_argument('--internal-anchors', action='store_true',
+                      help='require one internal third comparison on starts with components of at most eight wires')
     parser.add_argument('--max-cutsets', type=int, help='limit the number of minimum separators checked per start')
     parser.add_argument('--retain-slot-profiles', action='store_true',
                         help='keep incomparable spare-slot profiles for the same unordered-pair scope')
@@ -334,7 +381,15 @@ def main():
             image = prefix_image(prefix)
             blocks = components(prefix)
             cutsets = 0
-            if max(map(len, blocks)) <= MAX_LOCAL_WIDTH:
+            if args.internal_anchors:
+                if max(map(len, blocks)) > MAX_LOCAL_WIDTH:
+                    parser.error(f'{case} has a component that is too large for --internal-anchors')
+                kept, products, profiles, anchors = internal_anchor_families(
+                    prefix, blocks, bank, widths, image, retain_slots=args.retain_slot_profiles,
+                    all_scopes=args.all_scopes,
+                )
+                suffix = f' From {anchors:,} required comparisons.'
+            elif max(map(len, blocks)) <= MAX_LOCAL_WIDTH:
                 records, products = assemble_families(prefix, blocks, bank, widths,
                                                      retain_slots=args.retain_slot_profiles)
             elif args.separate_components:
@@ -354,13 +409,14 @@ def main():
                     rules, _ = find_projections(visitor, image, *direct[width])
                     for rule in rules:
                         remember_witness(records, rule.family_record(), args.retain_slot_profiles)
-            if args.retain_slot_profiles:
-                records = {key: records[key] for key in undominated_slots(records)}
-            kept = list(records.values() if args.all_scopes else compact_families(records, third_symmetries(image)))
+            if not args.internal_anchors:
+                group = None if args.all_scopes else third_symmetries(image)
+                kept, profiles = retain_families(records, group, retain_slots=args.retain_slot_profiles,
+                                                 all_scopes=args.all_scopes)
+                suffix = f' From {cutsets:,} separator sets.' if cutsets else ''
             checked = tuple(checked_families(kept, image))
             write_records(args.output_dir / f'{case}-component-families.json.gz', dict(start=case, rules=kept))
-            suffix = f' From {cutsets:,} separator sets.' if cutsets else ''
-            print(f'{case}. {products:,} products, {len(records):,} profiles, {len(checked):,} checked placements.{suffix}',
+            print(f'{case}. {products:,} products, {profiles:,} profiles, {len(checked):,} checked placements.{suffix}',
                   flush=True)
         print(f'{sum(map(len, bank.images.values())):,} distinct component images across {len(rows):,} starts.')
 

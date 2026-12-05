@@ -79,6 +79,14 @@ def route_placement(fixed, order, swaps):
     return fixed, tuple(position[wire] for wire in order)
 
 
+@lru_cache(maxsize=8192)
+def sentinel_swaps(real, fixed):
+    low = ((1 << WIDTH) - 1) & ~(real | fixed)
+    return sum(bit for (a, b), bit in BITS.items()
+               if ((real >> a & 1 and low >> b & 1)
+                   or (fixed >> a & 1 and (real | low) >> b & 1)))
+
+
 class NarrowProjection(NamedTuple):
     pattern: tuple
     scope: tuple
@@ -200,12 +208,9 @@ def find_projections(visitor, image, bank, lookup, *, observed=None, maximum=Non
             source = {word | fixed for word in mapped_image(edges_in(fiber), wires, False)}
             if not source <= image:
                 raise ValueError('A cut-two fiber fails direct inclusion')
-            low = ((1 << WIDTH) - 1) & ~(real | fixed)
-            sentinel_swaps = sum(bit for (a, b), bit in BITS.items()
-                                 if ((real >> a & 1 and low >> b & 1)
-                                     or (fixed >> a & 1 and (real | low) >> b & 1)))
+            routed_constants = sentinel_swaps(real, fixed)
             for (scope, required), proof in pending.items():
-                swaps = sentinel_swaps | sum(lift[edge] for edge in proof.swaps)
+                swaps = routed_constants | sum(lift[edge] for edge in proof.swaps)
                 rules[scope, required] = Projection(scope, required, swaps, proof.reference, fixed,
                                                     tuple(wires[i] for i in proof.order), proof.complement)
 
@@ -287,7 +292,9 @@ def checked_families(records, image):
 
     @lru_cache(maxsize=16)
     def prepared(required):
-        return fastcore.apply_layer(WIDTH, image, required)
+        used = {wire for edge in required for wire in edge}
+        allowed = sum(bit for edge, bit in BITS.items() if used.isdisjoint(edge))
+        return fastcore.apply_layer(WIDTH, image, required), allowed
 
     for record in records:
         order = tuple(record['order'])
@@ -298,7 +305,6 @@ def checked_families(records, image):
                 or type(scope) is not int or not 0 <= scope < 1 << len(BITS)):
             raise ValueError('Invalid signed projection family')
         required, = checked_layers(WIDTH, (record['required'],), 1)
-        used = {wire for edge in required for wire in edge}
         pattern = sum(BITS[edge] for edge in required)
         second, = checked_layers(width, (record['second'],), 1)
         cap = D17_CAPS[width]
@@ -307,18 +313,24 @@ def checked_families(records, image):
             raise ValueError('An invalid or repeated sparse preparation family')
         key = width, second
         if key not in templates:
-            templates[key] = fastcore.outputs(width, (sparse_first(cap), second))
-        witness = frozenset(fixed | word for word in mapped_image(templates[key], order, dual))
-        if not witness <= prepared(required):
+            words = fastcore.outputs(width, (sparse_first(cap), second))
+            full = (1 << width) - 1
+            inverted = set(fastcore.nonredundant(width, words))
+            ascending = set(fastcore.nonredundant(width, {word ^ full for word in words}))
+            ordered = tuple(ascending - inverted) + tuple((b, a) for a, b in inverted - ascending)
+            templates[key] = words, inverted & ascending, ordered
+        words, unordered, ordered = templates[key]
+        witness = {fixed | word for word in mapped_image(words, order, dual)}
+        parent, allowed = prepared(required)
+        if not witness <= parent:
             raise ValueError('A signed witness is absent after its required comparisons')
-        unordered = unordered_pairs(WIDTH, witness)
-        needed = pattern | sum(BITS[edge] for edge in unordered if used.isdisjoint(edge))
+        needed = pattern | (sum(BITS[tuple(sorted((order[a], order[b])))] for a, b in unordered) & allowed)
         if needed & ~scope:
             raise ValueError('A family omits a comparison that can alter its witness')
-        swaps = sum(BITS[edge] for edge in fastcore.nonredundant(WIDTH, witness)
-                    if edge not in unordered and used.isdisjoint(edge))
+        swaps = sentinel_swaps(sum(1 << v for v in order), fixed)
+        swaps |= sum(BITS[tuple(sorted((order[a], order[b])))] for a, b in ordered if (order[a] > order[b]) != dual)
         seen.add(placement)
-        yield Projection(scope, pattern, swaps, second, fixed, order, dual)
+        yield Projection(scope, pattern, swaps & allowed, second, fixed, order, dual)
 
 
 def lift_cut_three_families(path, prefix, image):

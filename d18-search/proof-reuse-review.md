@@ -1103,6 +1103,13 @@ classes. This leaves 564,404 of the 2,291,535 legal classes. The
 70,644 size-seven source thirds left by the previous absorption
 pass all survive this profile refinement.
 
+Trying other padding matchings on the idle first-layer wires gives
+37,988 placements and zero additional perfect-third exclusions in
+the same census. A separate trial let comparisons idle in both
+preparation layers use spare first-layer slots. Its 13,751 candidate
+profiles give zero additional exclusions in a 20,000-perfect-third
+sample and on the remaining size-seven source thirds.
+
 ~~~sh
 export PYTHONPATH=thin-layers:thin-layers/hand
 python3 d18-search/component_sparse_families.py --case n18-r0410 \
@@ -1114,6 +1121,49 @@ python3 d18-search/sparse_third_projections.py \
   --families d18-search/results/r0410-size-six-lifted-families.json.gz \
   --families d18-search/results/r0410-size-seven-width12-families.json.gz \
   --families d18-search/results/r0410-component-slot-profiles.json.gz --perfect-census --second-slots
+~~~
+
+#### Reusing components after one required third comparison
+
+Require a third comparison inside one interaction component of the
+first two matchings. Applying it changes only that component's
+image. The other local fiber proofs stay available in the same
+bank. Recompute the preparation choices for the changed component
+and combine them with the others. This gives certified witnesses
+after the required comparison. Its endpoints cannot appear in
+any other third comparison, so the absorption test uses only the
+remaining unordered pairs. A checked symmetry of the cut-two
+image carries the required comparison along with those pairs.
+
+At `n18-r0410`, ten required-comparison representatives give
+108,717 checked placements on widths 11 through 14. Applying them
+to the 70,644 open size-seven source thirds gives **1,666** new
+exclusions and leaves **68,978**. The verifier independently
+reconstructs a narrow cut-three image for each of these
+[exclusions](results/r0410-size-seven-component-anchor-proofs.json.gz).
+The same families add **47,380** perfect-third exclusions, for
+1,774,511 excluded classes and 517,024 open to this test.
+On `n18-r0381`, 221 placements from its one internal-comparison
+representative exclude zero of the 6,717 open source thirds in the
+saved sparse-image cover.
+
+Replaying repeated placements now computes unordered pairs and
+forced comparator directions once per narrow template. A placement
+transports these relations by its wire order and complement, with
+the fixed bits determining the remaining routing. The checker still
+checks the entire placed image against the wide image after its
+required comparisons.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/component_sparse_families.py --case n18-r0410 \
+  --width 11 --width 12 --width 13 --width 14 --internal-anchors \
+  --retain-slot-profiles --output-dir "$anchored_families"
+python3 d18-search/sparse_third_projections.py --cover "$unresolved_size_seven" \
+  --families "$anchored_families/n18-r0410-component-families.json.gz" \
+  --second-slots --filter-output "$remaining_size_seven"
+python3 d18-search/cut_three_sparse_images.py \
+  --proofs d18-search/results/r0410-size-seven-component-anchor-proofs.json.gz
 ~~~
 
 #### Separating long components with fixed inputs
@@ -1244,9 +1294,9 @@ projected join from 1,180,632 to 824,987. Both replays
 leave zero fourth matchings, and neither generates any
 fifths for a tail search.
 
-One hundred twenty-nine fixed thirds now have complete exclusions by
-the projected join. Across them, 162,710,966 fourths reach
-that join and zero survive. This leaves 65 of the size-six
+One hundred forty-one fixed thirds now have complete exclusions by
+the projected join. Across them, 180,860,276 fourths reach
+that join and zero survive. This leaves 53 of the size-six
 targets open at this checkpoint. The [archive](results/r0410-balanced-six-thirds.json)
 stores the three-layer prefixes and exact census counts.
 The Python and native peak checks also agree on 4,928
