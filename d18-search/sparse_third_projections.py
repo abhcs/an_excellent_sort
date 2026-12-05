@@ -1,10 +1,9 @@
-"""Use signed cut-two fibers to refute families of third matchings."""
+"""Find families of third matchings that carry sparse preparations to cut three."""
 
 import argparse
 from collections import Counter, defaultdict
 from functools import lru_cache
 import gzip
-from hashlib import sha256
 from itertools import combinations
 import json
 from pathlib import Path
@@ -337,10 +336,10 @@ def checked_families(records, image):
 
 def lift_cut_three_families(path, prefix, image):
     """Pull known cut-three witnesses back through only their effective comparisons."""
-    from cut_three_sparse_images import checked_proofs
+    from cut_three_sparse_images import checked_images
     from fifth_preimage_orientations import minimum_preimage_supports
 
-    checked = checked_proofs(path)
+    checked = checked_images(path)
     records = {}
     for row in read_records(path):
         layers = layers_key(row['layers'])
@@ -503,48 +502,9 @@ def perfect_family_counts(prefix, name, records, directory, *, use_second_slots=
         request(1, sorted(graphs), group, previous),
     ), budgeted=use_second_slots)
     return dict(family_graphs=len(graphs), labelled=total[2], orbits=total[3],
-                excluded_labels=ruled_out[2], excluded_orbits=ruled_out[3],
+                witness_labels=ruled_out[2], witness_orbits=ruled_out[3],
                 after_earlier_transfers=dict(labelled=total[4], orbits=total[5],
-                                             excluded_labels=ruled_out[4], excluded_orbits=ruled_out[5]))
-
-
-def keep_cover_rows(cover, kept):
-    """Keep the referenced proof targets and update their row indices."""
-    previous = cover['targets']
-    indices = {row['target'] for row in kept}
-    if any(type(i) is not int or not 0 <= i < len(previous) for i in indices):
-        raise ValueError('A kept source has an invalid proof target')
-    indices = sorted(indices)
-    moved = {old: new for new, old in enumerate(indices)}
-    fixed = {moved[int(i)]: proof for i, proof in cover['fixed_lemmas'].items() if int(i) in moved}
-    for row in kept:
-        row['target'] = moved[row['target']]
-    cover.update(coverage=kept, fixed_lemmas=fixed, targets=[previous[i] for i in indices])
-    cover['counts'].update(source_thirds=len(kept), proof_targets=len(indices), reused_targets=len(fixed),
-                           reused_thirds=sum(row['target'] in fixed for row in kept))
-
-
-def filter_cover(cover, prefix, saved, *, use_second_slots=False):
-    """Apply the symmetry closure of the checked families to a saved frontier."""
-    from augmentation_cover import third_symmetries
-
-    image = prefix_image(prefix)
-    active = set(fastcore.nonredundant(WIDTH, image))
-    if saved['start'] != cover['start']:
-        raise ValueError('The signed families belong to another start')
-    rules = checked_families(saved['rules'], image)
-    group = third_symmetries(image)
-    rows = cover['coverage']
-    thirds = [layers_key((entry['third'],))[0] for entry in rows]
-    if use_second_slots:
-        patterns = symmetric_slot_patterns(rules, active, group)
-        excluded = set(covered_slot_rows(thirds, patterns))
-    else:
-        patterns = tuple(symmetric_patterns(rules, active, group))
-        excluded = {row for row, _, _ in covered_masks(thirds, patterns)}
-    kept = [row for i, row in enumerate(rows) if i not in excluded]
-    keep_cover_rows(cover, kept)
-    return dict(scopes=len(patterns), before=len(rows), excluded=len(excluded), remaining=len(kept))
+                                             witness_labels=ruled_out[4], witness_orbits=ruled_out[5]))
 
 
 def main():
@@ -559,14 +519,14 @@ def main():
     parser.add_argument('--budget', type=int, default=-1,
                         help='limit each inclusion search, with -1 for exhaustive discovery')
     parser.add_argument('--cover', type=Path, help='check the source matching rows of an existing image cover')
-    parser.add_argument('--output', type=Path, help='save the resulting cut-three certificates')
+    parser.add_argument('--output', type=Path, help='save the resulting cut-three image inclusions')
     parser.add_argument('--family-output', type=Path,
                         help='save used projection families on a cover, or all families of one start')
     parser.add_argument('--families', type=Path, action='append',
                         help='replay saved families, with repeated options forming their union')
-    parser.add_argument('--lift-cut-three', type=Path, help='lift fixed-third image proofs to projection families')
+    parser.add_argument('--lift-cut-three', type=Path, help='lift cut-three inclusions to projection families')
     parser.add_argument('--filter-output', type=Path,
-                        help='save the cover remaining after the symmetry-closed families')
+                        help='withdrawn third-layer filtering mode')
     parser.add_argument('--perfect-census', action='store_true',
                         help='count the union of saved families on the full perfect-third cover')
     parser.add_argument('--second-slots', action='store_true',
@@ -578,12 +538,12 @@ def main():
         parser.error('The requested option requires --cover')
     if args.lift_cut_three is not None and (args.families or not args.family_output):
         parser.error('--lift-cut-three requires --family-output and excludes --families')
-    if args.filter_output and (not args.families or not args.cover or args.output or args.family_output):
-        parser.error('--filter-output requires --families and --cover, with no other output option')
+    if args.filter_output:
+        parser.error('Sparse cut-three witnesses constrain the fourth matching. They cannot filter a third cover.')
     if args.perfect_census and (not args.families or args.cover or args.family_output):
         parser.error('--perfect-census requires a family archive instead of a cover')
-    if args.second_slots and not (args.perfect_census or args.filter_output):
-        parser.error('--second-slots requires --perfect-census or --filter-output')
+    if args.second_slots and not args.perfect_census:
+        parser.error('--second-slots requires --perfect-census')
     if args.family_output and args.cover is None and len(args.case or ()) != 1:
         parser.error('Saving families without a cover requires one --case')
     rows = list(map(json.loads, COVER.read_bytes().splitlines()))
@@ -605,16 +565,6 @@ def main():
     used = {}
     thirds = None if cover is None else [layers_key((entry['third'],))[0] for entry in cover['coverage']]
     observed = tuple(sum(BITS[edge] for edge in third) for third in thirds) if args.targeted else None
-    if args.filter_output is not None:
-        print(json.dumps(filter_cover(cover, layers_key(rows[0]['layers']), saved,
-                                     use_second_slots=args.second_slots)), flush=True)
-        previous = cover.pop('filtered_family_sha256', None)
-        if previous is not None:
-            cover.setdefault('filtered_families', []).append([previous])
-        history = 'filtered_second_slot_families' if args.second_slots else 'filtered_families'
-        cover.setdefault(history, []).append([sha256(path.read_bytes()).hexdigest() for path in args.families])
-        args.filter_output.write_text(json.dumps(cover) + '\n')
-        return
     with TemporaryDirectory(prefix='d18-sparse-third-projections-') as directory:
         if args.perfect_census:
             if names != {start}:
@@ -657,7 +607,7 @@ def main():
                     used[rule.scope, rule.required] = rule
                     if args.output is not None:
                         archive.append(rule.proof(prefix, third, mask))
-                print('Excluded source rows by size', dict(sorted(matched.items())), flush=True)
+                print('Source rows carrying witnesses by size', dict(sorted(matched.items())), flush=True)
             elif args.family_output is not None:
                 used.update(((rule.scope, rule.required), rule) for rule in rules)
         if saved is None and args.lift_cut_three is None:

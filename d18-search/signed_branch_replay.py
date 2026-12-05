@@ -1729,7 +1729,7 @@ def fixed_third_receipt_directory(directory, proof_sha256):
         HERE / 'nine_wire_catalogue_families.py', NINE_CATALOGUE_FAMILY_PROOF,
         HERE / 'nine_wire_catalogue_transfers.py', NINE_CATALOGUE_TRANSFER_PROOF,
     )
-    identity = sha256(f'fixed-third-v1 18 7 {proof_sha256}'.encode())
+    identity = sha256(f'fixed-third-v2 18 7 {proof_sha256}'.encode())
     for path in proof_inputs:
         identity.update(sha256(path.read_bytes()).digest())
     return directory / 'fixed-thirds' / identity.hexdigest()
@@ -1742,7 +1742,12 @@ def load_fixed_third_receipts(directory):
         data = path.read_bytes()
         if sha256(data).hexdigest() != path.stem:
             continue
-        raw, key = json.loads(data)
+        record = json.loads(data)
+        # Version-one receipts could have been registered from an image
+        # inclusion that supplies fourth-layer bounds but no full proof.
+        if not isinstance(record, dict) or record.get('version') != 2:
+            continue
+        raw, key = record['layers'], record['image_key']
         prefix, third = fixed_third_layers(raw)
         layers = (*prefix, third)
         if (not isinstance(key, list) or len(key) != 2
@@ -1756,7 +1761,8 @@ def load_fixed_third_receipts(directory):
 def save_fixed_third_receipt(directory, layers):
     from r0381_obligation_cover import image_keys
 
-    data = (json.dumps((layers, image_keys((layers,))[layers])) + '\n').encode()
+    record = dict(version=2, layers=layers, image_key=image_keys((layers,))[layers])
+    data = (json.dumps(record) + '\n').encode()
     directory.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=directory, delete=False) as stream:
         temporary = Path(stream.name)

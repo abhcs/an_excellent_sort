@@ -1,4 +1,4 @@
-"""Reuse smaller image proofs by projecting entire families through a matching."""
+"""Project sparse preparation images through whole families of matchings."""
 
 from argparse import ArgumentParser
 from collections import OrderedDict, defaultdict
@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from augmentation_cover import third_symmetries
-from cut_three_sparse_images import D17_CAPS, checked_proofs, sparse_first
+from cut_three_sparse_images import D17_CAPS, checked_images, sparse_first
 from d17_cut_four import unordered_pairs
 from diamond_classes import mapped_image
 from r0381_obligation_cover import COVER, WIDTH, fastcore, layers_key, map_image, prefix_image
@@ -17,7 +17,7 @@ from r0381_third_cover import pack_image, packed_layer
 from signed_fourth_cover import BITS, edges_in
 from sparse_third_projections import (
     EDGES, checked_families, columns_from_masks, covered_slot_columns, covered_slot_masks,
-    keep_cover_rows, merge_families, read_records, slot_profile, symmetric_slot_patterns, write_records,
+    merge_families, read_records, slot_profile, symmetric_slot_patterns, write_records,
 )
 
 
@@ -90,7 +90,7 @@ def prepare_images(records, image, group):
 
 
 def projected_image_rows(masks, image, prepared, ranks, *, direct_limit=16):
-    """Return candidate indices with a refuted sparse preparation in their image."""
+    """Return candidate indices carrying a sparse preparation for a fourth-layer constraint."""
     columns = columns_from_masks(masks)
     mates = matching_mate_columns(columns)
     remaining = (1 << len(masks)) - 1
@@ -135,17 +135,18 @@ def projected_image_rows(masks, image, prepared, ranks, *, direct_limit=16):
 
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--proofs', type=Path, action='append', required=True)
+    parser.add_argument('--images', '--proofs', dest='images', type=Path, action='append', required=True,
+                        help='archives of checked signed sparse images')
     parser.add_argument('--families', type=Path, action='append', default=[])
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--frontier-dir', type=Path)
-    source.add_argument('--cover', type=Path, help='filter a saved image cover while keeping its verified targets')
+    source.add_argument('--cover', type=Path, help='count witnesses on the matching rows of a saved image cover')
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--remaining-dir', type=Path)
+    parser.add_argument('--remaining-dir', type=Path, help='withdrawn third-layer filtering mode')
     args = parser.parse_args()
+    if args.remaining_dir:
+        parser.error('Sparse cut-three witnesses constrain the fourth matching. They cannot filter a third frontier.')
     if args.cover:
-        if args.remaining_dir:
-            parser.error('--remaining-dir requires --frontier-dir')
         cover = read_records(args.cover)
         start = cover['start']
     else:
@@ -158,9 +159,8 @@ def main():
     image = prefix_image(prefix)
     group = third_symmetries(image)
     records = []
-    for path in args.proofs:
-        checked_proofs(path)
-        records.extend(read_records(path))
+    for path in args.images:
+        records.extend(checked_images(path).values())
     prepared, ranks = prepare_images(records, image, group)
     print(f'{len(prepared):,} placed sparse images', flush=True)
     patterns = ()
@@ -170,7 +170,7 @@ def main():
             raise ValueError('The pulled-back families belong to a different two-layer start')
         active = set(fastcore.nonredundant(WIDTH, image))
         patterns = symmetric_slot_patterns(checked_families(family_bank['rules'], image), active, group)
-    hashes = [sha256(path.read_bytes()).hexdigest() for path in (*args.proofs, *args.families)]
+    hashes = [sha256(path.read_bytes()).hexdigest() for path in (*args.images, *args.families)]
 
     def screen(masks):
         pulled = set(covered_slot_masks(masks, patterns)) if patterns and masks else set()
@@ -179,37 +179,27 @@ def main():
         return pulled, {pending[i] for i in projected}
 
     if args.cover:
-        fixed = set(map(int, cover['fixed_lemmas']))
-        open_rows = [i for i, row in enumerate(cover['coverage']) if row['target'] not in fixed]
-        masks = [sum(BITS[tuple(edge)] for edge in cover['coverage'][i]['third']) for i in open_rows]
+        masks = [sum(BITS[tuple(edge)] for edge in row['third']) for row in cover['coverage']]
         pulled, projected = screen(masks)
-        excluded = {open_rows[i] for i in pulled | projected}
-        keep_cover_rows(cover, [row for i, row in enumerate(cover['coverage']) if i not in excluded])
-        counts = dict(before=len(masks), pulled_back_excluded=len(pulled), projected_excluded=len(projected),
-                      remaining=len(masks) - len(excluded), source_sha256=hashes)
-        cover.setdefault('projected_image_passes', []).append(counts)
+        counts = dict(start=start, tested=len(masks), pulled_back_witnesses=len(pulled),
+                      additional_projected_witnesses=len(projected), source_sha256=hashes)
         print(json.dumps(counts), flush=True)
         if args.output:
-            write_records(args.output, cover)
+            write_records(args.output, counts)
         return
 
-    if args.remaining_dir:
-        args.remaining_dir.mkdir(parents=True, exist_ok=True)
     rows = []
     for path in paths:
         data = read_records(path)
+        if data.get('frontier_version') != 2:
+            raise ValueError(f'Regenerate {path} without sparse-witness exclusions')
         census, masks = data['census'], data['masks']
         if data['start'] != start or len(masks) != census['remaining_orbits']:
             raise ValueError(f'Inconsistent idle-pair frontier in {path}')
         pulled, projected = screen(masks)
-        excluded = pulled | projected
-        row = dict(census, pulled_back_excluded=len(pulled), projected_excluded=len(projected),
-                   remaining_orbits=len(masks) - len(excluded))
+        row = dict(census, pulled_back_witness_orbits=len(pulled), additional_projected_witness_orbits=len(projected))
         rows.append(row)
         print(json.dumps(row), flush=True)
-        if args.remaining_dir:
-            write_records(args.remaining_dir / path.name, dict(start=start, census=row,
-                          masks=[mask for i, mask in enumerate(masks) if i not in excluded]))
     if args.output:
         write_records(args.output, dict(start=start, idle_orbits=rows, source_sha256=hashes))
 

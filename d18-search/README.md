@@ -34,6 +34,12 @@ selected branches measure the reach of their lemmas on those
 branches. The denominator for complete exclusions is the
 [411-start cover](results/complete18-d10/audit.json).
 
+The D(17) sparse cut-three placements constrain the fourth matching.
+They leave seven layers at cut three, which exceeds the sparse
+premise's six-layer allowance. The earlier size-six through size-nine
+third-layer exclusion counts based on those placements are withdrawn.
+[Depth accounting and affected results](proof-reuse-review.md#correction-to-the-sparse-cut-three-results)
+
 The saved [rank-profile results](two-layer-capacity-proofs.md)
 give the sharp normalized-ending capacity bound floor(7n/2)-3 for n>=17
 and an exact O(n |U|) test for two-layer completion once the prefix image U

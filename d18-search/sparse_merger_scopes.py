@@ -12,6 +12,15 @@ from two_run_connectivity import component_masks
 
 # T_3(width, cap) >= 10 in the D(17) descent.
 D17_CAPS = {11: 2, 12: 3, 13: 4, 14: 5}
+D17_SPARSE_LAYERS = 3
+D17_SPARSE_LOWER_DEPTH = 10
+D17_SPARSE_SUFFIX_LIMIT = D17_SPARSE_LOWER_DEPTH - 1 - D17_SPARSE_LAYERS
+
+
+def require_sparse_suffix(remaining):
+    if not 0 <= remaining <= D17_SPARSE_SUFFIX_LIMIT:
+        raise ValueError(f'The D(17) sparse-start bound leaves at most {D17_SPARSE_SUFFIX_LIMIT} '
+                         f'suffix layers, but this exclusion has {remaining}')
 
 
 def preparation_fits(sizes, cap):

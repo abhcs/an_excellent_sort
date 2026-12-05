@@ -311,7 +311,15 @@ def record_fixed_lemmas(cover, matches, prefix, lemmas):
     return targets
 
 
+def require_unfiltered_third_cover(cover):
+    withdrawn = ('early_family_sha256', 'filtered_family_sha256', 'filtered_families',
+                 'filtered_second_slot_families', 'projected_image_passes')
+    if any(key in cover for key in withdrawn):
+        raise ValueError('Regenerate the image cover without the withdrawn sparse third-layer filters')
+
+
 def reuse_fixed_lemmas(cover, prefixes, *, lemmas=None):
+    require_unfiltered_third_cover(cover)
     width = cover.setdefault('width', WIDTH)
     depth = cover.setdefault('remaining_layers', SUFFIX_LAYERS)
     if (width, depth) != (WIDTH, SUFFIX_LAYERS):

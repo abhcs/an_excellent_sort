@@ -120,9 +120,11 @@ def main():
     rows = []
     for path in frontiers:
         frontier = read_records(path)
+        if frontier.get('frontier_version') != 2:
+            raise ValueError(f'Regenerate {path} from the structural census without sparse-witness exclusions')
         census, masks = frontier['census'], frontier['masks']
         idle = tuple(census['idle'])
-        before = census.get('remaining_orbits', census['legal_orbits'] - census['excluded_orbits'])
+        before = census['remaining_orbits']
         if frontier['start'] != start or len(masks) != before:
             raise ValueError(f'Inconsistent idle-pair frontier in {path}')
         if masks:
@@ -134,7 +136,7 @@ def main():
         rows.append(row)
         print(json.dumps(row), flush=True)
         if args.remaining_dir:
-            write_records(args.remaining_dir / path.name, dict(start=start, census=row,
+            write_records(args.remaining_dir / path.name, dict(start=start, census=row, frontier_version=2,
                           masks=[mask for i, mask in enumerate(masks) if i not in removed]))
     if args.output:
         write_records(args.output, dict(start=start, idle_orbits=rows))

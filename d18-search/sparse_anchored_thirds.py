@@ -1,4 +1,4 @@
-"""Apply checked one-comparison sparse witnesses to saved third matchings."""
+"""Count one-comparison sparse witnesses on saved third matching families."""
 
 from argparse import ArgumentParser
 from collections import defaultdict
@@ -96,8 +96,10 @@ def main():
     parser.add_argument('--families', type=Path, action='append', required=True)
     parser.add_argument('--frontier-dir', type=Path, required=True)
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--remaining-dir', type=Path)
+    parser.add_argument('--remaining-dir', type=Path, help='withdrawn third-layer filtering mode')
     args = parser.parse_args()
+    if args.remaining_dir:
+        parser.error('Sparse cut-three witnesses constrain the fourth matching. They cannot filter a third frontier.')
     bank = merge_families(args.families, keep_slot_profiles=True)
     start = bank['start']
     prefix = next(layers_key(row['layers']) for row in map(json.loads, COVER.read_bytes().splitlines())
@@ -112,24 +114,21 @@ def main():
     masks = []
     for path in frontiers:
         frontier = read_records(path)
+        if frontier.get('frontier_version') != 2:
+            raise ValueError(f'Regenerate {path} without sparse-witness exclusions')
         census = frontier['census']
-        before = census.get('remaining_orbits', census['legal_orbits'] - census['excluded_orbits'])
+        before = census['remaining_orbits']
         if frontier['start'] != start or len(frontier['masks']) != before:
             raise ValueError(f'Inconsistent idle-pair frontier in {path}')
-        counts.append((path.name, census, len(masks), before))
+        counts.append((census, len(masks), before))
         masks.extend(frontier['masks'])
     live = anchor_survivors(masks, profiles, third_symmetries(image),
-                            report=lambda edge, left: print(f'{edge} -> {left:,} remaining', flush=True))
-    if args.remaining_dir:
-        args.remaining_dir.mkdir(parents=True, exist_ok=True)
+                            report=lambda edge, left: print(f'{edge} -> {left:,} without a witness', flush=True))
     rows = []
-    for filename, census, offset, before in counts:
-        remaining = [masks[i] for i in range(offset, offset + before) if live[i]]
-        row = dict(census, anchored_excluded=before - len(remaining), remaining_orbits=len(remaining))
+    for census, offset, before in counts:
+        row = dict(census, anchored_witness_orbits=before - sum(live[offset:offset + before]))
         rows.append(row)
         print(json.dumps(row), flush=True)
-        if args.remaining_dir:
-            write_records(args.remaining_dir / filename, dict(start=start, census=row, masks=remaining))
     if args.output:
         hashes = [sha256(path.read_bytes()).hexdigest() for path in args.families]
         write_records(args.output, dict(start=start, idle_orbits=rows, profile_sha256=hashes))

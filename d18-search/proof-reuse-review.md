@@ -18,6 +18,32 @@ have identical states after a checked relabelling can share a proof.
 An inclusion in the right direction is enough. A proof about a capped
 suffix also needs the relevant cap on the wider restriction.
 
+## Correction to the sparse cut-three results
+
+The D(17) premise is (T_3(r,r-9)\ge10) for (11\le r\le14).
+It excludes **six** remaining layers after three capped preparation
+layers. Two capped layers, an empty third, and seven suffix layers
+total ten. A seven-layer exclusion does not follow. The repository's
+eight-layer eleven-wire sorter with first matching size three gives
+a counterexample. Split that matching into two capped layers of
+sizes one and two, and its seven-layer suffix still sorts the
+resulting signed-image template.
+
+The cut-three image placements remain usable as evidence about
+the **fourth matching**. The reported third-layer exclusions from
+these placements are withdrawn. This includes the claimed closure
+of all size-six thirds of `n18-r0410`, the size-seven through size-nine
+frontier reductions by these families, and the cross-start exclusion
+counts from `79f2930`. The corresponding historical census JSON files
+are retained as records of the prior runs. They do not certify any
+seven-layer exclusion. The 194 separate exact projected-join records
+at `n18-r0410` use a different proof and can be replayed individually.
+The six-layer cut-four uses of the D(17) premise remain valid.
+
+The fixed-third receipt schema was changed to keep these historical
+registrations out of subsequent proofs. Any frontier generated using
+the withdrawn third filters needs to be regenerated.
+
 ## Audit of reuse across searches
 
 ### Coverage at the two-layer starts
@@ -51,9 +77,8 @@ every start. The per-start perfect counts range from 9,389,344
 to 13,745,325, with a median of 12,044,852. The standalone
 cover of `n18-r0381` shows how much symmetry and transfers
 can change the scale on one start. Its 13,894 augmented
-third orbits have 6,016 open proof targets after checking
-the eleven-wire slices below. A partition under one
-such target measures only work within that target.
+third orbits supply a separate normalization baseline.
+A partition under one fixed third measures only work within that target.
 [Labelled census](r0381-third-cover.md#augmentation-across-the-full-d18-cover) ·
 [Standalone obligation cover](three-layer-endings.md#reusing-the-fixed-cut-three-image)
 
@@ -590,57 +615,27 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/diamond_pair_transfers.py
 ~~~
 
-### Using the D(17) sparse starts before choosing a perfect third
+### Using the D(17) sparse starts to constrain the fourth
 
-The [D(17) descent](../thin-layers/d17-residual-cover.md#assembling-the-descent)
-gives $T_3(r,r-9)\ge 10$ for $11\le r\le14$.
-On a signed restriction with $r$ real inputs, if the first
-three wide layers fit in two layers with at most $r-9$
-comparisons each, add an empty layer. The seven-layer suffix
-of a putative depth-ten sorter would then violate this bound.
+Suppose the cut-three image contains a signed copy of a narrow image
+prepared by two matchings of at most (a=r-9) comparisons each,
+where (11\le r\le14). For a fourth matching, remove comparisons
+involving a sentinel or an ordered pair of that image. Their action is
+fixed routing and is disjoint from the retained comparisons. If the
+projected fourth has at most (a) effective comparisons, it supplies
+a third preparation layer within the cap. Six sorting layers would
+give a depth-nine narrow sorter, contradicting (T_3(r,a)\ge10).
+Thus every fourth matching must use at least (a+1) unordered
+pairs of that witness.
 
-Suppose the first two wide layers are perfect and the
-second repeats no first comparison. With $18-r$ sentinels
-each of the first two layers has at least $r-9$ real-real
-comparisons. Those in the second layer join values from
-different first pairs, which vary independently. They are
-all effective, as are the real-real comparisons in the
-first layer. Hence both sparse slots are full. A witness
-requires the sentinels to occupy distinct pairs in both
-layers and every comparison of the third to act by fixed
-routing on the restriction.
-
-The cut-one sentinel state is determined by the choice of
-first pairs and by which endpoint contains the sentinel.
-For each placement trace the real Boolean functions to
-cut two. Keep only active third edges that touch a sentinel
-or for which one Boolean function is ordered below the
-other throughout that restriction. Every perfect matching
-of the resulting graph has a proof using the same signed
-placement. This tests all input restrictions that can
-achieve the two sparse slots on these starts, including
-reschedulings by commutation and deletion of deterministic
-comparisons. It requires no actual third-layer image scan.
-
-On the 113 perfect-second starts this gives 16,866 distinct
-nonempty graphs from 572,671 placements. Their union
-contains 11,104,927 labelled perfect thirds in 4,143,013
-cut-two symmetry classes across 79 starts. Removing every
-orbit already covered by the four-, six-, or eight-wire
-earlier-start transfers leaves **3,811,395 additional
-classes** in the same 79 starts. These are direct
-exclusions using the smaller-width proof. The union counter
-uses an integer index for each matching, so multiple
-placements cannot count the same matching twice. It tests
-the older transfer rules on the entire orbit.
-
-All 5,290 eligible placements of `n18-r0000` give graphs
-with no perfect matching.
-
-~~~sh
-PYTHONPATH=thin-layers:thin-layers/hand \
-  python3 d18-search/sparse_third_descent.py
-~~~
+The cut-two projection rules discover whole families of thirds on
+which the witness is present. A zero-comparison family requires only
+fixed routing on the witness. A family with a partial third matching
+first checks the image after the required comparisons. Further
+effective comparisons can be put into spare second-layer slots
+when they use only wires idle in that preparation layer. The result
+is again a two-layer narrow image, carried forward to constrain the
+fourth. The family census measures where such a constraint applies.
 
 ### A width bound for signed matching images
 
@@ -749,478 +744,32 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/cut_three_sparse_images.py
 ~~~
 
-#### Closing cut-three images by eleven-wire inclusions
+#### Sharing sparse preparations at cut three
 
-A signed slice of an eighteen-wire cut-three image can
-contain an eleven-wire image prepared by two layers of at
-most two comparisons each. A seven-layer suffix for the
-wide image would restrict to a sorter for that narrow
-image. Prepending the two narrow layers and an empty third
-would produce a depth-nine sorter counted by $T_3(11,2)$,
-contradicting the checked bound of ten.
-[Eleven-wire bound](../thin-layers/d17-residual-cover.md#assembling-the-descent)
+A direct signed slice, or a product of checked component images, can
+supply a sparse preparation at cut three. The geometric checks
+used by the existing family archives remain valid. In particular, a
+required comparison inside a component only changes that component's
+local image. To handle a crossing comparison, omit selected second
+comparisons and fix one input of each. Their action on the restricted
+image is then a fixed permutation. Pull the required third
+comparisons back through that permutation before factoring the
+image over the resulting components.
 
-The [standalone `n18-r0381` archive](results/r0381-sparse-cut-three.json.gz)
-records 7,148 checked eleven-wire placements from eight
-narrow templates. The scan found 3,273 on existing proof
-targets and 3,875 on the remaining source thirds. Applying
-the proofs and exact image equivalences grows the settled
-source count from 27 to **7,177 of 13,894** and reduces the
-referenced open targets from **12,301 to 6,016**.
-
-| Third comparisons | Settled source thirds | Open source thirds |
-| ---: | ---: | ---: |
-| 7 | 773 | 101 |
-| 8 | 6,355 | 4,262 |
-| 9 | 49 | 2,354 |
-
-Four of the direct closures belong to the 322 perfect-third
-classes in the ordered census above. These four are disjoint
-from the two-diamond transfers, leaving 229 in that census.
-With 11 reals checked, the follow-up scans with 12, 13 and 14
-found zero new inclusions in the standalone cover.
-
-The same eleven-wire verifier closes **1,993 of 30,890**
-canonical size-seven through size-nine thirds in the
-`n18-r0169` inventory. It closes 1,697 size-seven,
-281 size-eight and 15 size-nine thirds.
-[Checked `n18-r0169` archive](results/r0169-sparse-cut-three.json.gz)
-
-The checker reconstructs each narrow image and validates
-its complete signed copy in the wide image. It can also
-register the checked images as completed fixed-third
-proofs for the signed branch replay.
+Given a checked cut-three inclusion, choose preimages of its rows
+with a fixed orientation on as many third comparisons as possible.
+After undoing their routing, the remaining comparisons specify a
+partial third matching for which the same witness is present.
+This is how the direct archives can supply reusable fourth-layer
+constraints for additional thirds.
 
 ~~~sh
 export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/cut_three_sparse_images.py --proofs \
-  --cover "$standalone_cover" --output "$checked_cover" \
-  --fourth-checkpoints "$checkpoints"
-python3 d18-search/cut_three_sparse_images.py \
-  --proofs d18-search/results/r0169-sparse-cut-three.json.gz \
-  --fourth-checkpoints "$checkpoints"
-~~~
-
-#### Proving third families from cut-two fibers
-
-Fix a signed eleven-wire fiber $F$ of a cut-two image.
-Let $U$ be the set of real pairs on which both input orders
-occur in $F$. A third matching $M$ acts on $F$ by applying
-the narrow matching $M\cap U$ and then relabelling wires.
-Each comparison outside $U$ acts on the entire fiber by a
-fixed swap or the identity. Its endpoints are disjoint from
-the selected comparisons of $U$.
-
-If the narrow child $P(F)$ contains a checked eleven-wire
-template for $T_3(11,2)$, then the condition $M\cap U=P$
-excludes every corresponding wide third. The checker
-memoizes the narrow image and its projected comparisons.
-It verifies the narrow inclusion once, checks each lifted
-parent fiber against the actual cut-two image, and transports
-the reference and fixed values through the selected swaps.
-An edge index applies the rules before the corresponding
-third-layer images are built. The materialized certificates
-also pass the independent cut-three image check.
-
-On `n18-r0381`, 2,496 eligible signed fibers use only
-78 distinct narrow images. The zero- and one-comparison
-projections give 8,128 rules and recover 6,907 of the
-already settled source thirds, including 771 at size seven.
-The same rule removes 1,690 size-seven thirds from the
-`n18-r0169` inventory. Testing every two-comparison
-projection finds no additional rule at those two starts
-or at `n18-r0171`.
-
-Across these starts and the `n18-r0000` and `n18-r0042`
-controls, 5,530 signed placements share 184 distinct
-eleven-wire images at cut two.
-
-The complete size-seven frontier of `n18-r0171` has
-11,097 thirds after the established augmentation checks.
-The cut-two rules exclude 7,923. A direct eleven-wire
-scan of the remaining images adds 76 exclusions, leaving
-**3,098**. Wider scans on 12, 13 and 14 reals add zero.
-The previously registered fixed-third proofs close zero
-members of that frontier. The
-[archive](results/r0171-size-seven-sparse-cut-three.json.gz)
-records all 7,999 closures. The 101 open size-seven
-source thirds of `n18-r0381` still require further proofs.
-
-An exploratory scan with two narrow preparation layers each
-capped at three found signed placements on 100 of those 101
-source obligations. The seven-layer replays of the 30
-resulting eleven-wire templates reached their limits. These
-placements add no verified exclusions.
-
-The complete size-six frontier of `n18-r0410` has 6,733
-thirds after the same augmentation checks. The early rules
-exclude 6,532 using at most one projected comparison.
-The two-comparison search finds further rules with the same
-coverage on this frontier. A direct scan then closes six
-more thirds on eleven reals and one on twelve. The
-[archive](results/r0410-size-six-sparse-cut-three.json.gz)
-contains all 6,539 proofs. The checked image-equivalence
-pass keeps all 194 remaining obligations.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/dense_third_census.py --case n18-r0171 \
-  --idle-orbit-frontier --size 7 --jobs 1 --output "$frontier"
-python3 d18-search/sparse_third_projections.py --cover "$frontier" \
-  --output "$projected_proofs"
-python3 d18-search/cut_three_sparse_images.py \
-  --proofs d18-search/results/r0171-size-seven-sparse-cut-three.json.gz \
-  --cover "$frontier" --output "$checked_cover" \
-  --fourth-checkpoints "$checkpoints"
-~~~
-
-The same commands generate and check the `n18-r0410`
-frontier with `--case n18-r0410 --size 6` and its
-corresponding proof archive.
-
-#### Scopes from the certified image
-
-Let $X$ be the cut-two image and let $P$ be a partial
-third matching. Suppose $P(X)$ contains a signed placement
-of a two-layer sparse-start image $W$ from the D(17) proof.
-For any extension $P\cup R$, the comparisons in $R$ are
-disjoint from $P$ and can be applied after it. If none
-compares an unordered pair on the placed $W$, they act on
-that image by fixed routing. The cut-three image still
-contains the signed D(17) witness, and seven more layers
-cannot sort it. Thus a third containing $P$ must hit an
-unordered pair of $W$ disjoint from the endpoints of $P$.
-
-A family certificate records $P$ and the signed placement.
-Replay checks the entire placed image against $P(X)$
-once for the family. Each zero-comparison family gives an
-ordinary edge-hit requirement on the third. Its checked
-cut-two symmetry translates give the same requirements on
-the other matchings of the orbit. The generator can prune
-a partial matching as soon as one of its unhit scopes has
-no eligible edge left between unassigned wires.
-
-On the size-six census of `n18-r0410`, 207 zero-comparison
-witnesses account for all 6,532 early closures. Closing
-their scopes under cut-two symmetry and discarding implied
-scopes gives 708 requirements. The generator sends only
-215 orbits to the actual-image augmentation step, with 201
-left after the paired-augmentation step. Comparing the
-full lists gives exactly the same 201 targets as the old
-census followed by the early exclusions.
-
-The same lemma reaches perfect thirds at the same start.
-The table counts the union of the matching families under
-cut-two symmetry, without constructing third-layer images
-for the counted matchings. There are 13,745,325 legal
-labelled perfect thirds in 2,291,535 symmetry classes.
-
-| Scope rule and signed widths | Labelled perfect thirds excluded | Symmetry classes excluded |
-| --- | ---: | ---: |
-| Whole cut-two fiber, 11 reals | 0 | 0 |
-| Certified witness, 11 reals | 2,217,484 | 369,697 |
-| Certified witnesses, 11 through 13 reals | 2,288,349 | 381,524 |
-| Certified witnesses, 11 through 14 reals | 2,288,573 | 381,562 |
-
-The [perfect-third archive](results/r0410-perfect-third-families.json.gz)
-keeps 3,986 checked placements, one per orbit of a scope.
-These direct exclusions cover 16.65% of the legal perfect
-third classes at this start.
-
-The 708 early scopes leave 212,675 size-seven orbits after
-the two augmentation steps. Applying the symmetry closure
-of the full archive to those source matchings excludes
-another 131,535 and leaves 81,140. That second check
-operates on indexed matching edges and uses no cut-three
-image scans. Allowing one effective comparison in the
-eleven-wire cut-two projection yields 658 additional
-[families](results/r0410-size-seven-effective-families.json.gz).
-Their symmetry closure excludes 9,763 of the 81,140 and
-leaves 71,377. Three of the exclusions use the symmetry
-closure, and each also has a directly checked cut-three
-inclusion. Another [22 twelve-wire families](results/r0410-size-seven-width12-families.json.gz)
-exclude 68 of those 71,377, leaving 71,309.
-
-Targeted discovery can examine the effective projections
-of the requested thirds on each cut-two fiber. It recovers
-the known width-twelve exclusion among the 201 residual
-size-six thirds. On eleven reals, checking every effective
-projection of those 201 thirds found no further witness
-from a single cut-two fiber.
-
-There is a complementary way to obtain the same family
-certificates. Start from a signed witness already checked
-at cut three. Choose preimages of its rows with a common
-orientation on as many third comparisons as possible.
-Apply just the remaining, effective comparisons to the
-preimages. Undo the fixed routing on the witness and
-check the resulting signed placement against that partial
-third's image. This allows the witness rows to come from
-different signed fibers at cut two. The seven direct
-size-six proofs give [eleven such families](results/r0410-size-six-lifted-families.json.gz),
-eight with empty $P$ and three with one required comparison.
-
-Combining the perfect-third archive with the families
-learned on the size-six and size-seven frontiers raises
-the exact perfect-third exclusion count to 588,955
-classes, or 25.70% of the legal perfect thirds of this
-start. The union contains 3,532,670 distinct labelled
-matchings.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/sparse_third_projections.py \
-  --families d18-search/results/r0410-perfect-third-families.json.gz \
-  --families d18-search/results/r0410-size-seven-effective-families.json.gz \
-  --families d18-search/results/r0410-size-six-lifted-families.json.gz \
-  --families d18-search/results/r0410-size-seven-width12-families.json.gz --perfect-census
-python3 d18-search/dense_third_census.py --case n18-r0410 \
-  --idle-orbit-frontier --size 6 --jobs 1 \
-  --cut-two-families d18-search/results/r0410-size-six-early-families.json.gz --output "$remaining_cover"
-python3 d18-search/sparse_third_projections.py --cover "$size_seven_cover" \
-  --families d18-search/results/r0410-perfect-third-families.json.gz --filter-output "$filtered_cover"
-~~~
-
-#### Composing witnesses from independent components
-
-The interaction components of the first two matchings have disjoint
-inputs and outputs. Their images form a Cartesian product, and fixing
-some output wires to constants gives the product of the corresponding
-local fibers. In each local fiber, look for an included two-layer image
-on its free wires and record the number of comparisons in each layer.
-A choice of local images composes to a valid two-layer preparation
-because the layers on different components are disjoint. Width and both
-layer sizes add. If the resulting width is $r\in\{11,12,13,14\}$ and
-both sizes are at most $r-9$, the sparse-start lower bound supplies
-a D(17) witness at cut two. An empty third on the narrow instance
-would leave seven layers, so every admissible actual third must hit
-the witness's unordered-pair scope.
-
-The search caches the local fiber proofs under checked signed image
-equivalence. A table indexed by remaining width and the two remaining
-comparison budgets determines which local choices can be combined.
-When packing a certificate, extra disjoint comparisons on first-layer
-idle wires can pad that layer to its cap. Padding restricts the
-preparation image, preserving its inclusion. Every final placement is
-replayed directly against the original cut-two image.
-
-The ten starts made from three six-wire components use just three
-signed component images between them. At width 11, the direct
-whole-fiber search excluded 981,764 of their 19,652,627 legal perfect
-third classes. Adding the component witnesses raises the union to
-1,792,735 classes across eight starts. After removing the overlap
-with the earlier closed-component transfers, the count rises from
-959,737 to 1,749,906, a gain of 790,169 classes. The
-[per-start census](results/component-eleven-perfect-census.json)
-compares only these width-eleven families and the earlier transfers.
-
-For `n18-r0410`, composing on 11 through 14 reals gives
-[12,784 checked placements](results/r0410-component-third-families.json.gz).
-Together with the four existing archives, they exclude **695,820**
-perfect third classes, up from 588,955, or 30.36% of that start's legal
-perfect thirds. The union covers 4,173,526 labelled matchings.
-On the 71,309 previously open size-seven source thirds, the same
-component archive excludes 48 and leaves 71,261.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/component_sparse_families.py --case n18-r0410 \
-  --width 11 --width 12 --width 13 --width 14 --output-dir "$component_families"
-python3 d18-search/sparse_third_projections.py \
-  --families d18-search/results/r0410-perfect-third-families.json.gz \
-  --families d18-search/results/r0410-size-seven-effective-families.json.gz \
-  --families d18-search/results/r0410-size-six-lifted-families.json.gz \
-  --families d18-search/results/r0410-size-seven-width12-families.json.gz \
-  --families d18-search/results/r0410-component-third-families.json.gz --perfect-census
-~~~
-
-#### Absorbing comparisons into the narrow preparation
-
-Suppose a checked witness, after the required comparisons $P$,
-uses narrow preparation layers $A,B$ of cap $a=r-9$. In an
-extension of $P$, let $E$ be the comparisons on unordered
-pairs of the witness. If all their endpoints are idle in $B$
-and $|E|\le a-|B|$, pull $E$ back to the narrow wires and
-combine it with $B$ in the same layer. The other comparisons
-of the extension have fixed routing on the witness. They
-are disjoint from $E$, so the same routing applies after
-$E$. The cut-three image contains a signed copy of the
-two-layer preparation $A,B\cup E$. The sparse D(17) depth
-bound again rules out a seven-layer suffix.
-
-Each witness therefore forces a comparison on an unordered
-pair incident to $B$, or more than $a-|B|$ comparisons on
-unordered pairs between wires idle in $B$. On a family
-with required comparisons this applies to the remaining
-matching once those comparisons are selected. The census
-deletes the first set of pairs and charges the second set
-against the spare slots while enumerating perfect matchings.
-The saved-frontier checker applies the same constraints
-to its indexed matching rows.
-
-On `n18-r0410`, the five archives from the preceding command
-exclude **1,314,528** perfect classes with `--second-slots`,
-compared with 695,820 with fixed routing alone. The expanded
-union covers 7,884,834 labelled matchings, or 57.36% of the
-legal perfect thirds, leaving **977,007** classes open to this
-test. Across the ten three-component starts, the eleven-wire
-witnesses exclude 6,559,296 classes after overlap with the
-earlier closed-component transfers, up from 1,749,906. The
-[census](results/component-eleven-perfect-census.json) records
-the additional exclusions in seven starts.
-
-Among the 71,261 `n18-r0410` size-seven source thirds left by
-the component archive, the five archives jointly exclude 597
-by fixed routing and another 20 by absorption. The
-[617 resulting narrow images](results/r0410-size-seven-checked-slot-proofs.json.gz)
-were independently materialized and checked for inclusion in
-the actual cut-three images. There are 70,644 source thirds
-left after applying these archives to that frontier.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/cut_three_sparse_images.py \
-  --proofs d18-search/results/r0410-size-seven-checked-slot-proofs.json.gz
-~~~
-
-#### Keeping the spare-slot profiles of a scope
-
-Two witnesses can induce the same unordered-pair scope and spend
-their second-layer comparisons on different wires. A scope alone
-therefore identifies the fixed-routing rule but loses some of the
-absorption rules. For a fixed scope, record its chargeable subset
-and the number of available slots. One profile covers another when
-it has a superset of the chargeable pairs and at least as many
-slots. Keep the undominated profiles and act on the scope and its
-chargeable subset together under the cut-two symmetries. Each
-retained placement still passes the signed image inclusion check.
-
-At `n18-r0410` this keeps
-[14,204 checked placements](results/r0410-component-slot-profiles.json.gz).
-Replacing the original component archive in the spare-slot census
-raises the exclusions from 1,314,528 to **1,727,131** perfect third
-classes. This leaves 564,404 of the 2,291,535 legal classes. The
-70,644 size-seven source thirds left by the previous absorption
-pass all survive this profile refinement.
-
-Trying other padding matchings on the idle first-layer wires gives
-37,988 placements and zero additional perfect-third exclusions in
-the same census. A separate trial let comparisons idle in both
-preparation layers use spare first-layer slots. Its 13,751 candidate
-profiles give zero additional exclusions in a 20,000-perfect-third
-sample and on the remaining size-seven source thirds.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/component_sparse_families.py --case n18-r0410 \
-  --width 11 --width 12 --width 13 --width 14 \
-  --retain-slot-profiles --output-dir "$component_families"
-python3 d18-search/sparse_third_projections.py \
-  --families d18-search/results/r0410-perfect-third-families.json.gz \
-  --families d18-search/results/r0410-size-seven-effective-families.json.gz \
-  --families d18-search/results/r0410-size-six-lifted-families.json.gz \
-  --families d18-search/results/r0410-size-seven-width12-families.json.gz \
-  --families d18-search/results/r0410-component-slot-profiles.json.gz --perfect-census --second-slots
-~~~
-
-#### Reusing components after one required third comparison
-
-Require a third comparison inside one interaction component of the
-first two matchings. Applying it changes only that component's
-image. The other local fiber proofs stay available in the same
-bank. Recompute the preparation choices for the changed component
-and combine them with the others. This gives certified witnesses
-after the required comparison. Its endpoints cannot appear in
-any other third comparison, so the absorption test uses only the
-remaining unordered pairs. A checked symmetry of the cut-two
-image carries the required comparison along with those pairs.
-
-At `n18-r0410`, ten required-comparison representatives give
-108,717 checked placements on widths 11 through 14. Applying them
-to the 70,644 open size-seven source thirds gives **1,666** new
-exclusions and leaves **68,978**. The verifier independently
-reconstructs a narrow cut-three image for each of these
-[exclusions](results/r0410-size-seven-component-anchor-proofs.json.gz).
-The same families add **47,380** perfect-third exclusions, for
-1,774,511 excluded classes and 517,024 open to this test.
-On `n18-r0381`, 221 placements from its one internal-comparison
-representative exclude zero of the 6,717 open source thirds in the
-saved sparse-image cover.
-
-Replaying repeated placements now computes unordered pairs and
-forced comparator directions once per narrow template. A placement
-transports these relations by its wire order and complement, with
-the fixed bits determining the remaining routing. The checker still
-checks the entire placed image against the wide image after its
-required comparisons.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/component_sparse_families.py --case n18-r0410 \
-  --width 11 --width 12 --width 13 --width 14 --internal-anchors \
-  --retain-slot-profiles --output-dir "$anchored_families"
-python3 d18-search/sparse_third_projections.py --cover "$unresolved_size_seven" \
-  --families "$anchored_families/n18-r0410-component-families.json.gz" \
-  --second-slots --filter-output "$remaining_size_seven"
-python3 d18-search/cut_three_sparse_images.py \
-  --proofs d18-search/results/r0410-size-seven-component-anchor-proofs.json.gz
-~~~
-
-#### Required comparisons between components
-
-A required third comparison can join two cut-two components.
-Temporarily omit a set of second-layer comparisons and fix one input
-of each. Let $Y$ be the restricted image of the retained two-layer
-prefix and let $\sigma$ be the fixed wire permutation performed by
-the omitted comparisons on this restriction. If $P$ is the required
-part of the third, pull it back through $\sigma$ with its comparator
-directions intact. Write the resulting matching as $P^\sigma$. The
-actual image after $P$ contains
-
-$$
-\sigma(P^\sigma(Y)).
-$$
-
-The right side factors on the interaction components of the retained
-layers and $P^\sigma$ before applying the final wire permutation.
-Impose the fixed bits before applying $P^\sigma$, as a required
-comparison may itself move a fixed bit. This permits separate small
-component proofs even when $P$ would join the original components
-into a block too large for the local search. The construction works
-for a partial matching $P$. The current search uses one required
-comparison at a time.
-
-At `n18-r0410`, using one minimum separator set per representative
-of all 21 crossing comparisons gives 238,331 checked placements.
-These exclude **2,208** of the 68,978 size-seven source thirds left by
-the internal-comparison pass, leaving **66,770**. An independent
-cut-three image check verifies each of the
-[2,208 exclusions](results/r0410-size-seven-cross-anchor-proofs.json.gz).
-The same families add 20,696 perfect-third exclusions. The union
-now excludes 1,795,207 of the 2,291,535 legal perfect-third classes.
-At `n18-r0381`, 1,700 checked placements from all four crossing
-representatives give zero additional exclusions on its saved set
-of 6,717 open source thirds.
-
-The frontier checker groups profiles by their required comparisons.
-It applies each group's forbidden and charged edges to columns of
-just the source rows that contain all the required comparisons.
-Both the checks and the resulting proof obligations are the same as
-applying every profile to all the source rows. On 60,000 checked
-profiles and 68,978 source rows, the grouped matching filter takes
-1.22 seconds compared with 7.45 seconds for the previous filter.
-Both return the same 38 exclusions on that subset of profiles.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/component_sparse_families.py --case n18-r0381 --case n18-r0410 \
-  --width 11 --width 12 --width 13 --width 14 --cross-component-anchors \
-  --max-cutsets 1 --retain-slot-profiles --output-dir "$crossing_families"
-python3 d18-search/sparse_third_projections.py --cover "$after_internal_anchors" \
-  --families "$crossing_families/n18-r0410-component-families.json.gz" \
-  --second-slots --filter-output "$remaining_size_seven"
-python3 d18-search/cut_three_sparse_images.py \
-  --proofs d18-search/results/r0410-size-seven-cross-anchor-proofs.json.gz
+python3 d18-search/cut_three_sparse_images.py --images \
+  d18-search/results/r0410-size-eight-smallest-sparse-proof.json.gz
+python3 d18-search/sparse_third_projections.py --case n18-r0410 \
+  --lift-cut-three d18-search/results/r0410-size-eight-smallest-sparse-proof.json.gz \
+  --family-output "$witness_families"
 ~~~
 
 #### Carrying the spare slots into layer four
@@ -1279,10 +828,8 @@ With the checked atlas available, the structural census drops
 from 1,322,012 fourths to 1,159,901, and the projected fifth join
 leaves **zero**. The
 [complete replay record](results/r0410-fourth-slot-closed-third.json)
-closes one of the 66,770 source thirds left by the crossing pass.
-Applying the finished size-six proof bank and this new replay to
-that frontier by exact signed equivalence and recorded inclusions
-settles the joined source and leaves 66,769.
+gives an individual size-seven exclusion using the six-layer
+cut-four bound and the exact projected join.
 
 On four sampled open size-seven thirds of `n18-r0381`, the carried
 rules exclude five of 1,483 fourths passing the same earlier counts
@@ -1300,38 +847,14 @@ python3 d18-search/sparse_fourth_slots.py --census d18-search/results/r0410-four
 
 #### Applying the same families to near-perfect thirds
 
-For a fixed idle pair, add a bookkeeping edge joining its two wires
-and remove their real incident edges. The size-eight matchings then
-correspond bijectively to perfect matchings of the resulting graph.
-The added edge contributes zero to every witness budget. An anchored
-family can apply only if its required comparisons lie in the real
-graph. The stabilizer of the idle pair gives the matching orbits for
-that graph, and the overall class count sums them over the idle-pair
-orbits of the cut-two image. The checker verifies the baseline counts
-again by fixed-matchings enumeration on the original idle sets.
-
-At `n18-r0410`, the [size-eight census](results/r0410-size-eight-slot-census.json)
-uses the original unanchored witness archive and the component slot
-profiles. After static idle augmentation and the local replacement
-rules, these two archives exclude **12,047,347 of 13,244,530**
-size-eight classes. They close eight nonempty idle-pair orbits
-completely. The remaining 1,197,183 classes are counted before the
-actual-image augmentation and further reuse checks.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/sparse_near_perfect_census.py \
-  --families d18-search/results/r0410-perfect-third-families.json.gz \
-  --families d18-search/results/r0410-component-slot-profiles.json.gz --output "$size_eight_census"
-~~~
-
-Add `--frontier-dir "$size_eight_frontier"` to export the remaining
-matchings as edge masks, with one canonical representative per orbit.
-The exporter checks the entire idle-pair stabilizer for exclusions
-before retaining a representative and removes the bookkeeping edge
-from each exported mask. The exported run reproduces the published
-census exactly. A later rule can scan these masks without regenerating
-the matchings or constructing their individual cut-three images.
+For a fixed idle pair, add an uncharged bookkeeping edge joining
+its two wires and remove their real incident edges. Near-perfect
+matchings correspond bijectively to perfect matchings of that graph.
+The checker uses the stabilizer of the idle pair for the orbit count
+and verifies the total by fixed-matchings enumeration. Witness
+coverage is recorded separately. The frontier exporter includes the
+whole normalized graph and removes the bookkeeping edge from
+its matching masks.
 
 #### Testing idle additions by pair sums
 
@@ -1351,144 +874,49 @@ $X$. Its two wires keep their values throughout $M$, so the
 comparison is also nonredundant on the cut-three image.
 Small unfinished batches can be replayed on their packed images.
 
-At `n18-r0410`, this test finds 3,563 idle additions. It includes
-289 beyond all additions triggered by a fixed one- or two-edge
-pattern. Strict changes of two comparisons on the same four wires
-remove 31,655 classes by minimality of the cut-three image. The
-existing six-wire replacement of two comparisons by three reaches
-16,009 classes. Together these rules exclude **44,999** distinct
-classes and leave **1,152,184** for signed descent.
-
-The same pair-sum criterion applies to simultaneous additions on
-any idle set. Use the complete idle output word under the added
-matching in place of the swapped bits of one comparison. Testing
-both additional comparisons in every active pairing and orientation
-on the four idle wires gave zero new additions on the 66,769 open
-size-seven classes of this start.
-
-#### Replaying one-comparison witnesses on the remaining thirds
-
-Use the [internal](#reusing-components-after-one-required-third-comparison) and
-[crossing](#required-comparisons-between-components) families with
-second-layer slots. Group the profiles by their required comparison.
-For each actual anchor, index the eligible profiles by their
-forbidden and charged edges. A matching takes the intersection of
-the permitted witnesses for its edges. For every permitted witness,
-a binary counter counts charged comparisons and checks its spare
-slots. Each bit in a counter plane belongs to one profile, so a
-whole group is updated using integer bit operations. Signed
-symmetries transport the constraints before testing a group's rows.
-
-After the structural pass, the 347,048 checked profiles remove
-**159,218** additional matching classes. The
-[combined census](results/r0410-size-eight-anchored-census.json)
-leaves **992,966** of 13,244,530 size-eight classes across the
-14 remaining idle-pair orbits. The smallest residual orbit is
-`(0,2)` with 8,532 classes. Testing its 40 most frequent
-pairs of required comparisons, with one minimum separator set
-for a crossing pair, gave no additional exclusions.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/near_perfect_third_reductions.py \
-  --frontier-dir "$size_eight_frontier" --remaining-dir "$structural_frontier"
-python3 d18-search/sparse_anchored_thirds.py \
-  --frontier-dir "$structural_frontier" --output "$anchored_census" \
-  --remaining-dir "$anchored_frontier" \
-  --families "$anchored_families/n18-r0410-component-families.json.gz" \
-  --families "$crossing_families/n18-r0410-component-families.json.gz"
-~~~
+The pair-sum test and the local replacement rules are independent
+of the sparse-start bound. Earlier numerical results for these
+rules used a frontier that had already been filtered by the
+withdrawn sparse exclusions, so their survivors are not a complete
+frontier. The same pair-sum criterion applies to simultaneous
+additions on any idle set, using the idle output word under
+the added matching in place of the two swapped bits.
 
 #### Sharing witnesses learned from one idle-pair orbit
 
-An exhaustive search of the 8,532 remaining classes for idle wires
-`(0,2)` found [3,129 signed eleven-wire inclusions](results/r0410-size-eight-smallest-sparse-proof.json.gz).
-The twelve-wire search added zero. Pulling the eleven-wire
-witnesses back through their matched comparisons produces 2,274
-checked families, with anchors of sizes one through eight. They
-exclude **61,081** classes across the 14 groups open at `n18-r0410`.
-All 3,129 source exclusions are among them.
+The [eleven-wire archive](results/r0410-size-eight-smallest-sparse-proof.json.gz)
+contains 3,129 valid signed inclusions at `n18-r0410`. Each supplies
+a fourth-layer constraint. The old sample of 8,532 thirds used a
+withdrawn filter, so it is not a complete third-layer group.
 
-There is also a test for the full projected image that allows
-independent preimages for different rows. Let $X$ be the parent
-image, $W$ a prepared narrow image placed on the wide wires, and
-$M$ the candidate matching. For any $w\in W$, $M(w)$ belongs
-to $M(X)$ exactly when some $x\in X$ agrees with $w$ on the idle
-wires and has the same sum on each compared pair. Equivalently, the
-matching pairs each coordinate in $w\setminus x$ with one in
-$x\setminus w$. Equal weight and disjoint comparisons ensure
-that this also pairs every changed coordinate on the opposite side.
-Intersect the compatible matching columns over $w\in W\setminus X$.
-The same row's compatible matchings can be reused across witnesses.
-
-This proves $M(W)\subseteq M(X)$ for the retained matching rows.
-Apply the existing second-layer slot test on $W$ first. Ordered
-comparisons only permute coordinates. Unordered comparisons allowed
-by the slot test fit into the second narrow preparation. Thus
-$M(W)$ carries the same seven-layer exclusion in either case.
-The test verifies a family even when a fixed preimage orientation
-cannot account for all its rows.
-
-With [512 source placements](results/r0410-size-eight-projected-images-sample.json.gz),
-the full projected-image test adds **500** exclusions beyond the
-2,274 pulled-back families. The
-[combined replay](results/r0410-size-eight-shared-preimages-census.json)
-leaves 931,385 classes. Idle wires `(0,2)` leave 5,403 classes.
-The same families exclude 2,854 of the 66,769 open size-seven
-classes, including five from the projected-image test. That
-replay uses `--cover` with the saved size-seven image cover in
-place of `--frontier-dir`.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/matching_image_families.py \
-  --frontier-dir "$anchored_frontier" --output "$projected_census" \
-  --proofs d18-search/results/r0410-size-eight-projected-images-sample.json.gz \
-  --families d18-search/results/r0410-size-eight-pulled-back-families.json.gz
-~~~
+Let (X) be the parent image, (W) a placed sparse image, and
+(M) the candidate matching. For each (w\in W), (M(w)) belongs
+to (M(X)) exactly when a row (x\in X) agrees with (w) on the
+idle wires and has the same sum on each compared pair. Equivalently,
+the matching pairs each wire in (w\setminus x) with one in
+(x\setminus w). Equal weight and disjoint comparisons force
+every changed wire on both sides to be paired. Intersect these
+conditions for the rows in (W\setminus X). The same row's
+compatible matching columns can be reused across different
+witnesses. The resulting image inclusion, with the slot test,
+lets those thirds share fourth-layer constraints.
 
 #### Transporting a proof through added second comparisons
 
-Let another start add a matching $C$ on wires idle at layer two.
-For each edge of $C$, fix an input order on a subset of the
-original cut-two image $X$. The comparisons of $C$ then act by a
-single permutation $\sigma$ on that subset. If the source third
-$M$ still produces every required row of a sparse witness there,
-conjugate $M$ by $\sigma$ to obtain a third for the extended
-start. Sort its comparator endpoints and compose the resulting
-output swaps with $\sigma$ to transport the witness. This works
-even when $C$ and $M$ share wires. Each transported inclusion
-is checked in the actual image of the extended prefix.
+Let another start add a matching (C) on wires idle at layer two.
+Restrict the cut-two image to a class of rows on which (C) has a
+fixed input order on every edge. It then acts by a fixed permutation.
+If the source third produces every required sparse witness row on
+that class, conjugate the third by the permutation, accounting for
+output orientation when standardizing the comparisons. This carries
+the witness to the extended start, even when the added comparisons
+share wires with the third. Every transported inclusion is replayed
+on its resulting image.
 
-Closing one, two, and three of the alternating paths of
-`n18-r0410` gives respectively `n18-r0406`, `n18-r0345`,
-and `n18-r0116`. The eleven-wire proofs yield 257, 50, and 2
-distinct signed third classes at those starts. Pulling those
-[309 transported proofs](results/r0410-width11-second-transfers.json.gz)
-back to the new cut-two images gives families of much wider reach.
-The [cross-start census](results/r0410-cross-start-size-eight-census.json)
-counts their coverage after static normalization and measures the
-gain over the saved [direct and component families](results/r0410-cross-start-families).
-
-| Two-layer start | Transported proofs | Size-eight classes covered | Additional to prior width-eleven families |
-| --- | ---: | ---: | ---: |
-| `n18-r0406` | 257 | 272,899 | 27,411 |
-| `n18-r0345` | 50 | 729,559 | 69,015 |
-| `n18-r0116` | 2 | 151,490 | 0 |
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/cut_three_sparse_images.py --case n18-r0406 \
-  --transport-second d18-search/results/r0410-size-eight-smallest-sparse-proof.json.gz \
-  --output "$transported_proofs"
-python3 d18-search/sparse_third_projections.py --case n18-r0406 \
-  --lift-cut-three "$transported_proofs" --family-output "$transported_families"
-python3 d18-search/sparse_near_perfect_census.py \
-  --families "$transported_families" --output "$transported_census"
-~~~
-
-For the marginal count, replay the prior family archive first,
-then run the census with both archives.
+The [309 transported inclusions](results/r0410-width11-second-transfers.json.gz)
+at `n18-r0406`, `n18-r0345`, and `n18-r0116` remain available for
+fourth-layer checks. The earlier cross-start census measured
+witness coverage and does not close those thirds.
 
 #### Folding a semantic seventeen-wire witness
 
@@ -1516,10 +944,8 @@ The seven-layer preparation count gives a second consequence.
 A witness on $w$ wires prepared with $g$ comparisons can exclude
 a third if $g+|E|<C_7(w)$ follows from the known lower bound.
 The count allows any ordering of the preparation comparisons.
-At `n18-r0410`, the unanchored product search supplies 348
-checked witnesses on fifteen through eighteen wires. They all
-need $E$ empty to use the bound. The resulting 106 distinct
-scopes exclude none of the 992,966 remaining classes.
+The earlier pilot used a restricted sample and found no additional
+exclusions by this comparison count.
 
 #### Separating long components with fixed inputs
 
@@ -1546,43 +972,9 @@ connected. The implementation tries every endpoint and bit for
 each chosen separator and verifies each retained product against
 the actual cut-two image.
 
-Testing up to three minimum separator sets on each of six starts
-with a long component gives 25,923 checked placements on widths
-11 through 14. With the spare-slot rule on both sides of the
-comparison, the direct whole-fiber families alone exclude 307,302
-perfect third classes. Adding the separated families raises the
-union to 2,014,444. After accounting for the earlier closed-component
-transfers, the count rises from 297,305 to 1,942,819, a gain of
-**1,645,514** across four starts. Three of those starts have a
-single interaction component. The two other tested starts add no
-perfect-third exclusions. The [per-start census](results/component-separators/perfect-third-census.json)
-and [checked families](results/component-separators/) record the
-bounded comparison.
-
-On four of the same starts and with the same separator limit,
-retaining the slot profiles excludes another **530,414** perfect
-third classes after earlier transfers. The additional exclusions
-are on `n18-r0244`, `n18-r0307`, and `n18-r0325`. The
-[profile census](results/component-separators/spare-slot-census.json)
-records the overlap and keeps the improved archives alongside it.
-
-~~~sh
-export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/component_sparse_families.py --case n18-r0307 \
-  --width 11 --width 12 --width 13 --width 14 \
-  --separate-components --max-cutsets 3 --output-dir "$component_families"
-for width in 11 12 13 14; do
-  python3 d18-search/sparse_third_projections.py --case n18-r0307 \
-    --width "$width" --maximum 0 --family-output "$component_families/r0307-direct-$width.json.gz"
-done
-python3 d18-search/sparse_third_projections.py \
-  --families "$component_families/r0307-direct-11.json.gz" \
-  --families "$component_families/r0307-direct-12.json.gz" \
-  --families "$component_families/r0307-direct-13.json.gz" \
-  --families "$component_families/r0307-direct-14.json.gz" \
-  --families d18-search/results/component-separators/n18-r0307-families.json.gz \
-  --perfect-census --second-slots
-~~~
+The archived separator placements are checked images. Their
+perfect-third census measures the availability of fourth-layer
+constraints.
 
 ### Balancing an alternating path before applying S11
 
@@ -1649,14 +1041,12 @@ projected join from 1,180,632 to 824,987. Both replays
 leave zero fourth matchings, and neither generates any
 fifths for a tail search.
 
-All 194 remaining fixed thirds now have complete exclusions by
+All 194 tested fixed thirds have complete exclusions by
 the projected join. Across them, 242,595,879 fourths reach
 that join and zero survive. The [archive](results/r0410-balanced-six-thirds.json)
 stores the three-layer prefixes and exact census counts.
-Regenerating the frontier with the early scopes leaves 201 thirds
-after the augmentation checks. The direct image certificates close
-seven of those, and the projected join closes the other 194. Together
-the rules cover all **6,733** canonical size-six thirds of `n18-r0410`.
+These individual exclusions do not cover the size-six frontier
+after restoring the withdrawn sparse third-layer reductions.
 The Python and native peak checks also agree on 4,928
 perfect fourths in a separate control.
 

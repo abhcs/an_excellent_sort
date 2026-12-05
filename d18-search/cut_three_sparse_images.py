@@ -1,8 +1,7 @@
-"""Audit direct signed copies of two-layer D(17) sparse-start images."""
+"""Discover and transport cut-three images that constrain the fourth matching."""
 
 from argparse import ArgumentParser
 import gzip
-from hashlib import sha256
 from itertools import permutations, product
 import json
 from pathlib import Path
@@ -18,7 +17,7 @@ from r0381_obligation_cover import IDENTITY, fixed_matches, image_keys, layers_k
 from r0381_sparse_thirds import generators
 from r0381_third_cover import burnside
 from signed_fourth_cover import fiber_visitor_path, first_native_signed_fiber, load_fiber_visitor
-from sparse_merger_scopes import D17_CAPS
+from sparse_merger_scopes import D17_CAPS, require_sparse_suffix
 
 
 PROOFS = Path(__file__).with_name('results') / 'r0381-sparse-cut-three.json.gz'
@@ -94,7 +93,8 @@ def audit(visitor, search, row, widths):
         yield width, len(refs), minimum, len(thirds), fibers, hits
 
 
-def checked_proofs(path):
+def checked_images(path):
+    """Verify the signed image inclusions without making a seven-layer exclusion."""
     from fifth_slice_families import checked_layers
 
     raw = path.read_bytes()
@@ -120,8 +120,13 @@ def checked_proofs(path):
         lifted = {fixed | word for word in mapped_image(templates[key], order, dual)}
         if not lifted <= third_image(layers):
             raise ValueError(f'Sparse cut-three certificate {i} fails signed image inclusion')
-        known[layers] = f'D(17) sparse cut-three certificate {i}'
+        known[layers] = row
     return known
+
+
+def checked_proofs(path):
+    """Reject old use of cut-three inclusions as completed seven-layer proofs."""
+    require_sparse_suffix(7)
 
 
 def cover_layers(cover, prefixes):
@@ -140,6 +145,11 @@ def cover_layers(cover, prefixes):
 
 def apply_proofs(cover, prefixes, known):
     """Add verified target proofs and reuse verified images on source-only rows."""
+    from r0381_obligation_cover import require_unfiltered_third_cover
+
+    require_unfiltered_third_cover(cover)
+    if any(not isinstance(name, str) for name in known.values()):
+        raise ValueError('Image inclusions are not completed fixed-third proofs')
     targets, sources = cover_layers(cover, prefixes)
     rows = cover['coverage']
     fixed = {int(index): proof for index, proof in cover['fixed_lemmas'].items()}
@@ -215,22 +225,13 @@ def discover_cover(visitor, search, cover, prefixes, widths):
     return list(proofs.values())
 
 
-def register_proofs(known, checkpoints):
-    from r0381_sparse_thirds import CERTIFICATE
-    from signed_branch_replay import fixed_third_receipt_directory, save_fixed_third_receipt
-
-    receipts = fixed_third_receipt_directory(checkpoints, sha256(CERTIFICATE.read_bytes()).hexdigest())
-    for layers in known:
-        save_fixed_third_receipt(receipts, layers)
-
-
 def transport_second_layer_proofs(path, prefix):
     """Reuse cut-three witnesses when disjoint comparisons are added to layer two."""
     from r0381_third_cover import pack_image, packed_layer, variable_tables
     from sparse_third_projections import read_records, route_placement
     from signed_fourth_cover import BITS
 
-    known = checked_proofs(path)
+    known = checked_images(path)
     parents = {layers[:2] for layers in known}
     if len(parents) != 1:
         raise ValueError('Expected cut-three proofs from one two-layer start')
@@ -291,7 +292,9 @@ def main():
     parser = ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--proofs', type=Path, nargs='?', const=PROOFS,
-                      help='verify the saved signed inclusions')
+                      help='withdrawn seven-layer proof mode')
+    mode.add_argument('--images', type=Path, nargs='?', const=PROOFS,
+                      help='verify the signed inclusions for fourth-layer constraints')
     mode.add_argument('--scan-cover', type=Path,
                       help='discover signed proofs for the open rows of an image cover')
     mode.add_argument('--transport-second', type=Path,
@@ -303,8 +306,13 @@ def main():
                         help='register checked proofs for reuse by the signed branch replay')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
-    if (args.cover is not None or args.fourth_checkpoints is not None) and args.proofs is None:
-        parser.error('--cover and --fourth-checkpoints require --proofs')
+    if args.proofs is not None or args.cover is not None or args.fourth_checkpoints is not None:
+        parser.error('A sparse cut-three image is a fourth-layer constraint. Use --images to check it.')
+    if args.images is not None:
+        if args.output is not None:
+            parser.error('--images verifies inclusions without writing a proof cover')
+        print(f'{len(checked_images(args.images)):,} signed cut-three inclusions checked.', flush=True)
+        return
     if any(path is not None for path in (args.cover, args.scan_cover, args.transport_second)) != (args.output is not None):
         parser.error('--output is required when applying, discovering, or transporting proofs')
     if args.transport_second is not None:
@@ -316,28 +324,17 @@ def main():
             parser.error('Unknown destination case')
         records = transport_second_layer_proofs(args.transport_second, prefix)
         write_records(args.output, records)
-        print(f'{len(records):,} transported cut-three proofs at {args.case}.', flush=True)
+        print(f'{len(records):,} transported cut-three inclusions at {args.case}.', flush=True)
         return
-    if args.proofs is not None or args.scan_cover is not None:
+    if args.scan_cover is not None:
         prefixes = {row['case_id']: layers_key(row['layers'])
                     for row in map(json.loads, COVER.read_bytes().splitlines())}
-        if args.proofs is not None:
-            known = checked_proofs(args.proofs)
-            print(f'{len(known):,} sparse cut-three images verified.', flush=True)
-            if args.fourth_checkpoints is not None:
-                register_proofs(known, args.fourth_checkpoints)
-                print(f'{len(known):,} fixed-third proofs registered for reuse.', flush=True)
-            if args.cover is not None:
-                cover = json.loads(args.cover.read_bytes())
-                print(json.dumps(apply_proofs(cover, prefixes, known)), flush=True)
-                args.output.write_text(json.dumps(cover) + '\n')
-        else:
-            cover = json.loads(args.scan_cover.read_bytes())
-            with TemporaryDirectory(prefix='d18-sparse-cut-three-') as temporary:
-                records = discover_cover(compile_visitor(temporary), opened_search(compile_search(temporary)),
-                                         cover, prefixes, args.width or D17_CAPS)
-            raw = (json.dumps(records, separators=(',', ':')) + '\n').encode()
-            args.output.write_bytes(gzip.compress(raw, mtime=0) if args.output.suffix == '.gz' else raw)
+        cover = json.loads(args.scan_cover.read_bytes())
+        with TemporaryDirectory(prefix='d18-sparse-cut-three-') as temporary:
+            records = discover_cover(compile_visitor(temporary), opened_search(compile_search(temporary)),
+                                     cover, prefixes, args.width or D17_CAPS)
+        raw = (json.dumps(records, separators=(',', ':')) + '\n').encode()
+        args.output.write_bytes(gzip.compress(raw, mtime=0) if args.output.suffix == '.gz' else raw)
         return
     row = next((row for row in map(json.loads, COVER.read_bytes().splitlines())
                 if row['case_id'] == args.case and len(row['layers'][1]) == WIDTH // 2), None)
@@ -350,7 +347,7 @@ def main():
                                                                args.width or D17_CAPS):
             print(f'{width} reals. {refs:,} templates with at least {minimum:,} states. '
                   f'{fibers:,} eligible fibers checked across {thirds:,} perfect-third classes. '
-                  f'{hits:,} classes excluded.', flush=True)
+                  f'{hits:,} classes with signed inclusions.', flush=True)
 
 
 if __name__ == '__main__':
