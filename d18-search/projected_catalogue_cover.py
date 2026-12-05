@@ -137,16 +137,21 @@ def placed_images(second, order):
     return tuple(mapped_image(image, order, dual) for dual in (False, True))
 
 
-def contains_placement(image, second, order):
+def signed_lifts(image, second, order):
+    """Find the fixed bits and sign of every copy on the given wires."""
     # Both all-equal real states occur in the preparation. Their outside
     # pattern identifies the only signed fibres that can contain it.
     real = sum(1 << wire for wire in order)
     for fixed in image:
         if fixed & real or (fixed | real) not in image:
             continue
-        if any(all((word | fixed) in image for word in lift) for lift in placed_images(second, order)):
-            return True
-    return False
+        for dual, lift in enumerate(placed_images(second, order)):
+            if all((word | fixed) in image for word in lift):
+                yield fixed, bool(dual)
+
+
+def contains_placement(image, second, order):
+    return next(signed_lifts(image, second, order), None) is not None
 
 
 def overlap_geometry(copies):

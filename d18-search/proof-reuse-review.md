@@ -1523,6 +1523,96 @@ python3 d18-search/wide_fourth_catalogue.py --anchored --join-placements --repla
   --proof d18-search/results/r0410-size-six-catalogue-anchored-proofs.json
 ~~~
 
+#### Pulling an overlap contradiction back through the third
+
+Take the union $H$ of the signed images used by one checked
+catalogue contradiction. Its placements share one fourth
+matching, so any output image containing $H$ needs more than
+seven further layers. Let $A$ be a subset of a two-layer
+image, and let a donor third $M$ satisfy $H\subseteq M(A)$.
+Write $S$ for the pairs unordered on $A$ and $P=M\cap S$.
+Any matching $M'$ with $M'\cap S=P$ also refutes a seven-layer
+suffix. The comparisons in $P$ have the same effect. Each
+other comparison in either matching acts on $A$ as the
+identity or a fixed wire transposition. These comparisons
+are disjoint from $P$, so their action is still deterministic
+after $P$. Undoing the donor's transpositions and applying
+those of $M'$ carries the whole overlap geometry together.
+When $P$ is empty, every third with a seven-layer completion
+must compare an unordered pair of $A$.
+
+The same family transfers to another two-layer image
+containing a signed copy of $A$. Fixed wires can take new
+sentinel values, and a reversal of a comparison's orientation
+under the signed placement amounts to an output transposition.
+Each transferred comparison scope is checked against the
+destination image. The argument applies to every third size.
+
+For each word in $H$, the checker reconstructs a preimage
+with a shared choice of orientations on the ordered donor
+edges. The archive stores those orientations, the source
+proof reference and the chosen fixed bits and signs.
+Replay recovers the preimage
+support and recomputes its unordered comparison scope.
+[Preimage checker](catalogue_third_families.py) ·
+[Transfer checker](catalogue_third_transfers.py)
+
+The 151 source proofs give 150 distinct local preimage rules.
+They exclude 64 of the 1,644 open size-six classes of
+`n18-r0410`. An additional 447 signed placements on the
+same start exclude 14 more, leaving 1,566.
+[Preimages](results/r0410-catalogue-third-families.json.gz) ·
+[Remaining size-six classes](results/r0410-size-six-catalogue-family-residual.json.gz)
+
+Before counting these additional placements, the original
+preimages also exclude 3,648 size-seven and 155 size-eight
+classes beyond the earlier product preimages on this start.
+Including the same-start placements raises these counts to
+15,541 and 411 and leaves 1,301,879 size-seven classes and
+11,166,120 size-eight classes after the counted rules.
+The size-seven count applies after both idle augmentation
+rules. The size-eight count also applies the checked local
+switches. Relearning minimum preimages from the 64 first
+size-six exclusions yields the same family union.
+[Local census](results/r0410-catalogue-third-local-census.json)
+
+A signed-fibre scan of the other 410 starts gives 39,028
+distinct placed rules on 391 starts. All of these placements
+come from eleven source preimages on thirteen or fourteen
+varying wires. The destination proof replays the overlap
+contradiction once per source geometry. It then verifies
+each signed inclusion in the corresponding cut-two image.
+Direct application to nineteen representative transferred
+third matchings independently recovers the transported
+overlap images across the source shapes and signs.
+[Signed placements](results/r0410-catalogue-third-transfers.json.gz)
+
+The exact census on all 391 destinations excludes another
+529,971 size-seven classes across 275 starts and 140
+perfect-third classes across eight starts, after subtracting
+the earlier product-family exclusions. Size seven uses the
+same two augmentation rules as the earlier census. Its
+baseline agrees with all 62 earlier census entries on
+these destinations. The faster checker removes an idle set
+when every family graph leaves a nonidle wire without a
+nonidle mate. It reproduces both sizes on eight control starts.
+[Cross-start census](results/r0410-catalogue-third-cross-census.json.gz)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/catalogue_third_families.py \
+  d18-search/results/r0410-size-six-catalogue-proofs.json.gz \
+  --families d18-search/results/r0410-catalogue-third-families.json.gz \
+  --self-transfers d18-search/results/r0410-catalogue-third-transfers.json.gz \
+  --frontier d18-search/results/r0410-size-six-catalogue-residual.json.gz \
+  --products d18-search/results/third-product-families.json.gz --size 7 --size 8 --size 9
+python3 d18-search/catalogue_third_transfers.py \
+  d18-search/results/r0410-size-six-catalogue-proofs.json.gz \
+  d18-search/results/r0410-catalogue-third-families.json.gz \
+  --placements d18-search/results/r0410-catalogue-third-transfers.json.gz \
+  --size 7 --size 9
+~~~
+
 #### Completing the fourth after fixing one narrow projection
 
 Choose an anchor scope $A$ whose checked catalogue is small.

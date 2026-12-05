@@ -221,8 +221,11 @@ def earlier_six_frontier(case, *, wide=False, shared_second=False):
     return name, start, checked, transferred, wide_counts, shared_counts, remaining
 
 
-def idle_orbit_jobs(image, prefix, size, *, allowed=None, group=None):
-    """Build one perfect-matching problem per orbit of admissible idle sets."""
+def idle_orbit_jobs(image, prefix, size, *, allowed=None, group=None, idle_subset=None):
+    """Build one perfect-matching problem per orbit of admissible idle sets.
+
+    An optional idle subset must be a union of orbits under the checked group.
+    """
     active = set(fastcore.nonredundant(WIDTH, image))
     safe = adjacency(augmentable_pairs(image, active))
     witness = local_third_replacement(prefix, image)
@@ -232,6 +235,8 @@ def idle_orbit_jobs(image, prefix, size, *, allowed=None, group=None):
         active.intersection_update(allowed)
     orders = [order for order, _ in group]
     idle_sets = set(independent_sets(FULL, safe, WIDTH - 2 * size))
+    if idle_subset is not None:
+        idle_sets.intersection_update(idle_subset)
     while idle_sets:
         idle = min(idle_sets)
         vertices = tuple(edges_in(idle))
