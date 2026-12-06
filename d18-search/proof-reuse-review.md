@@ -1655,9 +1655,10 @@ separate comparison graphs.
 | Third size | Additional classes excluded | Other starts with exclusions |
 | --- | ---: | ---: |
 | 7 | 3,112,854 | 303 |
+| 8 | 510,666 | 224 |
 | 9 | 1,663 | 58 |
 
-Size seven uses the two early augmentation rules. Size nine
+Sizes seven and eight use the two early augmentation rules. Size nine
 counts active perfect thirds. The size-six replay at
 `n18-r0410` excludes one more class and leaves 1,565.
 [Cross-start census](results/r0410-catalogue-single-effect-census.json.gz) ·
@@ -1676,7 +1677,7 @@ python3 d18-search/catalogue_single_effect_census.py \
   d18-search/results/r0410-catalogue-third-transfers.json.gz \
   d18-search/results/r0410-catalogue-single-effects.json \
   --frontier d18-search/results/r0410-size-six-catalogue-family-residual.json.gz \
-  --size 7 --size 9 --jobs 2 --output "$census"
+  --size 7 --size 8 --size 9 --jobs 2 --output "$census"
 ~~~
 
 #### Completing the fourth after fixing one narrow projection
