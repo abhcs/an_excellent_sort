@@ -37,6 +37,19 @@ def replay_thirteen(directory, replay_cache):
         yield dict(layers=(first, second), states=len(image), scoped_fourths=counts['fourths'])
 
 
+def add_third_profile(profiles, active, columns, capacity):
+    charged = active.intersection(effective_edges(columns))
+    missing = columns.count(None)
+    # Every edge avoiding charges uses a sentinel or compares ordered reals.
+    ordered = adjacency((a, b) for a, b in active - charged
+                        if columns[a] is not None and columns[b] is not None)
+    profile = SecondSlots(0, 0, sum(BITS[edge] for edge in charged), capacity)
+    for size, rows in profiles.items():
+        need_ordered = size - missing - capacity
+        if need_ordered <= 0 or has_matching(ordered, need_ordered):
+            rows.add(profile)
+
+
 def third_count_profiles(prefix, active, sizes):
     """Group signed restrictions by their chargeable edges and matching cap."""
     first, second = prefix
@@ -62,17 +75,7 @@ def third_count_profiles(prefix, active, sizes):
             if len(gates) != retained:
                 raise ValueError('The signed cut-two comparison counts disagree')
             columns = tuple(functions.get(track) for track in tracks)
-            charged = active.intersection(effective_edges(columns))
-            capacity = minimum - retained - 1
-            # Every edge avoiding charges either uses a sentinel or compares
-            # two ordered real columns. These allowances can only overcount.
-            ordered = adjacency((a, b) for a, b in active - charged
-                                if columns[a] is not None and columns[b] is not None)
-            profile = SecondSlots(0, 0, sum(BITS[edge] for edge in charged), capacity)
-            for size, rows in profiles.items():
-                need_ordered = size - missing - capacity
-                if need_ordered <= 0 or has_matching(ordered, need_ordered):
-                    rows.add(profile)
+            add_third_profile(profiles, active, columns, minimum - retained - 1)
     return profiles
 
 

@@ -367,6 +367,83 @@ python3 d18-search/saturated_seven_layer.py --size 7 --size 8 --size 9 \
   --output "$census"
 ~~~
 
+#### Packing disjoint signed singleton paths
+
+Consider a preparation with $g$ comparisons on $r$ reals,
+followed by a matching of size $k$ and a sorting suffix of
+depth $d$. Choose $t$ signed singleton paths that each meet
+two preparation comparisons, with disjoint comparison
+sets. Let $T$ be their landing wires. If all wires of $T$
+compare to wires outside $T$ in the next matching, the
+singleton paths extend through distinct comparisons. Fixing
+all $t$ inputs simultaneously removes all $3t$ comparisons
+and leaves a sorter with $g+k-3t$ preparation comparisons
+on $r-t$ reals.
+
+Thus whenever a checked preparation bound satisfies
+$C_d(r-t)>g+k-3t$, the next matching must leave a wire
+of $T$ idle or contain an edge within $T$. Disjointness
+lets the signed singleton paths run together, even when
+they use different signs. The argument applies to every
+matching size and to any available preparation bound.
+
+To join the landing-set constraints, choose one with few
+possible witnesses. Branch by marking a free wire of the
+set idle or taking a free pair within it. The chosen
+action satisfies every other set it witnesses. Memoize by
+the free wires, number of idles left and remaining sets.
+Once all sets are satisfied, any pairing of the remaining
+nonidle wires completes the test. This allows all pairs
+in the residual and gives a necessary condition for the
+legal matching. It can refute a preparation without
+enumerating full matchings.
+
+For seven remaining layers the next matching is followed
+by a six-layer suffix, so the test reuses the existing
+$C_6$ bounds. On thirteen wires after seven comparisons,
+a next matching of size five must leave every two-hit
+landing idle. A size-six matching must leave one landing
+idle or join the two landings for each pair of disjoint
+two-hit paths. The same argument constrains three disjoint
+paths for a perfect next matching on fourteen wires after
+nine preparation comparisons.
+
+| Real wires | First comparisons | Second comparisons | Shapes excluded | Shapes checked |
+| --- | ---: | ---: | ---: | ---: |
+| 13 | 4 | 3 | 20 | 64 |
+| 13 | 5 | 2 | 1 | 20 |
+| 13 | 6 | 1 | 0 | 3 |
+| 14 | 5 | 4 | 77 | 220 |
+| 15 | 6 | 5 | 320 | 601 |
+
+The cut-two census checks signed restrictions and shares
+the proof for equal alternating component signatures. A
+refuted preparation requires the ambient third to make at
+least one effective comparison on that restriction.
+The count uses the same matching graph as the preparation
+bound. An independent enumeration of 600 small matching
+joins agrees with the memoized search. Direct restriction
+checks in a thirteen-wire control remove six comparisons
+in all 3,644 tested pairs of paths with distinct next
+comparisons.
+[Path packing checker](sentinel_path_packing.py)
+
+The narrow catalogue replay closes 58 of the 64
+thirteen-wire four-by-three preparations. The initial
+join closes 49, and the six-layer D(17) image bank
+closes nine more after the path filter. The archive
+stores the exact diagnostic counts and the checked
+comparison template for each exclusion. The optional
+compact proof input replays these exclusions once and
+reuses their component signatures across the cover.
+[Four-by-three proof archive](results/thirteen-wire-four-three-proofs.json.gz)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/sentinel_path_packing.py --case n18-r0404 \
+  --compact-proof d18-search/results/thirteen-wire-four-three-proofs.json.gz
+~~~
+
 ### Switching two occupied third comparisons
 
 Let $X$ be the image before a matching and let $W$ be four

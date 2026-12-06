@@ -99,7 +99,7 @@ class SevenLayerScreen:
             index += 1
         return sum(bounded_join_flags(self.mixed, request, index))
 
-    def screen_image(self, width, image, *, tail_limit):
+    def screen_image(self, width, image, *, tail_limit, accept_fourth=None):
         """Prove seven-layer impossibility when the necessary tests leave no fourth."""
         if not NARROW <= width <= 14 or not image or max(image) >= 1 << width:
             raise ValueError('Expected a nonempty compact image on eleven to fourteen wires')
@@ -134,6 +134,9 @@ class SevenLayerScreen:
             if all((mask & scope) in patterns for scope, patterns in factors):
                 retained.append(fourth)
         result = dict(fourths=count, nine=len(fourths), eleven=len(retained), after_cut_six=None, after_join=None)
+        if accept_fourth is not None:
+            retained = [fourth for fourth in retained if accept_fourth(fourth)]
+            result['after_packing'] = len(retained)
         if len(retained) > tail_limit:
             return result
         outputs = ((fourth, fastcore.apply_layer(width, image, fourth)) for fourth in retained)
