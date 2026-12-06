@@ -15,16 +15,23 @@ from rank_activity import required_matchings
 from two_layer_path_shift import six_wire_third_replacement, third_replacement
 
 
-def minimum_seven_layer_comparisons(width):
-    """Use the odd-width saturation bound where it improves the layer count."""
+def earlier_seven_layer_comparisons(width):
+    """The comparison and odd-width saturation bounds used in the first audit."""
     return max(0, minimum_comparisons(width) - width // 2, 2 * width - 20 if width >= 15 else 0)
+
+
+def minimum_seven_layer_comparisons(width):
+    """Use the checked thirteen-wire base and signed-sentinel deletion."""
+    if width >= 13:
+        return 2 * width - 19
+    return earlier_seven_layer_comparisons(width)
 
 
 def rejected_thirds(prefix, active, widths):
     """List thirds of size six or larger that miss a new count scope."""
     rejected = set()
     for width in widths:
-        need = minimum_seven_layer_comparisons(width)
+        need = earlier_seven_layer_comparisons(width)
         graphs = set()
         for signs in normalized_placements(prefix[0], WIDTH, (width,)):
             gates, tracks, functions = restriction_state(prefix, signs)
@@ -86,7 +93,7 @@ def main():
             raise ValueError('The first two layers do not satisfy the count hypothesis')
         widths = [width for width in range(15, WIDTH + 1)
                   if len(first) + len(second) - 2 * (WIDTH - width)
-                  < minimum_seven_layer_comparisons(width)]
+                  < earlier_seven_layer_comparisons(width)]
         if not widths:
             continue
         tested += 1

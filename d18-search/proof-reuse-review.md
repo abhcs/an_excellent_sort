@@ -273,6 +273,100 @@ PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
   python3 d18-search/seven_layer_preparation.py
 ~~~
 
+#### The thirteen-wire saturation bound
+
+The eleven- and twelve-wire preparation bounds give a smaller
+base for the seven-layer recurrence. At twelve wires,
+$C_6(12)\ge10$ and $C_6(11)\ge8$. The even-width saturation
+argument forces every four-comparison preparation for seven
+layers to use disjoint pairs.
+
+At thirteen wires, $C_6(13)\ge12$ forces a six-comparison
+preparation to be followed by a six-comparison sorting layer.
+Any signed singleton that meets three comparisons in those
+twelve gates leaves at most nine preparation gates for a
+six-layer suffix on twelve wires. Thus any singleton that
+meets two preparation comparisons must land on the sole
+idle wire of the next layer. No later preparation gate can
+touch that wire.
+
+Consider the first preparation gate that reuses a wire.
+Earlier gates are disjoint. Each used wire can be reached
+by a singleton of one sign. Joining two used wires of
+opposite signs would send two singletons to different
+outputs on their second comparisons. The gate can instead
+join a used wire to a fresh wire or join two used wires
+reachable by the same sign.
+
+Either way, it sends a singleton to the sole permitted
+landing wire. All later gates must avoid every used wire
+reachable by any singleton. Meeting a previously used
+singleton would require another landing on that same wire,
+which is already unavailable. In the used-to-fresh case
+both outputs are reachable. In the same-sign case one
+output is unreachable and can compare once with a fresh
+wire, after which both outputs are reachable. Every other
+gate is disjoint from the repeated component.
+
+The resulting repeated component has two gates on three
+wires, three on four, or four on five. In the five-wire
+case put a singleton on the first pair that leads to the
+sole landing wire. It removes two gates and leaves a
+repeated wire in a four-comparison preparation on twelve
+reals. This violates the even-width equality condition.
+Six disjoint comparisons would fit in one layer, contrary
+to $D(13)\ge9$.
+
+That leaves two signed images. Completing the three-wire
+component with four independent pairs gives 1,620 binary
+states. Completing the four-wire component with three
+independent pairs gives 1,728. The existing preparation
+scopes leave 7,188 and 6,516 fourth matching classes. The
+checked narrow catalogue join leaves zero in both cases.
+The check stops at the fourth matching.
+[Thirteen-wire replay](saturated_seven_layer.py)
+
+Consequently $C_7(13)\ge7$. For every $r\ge14$, monotonicity
+gives $D(r)\ge D(13)>8$. The two-comparison sentinel recurrence
+now yields
+
+$$
+C_7(r)\ge 2r-19\qquad(r\ge13).
+$$
+
+At cut two on eighteen wires, a restriction to $r$ reals
+retains at least $2r-27+|L_2|$ preparation comparisons.
+The bound can therefore require third comparisons in the
+31 starts with at most seven second comparisons. A signed
+view retaining $g$ comparisons excludes every third with
+at most $2r-20-g$ effective comparisons on that view.
+The checker counts these families with the same budgeted
+matching graph used for singleton exclusions.
+
+| Third size | Classes excluded by the bound | Starts with exclusions |
+| --- | ---: | ---: |
+| 7 | 1,262,582 | 31 |
+| 8 | 577,470 | 19 |
+| 9 | 4,099 | 5 |
+
+Sizes seven and eight use the static idle and one-to-two
+augmentation rules. These counts can overlap other proof
+families. On the already-filtered size-six frontier at
+`n18-r0410`, the new bound removes 54 of 1,565 classes,
+leaving 1,511. All 54 have direct three-layer restriction
+witnesses. Independent explicit matching enumeration
+also gives the 2,691 perfect-third exclusions at that
+start.
+[Full-cover census and size-six residual](results/thirteen-wire-preparation-census.json.gz)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+census=$(mktemp)
+python3 d18-search/saturated_seven_layer.py --size 7 --size 8 --size 9 \
+  --frontier d18-search/results/r0410-size-six-single-effect-residual.json.gz \
+  --output "$census"
+~~~
+
 ### Switching two occupied third comparisons
 
 Let $X$ be the image before a matching and let $W$ be four
