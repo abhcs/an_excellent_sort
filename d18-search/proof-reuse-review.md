@@ -428,19 +428,102 @@ in all 3,644 tested pairs of paths with distinct next
 comparisons.
 [Path packing checker](sentinel_path_packing.py)
 
-The narrow catalogue replay closes 58 of the 64
-thirteen-wire four-by-three preparations. The initial
-join closes 49, and the six-layer D(17) image bank
-closes nine more after the path filter. The archive
-stores the exact diagnostic counts and the checked
-comparison template for each exclusion. The optional
-compact proof input replays these exclusions once and
-reuses their component signatures across the cover.
-[Four-by-three proof archive](results/thirteen-wire-four-three-proofs.json.gz)
+The complete census checks all 411 two-layer starts.
+It reuses the 14,873 checked preparation shapes, of
+which the path rule excludes 4,969.
+
+| Third size | Classes excluded by path packing | Starts with exclusions |
+| --- | ---: | ---: |
+| 7 | 2,741,194 | 200 |
+| 8 | 677,406 | 115 |
+| 9 | 2,571 | 21 |
+
+Sizes seven and eight use the static idle and one-to-two
+augmentation rules. The classes in this census can also
+have earlier refutations. At starts with eight comparisons
+in the second layer, path packing excludes size-seven
+classes at 169 starts and perfect thirds at 14.
+[Full path packing census](results/sentinel-path-packing-census.json.gz)
 
 ~~~sh
 export PYTHONPATH=thin-layers:thin-layers/hand
-python3 d18-search/sentinel_path_packing.py --case n18-r0404 \
+census=$(mktemp)
+python3 d18-search/sentinel_path_packing.py --output "$census"
+~~~
+
+#### A stronger bound for two-layer preparations
+
+Sixty-two of the 64 thirteen-wire four-by-three
+preparations close with narrow catalogues, signed
+inclusions and the six- and five-layer D(17) image
+banks. The last two use symmetries checked on the
+13 real wires. Extending those permutations by the
+identity on the padding reduces their late fourth
+frontiers from 960 and 1,994 candidates to 17 and
+65 representatives. The next matching leaves eight
+fifths on each representative frontier. All of those
+images reduce by signed inclusion to three exact
+five-layer refutations on 225, 190 and 190 states.
+
+These proofs also cover the other two-layer splits
+of seven comparisons on 13 wires. If the first layer
+has $a<3$ comparisons, at most $2a$ second comparisons
+share a wire with it. At least $3-a$ second comparisons
+can move to the first layer, giving a three-by-four
+preparation. The archive checks all canonical shapes
+with first layer sizes three through six.
+
+| First comparisons | Second comparisons | Shapes closed |
+| --- | ---: | ---: |
+| 3 | 4 | 48 |
+| 4 | 3 | 64 |
+| 5 | 2 | 20 |
+| 6 | 1 | 3 |
+
+The archive uses 40 direct replays, 72 signed image
+transfers and 23 path packing refutations. The previous
+comparison bound already excludes preparations using at
+most six comparisons on 13 wires.
+[Thirteen-wire preparation proof archive](results/thirteen-wire-four-three-proofs.json.gz)
+
+Write $C_{7,2}(r)$ for the preparation comparison
+minimum with at most two preparation layers and a
+seven-layer sorting suffix. If all preparation gates
+are disjoint, they fit in one layer, contradicting
+$D(r)\ge D(13)>8$ for $r\ge13$. Otherwise a wire is
+used in both preparation layers. A signed singleton
+on that wire can stay there after the first gate and
+meet the second. Removing it loses two comparisons
+and preserves the two-layer preparation. Induction
+from $C_{7,2}(13)\ge8$ gives
+
+$$
+C_{7,2}(r)\ge 2r-18\qquad(r\ge13).
+$$
+
+A signed cut-two restriction retaining $2r-19$
+comparisons now requires an effective third comparison.
+This reaches the equality count for starts with eight
+second-layer comparisons. The checker activates the
+recurrence after replaying the complete 135-shape
+thirteen-wire base.
+
+The combined compact proofs and two-layer bound give
+the following exact increases over the earlier general
+preparation count and path packing rules.
+
+| Start | Size seven | Size eight | Perfect thirds |
+| --- | ---: | ---: | ---: |
+| `n18-r0197` | 137,153 | 32,555 | 192 |
+| `n18-r0404` | 171,747 | 205,829 | 3,547 |
+| `n18-r0410` | 5,073 | 13,369 | 412 |
+
+[Incremental control counts](results/thirteen-two-layer-bound-controls.json.gz)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/sentinel_path_packing.py --compact-increment \
+  --case n18-r0197 --case n18-r0404 --case n18-r0410 \
   --compact-proof d18-search/results/thirteen-wire-four-three-proofs.json.gz
 ~~~
 

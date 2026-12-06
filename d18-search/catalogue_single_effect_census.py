@@ -56,12 +56,16 @@ def open_six(frontier, case, parent, profiles):
 
 
 def count_increase(prefix, earlier, new, counter, size):
+    old = {SecondSlots(rule.required, rule.scope ^ rule.required, 0, 0) for rule in earlier}
+    return count_profile_increase(prefix, old, new, counter, size)
+
+
+def count_profile_increase(prefix, old, new, counter, size):
     """Compare both unions on the idle orbits that can meet an enlarged scope."""
     parent = prefix_image(prefix)
     active = set(fastcore.nonredundant(WIDTH, parent))
     group = third_symmetries(parent)
     legal = sum(BITS[edge] for edge in active)
-    old = {SecondSlots(rule.required, rule.scope ^ rule.required, 0, 0) for rule in earlier}
     if size == WIDTH // 2:
         _, initial = counted_graphs(legal, 0, old)
         _, combined = counted_graphs(legal, 0, old | new)
