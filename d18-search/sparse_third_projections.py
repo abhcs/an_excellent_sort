@@ -396,12 +396,17 @@ def symmetric_patterns(rules, active, group):
 
 
 def symmetric_slot_patterns(rules, active, group):
+    return symmetric_slots(map(second_slots, rules), active, group)
+
+
+def symmetric_slots(profiles, active, group):
+    """Transport a budgeted projection along the checked matching symmetries."""
     from r0381_sparse_thirds import generators
 
     allowed = sum(BITS[edge] for edge in active)
     maps = [tuple(BITS[tuple(sorted((order[a], order[b])))] for a, b in EDGES)
             for order, _ in generators(group)]
-    patterns = set(map(second_slots, rules))
+    patterns = set(profiles)
     pending = list(patterns)
     for required, forbidden, chargeable, capacity in pending:
         r, f, c = (tuple(edges_in(mask)) for mask in (required, forbidden, chargeable))

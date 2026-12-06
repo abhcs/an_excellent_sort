@@ -1613,6 +1613,72 @@ python3 d18-search/catalogue_third_transfers.py \
   --size 7 --size 9
 ~~~
 
+#### Raising a one-comparison requirement with singleton exclusions
+
+Let a checked zero-effect support $A$ have unordered comparison
+scope $S$. Suppose $H\subseteq S$ consists of comparisons $e$
+for which the image $e(A)$ still needs more than seven layers.
+If $M\cap S=\{e\}$ for an $e\in H$, the rest of the third
+again acts deterministically on $A$ and routes the hard child.
+Consequently every third $M$ with a seven-layer completion satisfies
+
+$$
+2|M\cap(S\setminus H)|+|M\cap H|\ge2.
+$$
+
+The forbidden projections have at most one edge from $H$ and
+zero edges from $S\setminus H$. One graph with a unit budget
+on $H$ represents the entire forbidden family. Signed placement
+transports all of the singleton exclusions together. The same
+argument works at any width and gives a two-comparison minimum
+on $S$ when every singleton is excluded.
+
+Preimage 138 has fourteen varying wires and eighty unordered
+pairs. Its signed symmetries give 38 singleton orbits.
+The checked search excludes ten orbits, covering 17 unordered
+pairs. The fourth census on these ten compact children reaches
+643,185 candidates. The nine-wire catalogues leave 2,937.
+The eleven-wire fourth catalogues leave 98, and the D(17)
+six-layer bank leaves 84. The mixed nine- and eleven-wire
+catalogues exclude every fifth for those 84 fourths.
+[Singleton proof archive](results/r0410-catalogue-single-effects.json) ·
+[Seven-layer verifier](catalogue_single_effects.py)
+
+The 17 singleton exclusions strengthen the rule at each of its
+10,499 checked placements across 322 other two-layer starts.
+The [budgeted census](catalogue_single_effect_census.py) subtracts
+the earlier product and overlap preimage families on the same
+matching orbits. A control with 200 small matching problems
+agrees with explicit expansion of the singleton cases into
+separate comparison graphs.
+
+| Third size | Additional classes excluded | Other starts with exclusions |
+| --- | ---: | ---: |
+| 7 | 3,112,854 | 303 |
+| 9 | 1,663 | 58 |
+
+Size seven uses the two early augmentation rules. Size nine
+counts active perfect thirds. The size-six replay at
+`n18-r0410` excludes one more class and leaves 1,565.
+[Cross-start census](results/r0410-catalogue-single-effect-census.json.gz) ·
+[Size-six residual](results/r0410-size-six-single-effect-residual.json.gz)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+census=$(mktemp)
+python3 d18-search/catalogue_single_effects.py \
+  d18-search/results/r0410-size-six-catalogue-proofs.json.gz \
+  d18-search/results/r0410-catalogue-third-families.json.gz \
+  --proof d18-search/results/r0410-catalogue-single-effects.json
+python3 d18-search/catalogue_single_effect_census.py \
+  d18-search/results/r0410-size-six-catalogue-proofs.json.gz \
+  d18-search/results/r0410-catalogue-third-families.json.gz \
+  d18-search/results/r0410-catalogue-third-transfers.json.gz \
+  d18-search/results/r0410-catalogue-single-effects.json \
+  --frontier d18-search/results/r0410-size-six-catalogue-family-residual.json.gz \
+  --size 7 --size 9 --jobs 2 --output "$census"
+~~~
+
 #### Completing the fourth after fixing one narrow projection
 
 Choose an anchor scope $A$ whose checked catalogue is small.
