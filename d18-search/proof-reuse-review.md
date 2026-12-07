@@ -527,6 +527,96 @@ python3 d18-search/sentinel_path_packing.py --compact-increment \
   --compact-proof d18-search/results/thirteen-wire-four-three-proofs.json.gz
 ~~~
 
+#### Seven comparisons in arbitrary preparation layers
+
+For a seven-comparison preparation on 13 wires, the
+first of the seven sorting layers must have five or six
+effective comparisons by $C_6(13)\ge12$. A signed
+singleton meeting four preparation gates would leave
+three comparisons on 12 wires, violating $C_7(12)\ge4$.
+If it meets three, the four remaining gates on 12 wires
+have to be disjoint by the equality condition.
+
+With a three-hit path, the next layer must have size
+six. A size-five layer leaves too few comparisons upon
+deleting that singleton, by $C_6(12)\ge10$. A size-six
+layer must leave its landing wire idle for the same
+reason. All three-hit paths must therefore have the
+same landing wire. Deleting disjoint three- and two-hit
+paths would leave at most seven comparisons on 11 reals
+if the two-hit wire were matched. This violates
+$C_6(11)\ge8$, so the two paths would require distinct
+idle wires in a size-six matching.
+
+The first three tests persist when appending gates.
+A four-hit path still has at least four hits. A
+three-hit path that moves in a later comparison
+becomes a four-hit path. If it stays at its landing,
+reused tracks left by its deletion remain reused.
+Distinct three-hit landings likewise stay distinct
+unless a path gains a fourth hit.
+
+Build the preparation images by connected components
+of the comparator graph. Deleting the last gate of a
+component leaves either a smaller connected preparation
+or a product of two components. In the first case
+extend the smaller image by an effective comparison.
+In the second case take the Cartesian product and
+compare one wire from each component. A connected
+component with $g$ comparisons uses at most $g+1$
+wires. Store the image and its actual comparator
+sequence together, with one representative per checked
+wire permutation. Independent components commute, so
+their representatives can be combined without tracing
+their interleavings.
+
+The resulting product cover has 748 preparations.
+The two-layer bound handles 103, three-hit tests
+handle 125 and the matching conditions handle 195.
+That leaves 325 image classes. The remaining check
+reuses signed images with proved comparison bounds
+on 11, 12 and 13 wires. For an image still needing a
+direct replay, a size-five next layer must leave
+every two-hit landing idle. For size six, choose the
+single idle wire. Each two-hit pair clause disjoint
+from it forces its internal edge. Complete the
+matching on the remaining free wires and apply the
+existing narrow catalogues.
+[Component cover checker](seven_gate_preparation.py)
+
+The proof archive verifies 169 signed image inclusions
+and 63 direct replays. Signed inclusion then covers all
+325 residual classes using those checked images. The
+thirteen-wire base now gives $C_7(13)\ge8$ with an
+unrestricted preparation. The two-comparison sentinel
+recurrence raises the general bound to
+
+$$
+C_7(r)\ge2r-18\qquad(r\ge13).
+$$
+
+This bound applies after the third matching even if
+the restricted preparation needs more than two layers.
+The incremental census compares against the earlier
+general count, the two-layer bound and path packing.
+[Arbitrary preparation proof archive](results/thirteen-wire-seven-comparison-proof.json.gz)
+
+| Start | Additional size-seven classes | Additional size-eight classes | Additional perfect thirds |
+| --- | ---: | ---: | ---: |
+| `n18-r0404` | 990,821 | 1,953,535 | 56,836 |
+| `n18-r0410` | 978,869 | 2,365,760 | 78,928 |
+
+[Incremental control counts](results/thirteen-general-bound-controls.json.gz)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+census=$(mktemp)
+python3 d18-search/seven_gate_preparation.py \
+  --proof d18-search/results/thirteen-wire-seven-comparison-proof.json.gz \
+  --compact-proof d18-search/results/thirteen-wire-four-three-proofs.json.gz \
+  --size 7 --size 8 --size 9 --output "$census"
+~~~
+
 ### Switching two occupied third comparisons
 
 Let $X$ be the image before a matching and let $W$ be four

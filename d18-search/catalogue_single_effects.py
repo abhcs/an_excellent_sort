@@ -143,8 +143,29 @@ class SevenLayerScreen:
                         result['after_exact_tail'] += 1
         return result
 
+    def replay_preset_fourths(self, fourths, states, eleven, scopes, orders):
+        """Replay a proved matching cover after the comparison and symmetry screens."""
+        seen = set()
+        candidates = []
+        total = 0
+        for fourth in fourths:
+            total += 1
+            mask = sum(BITS[edge] for edge in fourth)
+            if mask in seen:
+                continue
+            seen.add(mask)
+            seen.update(sum(BITS[tuple(sorted((order[a], order[b])))] for a, b in fourth)
+                        for order in orders)
+            if all((mask & scope).bit_count() >= minimum for scope, minimum in scopes):
+                candidates.append(fourth)
+        if not candidates:
+            return total, 0, []
+        check = prepare_fourth_list(self.screen, self.header, states, eleven_slices=eleven)
+        surviving = [fourth for fourth, keep in zip(candidates, check(candidates), strict=True) if keep]
+        return total, len(candidates), surviving
+
     def screen_image(self, width, image, *, tail_limit, accept_fourth=None, check_cut_five=False,
-                     compact_symmetry=False, proved_tails=None):
+                     compact_symmetry=False, proved_tails=None, preset_fourths=None):
         """Prove seven-layer impossibility when the necessary tests leave no fourth."""
         if not NARROW <= width <= 14 or not image or max(image) >= 1 << width:
             raise ValueError('Expected a nonempty compact image on eleven to fourteen wires')
@@ -178,12 +199,15 @@ class SevenLayerScreen:
             if compact_symmetry:
                 result['compact_symmetry'] = True
             return result
-        count, fourths = screen_fourths(self.screen, self.header, states, legal, scopes, catalogue_join=True,
-                                       fixed_views=True, eleven_slices=eleven, symmetries=orders)
-        if not scopes and prepare_fourth_list(self.screen, self.header, states, eleven_slices=eleven)([()])[0]:
-            fourths.append(())
-            count += 1
-        copies = checked_placements(self.visitor, image, self.placements)
+        if preset_fourths is not None:
+            total, count, fourths = self.replay_preset_fourths(preset_fourths(legal), states, eleven, scopes, orders)
+        else:
+            count, fourths = screen_fourths(self.screen, self.header, states, legal, scopes, catalogue_join=True,
+                                            fixed_views=True, eleven_slices=eleven, symmetries=orders)
+            if not scopes and prepare_fourth_list(self.screen, self.header, states, eleven_slices=eleven)([()])[0]:
+                fourths.append(())
+                count += 1
+        copies = checked_placements(self.visitor, image, self.placements) if fourths else set()
         copies |= {(second, tuple(order[v] for v in physical)) for second, physical in copies for order in orders}
         factors = {place_catalogue(second, order, self.catalogue(second)[0]) for second, order in copies}
         factors = sorted(factors, key=lambda factor: len(factor.patterns))
@@ -193,6 +217,8 @@ class SevenLayerScreen:
             if all((mask & scope) in patterns for scope, patterns in factors):
                 retained.append(fourth)
         result = dict(fourths=count, nine=len(fourths), eleven=len(retained), after_cut_six=None, after_join=None)
+        if preset_fourths is not None:
+            result['preset_fourths'] = total
         if compact_symmetry:
             result['compact_symmetry'] = True
         if accept_fourth is not None:
@@ -211,11 +237,13 @@ class SevenLayerScreen:
             result.update(fifths=0, after_cut_five=0)
             if proved_tails is not None:
                 result['after_exact_tail'] = 0
-        if retained and copies:
-            second, order = min(copies)
-            fixed, dual = next(signed_lifts(image, second, order))
-            witness = dict(second=second, fixed=fixed, order=order, complement=dual)
-            placed = tuple(fifth_placements(image, witness, self.visitor, self.placements))
+        if retained and (copies or preset_fourths is not None):
+            placed = ()
+            if copies:
+                second, order = min(copies)
+                fixed, dual = next(signed_lifts(image, second, order))
+                witness = dict(second=second, fixed=fixed, order=order, complement=dual)
+                placed = tuple(fifth_placements(image, witness, self.visitor, self.placements))
             if check_cut_five:
                 result.update(self.check_cut_five(width, retained, states, placed, proved_tails))
             else:

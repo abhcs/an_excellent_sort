@@ -27,8 +27,9 @@ SATURATED_THIRTEEN = (
 )
 
 
-def replay_thirteen(directory, replay_cache):
-    screen = SevenLayerScreen(directory, replay_cache)
+def replay_thirteen(directory, replay_cache, *, screen=None):
+    if screen is None:
+        screen = SevenLayerScreen(directory, replay_cache)
     for first, second in SATURATED_THIRTEEN:
         image = fastcore.outputs(13, (first, second))
         counts = screen.screen_image(13, image, tail_limit=0)
@@ -50,7 +51,7 @@ def add_third_profile(profiles, active, columns, capacity):
             rows.add(profile)
 
 
-def third_count_profiles(prefix, active, sizes):
+def third_count_profiles(prefix, active, sizes, *, minimum_for_width=minimum_seven_layer_comparisons):
     """Group signed restrictions by their chargeable edges and matching cap."""
     first, second = prefix
     if (len(first) != WIDTH // 2 or len({wire for edge in first for wire in edge}) != WIDTH
@@ -59,7 +60,7 @@ def third_count_profiles(prefix, active, sizes):
     profiles = {size: set() for size in sizes}
     for width in range(13, WIDTH + 1):
         missing = WIDTH - width
-        minimum = minimum_seven_layer_comparisons(width)
+        minimum = minimum_for_width(width)
         second_floor = max(0, len(second) - missing)
         if len(first) - missing + second_floor >= minimum:
             continue

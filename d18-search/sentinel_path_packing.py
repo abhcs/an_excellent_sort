@@ -152,12 +152,13 @@ def checked_exact_tails(directory, screen, replay_cache, records):
     return SignedImageBank(screen.bank.search, images, 13, None, min(map(len, images.values())), budget=120_000)
 
 
-def replay_thirteen_preparations(directory, proof, replay_cache):
+def replay_thirteen_preparations(directory, proof, replay_cache, *, screen=None):
     """Verify the compact hard images before using their component signatures."""
     first = sparse_first(4)
     libraries = {size: sparse_two_layer_images(13, size, second_cap=7 - size) for size in (3, 4, 5, 6)}
     library = libraries[4]
-    screen = SevenLayerScreen(directory, replay_cache)
+    if screen is None:
+        screen = SevenLayerScreen(directory, replay_cache)
     verified = set()
     archive = read_records(proof)
     proofs, transfers = (archive, ()) if isinstance(archive, list) else (archive['proofs'], archive['transfers'])
@@ -195,7 +196,7 @@ def replay_thirteen_preparations(directory, proof, replay_cache):
     proved = {}
     for size, second in verified:
         proved.setdefault((size, len(second)), set()).add(signature(13, sparse_first(size), second))
-    return proved, complete
+    return proved, complete, tails
 
 
 def retained_count_pairs(width, first_size, second_size):
@@ -297,9 +298,9 @@ def main():
         parser.error('Unknown two-layer start')
     with TemporaryDirectory(prefix='d18-sentinel-paths-') as temporary:
         directory = Path(temporary)
-        narrow_proofs, complete_thirteen = (replay_thirteen_preparations(directory, args.compact_proof,
-                                                                       args.replay_cache)
-                                           if args.compact_proof else (None, False))
+        narrow_proofs, complete_thirteen, _ = (replay_thirteen_preparations(directory, args.compact_proof,
+                                                                          args.replay_cache)
+                                              if args.compact_proof else (None, False, None))
         if complete_thirteen:
             print('Verified every two-layer thirteen-wire preparation with seven comparisons.', flush=True)
         counter = compile_counter(directory)
