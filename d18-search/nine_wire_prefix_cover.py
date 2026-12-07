@@ -145,24 +145,43 @@ def verify_cover(prefix, placements):
         raise ValueError('The assembled cover differs from the full wide image')
 
 
-def verify_budgets(cases, source):
-    """Replay witnesses to the simultaneous nine-real preparation counts."""
+def budget_extensions(cases, source):
+    """Read the checked three-matching continuations of the two-layer cover."""
     witnesses = json.loads(gzip.decompress(BUDGET_WITNESSES.read_bytes()))
     if witnesses['cover_sha256'] != sha256(source).hexdigest():
         raise ValueError('The budget witnesses belong to a different cover')
     by_case = dict(witnesses['extensions'])
     if len(by_case) != len(witnesses['extensions']) or by_case.keys() != {row['case_id'] for row in cases}:
         raise ValueError('The budget witnesses must cover every start once')
-    checked = 0
-    for case in cases:
-        prefix = case['layers']
-        layers = by_case[case['case_id']]
+    for layers in by_case.values():
         if len(layers) != 3:
             raise ValueError('Expected three further matchings')
         for layer in layers:
             if (any(not 0 <= a < b < WIDTH for a, b in layer)
                     or len({wire for edge in layer for wire in edge}) != 2 * len(layer)):
                 raise ValueError('Invalid continuation matching')
+    return by_case
+
+
+def budget_prefixes():
+    """Return each start and the saved third, fourth and fifth matchings."""
+    source = COVER.read_bytes()
+    cases = list(map(json.loads, source.splitlines()))
+    by_case = budget_extensions(cases, source)
+    for row in cases:
+        case = row['case_id']
+        start = tuple(tuple(map(tuple, layer)) for layer in row['layers'])
+        layers = tuple(tuple(map(tuple, layer)) for layer in by_case[case])
+        yield case, start, layers[:2], layers[2]
+
+
+def verify_budgets(cases, source):
+    """Replay witnesses to the simultaneous nine-real preparation counts."""
+    by_case = budget_extensions(cases, source)
+    checked = 0
+    for case in cases:
+        prefix = case['layers']
+        layers = by_case[case['case_id']]
         for signs in half_blind_family(WIDTH, prefix).values():
             four, _, _ = restriction_state((*prefix, *layers[:2]), signs)
             five, _, _ = restriction_state((*prefix, *layers), signs)

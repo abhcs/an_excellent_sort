@@ -3223,6 +3223,155 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/five_layer_preparation.py
 ~~~
 
+### A sharp four-layer preparation bound
+
+Let $C_4(r)$ count the comparisons in a preparation
+before a four-layer sorting suffix. The inequality
+$D(5)\ge5$ gives $C_4(5)\ge1$. Fixing a singleton
+through a preparation comparison gives $C_4(6)\ge2$.
+Equality on six wires requires disjoint comparisons.
+A signed singleton can meet two comparisons on any
+reused track, which would leave no preparation on
+five wires.
+
+For $r\ge7$, $D(r)>5$. Disjoint preparation
+comparisons would fit into one layer, so the
+two-comparison deletion recurrence applies.
+It gives $C_4(7)\ge4$. At equality, every singleton
+meets at most two comparisons. There are 12
+seven-wire images under this restriction. Eight
+violate the six-wire equality condition after
+deletion. Four exact suffix replays settle the
+rest, giving $C_4(7)\ge5$ and $C_4(8)\ge7$.
+
+The checker builds the next catalogues by connected
+comparison components. It carries each image with
+the preparation that realizes it and identifies
+images only by checked signed equivalence. A path
+that has already met too many preparation
+comparisons keeps those visits when more gates are
+appended. The singleton bounds therefore also prune
+the component recursion.
+
+| Wires | Preparation comparisons | Image classes | Excluded by smaller widths | Direct suffix replays | With a completion |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 7 | 4 | 12 | 8 | 4 | 0 |
+| 7 | 5 | 52 | 18 | 34 | 22 |
+| 8 | 7 | 238 | 188 | 50 | 13 |
+| 9 | 9 | 2,944 | 2,944 | 0 | 0 |
+| 9 | 10 | 177,155 | 171,320 | 5,835 | 0 |
+
+On nine wires with ten preparation comparisons,
+a three-hit singleton leaves at most seven
+comparisons on eight wires. At equality the
+restricted image must admit a four-layer suffix.
+If a second singleton would then remove three
+comparisons, the preparation on seven wires falls
+below five. Otherwise the checker tries to identify
+the eight-wire image with one of the refuted
+equality images. These steps remove 118,651 and
+42,574 classes respectively. A further 10,095
+fail the eight-wire count directly.
+
+A seven-layer nine-wire sorter with 11 comparisons
+in its first three layers gives the upper bound.
+The checker verifies it on all 512 binary inputs.
+Consequently
+
+$$
+C_4(9)=11,\qquad C_4(r)\ge 2r-7\quad(r\ge9).
+$$
+
+This has a useful equality consequence at cut
+five. A nine-real projection with the minimum
+$C_5(9)=7$ must retain four effective comparisons
+in layer six, leaving exactly one of its real wires
+idle. Three comparisons in that layer would leave
+a nine-wire preparation below $C_4(9)$.
+[Four-layer preparation checker](four_layer_preparation.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/four_layer_preparation.py
+~~~
+
+#### Sharing a sixth matching on the half-blind views
+
+The [two-layer cover](nine-wire-prefix-cover.md#simultaneous-comparison-counts)
+has 411 saved choices of layers three through five
+that meet the simultaneous nine-real comparison
+counts. On each signed restriction of such a
+prefix, let $g$ be the effective comparisons
+already used. The sixth matching must use at
+least $C_4(r)-g$ comparisons from the scope of
+unordered real pairs. The nine-real component
+theorem also requires a crossing for every
+partition into three nonempty groups of the
+current components.
+
+The checker branches on a scope that still needs
+a comparison. It partitions its extensions by
+their first chosen edge in the scope. When an edge
+is chosen, it removes incident alternatives and
+lowers the quotas of every scope that contains
+that edge. The same physical matching must meet
+the conditions of every signed projection.
+
+| Restrictions used | Excluded with ten at nine reals | Additional exclusions with eleven | Still admit a scoped sixth |
+| --- | ---: | ---: | ---: |
+| Nine-real views and one further deletion | 7 | 173 | 231 |
+| Also release one sentinel to make ten reals | 8 | 172 | 231 |
+
+Both rows leave the same 231 prefixes. The
+shared-matching counts concern the saved
+five-layer prefixes, one per two-layer start.
+Across 175 small matching problems the scope
+search agrees with direct enumeration.
+
+Checking all 512 one-sentinel-per-first-pair
+placements per start gives a stronger baseline
+than the half-blind views. The earlier five-layer
+bound alone refutes 400 of the saved prefixes.
+Each of the 11 left has a checked common sixth
+matching under the previous four-layer floor of
+ten. All 11 lose every common sixth when the floor
+is eleven. The independent native matching
+counter also returns zero on those 11 joins.
+The same full-nine check still admits sixth
+matchings on all 48 saved five-layer beam controls.
+[Shared-sixth checker](half_blind_sixth_scopes.py) · [Full census](results/half-blind-sixth-scope-census.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/half_blind_sixth_scopes.py --full-nine
+~~~
+
+#### Exact five-layer proofs at the nine-wire equality
+
+The comparison bound $C_5(9)=7$ leaves equality
+images with different outcomes. The full
+component cover for seven comparisons contains
+1,438 image classes. Exact five-layer replay
+refutes 1,333 and accepts 105.
+
+On the saved half-blind count witnesses, there
+are 1,989 seven-comparison projections across
+404 starts. Normalize the real-track labels
+before replaying the suffix. Each placed image
+is checked against direct propagation of all
+512 rows through the corresponding wide prefix.
+The projections use 297 distinct images under
+checked signed equivalence. Of those, 259 are
+refuted, ruling out the saved continuation at
+397 starts. The catalogue records the narrow
+preparations for reuse through other placements.
+[Equality checker](half_blind_equality_fifths.py) · [Equality catalogue](results/nine-wire-five-layer-equality.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/half_blind_equality_fifths.py --full
+~~~
+
 ### Joint omission budgets transfer across thirds
 
 Let $R_i$ be the routed real support of a signed restriction
