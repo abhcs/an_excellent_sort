@@ -3466,6 +3466,150 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --fifth-witness d18-search/results/consecutive-fifth-witness.json
 ~~~
 
+#### Reusing the overlap of three real supports
+
+For a fifth comparison whose endpoints have different
+real memberships, allow either endpoint to retain the real
+track in each view where exactly one is real. This
+relaxes the signed routing while keeping the same fifth
+edge and the rule against repeating that edge in the sixth.
+Membership patterns now suffice to decide the relaxed
+problem. An exclusion applies to every sentinel signing
+with those real supports and bounds.
+
+With three views, the populations of all eight membership
+classes follow from the three support sizes, the three
+pairwise intersections, the common intersection, and the
+ambient width. Relabelling the views and the wires
+preserves the matching problem.
+
+One obstruction holds at every odd common size. Let
+the three supports consist of an odd common set $U$
+and two private wires per view, with the three private
+pairs disjoint. Suppose every view can omit at most
+one real endpoint per layer. Each edge from a common
+wire to a wire missing from at least two views uses
+at least two of the three omissions. In particular,
+at most one edge leaves $U$ in the fifth. Consider
+that edge and the possible routings through it.
+
+* If no edge leaves $U$, its odd size consumes an
+  omission in every view. Each private pair is then
+  a fifth comparison. In the sixth each private pair
+  needs a real mate outside the pair, since its two
+  wires cannot compare again and cannot both be omitted.
+  All such mates are common, and at most one sixth
+  edge can leave the common set.
+* If the fifth edge goes to a private wire of view $i$,
+  both other views spend their omissions on that edge.
+  Their private pairs must be fifth comparisons. After
+  routing, every external real mate of either of these
+  pairs is real in view $i$. Their two required sixth
+  edges would spend two omissions in view $i$.
+* If the fifth edge goes to an exterior wire, it spends
+  all three omissions. Every private pair is a fifth
+  comparison. If the routing leaves the three memberships
+  together, the sixth has the same obstacle as in the first
+  case. Otherwise the two routed endpoints carry two
+  views and one view respectively. Call the two-view
+  endpoint $z$, real in views $i$ and $j$. Neither private
+  pair can repeat, so each needs a real mate among the
+  remaining common wires or $z$. At most one sixth edge
+  can join a common wire to either private pair, since
+  both edges would spend an omission in the third view.
+  Thus one pair, say $i$, uses a common mate, and $j$ uses
+  $z$. The latter edge spends the omission in view $i$.
+  The other private wire of $i$ now needs a real mate and
+  has none available.
+
+This proves the example with seven common wires in the
+18-wire table and applies to any number of exterior wires.
+
+The complete table for the tight nine- and ten-real quotas
+has 1,000 triple patterns on 18 wires. Each nine-real
+view has three effective preparation comparisons at cut
+four. Each ten-real view has four.
+
+| Real counts | First matching excluded | Both matchings excluded | Relaxed pair exists |
+| --- | ---: | ---: | ---: |
+| 9, 9, 9 | 0 | 29 | 136 |
+| 9, 9, 10 | 70 | 33 | 247 |
+| 9, 10, 10 | 220 | 8 | 107 |
+| 10, 10, 10 | 125 | 0 | 25 |
+
+The 70 two-matching obstructions form a reusable table.
+For a fixed third, compute the effective comparison
+scope of each signed view once. A fourth determines its
+tight views by counting hits in those scopes and routing
+the selected views. Their triple intersections can then
+be looked up without searching for either matching.
+
+After the earlier preparation count, this lookup finds
+67 obstructions among the 411 saved third and fourth
+pairs. The full shared matching check already excludes
+all 67. It detects 63 in the first matching and four
+only after joining both matchings. On the independently
+archived residual of 24,807 fourths for fixed third
+n18-r0169/4047, five nine-real patterns establish 20
+of the existing exclusions. They cover two size-seven
+and 18 size-eight fourths. Each was independently
+checked by restricting the full four-layer prefix and
+replaying its three supports.
+[Triple checker](consecutive_incidence.py) · [Catalogue and replay data](results/consecutive-incidence-census.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/consecutive_incidence.py --release-one \
+  --archive d18-search/results/r0169-4047-fourth-frontier.json
+~~~
+
+#### A width reduction for the joint matching test
+
+Suppose view $i$ has $r_i$ reals and requires at least
+$t_i$ real-real comparisons across the two matchings.
+It can omit at most $2(r_i-t_i)$ real endpoints across
+both. Let $B$ be the sum of those omission budgets.
+Every comparison crossing two different memberships
+spends an omission in at least one view. Across both
+layers there are therefore at most $B$ such comparisons.
+
+In a class of identical input type vectors, retain the
+parity of its population and at least $B+4$ representatives
+if the class originally has that many. Remove the excess
+in pairs. For a view in which the class is real, subtract
+one from its first-layer requirement and two from its
+total requirement for every pair removed. This preserves
+feasibility of the joint matching test. With free routing,
+the same reduction works on classes of equal real
+membership.
+
+To see this, fix the crossing comparisons and their
+routed memberships in both layers. A crossing in the first
+uses at most one member of the chosen class. After this
+step a crossing in the second uses at most one further
+member whose membership remained unchanged in the first.
+At most $B$ members of the class need to be preserved
+for these edges. Taking the class down to $B+4$ or
+$B+5$ leaves at least four such members available in
+each layer. Pair the unassigned members within their
+membership class in the first. In the second, the remaining
+vertices of that membership can be paired up to parity
+while avoiding first-layer repetitions. A complete graph
+on at least four vertices still has a matching of size
+$\lfloor m/2\rfloor$ after deleting a matching. These
+replacements preserve the crossing edges and achieve the
+adjusted requirements. The same argument restores the
+removed pairs.
+
+For a fixed number of views and a fixed omission budget,
+this bounds the number of wires that the two-matching
+test must inspect independently of the original width.
+The two routing versions agreed with exhaustive matching
+enumeration on 480 small controls each. The compressed
+and uncompressed checks agreed on 1,067 instances in
+which compression removed at least one pair, including
+widths above 18.
+
 ### Joint omission budgets transfer across thirds
 
 Let $R_i$ be the routed real support of a signed restriction

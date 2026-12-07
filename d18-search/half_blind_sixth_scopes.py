@@ -3,6 +3,7 @@
 from argparse import ArgumentParser
 from collections import Counter
 from functools import cache
+from itertools import combinations
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -20,17 +21,25 @@ from wide_fourth_catalogue import save_results
 
 
 EDGE_PAIRS = tuple(BITS)
-ENDPOINTS = tuple((1 << a) | (1 << b) for a, b in EDGE_PAIRS)
-CONFLICTS = tuple(sum(1 << i for i, endpoints in enumerate(ENDPOINTS) if endpoints & pair)
-                  for pair in ENDPOINTS)
 
 
-def scoped_matching(legal, requirements):
+@cache
+def matching_graph(width):
+    pairs = EDGE_PAIRS if width == WIDTH else tuple(combinations(range(width), 2))
+    incident = [0] * width
+    for i, (a, b) in enumerate(pairs):
+        incident[a] |= 1 << i
+        incident[b] |= 1 << i
+    return pairs, tuple(incident[a] | incident[b] for a, b in pairs)
+
+
+def scoped_matching(legal, requirements, *, width=WIDTH):
     """Find one matching satisfying every scope quota, or exhaust the choices."""
+    pairs, conflicts = matching_graph(width)
     requirements = minimal_scopes(requirements)
     patterns = tuple(scope for scope, _ in requirements)
     covering = tuple(tuple(i for i, scope in enumerate(patterns) if scope >> edge & 1)
-                     for edge in range(len(EDGE_PAIRS)))
+                     for edge in range(len(pairs)))
 
     @cache
     def search(available, needs):
@@ -54,7 +63,7 @@ def scoped_matching(legal, requirements):
             child = list(needs)
             for i in covering[edge]:
                 child[i] = max(0, child[i] - 1)
-            found = search(available & ~CONFLICTS[edge], tuple(child))
+            found = search(available & ~conflicts[edge], tuple(child))
             if found is not None:
                 return found | (1 << edge)
         return None
@@ -62,7 +71,7 @@ def scoped_matching(legal, requirements):
     found = search(legal, tuple(need for _, need in requirements))
     search.cache_clear()
     if found is not None:
-        used = {wire for e in edges_in(found) for wire in EDGE_PAIRS[e]}
+        used = {wire for e in edges_in(found) for wire in pairs[e]}
         if (found & ~legal or len(used) != 2 * found.bit_count()
                 or any((scope & found).bit_count() < need for scope, need in requirements)):
             raise ValueError('The shared matching does not meet the scoped requirements')

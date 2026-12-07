@@ -194,9 +194,12 @@ def fourth_comparison_scopes(third, legal, states):
 
 def minimal_scopes(rows, orders=()):
     requirements = {}
-    for order in (tuple(range(WIDTH)), *orders):
+    for scope, minimum in rows:
+        add_scope(requirements, scope, minimum)
+    base = tuple(requirements.items())
+    for order in orders:
         moved = {bit: BITS[tuple(sorted((order[a], order[b])))] for (a, b), bit in BITS.items()}
-        for scope, minimum in rows:
+        for scope, minimum in base:
             new = 0
             pending = scope
             while pending:

@@ -8,12 +8,12 @@ from itertools import combinations
 from pathlib import Path
 
 from four_layer_preparation import minimum_four_layer_comparisons
-from half_blind_sixth_scopes import scoped_matching
+from half_blind_sixth_scopes import matching_graph, scoped_matching
 from matching_omission_budgets import matchable, patterns_fit
 from nine_wire_prefix_cover import WIDTH, budget_prefixes, normalized_placements
 from prefix_compression import restriction_state
 from preparation_comparisons import minimum_comparisons, minimum_five_layer_comparisons
-from signed_fourth_cover import BITS, edges_in
+from signed_fourth_cover import edges_in
 from wide_fourth_catalogue import save_results
 
 
@@ -28,37 +28,86 @@ class SearchLimit(Exception):
     pass
 
 
-def pair_budget_check(views, *, node_limit=None):
+def compress_views(views, sizes, *, free_routing):
+    """Remove pairs of identical columns beyond the crossing-edge budget."""
+    cap = 4 + 2 * sum(size - view.total for size, view in zip(sizes, views, strict=True))
+    if cap >= len(views[0].types):
+        return views
+    columns = zip(*(view.types for view in views), strict=True)
+    if free_routing:
+        columns = (tuple(map(bool, column)) for column in columns)
+    retained = []
+    removed = [0] * len(views)
+    for column, count in Counter(columns).items():
+        pairs = max(0, (count - cap) // 2)
+        retained.extend([column] * (count - 2 * pairs))
+        for i, sign in enumerate(column):
+            if not sign:
+                removed[i] += pairs
+    return tuple(View(tuple(column), view.first - pairs, view.total - 2 * pairs)
+                 for column, view, pairs in zip(zip(*retained, strict=True), views, removed, strict=True))
+
+
+def routing_options(left, right, left_membership, right_membership, free_routing):
+    """Return the unordered memberships of the routed endpoint pairs."""
+    if not free_routing:
+        signs = tuple(zip(left, right, strict=True))
+        low = sum(1 << i for i, pair in enumerate(signs) if min(pair) == 0)
+        high = sum(1 << i for i, pair in enumerate(signs) if max(pair) == 0)
+        yield tuple(sorted((low, high)))
+        return
+    common = left_membership & right_membership
+    crossing = left_membership ^ right_membership
+    # Fix the orientation of one differing bit to avoid listing each pair twice.
+    variable = crossing & (crossing - 1)
+    left_bits = variable
+    while True:
+        yield tuple(sorted((common | left_bits, common | (crossing ^ left_bits))))
+        if not left_bits:
+            return
+        left_bits = (left_bits - 1) & variable
+
+
+def pair_budget_check(views, *, node_limit=None, free_routing=False, compress=True):
     """Decide the two-matching relaxation on a complete mate graph.
 
     Count every real-real comparison, and require the second matching to
     avoid repetitions from the first. Each view demands a minimum in
     the first matching and a minimum across both matchings.
+    With free routing, each crossing independently assigns its real
+    endpoint in each view, without looking at the sign of the sentinel.
     """
     width = len(views[0].types)
-    if not 1 <= width <= WIDTH or any(len(view.types) != width for view in views):
+    if width < 1 or any(len(view.types) != width for view in views):
         raise ValueError('Expected equally wide signed views')
     initial_supports = tuple(sum(1 << v for v, sign in enumerate(view.types) if not sign) for view in views)
     sizes = tuple(mask.bit_count() for mask in initial_supports)
     budgets = tuple(size - 2 * max(0, view.first) for size, view in zip(sizes, views, strict=True))
     if not matchable(width, initial_supports, budgets):
         return dict(outcome='first matching', nodes=0, routings=0)
+    if any(view.total > 2 * (size // 2) for size, view in zip(sizes, views, strict=True)):
+        return dict(outcome='both matchings', nodes=0, routings=0)
 
-    types = Counter(zip(*(view.types for view in views), strict=True))
+    if compress:
+        views = compress_views(views, sizes, free_routing=free_routing)
+        width = len(views[0].types)
+        sizes = tuple(view.types.count(0) for view in views)
+        budgets = tuple(size - 2 * max(0, view.first) for size, view in zip(sizes, views, strict=True))
+
+    columns = zip(*(view.types for view in views), strict=True)
+    types = Counter(tuple(map(bool, column)) for column in columns) if free_routing else Counter(columns)
     ordered = sorted(types, key=lambda row: (-row.count(0), row))
     populations = [types[row] for row in ordered]
     memberships = [sum(1 << i for i, sign in enumerate(row) if not sign) for row in ordered]
-    edges = tuple(combinations(range(width), 2))
-    legal = sum(BITS[edge] for edge in edges)
+    edges, _ = matching_graph(width)
+    bits = {edge: 1 << i for i, edge in enumerate(edges)}
+    legal = (1 << len(edges)) - 1
     neighbours = [[] for _ in ordered]
     for a, b in combinations(range(len(ordered)), 2):
         crossing = memberships[a] ^ memberships[b]
         if not crossing:
             continue
-        signs = tuple(zip(ordered[a], ordered[b], strict=True))
-        low = sum(1 << i for i, pair in enumerate(signs) if min(pair) == 0)
-        high = sum(1 << i for i, pair in enumerate(signs) if max(pair) == 0)
-        neighbours[a].append((b, tuple(edges_in(crossing)), tuple(sorted((low, high)))))
+        neighbours[a].append((b, tuple(edges_in(crossing))))
 
     nodes = routings = 0
     kept = [0] * len(ordered)
@@ -107,11 +156,11 @@ def pair_budget_check(views, *, node_limit=None):
         # Boundary endpoints already have their routed membership patterns.
         # Every remaining group can pair all but at most one of its wires.
         for a, b in pairs:
-            first |= BITS[len(routed), len(routed) + 1]
+            first |= bits[len(routed), len(routed) + 1]
             routed.extend((a, b))
         for code, count in sorted(remaining.items()):
             for _ in range(count // 2):
-                first |= BITS[len(routed), len(routed) + 1]
+                first |= bits[len(routed), len(routed) + 1]
                 routed.extend((code, code))
             if count & 1:
                 routed.append(code)
@@ -130,9 +179,9 @@ def pair_budget_check(views, *, node_limit=None):
         requirements = []
         for support, count in zip(supports, need, strict=True):
             if count > 0:
-                scope = sum(BITS[edge] for edge in combinations(edges_in(support), 2))
+                scope = sum(bits[edge] for edge in combinations(edges_in(support), 2))
                 requirements.append((scope & ~first, count))
-        return scoped_matching(legal & ~first, requirements) is not None
+        return scoped_matching(legal & ~first, requirements, width=width) is not None
 
     def search(index, minimum_mate):
         nonlocal nodes
@@ -146,16 +195,20 @@ def pair_budget_check(views, *, node_limit=None):
             minimum_mate = 0
         if index == len(ordered):
             return finish(tuple(sorted(boundary)), tuple(kept), tuple(spent))
-        for mate, hits, routed in neighbours[index]:
+        for mate, hits in neighbours[index]:
             if mate < minimum_mate or not populations[mate] or any(spent[i] == budgets[i] for i in hits):
                 continue
             populations[index] -= 1
             populations[mate] -= 1
             for i in hits:
                 spent[i] += 1
-            boundary.append(routed)
-            result = search(index, mate)
-            boundary.pop()
+            for routed in routing_options(ordered[index], ordered[mate], memberships[index], memberships[mate],
+                                          free_routing):
+                boundary.append(routed)
+                result = search(index, mate)
+                boundary.pop()
+                if result:
+                    break
             for i in hits:
                 spent[i] -= 1
             populations[index] += 1
