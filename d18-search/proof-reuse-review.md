@@ -3372,6 +3372,100 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/half_blind_equality_fifths.py --full
 ~~~
 
+### A shared fifth and sixth must meet both comparison budgets
+
+For a signed restriction with $r$ real tracks and $g$
+effective comparisons through the fourth, let $a$ be the
+number of fifth comparisons joining two reals. Let $b$
+count the sixth comparisons joining two reals after the
+fifth has routed their tracks. Every completion satisfies
+$$a\ge C_5(r)-g,\qquad a+b\ge C_4(r)-g.$$
+These counts include any already ordered comparisons in
+the restricted image, so they give necessary conditions.
+A comparison in both consecutive physical layers is
+ordered when it reaches the second of the layers. Remove
+such repetitions before applying the conditions.
+
+For several restrictions at once, label each physical
+wire by its vector of low, real, and high track types.
+A fifth comparison sends the componentwise minimum and
+maximum of its two type vectors to the respective ends.
+It spends one omission in every restriction where exactly
+one endpoint is real. Group fifth comparisons crossing
+different real membership patterns by the types of their
+two wires. On the complete mate graph, only the multiset
+of routed endpoint pairs matters to the sixth. All
+remaining wires of the same real membership can be
+paired until at most one remains in each class. Adding
+such a comparison and dropping a repetition from the
+sixth preserves the required total in every restriction,
+since both endpoints keep their real membership.
+The sixth then has one common matching problem with the
+representative fifth edges forbidden. This tests the
+two budgets exactly on the complete mate graph. The
+checker agreed with direct enumeration on 480 small
+signed matching problems.
+
+On the 411 saved choices of third and fourth, examine
+all 512 normalized signed placements retaining nine
+reals. A placement with $g<3$ gives an earlier
+obstruction, and a placement with $g=3$ demands at
+least four real-real comparisons in the fifth and eight
+across the fifth and sixth. Also test the ten-real
+placements made by releasing one sentinel when they
+leave exactly four effective comparisons.
+
+| Placements | Earlier comparison count | First matching alone | Both matchings | Two matchings exist in the relaxation | No applicable views |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tight nine-real | 52 | 104 | 24 | 137 | 94 |
+| Also tight ten-real | 52 | 107 | 21 | 137 | 94 |
+
+The two rows exclude the same saved four-layer prefixes.
+Each of the 24 two-matching exclusions in the first row
+admits a pair under the previous floor $C_4(9)\ge10$.
+For the saved fourth at n18-r0097, one physical fifth
+even passes exact five-layer suffix replay on all tight
+nine-real placements. The two-layer obstruction rules
+out that prefix using three of the views.
+[Budget checker](consecutive_matching_budgets.py) · [Census](results/consecutive-matching-budgets-census.json.gz) · [Exact fifth witness](results/consecutive-fifth-witness.json)
+
+Two-layer obstructions can be reused before the fourth
+matching has been chosen. For a fixed third and a small
+set of signed views, label a possible fourth edge by its
+change to the multiset of type vectors and by the views
+in which it is an effective comparison. The multiset
+change subtracts the two input vectors and adds their
+componentwise minimum and maximum. These changes and
+the effective counts add across disjoint edges. Every
+fourth with the same multiset of nonzero edge labels
+therefore reaches the same two-layer problem. Edges
+with zero change and zero charges can vary freely.
+The resulting families can be counted by first choosing
+the edges with nonzero labels and then counting matchings
+on the graph of zero-label edges by vertex subset.
+Direct enumeration agreed on 140 small matching families.
+
+The 24 saved fourths give 21 obstructions using three
+views and three using four. Their families cover
+61,353,019 labelled fourths across 24 fixed thirds before
+the earlier screens. For n18-r0097, one three-view
+obstruction covers 6,575,181 fourths. Of these,
+1,721,818 pass both the single-sentinel depth scopes
+and the 512 normalized nine-real comparison scopes.
+They include 1,057,462 size-seven fourths, 625,248
+size-eight fourths, and 39,108 size-nine fourths.
+The counts apply to those fixed thirds. Families can
+overlap exclusions from other proof rules.
+[Family checker](consecutive_budget_guards.py) · [Guard census](results/consecutive-fourth-budget-guards.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/consecutive_matching_budgets.py
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/consecutive_budget_guards.py --case n18-r0097 --earlier-scopes \
+  --fifth-witness d18-search/results/consecutive-fifth-witness.json
+~~~
+
 ### Joint omission budgets transfer across thirds
 
 Let $R_i$ be the routed real support of a signed restriction

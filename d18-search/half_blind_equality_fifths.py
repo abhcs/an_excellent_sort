@@ -52,11 +52,11 @@ class EqualityCatalogue:
         return allowed
 
 
-def checked_view(prefix, signs, tracks):
+def checked_view(prefix, signs, tracks, *, blind_layers=2):
     layers, positions = normalized_residual(prefix, signs)
-    if any(layers[:2]):
-        raise ValueError('The restriction leaves an effective comparison in the first two layers')
-    narrow = tuple(tuple(map(tuple, layer)) for layer in layers[2:])
+    if any(layers[:blind_layers]):
+        raise ValueError('The restriction leaves an effective comparison in a blind layer')
+    narrow = tuple(tuple(map(tuple, layer)) for layer in layers[blind_layers:])
     image = fastcore.outputs(NARROW, narrow)
     real_tracks = tuple(wire for wire, sign in enumerate(signs) if sign == 0)
     physical = {track: wire for wire, track in enumerate(tracks)}
