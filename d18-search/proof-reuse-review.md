@@ -3610,6 +3610,115 @@ and uncompressed checks agreed on 1,067 instances in
 which compression removed at least one pair, including
 widths above 18.
 
+#### Applying the overlap proof before choosing the fourth
+
+Fix any three signed views at cut three. Label each
+possible fourth edge with seven changes. The first
+three record which views charge an effective
+comparison. The next four are the changes in the
+three pairwise real intersections and the common
+real intersection. Each change is computed on the
+two endpoint columns by routing their track types
+through that edge. Because matching edges are
+disjoint, the seven changes add to the cut-three
+totals. Edges with zero change are unrestricted.
+
+Group the edges by their nonzero changes. A profile
+gives the number of selected edges in each group.
+For deciding whether a profile is attainable in a
+mate graph, ask for one matching meeting the
+profile's lower quota in each group. The groups
+are disjoint sets of edges, so any surplus edges
+can be deleted independently. This recovers the
+exact profile. Cache that matching test for profiles
+visited by more than one set of group bounds.
+
+Given lower and upper bounds on the group counts,
+check all attainable profiles within them. A profile
+is excluded if one view falls below its preparation
+count or if the three views are tight and their
+intersection pattern is a known obstruction.
+Profiles with no matching in the mate graph can
+also be discarded. Starting with one seed profile,
+widen the group bounds as long as every remaining
+profile is excluded. This proves an entire family
+of fourth matchings with one set of signed views.
+
+The family gives a requirement in an unfinished
+fourth. Once the chosen edges meet the lower bounds,
+an extension that could sort must exceed some
+group's upper bound. For each group, keep its
+remaining edges and the number needed to exceed
+the bound. Discard a group if its remaining graph
+cannot supply that many edges. If none remain, the
+partial fourth is already refuted. Otherwise the
+remaining groups give a disjunction of ordinary
+matching quotas. Taking their union with the
+smallest quota gives a weaker single scope.
+
+On fixed third n18-r0169/4047, one seed uses three
+nine-real views. The fixed profile and the widened
+family have the following exact counts after the
+641 earlier structural and preparation scopes.
+The counts are of labelled fourths.
+
+| Size of fourth | Fixed profile | Widened family | Refuted before the last edge in edge order |
+| ---: | ---: | ---: | ---: |
+| 7 | 96 | 776 | 12 |
+| 8 | 8,832 | 13,024 | 5,852 |
+| 9 | 1,632 | 3,600 | 3,248 |
+| Total | 10,560 | 17,400 | 9,112 |
+
+The last column uses the group quotas at each
+partial matching in increasing edge order. The
+single union scope at the initial trigger for this
+family is already implied by the earlier screens.
+The improvement comes from retaining the
+individual group bounds. The 9,112 counts are
+from the edge-order replay, with no timing claim
+for the production traversal.
+
+The cut-two signed transport applies to these
+groups as well. When the third has the same
+sensitive comparisons, the remaining third edges
+differ only by common fixed swaps. Under the
+resulting relabelling, reversing the orientation of
+a fourth comparator only swaps its two routed
+endpoint columns. The effective comparison counts
+and the real intersections are invariant under that
+swap. The verifier checks all three signed images
+and all the nonzero edge groups on the new third,
+then applies the original group bounds. No new
+fifth or sixth test is needed for the transport.
+
+The same proof transfers to all five other
+size-eight thirds with the required cut-two
+projection at this start. There are 576,416
+labelled fourths across those five fixed thirds
+after the single-sentinel depth requirements and
+normalized nine-real count scopes. The full earlier
+structural and preparation scopes leave 82,904 of
+these fourths, including 3,408 to 3,600 perfect
+fourths per third. These are families of excluded
+continuations of individual thirds. On a separate
+saved third of n18-r0165,
+one guard excludes 50 perfect fourths after
+4,828 ordinary and preparation scopes.
+
+Direct enumeration agreed with the bounded-profile
+and escape-quota checks on 250 small matching
+graphs. A separate check matched the seven totals
+to direct signed propagation through 400 full
+four-layer restrictions.
+[Fourth-scope checker](consecutive_fourth_scopes.py) · [Replay data](results/consecutive-fourth-scope-census.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/consecutive_fourth_scopes.py --hit 2 --count --partials --transport
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/consecutive_fourth_scopes.py --case n18-r0165 --count
+~~~
+
 ### Joint omission budgets transfer across thirds
 
 Let $R_i$ be the routed real support of a signed restriction

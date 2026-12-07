@@ -167,9 +167,8 @@ def transported_family_counts(prefix, third, views, placements, family):
     return thirds, family_counts(common, *family)
 
 
-def transported_seed_fourths(prefix, third, fourth, core, placements):
-    """Check that a selected dense fourth stays legal on other compatible thirds."""
-    signs = tuple(placements[view] for view in core)
+def transported_thirds(prefix, third, signs, size):
+    """Yield third matchings with the same signed effects up to a common relabelling."""
     scope, swaps = transport_scope(prefix, signs)
     seed = sum(BITS[edge] for edge in third)
     required = seed & scope
@@ -183,6 +182,22 @@ def transported_seed_fourths(prefix, third, fourth, core, placements):
     for index in bit_positions(seed & swaps):
         a, b = edges[index]
         undo[a], undo[b] = b, a
+    for idle in combinations(bit_positions(free), WIDTH - 2 * size):
+        occupied = free ^ sum(1 << v for v in idle)
+        for optional in perfect_masks(occupied, graph, BITS):
+            choice = required | optional
+            target = tuple(edges[index] for index in bit_positions(choice))
+            route = list(range(WIDTH))
+            for index in bit_positions(optional & swaps):
+                a, b = edges[index]
+                route[a], route[b] = b, a
+            yield target, tuple(route[v] for v in undo)
+
+
+def transported_seed_fourths(prefix, third, fourth, core, placements):
+    """Check that a selected dense fourth stays legal on other compatible thirds."""
+    signs = tuple(placements[view] for view in core)
+    original = fastcore.outputs(WIDTH, prefix)
     source_rows = tuple(signed_rows((*prefix, third), placement) for placement in signs)
     source_gates = tuple(len(restriction_state((*prefix, third, fourth), placement)[0])
                          for placement in signs)
@@ -190,37 +205,28 @@ def transported_seed_fourths(prefix, third, fourth, core, placements):
     for size in (8, 9):
         tested = legal = 0
         candidates = []
-        for idle in combinations(bit_positions(free), WIDTH - 2 * size):
-            occupied = free ^ sum(1 << v for v in idle)
-            for optional in perfect_masks(occupied, graph, BITS):
-                choice = required | optional
-                target = tuple(edges[index] for index in bit_positions(choice))
-                route = list(range(WIDTH))
-                for index in bit_positions(optional & swaps):
-                    a, b = edges[index]
-                    route[a], route[b] = b, a
-                permutation = tuple(route[v] for v in undo)
-                if target != third:
-                    candidates.append((target, permutation))
-                moved = tuple(sorted(tuple(sorted((permutation[a], permutation[b]))) for a, b in fourth))
-                images = fastcore.apply_layer(WIDTH, original, target)
-                if tested < 8:
-                    output_order = list(permutation)
-                    for a, b in fourth:
-                        if permutation[a] > permutation[b]:
-                            output_order[a], output_order[b] = permutation[b], permutation[a]
-                    for source, placement, gates in zip(source_rows, signs, source_gates, strict=True):
-                        actual = signed_rows((*prefix, target), placement)
-                        if set(mapped_image(source, permutation, False)) != actual:
-                            raise ValueError('The transported signed image changed')
-                        expected = fastcore.apply_layer(WIDTH, source, fourth)
-                        if set(mapped_image(expected, output_order, False)) != fastcore.apply_layer(
-                                WIDTH, actual, moved):
-                            raise ValueError('The signed fourth image changed under transport')
-                        if len(restriction_state((*prefix, target, moved), placement)[0]) != gates:
-                            raise ValueError('The transported preparation count changed')
-                tested += 1
-                legal += set(moved) <= set(fastcore.nonredundant(WIDTH, images))
+        for target, permutation in transported_thirds(prefix, third, signs, size):
+            if target != third:
+                candidates.append((target, permutation))
+            moved = tuple(sorted(tuple(sorted((permutation[a], permutation[b]))) for a, b in fourth))
+            images = fastcore.apply_layer(WIDTH, original, target)
+            if tested < 8:
+                output_order = list(permutation)
+                for a, b in fourth:
+                    if permutation[a] > permutation[b]:
+                        output_order[a], output_order[b] = permutation[b], permutation[a]
+                for source, placement, gates in zip(source_rows, signs, source_gates, strict=True):
+                    actual = signed_rows((*prefix, target), placement)
+                    if set(mapped_image(source, permutation, False)) != actual:
+                        raise ValueError('The transported signed image changed')
+                    expected = fastcore.apply_layer(WIDTH, source, fourth)
+                    if set(mapped_image(expected, output_order, False)) != fastcore.apply_layer(
+                            WIDTH, actual, moved):
+                        raise ValueError('The signed fourth image changed under transport')
+                    if len(restriction_state((*prefix, target, moved), placement)[0]) != gates:
+                        raise ValueError('The transported preparation count changed')
+            tested += 1
+            legal += set(moved) <= set(fastcore.nonredundant(WIDTH, images))
         sample = Random(180404700 + size).sample(candidates, min(8, len(candidates)))
         stats[size] = tested, legal, sample
     return stats
