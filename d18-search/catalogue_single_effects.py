@@ -165,7 +165,7 @@ class SevenLayerScreen:
         return total, len(candidates), surviving
 
     def screen_image(self, width, image, *, tail_limit, accept_fourth=None, check_cut_five=False,
-                     compact_symmetry=False, proved_tails=None, preset_fourths=None):
+                     compact_symmetry=False, proved_tails=None, preset_fourths=None, extra_scopes=()):
         """Prove seven-layer impossibility when the necessary tests leave no fourth."""
         if not NARROW <= width <= 14 or not image or max(image) >= 1 << width:
             raise ValueError('Expected a nonempty compact image on eleven to fourteen wires')
@@ -175,7 +175,8 @@ class SevenLayerScreen:
         nine = tuple(image_slices(self.counter, image, maximum=4))
         states = tuple(row[2] for row in nine)
         eleven = product_views(self.visitor, image)
-        scopes = list(comparison_scopes(eleven, legal))
+        scopes = list(extra_scopes)
+        scopes.extend(comparison_scopes(eleven, legal))
         for real, sorted_pairs, _ in nine:
             if len(sorted_pairs) >= 3:
                 continue

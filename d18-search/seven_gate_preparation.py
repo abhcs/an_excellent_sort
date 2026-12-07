@@ -20,6 +20,7 @@ from sentinel_path_packing import (
     admits_matching, checked_exact_tails, excludes_seven, landing_sets, placed_profiles, replay_thirteen_preparations,
     two_hit_paths,
 )
+from seven_layer_preparation import minimum_seven_layer_comparisons
 from signed_fourth_cover import edges_in
 from sparse_third_descent import compile_counter
 from sparse_third_projections import read_records
@@ -307,7 +308,7 @@ def replay_general_bound(directory, proof, compact_proof, replay_cache):
 
 def stronger_minimum(width):
     """The thirteen-wire base extended by deleting a two-hit sentinel."""
-    return 2 * width - 18
+    return 2 * width - 18 if width >= WIDTH else minimum_seven_layer_comparisons(width)
 
 
 def main():

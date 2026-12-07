@@ -121,6 +121,51 @@ def add_scope(requirements, scope, minimum):
         requirements[scope] = max(minimum, requirements.get(scope, 0))
 
 
+def terminal_pairs(gates, tracks):
+    """Find preparation comparisons that can commute to the cut."""
+    position = {track: i for i, track in enumerate(tracks)}
+    used = set()
+    terminal = []
+    for a, b in reversed(gates):
+        if a not in used and b not in used:
+            terminal.append((1 << position[a]) | (1 << position[b]))
+        used.update((a, b))
+    return tuple(terminal), used
+
+
+def signed_suffix_comparison_scopes(width, prefix, legal, suffix_minimum):
+    """Return comparison count scopes and the extra terminal comparison scopes."""
+    counts = {}
+    terminal_scopes = set()
+    for reals in range(9, width + 1):
+        six, seven = minimum_comparisons(reals), suffix_minimum(reals)
+        for signs in normalized_placements(prefix[0], width, (reals,)):
+            gates, tracks, functions = restriction_state(prefix, signs)
+            count = len(gates)
+            if count < seven:
+                return ((0, 1),), ()
+            terminal, used = terminal_pairs(gates, tracks)
+            repeated = len(used) < 2 * count
+            need = six + (reals == 10 and repeated) - count
+            movable = count - seven + 1
+            if need <= 0 and movable > len(terminal):
+                continue
+            columns = tuple(functions.get(track) for track in tracks)
+            charged = [(BITS[a, b], (1 << a) | (1 << b), a, b)
+                       for a, b in effective_edges(columns) if (a, b) in legal]
+            scope = sum(bit for bit, _, _, _ in charged)
+            add_scope(counts, scope, need)
+            if need > 0 and reals == 10 and not repeated:
+                # Equality requires every added comparison to avoid the old tracks.
+                for bit, _, a, b in charged:
+                    if tracks[a] in used or tracks[b] in used:
+                        add_scope(counts, scope ^ bit, need)
+            for pairs in combinations(terminal, movable):
+                wires = sum(pairs)
+                terminal_scopes.add(sum(bit for bit, pair, _, _ in charged if wires & pair))
+    return tuple(counts.items()), tuple((scope, 1) for scope in sorted(terminal_scopes))
+
+
 def fourth_comparison_scopes(third, legal, states):
     """Return the count scopes and the extra ten-wire disjointness scopes."""
     chosen = sum(BITS[edge] for edge in third)

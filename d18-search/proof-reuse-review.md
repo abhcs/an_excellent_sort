@@ -520,11 +520,25 @@ preparation count and path packing rules.
 
 [Incremental control counts](results/thirteen-two-layer-bound-controls.json.gz)
 
+The full census checks all 411 starts at each of the three
+third sizes. It also rechecks the inventory of 1,511
+unresolved size-six thirds of `n18-r0410`, which all pass
+the new bound.
+
+| Third size | Additional classes excluded | Starts with exclusions |
+| --- | ---: | ---: |
+| Seven | 13,938,165 | 237 |
+| Eight | 7,187,986 | 144 |
+| Nine | 48,096 | 42 |
+
+[Full two-layer bound census](results/thirteen-two-layer-bound-census.json.gz)
+
 ~~~sh
 export PYTHONPATH=thin-layers:thin-layers/hand
+census=$(mktemp)
 python3 d18-search/sentinel_path_packing.py --compact-increment \
-  --case n18-r0197 --case n18-r0404 --case n18-r0410 \
-  --compact-proof d18-search/results/thirteen-wire-four-three-proofs.json.gz
+  --compact-proof d18-search/results/thirteen-wire-four-three-proofs.json.gz \
+  --output "$census"
 ~~~
 
 #### Seven comparisons in arbitrary preparation layers
@@ -608,6 +622,21 @@ general count, the two-layer bound and path packing.
 
 [Incremental control counts](results/thirteen-general-bound-controls.json.gz)
 
+The end-to-end replay verifies the full preparation proof
+and checks all 31 starts with at most seven second-layer
+comparisons. At starts with eight or nine second-layer
+comparisons the cut-two lower bound already gives every
+scope due to the new minimum. The additional counts below
+are beyond the two-layer results above.
+
+| Third size | Additional classes excluded | Starts with exclusions |
+| --- | ---: | ---: |
+| Seven | 26,134,984 | 31 |
+| Eight | 29,636,570 | 31 |
+| Nine | 482,528 | 19 |
+
+[Full unrestricted bound census](results/thirteen-general-bound-census.json.gz)
+
 ~~~sh
 export PYTHONPATH=thin-layers:thin-layers/hand
 census=$(mktemp)
@@ -615,6 +644,130 @@ python3 d18-search/seven_gate_preparation.py \
   --proof d18-search/results/thirteen-wire-seven-comparison-proof.json.gz \
   --compact-proof d18-search/results/thirteen-wire-four-three-proofs.json.gz \
   --size 7 --size 8 --size 9 --output "$census"
+~~~
+
+#### Moving terminal comparisons into the next layer
+
+After any signed restriction, list the effective
+preparation comparisons in track order. A comparison
+is terminal if no later preparation comparison uses
+either track. Terminal comparisons are disjoint and
+can commute to the end of the preparation. Let $g$ be
+the number of preparation comparisons on $r$ reals
+and let $B_d(r)$ be a lower bound on the comparisons
+needed before a sorting suffix of depth $d$.
+
+If the first suffix matching leaves both ends of
+several terminal comparisons free, commute those
+comparisons into that matching. The resulting
+preparation still has a suffix of depth at most $d$.
+Thus at most $g-B_d(r)$ terminal comparisons can be
+disjoint from the effective first suffix matching.
+An ordered or fixed comparison in that matching
+contributes only an output relabelling and can be
+removed before the move. For every set of
+$g-B_d(r)+1$ terminal comparisons, add a scope
+requiring one effective next comparison incident
+with their endpoints.
+
+For a perfect second layer on 18 wires, every signed
+restriction to 13 reals keeps at least four
+comparisons in each of the first two layers. Equality
+at $C_7(13)\ge8$ therefore has the same layer counts
+in every start. A third with no effective comparison
+on such a restriction leaves that four-by-four image
+for the seven-layer suffix. The 113 perfect-second
+starts have 202,186 normalized signed placements of
+this form. Their alternating signatures use all 130
+four-by-four shapes. The signature identifies the
+first-layer pair orientations and the undirected
+second matching. Reversing a second comparison merely
+relabels its outputs.
+
+The terminal scopes at equality require the next
+matching to meet every terminal preparation
+comparison. The check also applies the scopes of
+smaller signed restrictions and the independent
+six-layer preparation count. The sharp eleven-wire
+sorter at $C_7(11)=3$ satisfies the scopes with its
+first matching placed wholly in one layer or split
+across two layers.
+
+On the four-by-four shape with second matching
+`0–2 1–3 8–9 10–11`, the terminal scopes reduce
+the labelled next matchings from 148,240 to 122,660
+after the signed six-layer count scopes. The narrow
+catalogue replay leaves 5,553 cases at cut five. The
+three other controls leave 1,807, 50 and 71 cut-five
+cases.
+[Four-by-four checker](four_four_preparation.py) · [Terminal-scope controls](results/four-four-terminal-controls.json.gz)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/four_four_preparation.py --placement-census
+~~~
+
+#### Which thirds can leave an equality preparation
+
+For a signed restriction of a perfect-second start
+to $18-t$ reals that loses exactly $2t$ comparisons
+at cut two, the sentinels use distinct comparisons
+in each layer. A real output after the second layer
+can then be expressed in the surviving first-layer
+outputs. It keeps its original AND or OR, or becomes
+one input after its partner is fixed. The projection
+of the original cut-one image to those surviving
+first-layer outputs is unchanged. An intact first
+pair admits $00,01,11$, and the one surviving
+output of a cut pair admits both bits independently
+of other pairs.
+
+Suppose two originally unordered outputs now obey
+$F\le G$. Either $F$ was an OR shortened by a low
+sentinel or $G$ was an AND shortened by a high
+sentinel. Otherwise the original $F$ is at most
+its shortened expression, and the original $G$ is
+at least its shortened expression. The claimed
+order would already hold on the original image.
+
+In the first case the single input of $F$ must be
+the lower output of an intact first pair, and $G$
+must use the upper output of that pair. The
+shortened input occurs on just one real wire after
+the second layer. If it were a free singleton or
+an upper output, it could be one with all the
+inputs of $G$ zero. The second case gives the
+dual condition. Each newly ordered edge can thus
+be assigned to an intact first pair with its lower
+output compared to a low sentinel or its upper
+output compared to a high sentinel.
+
+Two edges in a matching cannot use the same
+assigned first pair. If only one output of that
+pair was shortened, the edges would share its real
+landing. If both were shortened, the two real
+landings are the only possible endpoints of the
+edge. So if there are $h$ such intact first pairs,
+a third of size $k$ has at least $k-t-h$ effective
+comparisons. In particular $h\le t$. A perfect third
+always retains an effective comparison in an
+equality restriction to 14 or more reals.
+
+At 13 reals the reach census first applies this
+bound and then checks the exact ordered real edges.
+All active third edges of the 113 starts are
+originally unordered. Potential zero-effect scopes
+occur at 79 starts for size seven, 42 for size eight
+and 12 for size nine. A complete four-by-four
+proof could reach only 9,420 of the 287,657,618
+perfect-third classes at perfect-second starts
+by zero-effect projection. The count uses nine
+shapes and precedes other independent exclusions.
+[Projection reach census](results/four-four-projection-reach.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/four_four_preparation.py --projection-reach
 ~~~
 
 ### Switching two occupied third comparisons

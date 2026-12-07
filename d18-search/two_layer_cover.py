@@ -21,7 +21,8 @@ from pathlib import Path
 
 def canonical_component(kind, word):
     if kind == 'H':
-        return kind, word
+        # A sparse preparation can have a free first-layer wire at both ends.
+        return kind, min(word, word[::-1]) if word[-1] == '0' else word
     if kind == 'S':
         return kind, min(word, word[::-1])
     assert kind == 'C' and len(word) % 2 == 0
