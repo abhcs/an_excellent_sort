@@ -258,14 +258,28 @@ surviving pair port with another real wire in one
 of layers three through six.
 [Forward cone parity](rank-parity-feedback.md#the-hand-lemma)
 
-The deadline is tight on a fully prepared two-run
-image. The checker verifies an explicit five-layer
+If the pair is still isolated at cut five, both ports
+must compare outside in layer six. Otherwise fix the
+other member of the pair to an extreme, leaving the
+untouched port as a singleton through cut six on
+sixteen reals. This would violate the existing
+median-of-fifteen bound. More generally, if only
+one comparison crosses the pair boundary through
+layer six, that comparison must send the appropriate
+low or high sentinel out of the pair. It must then
+be followed by a comparison between the original
+pair ports by layer six. Without both events, fixing
+the contacted member to the corresponding extreme
+leaves the uncontacted member a singleton.
+[No singleton on sixteen reals](merger-rank-capacity.md#consequences-for-sorting-prefixes)
+
+The five-layer lower bound is sharp on a fully prepared
+two-run image. The checker verifies an explicit five-layer
 merger of a sorted fifteen-wire run and a sorted
 pair on all 48 Boolean interleavings. Only one
-comparison crosses the runs in the first layer.
-A stronger early bound must use the actual
-fifteen-wire preparation or constraints shared
-by several signed projections.
+comparison crosses the runs in the first layer. The
+two-comparison requirement above uses the six-layer
+limit on preparing the other fifteen values.
 
 A separate check probes the new question using
 two known depth-ten seventeen-wire networks.
@@ -296,6 +310,104 @@ obstruction.
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/isolated_pair_descent.py --controls
+~~~
+
+### A cut-four fan-in reduction for 388 starts
+
+A stronger sufficient property would exclude **388 of
+the 411 normalized starts**.
+
+> In every ten-layer sorter on seventeen wires, some
+> wire at cut four depends on at least sixteen inputs.
+
+It suffices to prove this for structural dependence,
+where a comparator gives both outputs the union of
+the two input cones. This is an open property about
+depth-ten sorters. The deduction below is independent
+of the suffix and holds for every choice of the third
+and fourth matchings.
+
+Contract the nine first-layer pairs of an eighteen-wire
+start to vertices. Each second-layer comparison is an
+edge between the corresponding vertices. The contracted
+multigraph has degree at most two. Fix an extreme input
+on one port of a first pair, of the sign that keeps it
+at that port in the first layer. The residual on
+seventeen wires then has eight first-layer pairs and
+one singleton.
+
+After two more layers, a wire can reach at most four
+distinct cut-two wires backward. Each cut-two wire has
+an input cone of size at most four. Reaching sixteen
+requires four disjoint cones of size four. Any cut-two
+wire reached from the first-layer singleton has a cone
+of size at most three. Thus all four full cones must
+come from comparisons between the eight surviving first
+pairs. Their disjoint input cones say exactly that the
+four corresponding second-layer edges form a perfect
+matching after deleting the chosen vertex of the
+contracted graph.
+
+Conversely, if that matching exists, pick one output
+of each of its four comparisons. Two further matchings
+can join these four wires into one cone of size sixteen.
+The constituent input groups are independent, and both
+AND and OR preserve dependence on all variables when
+combining nonconstant functions on disjoint inputs.
+The maximum structural fan-in over unrestricted third
+and fourth layers is exactly the largest union of four
+cut-two cones.
+
+For a start to allow a sixteen-input cone on every
+deletion, removing any vertex of its contracted graph
+must leave a perfect matching. In the odd-order graph,
+a deletion can only occur in its sole odd component,
+since every untouched component must have even size.
+As every vertex can be deleted, the graph must be
+connected. An odd path fails when its second vertex
+is deleted, leaving the first vertex isolated. An odd
+cycle passes, and is the only possibility. This argument
+works at even ambient width $2^d+2$ for a cut-$d$
+cone of size $2^d$, with $d\ge2$.
+
+| Lowest possible fan-in ceiling among singleton deletions | D(18) starts |
+| ---: | ---: |
+| 13 | 12 |
+| 14 | 84 |
+| 15 | 292 |
+| 16 | 23 |
+
+The 23 remaining starts all have one alternating
+eighteen-wire cycle. The shared-matchings test is sharp
+for this condition. In their cyclic order of second
+edges, the four usable blocks for any deletion are
+every other edge along the remaining path. Reindex the
+nine blocks by stepping two places at a time, so that
+the four usable blocks are consecutive in the new
+order. Use the third matching to compare one port of
+block $i$ with one of block $i+1$, using opposite ports
+for the two contacts of each block. The fourth joins
+opposite ports of third edges $i$ and $i+2$. Each
+four-block window then produces a sixteen-input cone,
+with the same two physical matchings for every
+deletion. The checker verifies actual Boolean dependence
+on sixteen variables for all 414 projections of these
+23 continuations.
+
+Both saved depth-ten seventeen-wire sorters have
+sixteen-input columns at cut four, with 16 and 10
+such columns respectively. The pattern does not
+generalize to every depth-optimal width $2^d+1$.
+The checker verifies a seven-layer nine-wire sorter
+whose first layer has four comparisons, whose second
+leaves an isolated pair, and whose maximum cut-three
+structural fan-in is six. The seventeen-wire property
+still needs a depth-ten proof.
+[Fan-in checker](early_fanin_descent.py) · [Complete census](results/early-fanin-descent-census.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/early_fanin_descent.py
 ~~~
 
 ### Which preparation counts reach the third layer

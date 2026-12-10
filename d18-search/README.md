@@ -39,6 +39,11 @@ reduces 298 of the starts to one open seventeen-wire property. Each
 obtains an isolated first-layer pair through layer two. Proving that
 such a pair is impossible in a depth-ten seventeen-wire sorter would
 exclude all 298 starts.
+A [cut-four fan-in reduction](proof-reuse-review.md#a-cut-four-fan-in-reduction-for-388-starts)
+reaches 388 starts if every depth-ten seventeen-wire sorter must have
+a sixteen-input cone by layer four. The other 23 starts have a single
+alternating cycle and meet that requirement on all singleton deletions
+with common third and fourth matchings.
 
 The D(17) sparse cut-three placements constrain the fourth matching.
 They leave seven layers at cut three, which exceeds the sparse
