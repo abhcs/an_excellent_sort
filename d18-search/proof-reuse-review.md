@@ -165,6 +165,139 @@ within the scale of the ordinary replay of that partition.
 These controls give no evidence of a useful speedup or of a
 reduction of the open dense third families.
 
+### Descending a nonperfect second layer to an isolated pair
+
+There is a whole-start reduction to a specific
+seventeen-wire question.
+
+> Can a depth-ten sorter on seventeen wires have eight
+> first-layer comparisons and leave both ports of one
+> first-layer pair idle in the second layer?
+
+If the answer is no, **298 of the 411 two-layer starts
+for D(18) are excluded**. It would already suffice to
+exclude the subfamily with exactly seven comparisons
+in the second layer. That would close 267 starts.
+The known proof of $D(17)=10$ addresses depth nine.
+[Published depth bound](https://arxiv.org/abs/1507.01428)
+
+#### The deletion argument
+
+Use any even width of at least four and a perfect first matching.
+If the second matching is nonperfect, the union
+of the two layers has an alternating path component.
+Its endpoints are idle in the second layer.
+
+If the path is a single first-layer pair, fix any
+input outside that pair. Otherwise write the first
+three vertices of the path as $a,b,c$. The first
+layer compares $a,b$ and the second compares $b,c$.
+Fix $c$ to an extreme value whose sign keeps it on
+port $c$ after its first comparison. This is low at a
+minimum port and high at a maximum port. The
+restriction removes one first-layer comparison and
+the second comparison incident to $c$. The real
+pair $a,b$ now has no second-layer comparison.
+With a two-wire path as a component,
+the already isolated pair survives deletion elsewhere.
+
+After layer two, route the sentinel through the
+remaining layers and retain the comparisons between
+real tracks. Fixed routing can be absorbed into the
+track labels. Any reversed real comparison can be
+standardized by exchanging its outgoing labels and
+transporting the later comparisons. The projected
+first two layers are already standard after
+compacting the labels. Their image contains every
+sorted word. The standardized continuation fixes
+each such word, so the terminal relabelling must
+fix every sorted word and is the identity. Thus a
+depth-ten completion descends to a standard
+seventeen-wire sorter with the displayed two-layer
+prefix and at most eight more layers.
+
+If the original second layer is perfect, each
+surviving first pair starts with both ports used
+in layer two, and this kind of deletion removes at
+most one of their second comparisons.
+
+#### Complete cover census
+
+| Second-layer comparisons on 18 wires | Starts | Starts with the isolated-pair descent | Signed deletions giving it |
+| ---: | ---: | ---: | ---: |
+| 6 | 1 | 1 | 6 |
+| 7 | 30 | 30 | 120 |
+| 8 | 267 | 267 | 1,584 |
+| 9 | 113 | 0 | 0 |
+
+The 1,710 deletions give 231 seventeen-wire component
+signatures after relabelling and global reflection.
+The 267 starts in the size-eight row give 180
+such signatures. Each of those projected starts
+consists of an isolated pair and a fifteen-wire
+preparation with seven comparisons in each
+of its first two layers. One exclusion can be
+transported back to every start with that signed
+projection. The census records all these dependencies.
+[Checker](isolated_pair_descent.py) · [Cover census](results/isolated-pair-descent-census.json.gz)
+
+#### What a continuation must do with the pair
+
+The existing saturated rank-interval lemma gives
+a deadline for the pair's first outside comparison.
+If it remains isolated at cut six on seventeen wires,
+its lower entry can finish at every rank in $[0,15]$
+and its upper entry at every rank in $[1,16]$.
+The other fifteen independent inputs can take any
+positions relative to the pair. Four layers remain,
+so both forward cones would be saturated. They
+would be unions of edges of the same last matching,
+but their intersection has odd size 15. Therefore
+every isolated-pair projection must compare a
+surviving pair port with another real wire in one
+of layers three through six.
+[Forward cone parity](rank-parity-feedback.md#the-hand-lemma)
+
+The deadline is tight on a fully prepared two-run
+image. The checker verifies an explicit five-layer
+merger of a sorted fifteen-wire run and a sorted
+pair on all 48 Boolean interleavings. Only one
+comparison crosses the runs in the first layer.
+A stronger early bound must use the actual
+fifteen-wire preparation or constraints shared
+by several signed projections.
+
+A separate check probes the new question using
+two known depth-ten seventeen-wire networks.
+For each first-layer pair, remove its two second
+comparisons and add at most one comparison among
+the other idle wires. This gives 32 second layers
+per control. Keep layers four through ten fixed
+and allow an arbitrary third matching. For every
+saved output word of each modified prefix, the
+possible rows just before the fixed suffix must
+agree with the values determined by the third
+matching's chosen activities. The matching check
+intersects those accepted-row sets when it fixes
+a comparator or idleness. Each available wire
+must receive exactly one such activity. A branch
+fails whenever some input word loses all possible
+accepted rows.
+
+The 64 fixed-suffix obligations are all excluded.
+The checker first verifies both original networks
+as positive controls, then checks every witness
+row in the modified prefix image and exhausts the
+shared matching choices. The 231 projected
+prefixes still need an unrestricted eight-layer
+obstruction.
+[Fixed-suffix witness data](results/isolated-pair-suffix-controls.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/isolated_pair_descent.py --controls
+~~~
+
 ### Which preparation counts reach the third layer
 
 Let $B_d(r)$ be a proved lower bound on the preparation count

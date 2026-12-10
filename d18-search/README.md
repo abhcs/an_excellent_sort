@@ -34,6 +34,12 @@ selected branches measure the reach of their lemmas on those
 branches. The denominator for complete exclusions is the
 [411-start cover](results/complete18-d10/audit.json).
 
+A [single-sentinel descent](proof-reuse-review.md#descending-a-nonperfect-second-layer-to-an-isolated-pair)
+reduces 298 of the starts to one open seventeen-wire property. Each
+obtains an isolated first-layer pair through layer two. Proving that
+such a pair is impossible in a depth-ten seventeen-wire sorter would
+exclude all 298 starts.
+
 The D(17) sparse cut-three placements constrain the fourth matching.
 They leave seven layers at cut three, which exceeds the sparse
 premise's six-layer allowance. The earlier size-six through size-nine
