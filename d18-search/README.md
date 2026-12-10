@@ -44,6 +44,10 @@ reaches 388 starts if every depth-ten seventeen-wire sorter must have
 a sixteen-input cone by layer four. The other 23 starts have a single
 alternating cycle and meet that requirement on all singleton deletions
 with common third and fourth matchings.
+A [joint fan-in bound](proof-reuse-review.md#joint-cut-four-fan-in-for-234-starts)
+reaches 234 starts under a weaker open condition. It suffices for each
+depth-ten eighteen-wire sorter with a perfect first layer to have
+sixteen-input cones omitting at least four distinct first-layer pairs.
 
 The D(17) sparse cut-three placements constrain the fourth matching.
 They leave seven layers at cut three, which exceeds the sparse

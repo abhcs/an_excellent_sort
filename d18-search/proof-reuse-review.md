@@ -410,6 +410,86 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/early_fanin_descent.py
 ~~~
 
+### Joint cut-four fan-in for 234 starts
+
+The following weaker open condition would exclude **234 of the 411
+normalized starts**.
+
+> In a depth-ten eighteen-wire sorter with a perfect first layer,
+> cut-four cones of size sixteen omit at least four distinct first-layer pairs.
+
+A cone of size sixteen requires equality at every doubling step through
+the first four layers. At cut one it uses eight wires from eight distinct
+first-layer pairs, so its leaves omit exactly one pair. A signed singleton
+deletion leaves this cone intact whenever the deleted input lies in that
+pair. Conversely, a cone in the restricted network is contained in the
+wide cone at the same physical output. At a sentinel comparison the real
+support moves to one output and is contained in that output's wide union.
+As the wide cap is sixteen, a restricted cone of that size equals the
+wide cone. Thus the above condition is equivalent to requiring saturation
+for the two normalized singleton deletions in each of at least four pairs.
+The stronger seventeen-wire premise would require saturation in every pair.
+
+The joint upper bound uses only the first two matchings. Call the two
+outputs of each second-layer edge a block. A saturated cone uses four
+blocks whose supports cover eight distinct first-layer pairs. The two
+third-layer comparisons partition these blocks into pairs. Call an
+unordered pair of blocks a third-edge type. The fourth-layer comparison
+joins an output of each of the two third-edge types and witnesses the
+omitted first-layer pair.
+
+Choose one witness for each omission to be realized. A type used by $d$
+witnesses needs $\lceil d/2\rceil$ third-layer comparisons of that type,
+as each comparison supplies two fourth-layer ports. A set of witnesses
+is feasible exactly when the sum of these copy counts at every block is
+at most two. Necessity follows from the two ports in each block.
+For sufficiency, assign a different input port at each block to each
+requested third comparison, then give every witness an unused output
+port at both its third comparisons. This constructs one shared pair
+of third and fourth matchings. The maximization can enumerate omission
+subsets and keep only the current degrees of the third-edge types.
+
+| Pairs attainable separately | Pairs attainable jointly | Starts |
+| ---: | ---: | ---: |
+| 0 | 0 | 24 |
+| 1 | 1 | 61 |
+| 2 | 2 | 37 |
+| 3 | 2 | 20 |
+| 3 | 3 | 92 |
+| 4 | 4 | 32 |
+| 5 | 4 | 12 |
+| 5 | 5 | 92 |
+| 7 | 7 | 18 |
+| 9 | 9 | 23 |
+
+The 32 strict improvements come from two contracted graphs. A five-cycle
+beside a four-vertex path gives five choices of omitted pair, but each
+choice must use both edges of the unique perfect matching on the path.
+Either path edge supplies only two third-layer ports, each of which can
+support at most two witnesses. This caps the joint capacity at four.
+
+A three-cycle beside a six-vertex path gives three choices, with three
+fixed path blocks. If three witnesses coexist, let $x_i$ count those
+whose cycle block compares with path block $i$ in layer three. The
+three cycle blocks are distinct. Block $i$ needs $x_i$ ports for
+the cycle contacts and $\sum_{j\ne i}\lceil x_j/2\rceil$ more for
+contacts to other path blocks. At a block of maximum $x_i$, this sum
+of port demands is at least three for every partition of three witnesses.
+Thus at most two witnesses coexist.
+
+The checker constructs a maximizing continuation for every start and
+validates it on all eighteen signed singleton projections. There are
+234 starts with joint capacity at most three. The required depth-ten
+condition remains open. The saved depth-eleven sorters with perfect
+first layers omit respectively zero and one first-layer pairs at cut four.
+[Zero omissions](results/dobbelaere18-78-11.json) · [One omission](results/e18_4_d11.json)
+[Joint fan-in checker](joint_fanin_coverage.py) · [Complete census](results/joint-fanin-coverage-census.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/joint_fanin_coverage.py
+~~~
+
 ### Which preparation counts reach the third layer
 
 Let $B_d(r)$ be a proved lower bound on the preparation count
