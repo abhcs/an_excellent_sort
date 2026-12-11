@@ -19,7 +19,7 @@ from nine_wire_prefix_cover import WIDTH as FULL_WIDTH
 from paired_rank_paths import pack_rows
 from prefix_compression import variable_tables
 from rank_activity import bit_positions
-from tail_certificate_profiles import CertificateProfileJoin, certificate_profile, rank_demands
+from tail_certificate_profiles import CertificateProfileJoin, certificate_depth, certificate_profile, rank_demands
 from two_layer_profiles import accepted_inputs
 from two_matching_tail_ranks import TwoMatchingRanks, ranks_on_chains, weight_masks
 
@@ -170,18 +170,18 @@ def check_profile_variants(width, nets, images):
         for depth in (3, 4):
             tail = tuple(tuple(map(tuple, layer)) for layer in network[depth:])
             candidates = (tail, *nearby_tails(width, tail))
-            leaf, propagated = 0, 0
+            rounded, propagated = 0, 0
             for candidate in candidates:
                 accepted = packed_acceptance(width, candidate)
                 chains = maximal_chain_rows(accepted, columns)
                 demands = rank_demands(ranks_on_chains(width, chains, columns, weights))
-                if any(ones * zeros > 1 << (depth + 2) for ones, zeros in demands):
-                    leaf += 1
+                if any(certificate_depth(ones, zeros) > depth + 2 for ones, zeros in demands):
+                    rounded += 1
                 elif not any(join.survives(profile, demands, depth) for profile in profiles):
                     propagated += 1
-            total = leaf + propagated
+            total = rounded + propagated
             print(f'{name}: {total} of {len(candidates)} tails excluded with {depth} open matchings.'
-                  f' Leaf bound {leaf}, added by profile matching {propagated},'
+                  f' Certificate depth bound {rounded}, added by profile matching {propagated},'
                   f' with {len(profiles)} distinct host profiles.', flush=True)
 
 

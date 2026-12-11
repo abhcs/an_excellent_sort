@@ -4,12 +4,13 @@ from argparse import ArgumentParser
 from collections import Counter
 from functools import lru_cache
 from hashlib import sha256
+from itertools import combinations
 import json
 from pathlib import Path
 
 from isolated_pair_descent import COVER
 from nine_wire_prefix_cover import WIDTH
-from tail_certificate_profiles import CertificateProfileJoin
+from tail_certificate_profiles import CertificateProfileJoin, certificate_depth
 
 
 POTENTIALS = Path(__file__).with_name('results') / 'rank-boundary-potentials.json'
@@ -152,6 +153,14 @@ def cover_bounds(profiles, slots, layers, bounds):
     return left, right
 
 
+def forbidden_rank_intervals(width, layers):
+    """Maximal rank intervals in which no wire can be confined at this cut."""
+    forbidden = [(lo, hi) for lo, hi in combinations(range(width + 1), 2)
+                 if certificate_depth(width - hi + 1, lo + 1) > layers]
+    return tuple((lo, hi) for lo, hi in forbidden
+                 if not any(a <= lo and hi <= b and (a, b) != (lo, hi) for a, b in forbidden))
+
+
 def check_cover_layer(profiles, layers, potentials):
     crossings = {}
     for slots in range(1, WIDTH // 2 + 1):
@@ -168,6 +177,8 @@ def check_cover_layer(profiles, layers, potentials):
     if layers == 6:
         common = crossings[4] & crossings[6] & crossings[12] & crossings[14]
         print(f'Layer 6: {len(common)} starts must cross every boundary in (4, 6, 12, 14) later.')
+    for lo, hi in forbidden_rank_intervals(WIDTH, layers):
+        print(f'Layer {layers}: every wire in [{lo}, {hi}) needs a path out of this rank interval.')
 
 
 def main():

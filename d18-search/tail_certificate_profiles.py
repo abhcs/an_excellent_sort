@@ -6,6 +6,11 @@ from itertools import combinations, product
 from rank_activity import MatchingDomainSupport, rank_columns
 
 
+def certificate_depth(ones, zeros):
+    """Lower-bound the depth needed for both minimum certificate sizes."""
+    return (ones - 1).bit_length() + (zeros - 1).bit_length()
+
+
 def certificate_profile(width, image):
     """Read the exact one- and zero-certificate sizes of a full prefix image."""
     columns, interval, _ = rank_columns(width, image)

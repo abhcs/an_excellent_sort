@@ -1737,8 +1737,9 @@ own rank. That band is required because actual ranks
 attained at a wire form an interval and the sorted
 chain is present. The prefix therefore needs at least
 $(n-u,l+1)$ in its certificate profile on that wire.
-If $(n-u)(l+1)>2^h$, the leaf bound alone rules out
-any prefix of total depth $h$ before the tail.
+The [rounded certificate depth bound](rank-formula-bound.md#rounding-the-two-certificate-bounds-separately)
+requires $\lceil\log_2(n-u)\rceil+\lceil\log_2(l+1)\rceil\le h$
+for a prefix of depth $h$.
 
 For the remaining tails, propagate the two certificate
 sizes together. Start with one profile entry per wire
@@ -1755,16 +1756,16 @@ sequence of upper profiles that survives every step.
 An empty domain for every starting profile rules out
 the tail without choosing any early matching.
 
-| Tail family | Open merger matchings | Tails tested | Leaf bound | Added by profile matching |
+| Tail family | Open merger matchings | Tails tested | Certificate depth | Added by profile matching |
 | --- | ---: | ---: | ---: | ---: |
 | 945 | 3 | 353 | 15 | 3 |
-| 1,122 | 3 | 385 | 7 | 6 |
+| 1,122 | 3 | 385 | 8 | 5 |
 | 945 | 4 | 273 | 1 | 0 |
 | 1,122 | 4 | 305 | 1 | 2 |
 
 The matching replay reuses the 65 distinct initial
 profiles of the 100 complete projected images that
-cover 208 starts. The leaf-bound exclusions apply
+cover 208 starts. The certificate-depth exclusions apply
 to any seventeen-wire preparation of the indicated
 depth. Each rejection also applies if any comparisons
 are deleted from the tail's last matching. A word
@@ -1944,6 +1945,77 @@ scalar recurrence gives zero crossing deadlines
 after layer seven. These deadlines constrain
 possible tails and leave all 411 starts open
 under this argument.
+
+#### Rank intervals that must have exits
+
+Number wires and ranks from zero. If a wire is always
+confined to ranks in $[l,u)$, its certificate sizes are
+at least $18-u+1$ and $l+1$. Thus no wire at depth $h$
+can be confined to that interval if
+
+$$
+\lceil\log_2(18-u+1)\rceil+\lceil\log_2(l+1)\rceil>h.
+$$
+
+Each of the wires in such an interval must have a
+path to an exterior rank through the suffix. In
+particular no two boundaries in $\{l,\ldots,u\}$ can
+both be uncrossed. Otherwise the smaller interval
+they enclose would confine the ranks on every wire
+it contains.
+
+At cut six this applies to $[4,10)$ and $[8,14)$,
+with certificate demands $(9,5)$ and $(5,9)$.
+At most one boundary in each of $\{4,\ldots,10\}$
+and $\{8,\ldots,14\}$ can go uncrossed. Hence at
+least **nine of boundaries 4 through 14** still
+need a crossing in the last four layers of any
+depth-ten eighteen-wire sorter.
+
+At cut seven it applies to $[8,10)$, with demands
+$(9,9)$. Thus at least **two of boundaries 8, 9
+and 10** still need a crossing in the last three
+layers. Both central wires must have paths out of
+the central pair. The conclusions hold for every
+preparation, including all 411 starts.
+
+More generally, each comparison that connects the
+interval to its exterior in the $j$th suffix layer
+can be the first exit for at most $2^{j-1}$ of the
+initial interval wires. Trace the comparison's
+interior port backward for $j-1$ layers to see the
+bound. The sum of these capacities over the exits
+must be at least the interval length. In particular,
+a sole exit from either six-wire interval after
+layer six would have to be in the last layer.
+
+In fact the two six-wire intervals together need
+at least three distinct effective comparisons
+connecting one or both to their exteriors after
+cut six. If both intervals have a sole exit, the
+first three suffix layers preserve membership in
+both. Then wires 4 through 7 and wires 8 through
+9 cannot all reach the same sole exit of $[4,10)$.
+If just one interval has a sole exit and there are
+two comparisons in total, this last-layer exit
+would have to serve both intervals. An adjacent
+last-layer comparison cannot do so since their
+boundaries are distinct.
+
+The remaining two-comparison possibility has both
+comparisons serving both intervals. Wires 8 and 9
+need a route out, so one comparison must connect
+this middle pair to the exterior of both intervals.
+The other must connect $[4,8)$ to $[10,14)$, since
+wires in either group need an exit and can only
+leave their group through this comparison. All four wires in
+each group must reach this comparison's port in
+their group, so it cannot occur before the
+penultimate layer. It also cannot occur in either
+of the last two layers. Its endpoints are neither
+adjacent nor in neighboring final blocks, since
+wires 8 and 9 lie between the groups and no final
+comparison crosses both intervals.
 
 #### Keeping both certificate sizes at the middle boundary
 

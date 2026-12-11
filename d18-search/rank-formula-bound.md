@@ -124,6 +124,37 @@ put an output always in ranks $6,7$, or always in ranks $7,8$.
 Either band requires at least 56 leaves. The [late pair rule](merger-rank-capacity.md#two-new-contacts-after-a-delayed-pair-crossing)
 uses this bound without requiring either pivot to be the exact median.
 
+### Rounding the two certificate bounds separately
+
+A monotone formula with certificate sizes $a,b$ needs depth at least
+
+$$
+\lceil\log_2 a\rceil+\lceil\log_2 b\rceil.
+$$
+
+At an AND gate, take the child with the larger one-certificate size.
+The parent's one-certificate uses at most twice that child's size, and
+its zero-certificate uses at most the child's zero-certificate size.
+Thus the sum of the two rounded logarithms increases by at most one
+from this child to the parent. At an OR gate, take the child with the
+larger zero-certificate size. At a leaf both sizes are one. Induction
+proves the bound. The chosen path has at least
+$\lceil\log_2 a\rceil$ AND gates and
+$\lceil\log_2 b\rceil$ OR gates.
+
+The induction works with a comparator prefix at the leaves. If a wire
+needs certificate sizes at least $A,B$ after $d$ more layers, some
+prefix wire with sizes $a,b$ has
+
+$$
+\max(0,\lceil\log_2(A/a)\rceil)+
+\max(0,\lceil\log_2(B/b)\rceil)\le d.
+$$
+
+For example, sizes nine and nine require eight layers even though
+their product is below $2^7$. This gives
+[crossing requirements on the last three layers of a depth-ten candidate](merger-rank-capacity.md#rank-intervals-that-must-have-exits).
+
 ### Limits of the spectral test
 
 The Hamming-one certificate has an early-cut ceiling.
