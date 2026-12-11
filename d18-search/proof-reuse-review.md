@@ -1041,14 +1041,17 @@ equal type classes to retain dense middle matchings.
 | `n18-r0366` crown witness | 9 | 9 |
 | Distinct starts in the union | 333 | 326 |
 
-This establishes cross-start reuse for the same
-obstruction. Each checked lift fixes a third and fourth.
-The other matchings at those starts are still proof
-obligations.
+Of the 326 starts with a checked dense lift, 85 have
+one that passes the existing single-sentinel depth and
+normalized nine-real count scopes. Eighteen also pass
+the tight nine-real three-view lookup. The four-view
+lemma excludes those continuations. Each checked lift
+fixes a third and fourth, so the other matchings at
+those starts are still proof obligations.
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
-  python3 -X faulthandler d18-search/repeated_pair_cross_start.py
+  python3 -X faulthandler d18-search/repeated_pair_cross_start.py --earlier
 ~~~
 
 #### Exact ten-wire preparation at equality

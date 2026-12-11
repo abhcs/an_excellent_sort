@@ -1,13 +1,17 @@
 """Transfer the repeated-pair proof between two-layer starts using signed wire types."""
 
+from argparse import ArgumentParser
 from collections import Counter, defaultdict
 from functools import cache
 from random import Random
 
+from consecutive_incidence import catalogue, obstruction
 from effective_rank_prefix import row_columns
-from nine_wire_prefix_cover import WIDTH
+from nine_wire_prefix_cover import WIDTH, normalized_placements
 from prefix_compression import restriction_state
+from r0381_third_cover import single_sentinel_scopes
 from repeated_pair_obstruction import fastcore, repeated_pair, saved_prefixes, tight_supports, verify_profile
+from signed_fourth_cover import BITS
 from two_layer_cover import type_step
 
 
@@ -157,13 +161,38 @@ def translated_middle(source, middle, target, columns, random):
     return best
 
 
-def audit():
+@cache
+def start_scopes(start):
+    return single_sentinel_scopes(start)
+
+
+def earlier_supports(prefix):
+    """Test the earlier depth and count scopes and collect the tight nine-real supports."""
+    supports = set()
+    for signs in normalized_placements(prefix[0], WIDTH):
+        gates, tracks, values = restriction_state(prefix, signs)
+        if len(gates) < 3:
+            return None
+        if len(gates) == 3:
+            supports.add(sum(1 << wire for wire, track in enumerate(tracks) if track in values))
+    for end, scopes_for in enumerate((start_scopes, single_sentinel_scopes), start=2):
+        mask = sum(BITS[edge] for edge in prefix[end])
+        if any(not mask & scope for scope in scopes_for(prefix[:end])):
+            return None
+    return tuple(sorted(supports))
+
+
+def audit(*, earlier=False):
     verify_profile()
     saved = tuple(saved_prefixes())
     starts = {case: prefix[:2] for case, prefix, source in saved if source == 'count witness'}
     random = Random(18412)
     matched = set()
     dense = set()
+    after_counts = set()
+    after_triples = set()
+    if earlier:
+        blocked, _ = catalogue(WIDTH)
 
     @cache
     def packed(start):
@@ -206,10 +235,20 @@ def audit():
             if min(len(third), len(fourth)) >= 8:
                 dense.add(other)
                 dense_successes += 1
+                if earlier and (tight := earlier_supports(placed)) is not None:
+                    after_counts.add(other)
+                    if obstruction(blocked, tight) is None:
+                        after_triples.add(other)
         print(f'{case} {source}: {successes} starts, {dense_successes} with a dense continuation')
 
     print(f'{len(matched)} starts overall, {len(dense)} with a dense continuation')
+    if earlier:
+        print(f'{len(after_counts)} starts with a dense continuation after the depth and count scopes')
+        print(f'{len(after_triples)} starts with a dense continuation also passing the three-view lookup')
 
 
 if __name__ == '__main__':
-    audit()
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--earlier', action='store_true',
+                        help='check which exclusions survive the earlier depth, count and three-view tests')
+    audit(earlier=parser.parse_args().earlier)
