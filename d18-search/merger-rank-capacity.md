@@ -1712,6 +1712,120 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --core 945 --endgame --paired-rank-paths --first-rank-paths --tail-patterns --seconds 75
 ~~~
 
+### Certificate sizes propagate through three and four open matchings
+
+Write $(a,b)$ for bounds on the fewest fixed ones and
+fixed zeros that force a wire's Boolean value on the
+original inputs. The full projected two-layer image
+gives the exact initial sizes. If the input bounds of
+a comparison are $(a,b)$ and $(c,d)$, valid bounds for
+its minimum and maximum are
+
+$$
+(a+c,min(b,d)),qquad (min(a,c),b+d).
+$$
+
+The minimum can be forced to one by the union of two
+one-certificates, and to zero by either zero-certificate.
+The maximum obeys the dual rule. Capping a size at the
+width preserves the bound. Sharing input variables can
+make these bounds less tight.
+
+Use the tail's accepted full chains to find the
+consecutive rank band $[l,u]$ containing each wire's
+own rank. That band is required because actual ranks
+attained at a wire form an interval and the sorted
+chain is present. The prefix therefore needs at least
+$(n-u,l+1)$ in its certificate profile on that wire.
+If $(n-u)(l+1)>2^h$, the leaf bound alone rules out
+any prefix of total depth $h$ before the tail.
+
+For the remaining tails, propagate the two certificate
+sizes together. Start with one profile entry per wire
+and allow every local comparison or idle activity in
+each open layer. At the tail input remove pairs below
+the required sizes. Then work backward from that cut.
+For a comparison on two wires, keep only the
+transitions whose two input and two output profiles
+are all still possible. Project the supported
+activities to one matching and keep the profiles
+that occur on its supported activities. Repeat
+through all open layers. Any actual prefix produces a
+sequence of upper profiles that survives every step.
+An empty domain for every starting profile rules out
+the tail without choosing any early matching.
+
+| Tail family | Open merger matchings | Tails tested | Leaf bound | Added by profile matching |
+| --- | ---: | ---: | ---: | ---: |
+| 945 | 3 | 353 | 15 | 3 |
+| 1,122 | 3 | 385 | 7 | 6 |
+| 945 | 4 | 273 | 1 | 0 |
+| 1,122 | 4 | 305 | 1 | 2 |
+
+The matching replay reuses the 65 distinct initial
+profiles of the 100 complete projected images that
+cover 208 starts. The leaf-bound exclusions apply
+to any seventeen-wire preparation of the indicated
+depth. Each rejection also applies if any comparisons
+are deleted from the tail's last matching. A word
+sorted after those deletions is still sorted when the
+deleted disjoint comparisons are restored, so the
+tail's acceptance set can only shrink when deleting them.
+
+Both recorded five-layer control tails survive this
+profile test. The bounded exact search with three
+open matchings also remains inconclusive for the 945
+control. The larger exclusion families concern edited
+tails.
+[Certificate profile replay](tail_certificate_profiles.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/check_common_merger_tails.py --checker /path/to/lrat-check --profile-variants
+~~~
+
+#### A rank-band obstruction for the original eighteen-wire cover
+
+The profile calculation also runs directly on the
+411 normalized eighteen-wire starts. The first
+matching forms disjoint pairs. Two ports compared in
+the second matching therefore depend on disjoint
+input sets unless they were already compared to each
+other. On disjoint sets the certificate-size formula
+is exact. A repeated comparison leaves the profile
+unchanged. This computes the original preparation
+profiles without generating the full Boolean images.
+
+For a five-layer tail, the connected rank band of
+each wire in its **structural** reach set is an
+upper bound on the wire's attainable interval.
+Every value follows a structural path. In the
+unfolding of the last five layers of the Dobbelaere
+control, these bands include rank zero alone on
+wire zero and rank seventeen alone on wire seventeen.
+Using all eighteen bands together yields the
+following exclusions with layers three through five
+unrestricted.
+
+| Source of the structural rank bands | Original starts excluded |
+| --- | ---: |
+| [78-comparator eleven-layer sorter](results/dobbelaere18-78-11.json) | 361 of 411 |
+| [Second eleven-layer control](results/e18_4_d11.json) | 55 of 411 |
+
+The conditions concern rank bands. They exclude any
+five-layer tail whose bands lie inside the listed
+source bands on every wire. A smaller band raises
+the required certificate sizes, so no profile
+eliminated by the larger bands can become feasible.
+This rule leaves starts open when other tail bands
+remain possible. The full-cover replay verifies the
+cover digest and both saved sorters.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/check_common_merger_tails.py --full-cover
+~~~
+
 ### Coupling the eight-wire preparations of an endpoint release
 
 Let $C_5(r)$ be the minimum number of preparation comparisons

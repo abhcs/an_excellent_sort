@@ -1,20 +1,25 @@
 """Verify obstructions to arbitrary early matchings before a prescribed merger tail."""
 
 from argparse import ArgumentParser
-from collections import defaultdict
+from collections import Counter, defaultdict
+from hashlib import sha256
 from itertools import combinations
 import json
 from pathlib import Path
 
 from check_common_merger_three import Clauses, check_lrat_cnf
 from common_endpoint_merger import SYMMETRIC_ROWS, WIDTH, full_words
+from common_merger_first_ranks import rank_masks
 from common_merger_host_cover import SORTERS, align, census, select
 from common_merger_host_search import HostModel
+from isolated_pair_descent import COVER
 from late_pair_acceptance import maximal_chain_rows
-from netsat import neg, window
+from netsat import neg, verify_all, window
+from nine_wire_prefix_cover import WIDTH as FULL_WIDTH
 from paired_rank_paths import pack_rows
 from prefix_compression import variable_tables
 from rank_activity import bit_positions
+from tail_certificate_profiles import CertificateProfileJoin, certificate_profile, rank_demands
 from two_layer_profiles import accepted_inputs
 from two_matching_tail_ranks import TwoMatchingRanks, ranks_on_chains, weight_masks
 
@@ -157,18 +162,74 @@ def check_variants(width, tails, supports, images):
               f' Raw bans {raw_bans}, added by full chains {chain_bans}, added by rank matching {rank_exclusions}.')
 
 
+def check_profile_variants(width, nets, images):
+    profiles = tuple(sorted({certificate_profile(width, image) for image in images}))
+    columns, weights = variable_tables(width), weight_masks(width)
+    join = CertificateProfileJoin(width)
+    for name, network in nets.items():
+        for depth in (3, 4):
+            tail = tuple(tuple(map(tuple, layer)) for layer in network[depth:])
+            candidates = (tail, *nearby_tails(width, tail))
+            leaf, propagated = 0, 0
+            for candidate in candidates:
+                accepted = packed_acceptance(width, candidate)
+                chains = maximal_chain_rows(accepted, columns)
+                demands = rank_demands(ranks_on_chains(width, chains, columns, weights))
+                if any(ones * zeros > 1 << (depth + 2) for ones, zeros in demands):
+                    leaf += 1
+                elif not any(join.survives(profile, demands, depth) for profile in profiles):
+                    propagated += 1
+            total = leaf + propagated
+            print(f'{name}: {total} of {len(candidates)} tails excluded with {depth} open matchings.'
+                  f' Leaf bound {leaf}, added by profile matching {propagated},'
+                  f' with {len(profiles)} distinct host profiles.', flush=True)
+
+
+def check_full_cover():
+    source = COVER.read_bytes()
+    summary = json.loads(COVER.with_suffix('.summary.json').read_text())
+    cases = tuple(map(json.loads, source.splitlines()))
+    if len(cases) != 411 or sha256(source).hexdigest() != summary['sha256']:
+        raise ValueError('The complete eighteen-wire cover changed')
+
+    width = FULL_WIDTH
+    join = CertificateProfileJoin(width)
+    profiles = Counter(join.two_layer_profile(case['layers']) for case in cases)
+    for filename in ('dobbelaere18-78-11.json', 'e18_4_d11.json'):
+        network = json.loads((DATA / filename).read_text())['layers']
+        if len(network) != 11 or not verify_all(width, network):
+            raise ValueError('A saved eleven-layer sorter failed replay')
+        tail = tuple(tuple(map(tuple, layer)) for layer in network[-5:])
+        demands = rank_demands(rank_masks(width, tail))
+        excluded = sum(count for profile, count in profiles.items() if not join.survives(profile, demands, 3))
+        print(f'{filename}: the rank bands of its last five layers exclude {excluded} of {len(cases)}'
+              ' starts with layers three through five open.', flush=True)
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument('--checker', type=Path, required=True, help='path to the independent lrat-check executable')
+    parser.add_argument('--checker', type=Path, help='path to the independent lrat-check executable')
     parser.add_argument('--variants', action='store_true', help='also check nearby changes to the fixed tails')
+    parser.add_argument('--profile-variants', action='store_true',
+                        help='also propagate certificate profiles through three or four open matchings')
+    parser.add_argument('--full-cover', action='store_true',
+                        help='test the known eighteen-wire tails on the original 411 starts')
     args = parser.parse_args()
+    if args.checker is None and (args.variants or not (args.full_cover or args.profile_variants)):
+        parser.error('The LRAT replay requires --checker')
+    if args.full_cover:
+        check_full_cover()
+        if args.checker is None and not args.profile_variants:
+            return
+
     data = census()
     covered, hosts, _ = select(data, align(data, SYMMETRIC_ROWS))
     images = tuple(full_words(host['ordinary']) for host in hosts)
     membership = host_membership(images)
     nets = json.loads(SORTERS.read_text())
     tails, supports = [], []
-    for record in json.loads((DATA / 'common-merger-tail-certs.json').read_text()):
+    records = json.loads((DATA / 'common-merger-tail-certs.json').read_text()) if args.checker else ()
+    for record in records:
         name, depth, patterns = record['control'], record['depth'], record['patterns']
         tail = tuple(tuple(map(tuple, layer)) for layer in nets[name][depth:])
         forbidden = forbidden_words(WIDTH, patterns)
@@ -185,6 +246,8 @@ def main():
         supports.append(forbidden)
     if args.variants:
         check_variants(WIDTH, tails, supports, images)
+    if args.profile_variants:
+        check_profile_variants(WIDTH, nets, images)
 
 
 if __name__ == '__main__':
