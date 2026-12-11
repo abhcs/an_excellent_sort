@@ -201,9 +201,17 @@ def check_full_cover():
             raise ValueError('A saved eleven-layer sorter failed replay')
         tail = tuple(tuple(map(tuple, layer)) for layer in network[-5:])
         demands = rank_demands(rank_masks(width, tail))
-        excluded = sum(count for profile, count in profiles.items() if not join.survives(profile, demands, 3))
-        print(f'{filename}: the rank bands of its last five layers exclude {excluded} of {len(cases)}'
+        excluded = {profile: count for profile, count in profiles.items() if not join.survives(profile, demands, 3)}
+        print(f'{filename}: the rank bands of its last five layers exclude {sum(excluded.values())} of {len(cases)}'
               ' starts with layers three through five open.', flush=True)
+        if filename == 'dobbelaere18-78-11.json':
+            outer = width // 2
+            partial = tuple((a if a >= outer else 1, b if b >= outer else 1)
+                            if max(a, b) >= outer else (a, b) for a, b in demands)
+            retained = sum(count for profile, count in excluded.items()
+                           if not join.survives(profile, partial, 3))
+            print(f'{retained} exclusions still hold with one endpoint removed from each outer band.',
+                  flush=True)
 
 
 def main():

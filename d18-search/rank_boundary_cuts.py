@@ -1,0 +1,145 @@
+"""Lower-bound the layers needed to separate two consecutive rank blocks."""
+
+from argparse import ArgumentParser
+from collections import Counter
+from functools import lru_cache
+from hashlib import sha256
+import json
+
+from isolated_pair_descent import COVER
+from nine_wire_prefix_cover import WIDTH
+from tail_certificate_profiles import CertificateProfileJoin
+
+
+@lru_cache(maxsize=150_000)
+def next_small_capacities(small, threshold):
+    """Possible multisets after a maximum-size matching on the uncapped entries."""
+    if len(small) < 2:
+        return (small,)
+    results = set()
+    if len(small) % 2:
+        for index, idle in enumerate(small):
+            if index and idle == small[index - 1]:
+                continue
+            rest = small[:index] + small[index + 1:]
+            for later in next_small_capacities(rest, threshold):
+                results.add(tuple(sorted((idle, *later))))
+    else:
+        first, *others = small
+        for index, mate in enumerate(others):
+            if index and mate == others[index - 1]:
+                continue
+            placed = (first, first + mate) if first + mate < threshold else (first,)
+            rest = (*others[:index], *others[index + 1:])
+            for later in next_small_capacities(rest, threshold):
+                results.add(tuple(sorted((*placed, *later))))
+    return tuple(results)
+
+
+def one_layer_minimum(small, threshold):
+    """Maximize the number of pairs reaching the threshold in one layer."""
+    first, last = 0, len(small) - 1
+    passed = 0
+    while first < last:
+        if small[first] + small[last] >= threshold:
+            passed += 1
+            last -= 1
+        first += 1
+    return len(small) - passed
+
+
+def halving_bound(count, layers):
+    return (count + (1 << layers) - 1) >> layers
+
+
+@lru_cache(maxsize=100_000)
+def minimum_small(small, threshold, layers):
+    if not layers or not small:
+        return len(small)
+    if layers == 1:
+        return one_layer_minimum(small, threshold)
+    best = len(small)
+    lower = halving_bound(best, layers)
+    for later in sorted(next_small_capacities(small, threshold), key=lambda values: (len(values), -sum(values))):
+        if halving_bound(len(later), layers - 1) < best:
+            best = min(best, minimum_small(later, threshold, layers - 1))
+        if best == lower:
+            break
+    return best
+
+
+@lru_cache(maxsize=100_000)
+def can_reduce_to(small, slots, layers):
+    if len(small) <= slots:
+        return True
+    if halving_bound(len(small), layers) > slots:
+        return False
+    if layers == 1:
+        return one_layer_minimum(small, slots + 1) <= slots
+    return any(can_reduce_to(later, slots, layers - 1)
+               for later in sorted(next_small_capacities(small, slots + 1),
+                                   key=lambda values: (len(values), -sum(values))))
+
+
+def clear_tables():
+    next_small_capacities.cache_clear()
+    minimum_small.cache_clear()
+    can_reduce_to.cache_clear()
+
+
+def check_width_bound(width, smallest_block):
+    # A maximum-size first matching gives the dominating first-layer multiset.
+    first = (1,) * ((width + 1) // 2) + (2,) * (width // 2)
+    for slots in range(smallest_block, width // 2 + 1):
+        small = tuple(size for size in first if size <= slots)
+        best = minimum_small(small, slots + 1, 4)
+        if best <= slots:
+            raise ValueError(f'The layer-five bound at width {width} did not exclude a block of size {slots}')
+        print(f'Width {width}, after five layers: at least {best} wires can have zero on inputs with {slots} zeros.')
+        clear_tables()
+
+
+def read_cover():
+    raw = COVER.read_bytes()
+    manifest = json.loads(COVER.with_suffix('.summary.json').read_text())
+    records = tuple(map(json.loads, raw.splitlines()))
+    if len(records) != 411 or sha256(raw).hexdigest() != manifest['sha256']:
+        raise ValueError('The complete eighteen-wire cover changed')
+    join = CertificateProfileJoin(WIDTH)
+    return tuple(join.two_layer_profile(record['layers']) for record in records)
+
+
+def cover_bounds(profiles, slots, layers):
+    one = tuple(tuple(sorted(a for a, _ in p if a <= slots)) for p in profiles)
+    zero = tuple(tuple(sorted(b for _, b in p if b <= slots)) for p in profiles)
+    cannot = {state for state in set(one) | set(zero) if not can_reduce_to(state, slots, layers)}
+    left = sum(state in cannot for state in zero)
+    right = sum(state in cannot for state in one)
+    return left, right
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--layer-six', action='store_true',
+                        help='also check selected central cuts with four open matchings')
+    args = parser.parse_args()
+    for width, smallest_block in ((16, 4), (17, 2), (WIDTH, 2)):
+        check_width_bound(width, smallest_block)
+    profiles = read_cover()
+    forced = tuple((not can_reduce_to(tuple(1 for _, b in p if b == 1), 1, 3),
+                    not can_reduce_to(tuple(1 for a, _ in p if a == 1), 1, 3)) for p in profiles)
+    totals = Counter(int(low) + int(high) for low, high in forced)
+    print(f'Layer five: every interior boundary is crossed later for all {len(profiles)} starts.')
+    print(f'The left extreme is crossed later in {sum(low for low, _ in forced)} starts.'
+          f' The right extreme is crossed later in {sum(high for _, high in forced)} starts.')
+    print(f'Additional extreme boundaries forced in the cover: {dict(sorted(totals.items()))}.')
+    if args.layer_six:
+        for slots in (7, 8):
+            left, right = cover_bounds(profiles, slots, 4)
+            print(f'Layer six: boundary {slots} is crossed later in {left} starts.'
+                  f' Boundary {WIDTH - slots} is crossed later in {right} starts.', flush=True)
+            clear_tables()
+
+
+if __name__ == '__main__':
+    main()

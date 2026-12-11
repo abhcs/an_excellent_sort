@@ -1817,6 +1817,10 @@ five-layer tail whose bands lie inside the listed
 source bands on every wire. A smaller band raises
 the required certificate sizes, so no profile
 eliminated by the larger bands can become feasible.
+For the Dobbelaere bands, the outer wires with a
+certificate demand of at least nine can each drop
+their other demand. This keeps 26 of the 34
+inequalities and still excludes 297 starts.
 This rule leaves starts open when other tail bands
 remain possible. The full-cover replay verifies the
 cover digest and both saved sorters.
@@ -1824,6 +1828,122 @@ cover digest and both saved sorters.
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/check_common_merger_tails.py --full-cover
+~~~
+
+### Crossings required across rank boundaries
+
+A rank boundary $c$ separates the first $c$ wires
+from the rest. If the suffix never compares across
+it, then every input with exactly $c$ zeros must have
+all its zeros on the first $c$ wires before the suffix.
+Thus at most $c$ wires can carry a zero on any such
+input. It suffices to bound how many wires have
+zero-certificate size at most $c$. A minimum
+zero-certificate can always be extended to exactly
+$c$ zeros when it uses at most $c$ inputs.
+
+For zero-certificate sizes, a comparison with input
+bounds $p,q$ gives output bounds $min(p,q)$ and
+$p+q$. To count the entries at most $c$, replace
+every larger bound by $c+1$ and set those entries
+aside. A comparison involving an entry above $c$
+preserves the multiset at most $c$. Among the
+remaining entries, an additional comparison on two
+idle wires can only increase the sorted bounds
+coordinatewise. Since future matchings are free in
+this relaxation, we can pair as many remaining
+entries as possible in each layer. For a pair, keep
+its smaller entry and keep the sum if it is at most
+$c$. This gives a recursion indexed by a multiset
+and the number of layers remaining.
+
+After one layer from independent inputs, a
+maximum-size matching gives an upper multiset of
+ones and twos. Applying the recursion for four
+further layers gives the following lower bounds on
+the number of wires that can carry a zero. The
+one-certificate version follows by reflection and
+complementation.
+
+| Width | 2 zeros | 3 zeros | 4 zeros | 5 zeros | 6 zeros | 7 zeros | 8 zeros | 9 zeros |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 16 | | | 5 | 6 | 7 | 8 | 9 | |
+| 17 | 3 | 4 | 6 | 7 | 8 | 9 | 10 | |
+| 18 | 3 | 4 | 6 | 7 | 9 | 10 | 11 | 11 |
+
+At width eighteen, every boundary $2$ through $16$
+therefore needs a comparison after layer five, for
+every possible prefix. After removing redundant
+comparisons, [tail components are consecutive rank
+intervals](stationary-rank-prefix.md#rank-tests-on-subsets-and-relabelled-images).
+Consequently the last five layers of a depth-ten
+sorter must have one component containing wires
+1 through 16. Using the exact first-two-layer
+profiles adds boundary 1 in 48 of the 411 starts
+and boundary 17 in 15. In 15 starts the last five
+layers must be connected on all eighteen wires.
+
+At the middle boundary the table gives at least
+eleven positions that can carry one of the lowest
+nine values after layer five. There are also at
+least eleven positions that can carry one of the
+highest nine. Thus at least four positions need
+tail paths to both halves. There must be at least
+two positions in each half that can reach the other
+half. If the middle boundary has only one late
+crossing, it cannot be in layer six. A sole crossing
+in layer seven would need a layer-six comparison
+feeding each of its two input ports.
+
+The same recurrence with four open matchings after
+the original two layers gives later deadlines on
+the full cover.
+
+| Boundary | Starts needing a crossing after layer six |
+| ---: | ---: |
+| 7 | 293 |
+| 8 | 219 |
+| 10 | 199 |
+| 11 | 200 |
+
+These are requirements on the remaining matchings.
+They apply to arbitrary tail choices that might
+complete a start.
+
+#### Deleting the only late crossing
+
+Suppose just one comparison crosses boundary $c$
+after layer five on eighteen wires. For
+$3le cle16$, its lower port cannot carry the
+global minimum. If it could, fix the input that
+sends the minimum there to a low sentinel. This
+sentinel has stayed in the left block since layer
+five, because no earlier late comparison crosses
+the boundary. It stays there at the crossing.
+Deleting its track leaves a seventeen-wire sorting
+network with no late real comparison across its
+boundary $c-1$, contrary to the width-seventeen
+bound. For $2le cle15$, the dual argument excludes
+the global maximum at the upper port.
+
+There is a two-crossing version for $5le cle13$.
+Suppose a low sentinel starts in the left block at
+cut five and stays on the lower port at one
+crossing. Suppose a high sentinel starts in the
+right block and stays on the upper port at the
+other. These paths stay in their respective blocks
+through the tail. In a normalized start the
+perfect first matching gives each sentinel's path
+two possible original inputs, so they can be chosen
+distinctly. Removing both paths leaves a late
+boundary between groups of sizes $c-1$ and $17-c$,
+both at least four. The width-sixteen bound
+excludes it.
+[Boundary replay](rank_boundary_cuts.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/rank_boundary_cuts.py --layer-six
 ~~~
 
 ### Coupling the eight-wire preparations of an endpoint release
