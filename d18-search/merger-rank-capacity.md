@@ -677,6 +677,68 @@ and both singleton restrictions for all 4,200 local patterns
 at this width, and 840 patterns at width nine.
 [Rank replay](check_late_pair_contacts.py)
 
+### Accepted chains of a five-layer pair merger
+
+Fix a proposed five-layer suffix $M$ after a cut with fifteen
+ordinary wires and an isolated sorted pair. Let $Y$ consist of
+the ordinary binary words that $M$ sorts with each of the three
+pair states `00`, `01` and `11`. The ordinary preparation image
+must be contained in $Y$. It must in fact be contained in the
+subset $C(Y)$ of words on a full increasing chain in $Y$.
+
+To see this, take any input preimage of a preparation output.
+Extend the input to a chain from all zero to all one, flipping
+one bit per step. The preparation preserves order and weight, so
+the output is an increasing chain with one word of each weight.
+The chosen output lies on this chain. More generally, for any
+comparator preparation $R$,
+
+$$
+C(R^{-1}(Y))=C(R^{-1}(C(Y))).
+$$
+
+Every input chain on the left maps to a full output chain in
+$Y$. The reverse inclusion follows from $C(Y)\subseteq Y$.
+This permits repeated backward preparation tests to discard
+the words outside $C(Y)$ before taking a preimage.
+
+A full chain is also the list of threshold rows of one distinct
+rank assignment of the ordinary inputs. It lies in $Y$ exactly
+when $M$ merges the ordinary run in that placement with the
+independent sorted pair. Thus the rank interval read from $C(Y)$
+is the exact interval over ordinary run placements compatible
+with the merger. If any interval $[l,u]$ has
+$(15-u)(l+1)>32$, the five-layer ordinary preparation is impossible.
+[Rank-band leaf bound](rank-formula-bound.md#a-leaf-bound-for-rank-bands)
+
+The saved control is a valid five-layer merger on the 48 words
+of the sorted-run product and satisfies both outside-contact
+requirements. It accepts 232 ordinary words with all pair states.
+Its raw intervals give a largest leaf bound of 21. No three-layer
+suffix sorts all 232 words, as checked over every adjacent final
+matching using the arbitrary-row-set mode. Keeping only the 124
+words on full chains fixes ordinary rank six on wire six and raises
+the leaf bound to 63. Forward Boolean evaluation and backward
+preimages agree on the accepted set, and a direct walk on its
+word graph agrees on the retained chains.
+
+Two bounded searches changed one comparison or switched two
+comparisons in a layer, retaining valid mergers that meet the
+outside-contact rule. The first prioritized broad raw intervals.
+It checked 23,553 distinct mergers, of which 3,996 passed the raw
+leaf bound. The second prioritized broad chain-trimmed intervals.
+It checked 101,183 distinct mergers, of which 512 passed the raw
+bound. Every merger checked in both searches fails the
+chain-trimmed test. The smallest resulting leaf bounds were
+39 and 35. These searches leave the other merger families open.
+[Acceptance checker and bounded search](late_pair_acceptance.py)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/late_pair_acceptance.py --order raw
+python3 d18-search/late_pair_acceptance.py --order chain --rounds 12 --beam 48
+~~~
+
 ### Projecting the singleton deadline across two matchings
 
 Take a signed cut two layers before the deadline. Store the

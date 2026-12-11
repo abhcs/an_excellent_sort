@@ -281,6 +281,12 @@ uses the rank spans in both signed singleton restrictions and in
 the full seventeen-wire network. It constrains the two matchings
 together without fixing the ordinary order.
 
+A [maximal-chain test](merger-rank-capacity.md#accepted-chains-of-a-five-layer-pair-merger)
+works backward from a proposed five-layer suffix in the delayed
+case. It restricts the ordinary accepted rows to those on full
+chains and then applies the five-layer rank-band leaf bound.
+It excluded all suffixes from two bounded merger searches.
+
 The five-layer lower bound is sharp on a fully prepared
 two-run image. The checker verifies an explicit five-layer
 merger of a sorted fifteen-wire run and a sorted
