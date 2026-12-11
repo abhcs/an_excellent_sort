@@ -917,6 +917,85 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/endpoint_cube_descent.py
 ~~~
 
+### One merger obligation for a majority of starts
+
+Keep six positive and six negative extremal positions
+in the ordinary fifteen-wire preparation from an
+isolated-pair projection. Place the negative positions
+first, the three remaining ordinary coordinates next,
+and the positive positions last. Each extreme cube
+contains any six-coordinate subcube of its own polarity.
+When there are extra extrema, free them along with the
+three-coordinate middle cube by releasing endpoint
+marks. The freed extrema must be independent in
+$K\cup R$. Removing their marks still allows any
+other endpoint not adjacent to a freed one to change.
+
+Mark three positive and three negative extrema among
+the retained twelve. In 210 starts, one projection
+permits all changes of these six positions that avoid
+the edges of a fixed bipartite graph. The graph consists
+of a four-cycle and a separate edge. It suffices for
+the actual endpoint conflicts on the chosen positions
+to lie in this graph. The corresponding ordinary row
+set is the two six-coordinate extreme cubes together
+with the middle cube and its allowed flips. Each
+ordinary row is paired with all three states of the
+isolated sorted pair.
+
+The checker also frees one additional positive
+extremum in the middle cube. It may change by itself
+or with either of two specified marked positions.
+The known eight-layer endpoint control sorts all 302
+ordinary rows of this construction in 48 placements.
+A further row of weight four, with ones on the
+marked negative corner and three marked positives,
+eliminates all 48 placements of that control.
+
+Adding 13 checked rows to the 302-row construction
+gives one fixed **945-row** problem on seventeen wires.
+A signed projection at **208 distinct D(18) starts**
+contains this problem after a common relabelling. The
+13 additions preserve all 72 symmetries of the smaller
+strengthened problem. A larger **1,122-row** problem
+from the same construction is present at **206 starts**.
+It has no nontrivial symmetry. Each containment is
+checked directly against the full ordinary cut-two
+image of the projected preparation. Both target row sets
+include the full sorted chain, so a relabelled sorting
+suffix can be standardized without a terminal
+permutation of the output ranks.
+
+It would suffice to prove that the 945-row problem
+cannot be sorted in eight layers. This would exclude
+all continuations at the 208 starts, regardless of their
+third or fourth comparison choices. The eight-layer
+exclusion is open.
+
+For the smaller target, a maximum-size first matching
+can assume that any edge on two idle wires would send
+some row out of the original family. Otherwise the
+comparison can be added and it commutes with the first
+matching. This gives 45 safe additions out of 91
+active comparisons. The 72 symmetries preserve the
+ability to sort each relabelled first matching because
+the original row family contains every sorted row. A
+maximum-size first matching has a representative
+satisfying the safe-addition requirements.
+
+| First matching size | Labelled choices | After symmetry |
+| --- | ---: | ---: |
+| 6 | 12,402 | 317 |
+| 7 | 1,070,775 | 30,499 |
+| 8 | 932,454 | 31,841 |
+
+[Majority target checker](common_endpoint_merger.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/common_endpoint_merger.py --first
+~~~
+
 ### Coupling the eight-wire preparations of an endpoint release
 
 Let $C_5(r)$ be the minimum number of preparation comparisons
