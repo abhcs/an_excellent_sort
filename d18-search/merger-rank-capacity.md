@@ -1481,7 +1481,7 @@ common states, respectively. Both entire common state
 sets have verified six-layer sorters. Thus the common
 intersection alone cannot exclude those two-layer prefixes.
 The searches retaining the disjunction of complete hosts
-after the two fixed layers remain open.
+after the two fixed layers are addressed below.
 [Replay and matching counts](check_common_merger_three.py) ·
 [Certificate rows](results/common-merger-three-certs.json)
 
@@ -1491,6 +1491,45 @@ The LRAT replays used `lrat-check` from
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/check_common_merger_three.py --checker /path/to/lrat-check
+~~~
+
+### Host-specific supports after two fixed merger layers
+
+For the first two matchings of the 945 control, the 360
+rows common to the entire cover have a six-layer sorter.
+Partitioning the hosts lets a single proof use additional
+rows shared by its group. The method starts from a sorter
+of the common rows and selects a failing row that stays
+present in a large group. It then tests all the rows
+shared by that group in one six-layer formula.
+
+| Host group | Projected images | Common non-sorted proof rows | Starts reached |
+| --- | ---: | ---: | ---: |
+| Main group | 97 | 346 | 202 |
+| Remaining group | 3 | 672 | 10 |
+
+The 346-row support adds just four rows to the 342
+non-sorted states common to all hosts. The three remaining
+images share a second obstruction. The two start sets
+overlap in four starts, and their union is all 208.
+Both exact comparator formulas have independently checked
+LRAT proofs. The replay reconstructs each formula and
+checks every proof row in the image of every listed host.
+The constraints use adjacent final pairs, penultimate
+adjacent blocks, and the usual co-saturation of the last
+two layers, all among the six free layers.
+
+Thus the specific first two matchings of the 945 merger
+are excluded uniformly on the full projected cover.
+The three-layer certificates above still give the wider
+families of partially specified matchings. Moving this
+two-layer proof to those wider families remains open.
+[Host-specific replay](check_common_merger_two.py) ·
+[Proof row supports](results/common-merger-two-945-certs.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/check_common_merger_two.py --checker /path/to/lrat-check
 ~~~
 
 ### Coupling the eight-wire preparations of an endpoint release

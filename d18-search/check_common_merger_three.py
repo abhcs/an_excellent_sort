@@ -89,9 +89,9 @@ def matching_counts(required, states):
     return (0,) * len(required) + visit(free)
 
 
-def check_lrat(checker, name, width, rows, digest):
+def check_lrat(checker, archive, width, rows, digest, *, depth=5, cosat=False):
     sink = Clauses()
-    model = Model(width, 5, rows, phi=True, cosat=False, nored0=False, clause_sink=sink)
+    model = Model(width, depth, rows, phi=True, cosat=cosat, nored0=False, clause_sink=sink)
     for row in rows:
         model.add_input(row)
     cnf = (f'p cnf {model.nv} {len(sink.rows)}\n' +
@@ -101,7 +101,11 @@ def check_lrat(checker, name, width, rows, digest):
     with TemporaryDirectory() as directory:
         path = Path(directory)
         (path / 'problem.cnf').write_bytes(cnf)
-        (path / 'proof.lrat').write_bytes(gzip.decompress((DATA / f'common-merger-three-{name}.lrat.gz').read_bytes()))
+        proof = path / 'proof.lrat'
+        if archive.suffix == '.zst':
+            subprocess.run(['zstd', '-d', '-q', str(archive), '-o', str(proof)], timeout=30, check=True)
+        else:
+            proof.write_bytes(gzip.decompress(archive.read_bytes()))
         result = subprocess.run([str(checker), 'problem.cnf', 'proof.lrat'], cwd=path,
                                 capture_output=True, text=True, timeout=30, check=True)
         if 'c VERIFIED' not in result.stdout.splitlines():
@@ -148,7 +152,8 @@ def main():
             raise ValueError('Malformed shared row support')
         images = (interval_rows(WIDTH, full_words(host['ordinary']), 0, width) for host in hosts)
         states = witness_traces(width, images, prefix, required, rows)
-        check_lrat(checker, name, width, sorted(rows), record['cnf_sha256'])
+        check_lrat(checker, DATA / f'common-merger-three-{name}.lrat.gz',
+                   width, sorted(rows), record['cnf_sha256'])
         counts = tuple(matching_counts(edges, words) for edges, words in zip(required, states, strict=True))
         family = prod(map(sum, counts))
         dense_family = prod(layer[8] if len(layer) > 8 else 0 for layer in counts)
