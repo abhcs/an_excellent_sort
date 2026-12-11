@@ -3845,6 +3845,92 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/preparation_comparisons.py --projected-control
 ~~~
 
+### Matching requirements from signed dependency depth
+
+Fix signed sentinels on some original inputs of a
+prefix of depth $p$. Track the remaining real
+inputs through the prefix. Drop an ordered comparison.
+If it always swaps, drop it and exchange the two
+track names. Both decisions can be checked on the
+entire Boolean cube of the surviving inputs, since
+thresholding commutes with min and max.
+
+Assign level zero to every real track. Each retained
+comparison takes one plus the larger of its two input
+levels and assigns that level to both tracks. The
+maximum level $h$ is the least depth obtained by
+commuting disjoint comparisons in the retained order.
+Every retained gate can be scheduled at its computed
+level. A longest ordered path through gates sharing
+a track needs that many levels in any such schedule.
+
+Suppose the wide network is to finish in $d$ layers
+and the restriction has $r$ real inputs with known
+lower bound $D(r)\ge\delta$. The ordered residual
+prefix followed by the projected continuation has
+depth at most $h+d-p$. Consequently:
+
+- If $h<\delta-(d-p)$, the wide prefix is impossible.
+- If $h=\delta-(d-p)$, the next wide matching must
+  compare a real track of level $h$ with another real
+  track whose Boolean column is incomparable with its
+  column. Otherwise the next matching adds no level
+  to this restriction. The remaining suffix would
+  then give total depth at most $\delta-1$.
+
+Compute the set of qualifying physical comparisons
+at the cut once per restriction. The next wide
+matching must hit all such sets. This is an ordinary
+matching requirement and can be joined with other
+scopes before selecting a later matching.
+
+For D(18) the known bound $D(17)\ge10$ makes every
+single-sentinel restriction tight. The bound
+$D(13)\ge9$ makes a thirteen-real restriction tight
+when it has lost one level. For example, take
+start `n18-r0175` and these two additional matchings
+in zero-based wire labels.
+
+~~~text
+L3  1-16 4-9 5-8 2-6 0-14 3-10 11-12 7-13
+L4  12-13 11-15 4-5 2-16 10-17 0-9 3-7 6-8 1-14
+~~~
+
+Fix wires 2, 6, 8 and 11 low and wire 5 high.
+After deterministic comparisons are pruned, the
+retained order fits in two layers. The six unknown
+wide layers therefore leave a thirteen-wire sorter
+of depth at most eight. Retaining every real-real
+comparison under this restriction gives depth
+three, so the contradiction uses the Boolean
+order check.
+
+In a deterministic pilot, select one third matching
+for each of the 411 starts. Construct the scopes
+from 2,048 sampled thirteen-real restrictions,
+omitting views whose structural depth exceeds two.
+A matching recurrence over free wires and still
+unmet scopes counts **294,039 exclusions out of
+2,699,905,665 active perfect fourth matchings**.
+The exclusions occur on 124 of the chosen thirds.
+These are counts for the specified sample before
+other fourth-layer filters. No two-layer start is
+closed by this test.
+
+The replay also checks one six-layer preparation
+per start against all 36 singleton signs. Three
+of those preparations already contain a shortening
+witness before choosing a seventh matching. Both
+saved depth-ten seventeen-wire sorters and a
+depth-eleven eighteen-wire sorter pass the control
+checks.
+[Replay](signed_depth_paths.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/signed_depth_paths.py
+~~~
+
 ### Fifth-layer saturation from the preparation count
 
 The preparation bound with five suffix layers is
