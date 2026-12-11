@@ -835,6 +835,88 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/two_layer_pair_acceptance.py --probe
 ~~~
 
+### Releasing several path endpoints together
+
+Use the bipartite graph of the two-layer preparation above.
+Let $E$ be its degree-one vertices and $F$ the ordinary wires
+belonging to neither extremal set. There are two matchings on
+$E$. The first, $K$, pairs the endpoints of each path. The
+second, $R$, consists of the second-layer comparisons of
+opposite-role first-layer ports. Such a comparison pairs a
+negative endpoint of type $(3,1)$ with a positive endpoint of
+type $(1,3)$. These are exactly the degree-one ports of those
+types. The merge involving the first-layer singleton is a
+degree-two port.
+
+Select one endpoint on each path. Omit its mark and orient the
+whole path away from it, marking the other endpoint of each
+edge. Mark each cycle in cyclic order. This uses one sentinel
+per first-layer pair and fixes the first-layer singleton.
+Exactly seven ordinary reals remain. The only real comparisons
+left in the preparation are the edges of $R$ whose two
+endpoints were selected. Same-role gates still have a sentinel
+at their degree-two extremum, and an opposite-role gate can
+lose both its sentinels only if both its endpoints were chosen.
+The image has the selected endpoints and $F$ free, with the
+order constraints on those retained comparisons.
+
+Taking the union over all endpoint choices gives one exact
+description of this family. Start from the middle cube, where
+$P$ is high, $N$ is low, and $F$ is free. The changed extreme
+positions must be endpoints and must contain no edge of
+$K\cup R$. The condition on $K$ allows the changed positions
+to extend to one choice per path. The condition on $R$ says
+that no retained comparison sees its low endpoint flipped to
+one and its high endpoint flipped to zero. Thus every word
+with such an independent change set and any assignment to
+$F$ is forced into the ordinary preparation image.
+
+For a fixed eight-layer merger, any change set whose slice
+contains a row outside the accepted chain image must contain
+an edge of $K$ or $R$. Only inclusion-minimal such sets are needed. This
+gives a joint matching test on the endpoint coordinates.
+It can exclude every assignment of the two matchings even
+when all single- and double-release conditions can be met.
+
+The layout can be normalized before asking for any merger.
+Order the ordinary coordinate groups as $N,F,P$ and put the
+sorted pair in any fixed two positions. Every full sorted
+binary word is then among the required three cubes with the
+pair states. Relabel a putative merger to this layout and
+untangle each reversed comparison by exchanging its later
+labels. The final permutation has to fix each sorted word,
+since the normalized comparisons fix it and the original
+merger returns it. Hence the terminal permutation is the
+identity. The same argument permits ordering equal-role
+coordinates within each of the three ordinary groups.
+
+The release construction is verified on all **50,672**
+maximal choices in the **1,091 projections** reaching at
+least twelve extremal destinations. These reach the same
+220 starts. Only 200 have an acyclic projection in this
+set, so cycle cases are needed for majority coverage. With
+at most three nonextremal positions a cycle can only consist
+of two parallel edges. A longer cycle would need four
+degree-two ordinary extrema, each with a distinct
+nonextremal sibling in the second matching. There are 11
+normalized profiles when the cycle count is retained.
+
+An explicit normalized eight-layer merger for the $7+6$
+extremal profile passes the rank profile and the single
+releases. Of the 22,680 ways to choose the two matchings,
+2,520 pass the two-endpoint check. All fail the full test.
+The minimal missing sets comprise one pair, 28 triples,
+18 quadruples, and two sets of size five. This establishes a
+strict strengthening of the pair test. The remaining
+obligation is to refute unrestricted eight-layer mergers
+for the majority-covering profiles.
+[Endpoint release verifier](endpoint_cube_descent.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/endpoint_cube_descent.py
+~~~
+
 ### Projecting the singleton deadline across two matchings
 
 Take a signed cut two layers before the deadline. Store the

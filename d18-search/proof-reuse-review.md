@@ -249,6 +249,13 @@ extreme cubes, their intervening cube, and the facets from path
 endpoints. The rank-profile assignment and these cubes jointly
 constrain any eight-layer merger for that projection.
 
+The [joint endpoint releases](merger-rank-capacity.md#releasing-several-path-endpoints-together)
+descend each majority-target projection to a family of seven-real
+preparations. The two path endpoints and every opposite-role
+second comparison define forbidden pairs of simultaneous value
+changes. A suffix has to accommodate all the allowed changes
+using one choice of both matchings.
+
 #### What a continuation must do with the pair
 
 The existing saturated rank-interval lemma gives
