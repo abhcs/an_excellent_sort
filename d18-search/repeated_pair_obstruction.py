@@ -3,9 +3,16 @@
 from collections import Counter
 from itertools import combinations
 
-from consecutive_matching_budgets import budgets, pair_budget_check, placed_counts
+from consecutive_budget_guards import tight_placements
+from consecutive_matching_budgets import budgets, pair_budget_check
 from crown_alternative_continuations import read_receipts
 from nine_wire_prefix_cover import WIDTH, budget_prefixes
+from prefix_compression import restriction_state
+from preparation_comparisons import effective_edges
+from preparation_image_cover import fastcore
+from preparation_omissions import family_counts, proof_family
+from signed_fourth_cover import BITS
+from ten_wire_peak_scopes import PeakView
 
 
 def membership_profile(distinguished):
@@ -38,29 +45,66 @@ def verify_profile():
         raise ValueError('The four supports did not force a two-matching obstruction')
 
 
+def fourth_family(prefix, placements):
+    """Count fourths preserving the four comparison counts and membership profile."""
+    before, seed = prefix[:3], prefix[3]
+    image = fastcore.outputs(WIDTH, before)
+    active = frozenset(fastcore.nonredundant(WIDTH, image))
+    nonredundant = tuple(edge for edge in seed if edge in active)
+    views = []
+    for signs in placements:
+        if nonredundant != seed:
+            full_gates, full_tracks, full_values = restriction_state(prefix, signs)
+            kept_gates, kept_tracks, kept_values = restriction_state((*before, nonredundant), signs)
+            if (len(full_gates) != len(kept_gates)
+                    or tuple(v in full_values for v in full_tracks)
+                    != tuple(v in kept_values for v in kept_tracks)):
+                raise ValueError('Removing redundant comparisons changed the signed view')
+        gates, tracks, values = restriction_state(before, signs)
+        columns = tuple(values.get(track) for track in tracks)
+        real = sum(1 << wire for wire, column in enumerate(columns) if column is not None)
+        crossing_edges = [(a, b) for a, b in active if (real >> a ^ real >> b) & 1]
+        crossing = sum(BITS[edge] for edge in crossing_edges)
+        swaps = sum(BITS[a, b] for a, b in crossing_edges if signs[tracks[a]] > signs[tracks[b]])
+        scope = sum(BITS[edge] for edge in effective_edges(columns) if edge in active)
+        views.append(PeakView(real, crossing, swaps, scope, 3 - len(gates)))
+    required = sum(BITS[edge] for edge in nonredundant)
+    return family_counts(active, *proof_family(views, required))
+
+
 def audit():
-    """Check the two saved sets of four-layer prefixes over the complete cover."""
+    """Check the saved prefixes and transfer the proof to their fourth families."""
     verify_profile()
-    starts = {}
-    tally = Counter()
-    for case, start, middle, _ in budget_prefixes():
-        starts[case] = start
-        check(case, (*start, *middle), 'count witness', tally)
+    rows = tuple(budget_prefixes())
+    starts = {case: start for case, start, _, _ in rows}
+    saved = [(case, middle, 'count witness') for case, _, middle, _ in rows]
     for case, (third, fourth, _, _), _ in read_receipts()['witnesses']:
         middle = tuple(tuple(map(tuple, layer)) for layer in (third, fourth))
-        check(case, (*starts[case], *middle), 'crown witness', tally)
-    return tally
+        saved.append((case, middle, 'crown witness'))
 
-
-def check(case, prefix, source, tally):
-    _, views = placed_counts(prefix[:2], prefix)
-    supports = (sum(1 << wire for wire, sign in enumerate(types) if sign == 0)
-                for types, count in views.items() if count == 3)
-    tally[source, 'tested'] += 1
-    if (witness := repeated_pair(supports)) is not None:
-        _, pair = witness
+    tally = Counter()
+    covered_thirds = set()
+    for case, middle, source in saved:
+        prefix = (*starts[case], *middle)
+        tally[source, 'tested'] += 1
+        supports = {}
+        for types, signs in tight_placements(prefix).items():
+            support = sum(1 << wire for wire, sign in enumerate(types) if sign == 0)
+            supports.setdefault(support, signs)
+        witness = repeated_pair(supports)
+        if witness is None:
+            continue
         tally[source, 'closed'] += 1
-        print(f'{case} {source}: forced pair {pair}')
+        core, pair = witness
+        third = case, frozenset(middle[0])
+        if third in covered_thirds:
+            raise ValueError('Overlapping fourth families require a joint count')
+        covered_thirds.add(third)
+        counts = fourth_family(prefix, (supports[support] for support in core))
+        tally['fourths', 'size 8'] += counts[8]
+        tally['fourths', 'size 9'] += counts[9]
+        print(f'{case} {source}: forced pair {pair}, fourths of sizes 8 and 9: {counts[8:10]}')
+    return tally
 
 
 if __name__ == '__main__':

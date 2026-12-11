@@ -919,10 +919,25 @@ cannot be effective in layer six, giving a contradiction.
 The membership profile closes **65 of 411** four-layer
 count witnesses and **15 of 254** alternative crown
 witnesses. These are 80 fixed four-layer prefixes across
-76 two-layer starts in the cover. The checker replays the profile once using
-the independent two-matching search with free routing,
-then recognizes it by the routed supports. No whole
-two-layer start is excluded by this census.
+76 two-layer starts. The checker replays the profile
+once using the independent two-matching search with free
+routing, then recognizes it by the routed supports.
+
+At each of the 80 prefixes, keep its third fixed. Fix
+the fourth matching on every edge that is effective
+in any of the four views or has differing routing
+among its crossing views. Any other chosen edge either
+preserves or exchanges its two membership words, so it
+preserves all class populations and comparison counts.
+This transfers the obstruction to every legal fourth
+with the same projection. The 80 families have distinct
+fixed thirds within their respective starts. Counting
+before applying other fourth screens gives **953,485
+size-eight fourths** and **33,095 perfect fourths**.
+The largest family is on the alternative crown prefix
+at `n18-r0315`, with 83,345 size-eight and 3,115
+perfect fourths. No whole two-layer start is excluded
+by this census.
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
