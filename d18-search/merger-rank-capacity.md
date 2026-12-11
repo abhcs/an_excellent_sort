@@ -1259,6 +1259,71 @@ python3 -X faulthandler d18-search/common_merger_host_search.py \
   --core 945 --endgame --paired-rank-paths --first-rank-paths --seconds 45
 ~~~
 
+### Limits of combining rank intervals one comparison at a time
+
+Let $A,B$ be the two attainable input-rank intervals of a
+comparison, and $L,U$ its attainable minimum and maximum
+intervals. Their unions satisfy $A\cup B=L\cup U$.
+Both endpoints of $L$ are strictly below the corresponding
+endpoints of $U$. More strongly, form the table of all
+distinct $x\in A$, $y\in B$ for which
+$\min(x,y)\in L$ and $\max(x,y)\in U$. Every rank in each of
+the four intervals must occur in its own projection of this
+table. Actual input permutations provide the witnesses.
+
+At a fixed cut, further require that every claimed wire/rank
+incidence belong to a full permutation compatible with the
+intervals. For intervals containing their wire indices, this
+condition has an exact block test. Draw an arc $w\to r$ for
+each incidence. The diagonal is available. A permutation
+can realize an arc precisely when the arc lies on a cycle,
+because the cycle extends by fixed points. If $w\to r$ has
+no return path, the set reachable from $r$ is a closed
+consecutive block containing $r$ and omitting $w$. It is
+consecutive because each newly reached wire has an interval
+containing that wire. Thus every incidence can extend
+precisely when every consecutive block with no outgoing arc
+also has no incoming arc.
+
+All 100 projected images in the 208-start cover admit
+**six-layer assignments** satisfying these tests. The
+assignments also have the exact host intervals at cut zero
+and after their first matching, the rank-band formula
+bound at each cut, the normalized last three layers, and
+singleton final intervals. Each comparator sequence fails
+on an explicit host row. The [archive](results/merger-rank-marginal-controls.json.gz)
+contains the intervals, layers, and failing row for each host.
+The replay checks the assignments without SAT.
+
+Every recorded assignment already disagrees with the true
+host intervals after its second layer. For example, in
+shape 106 the first matching leaves wire 3 idle and compares
+6 with 11. Its second matching compares 3 with 6. The
+resulting bit at wire 3 is $x_3\land x_6\land x_{11}$.
+The host word with ones on $\{3,6,7,11,13\}$ makes this
+output one with twelve zeros, so rank 12 is attainable.
+The locally supported interval assignment gives this wire
+an upper rank of 3. Every host in the cover provides a word
+with those three input bits one and at most seven ones
+in total. Thus this same two-layer pattern forces upper
+rank at least 10 throughout the cover.
+
+More generally, the exact upper endpoint for a pure AND
+of input wires $S$ is $n$ minus the smallest weight of a
+host row containing $S$. The dual rule for OR uses the
+smallest number of zeros on a row avoiding all of $S$.
+These are reusable witness queries on at most four wires
+for the first two layers. They keep the co-occurrence
+information missing from separate intervals. A bounded
+refinement pilot learned 18,944 local interval facts in
+45 seconds. It left the eight-layer obligation open.
+[Independent replay](check_merger_rank_marginals.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/check_merger_rank_marginals.py
+~~~
+
 ### Coupling the eight-wire preparations of an endpoint release
 
 Let $C_5(r)$ be the minimum number of preparation comparisons
