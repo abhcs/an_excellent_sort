@@ -629,6 +629,102 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/green_crown_descent.py
 ~~~
 
+#### A common fifth matching for the nine-wire crown restrictions
+
+Pin five independent crown ports. One crown loses three
+ports and the other loses two, since an independent set in
+a crown has size at most three. The first crown has no
+remaining comparisons. The second has two, which are either
+disjoint or share a lower or upper port. Including the
+original sorted pair, the nine-wire preparation therefore
+has three disjoint pairs, or a two-comparison fork and a
+sorted pair. If both middle layers are ordered on the
+restriction, their only effect is to place this same image
+on different physical wires.
+
+The bound $C_5(9)=7$ requires four effective fifth
+comparisons from either preparation. The checker reuses
+the existing [three-pair catalogue](nine_wire_merge_atlas.py)
+of 90 matchings and verifies the 36-row fork catalogue by
+exact replay on nine wires. A reversed comparison orientation
+can be absorbed by an output swap. Global complementation
+exchanges lower and upper forks. Thus the two catalogues
+give necessary sets of physical matchings for every such
+restriction, with one set per placement.
+
+The fork catalogue has three forms. Write $c$ for the
+center, $L$ for the two leaves, $P$ for the sorted pair,
+and $S$ for the four separate singletons.
+
+- The center is idle, $L$ compares into $P$, and $S$ is
+  paired internally.
+- The center uses one port of $P$ and the other is idle.
+  The leaves compare with each other and $S$ is paired
+  internally.
+- The center again uses one port of $P$. Each leaf
+  compares with a different member of $S$, and the
+  remaining two singleton ports compare with each other.
+
+Consider two fork views with the same five prepared ports
+and singleton sets whose intersection is odd. Each common
+singleton must compare with another common singleton or
+with a leaf in both views. Hence an odd number of common
+singletons must compare with common leaves. The catalogue
+allows at most two such comparisons, so there must be
+exactly one, placing both views in the third form. Each
+view's other leaf then compares with an exclusive singleton
+and is idle in the opposite view. The opposite view must
+therefore have that leaf in its sorted pair. In particular,
+two views with the same prepared ports and the same leaf
+ports cannot have odd singleton overlap.
+
+This condition also gives a scope before choosing the
+fourth matching. Begin with two incompatible views at
+cut three and require a comparison that is effective on
+one, or that forces different routing in the two views.
+Without either event, one permutation places both views
+through the fourth. For equal leaf sets, it suffices to
+include the routing differences that change agreement on
+the prepared or leaf sets, or that flip the parity of
+singleton overlap. The latter occurs only when the edge
+crosses both singleton sets and swaps in just one view.
+Disjointness of the fourth comparisons makes these tests
+local. The checker finds 17,502 distinct scopes, counted
+within each of 315 saved thirds. A missed scope excludes
+25 saved fourths, and direct transport verifies the fork
+obstruction after each of those fourths.
+
+On the saved continuation of each of the 411 starts,
+the nine-wire placements after cut four give 77 empty
+joins. Thus every fifth matching on each of those fixed
+four-layer prefixes is excluded. Fifty-six pass the
+normalized nine-wire comparison counts at cut four.
+Nineteen are also excluded by the eleven- to thirteen-wire
+crown test. Forty-two pass both earlier tests. The parity
+obstruction alone accounts for 25 of the empty joins.
+
+At `e18_3`, consider all perfect nonredundant fourths
+with five effective comparisons on the two crowns and
+pair. Exactly four comparisons join an outer sentinel to
+an unused real wire. Their assignments change the common
+physical labels of those four wires, independently of
+which five crown inputs are subsequently pinned. One
+nine-wire catalogue join therefore covers all assignments
+lifting the same five projected comparisons. Permuting
+the axes in the crowns, exchanging crowns, and globally
+dualizing preserve their join verdicts. The checker counts
+the legal lifts separately and excludes **10,152 of
+1,225,728** perfect fourths in this family. The other perfect
+fourth families and all whole two-layer starts remain open.
+[Catalogue join and scope checker](green_crown_fifth.py)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 -X faulthandler d18-search/green_crown_fifth.py
+python3 -X faulthandler d18-search/green_crown_fifth.py --saved
+python3 -X faulthandler d18-search/green_crown_fifth.py --scopes
+~~~
+
 ### Extremal destinations can prevent signed prefix shortening
 
 On $r$ free inputs, a preparation of depth $h$ has at least

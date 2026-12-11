@@ -114,36 +114,50 @@ def placed_support(start, pins, parts, placements):
     return labels, signs
 
 
-def blind_deletion(labels, signs, third, fourth, scopes):
-    """Find a narrower support preserved by both middle matchings."""
-    if len(scopes) > 3:
-        return None
-    for pins in DELETIONS:
+def cut_two_supports(start):
+    """Yield one checked support for each usable set of outer pins."""
+    for pins in combinations(range(WIDTH), 4):
+        parts = comparison_components(*start, set(range(WIDTH)) - set(pins))
+        if parts is None:
+            continue
+        placements = packing(tuple(shape for shape, _ in parts), REAL)
+        if placements is not None:
+            yield placed_support(start, pins, parts, placements)
+
+
+def unordered_comparisons(labels, signs, layer):
+    return tuple((labels[a], labels[b]) for a, b in layer if unordered(labels[a], labels[b], signs))
+
+
+def stationary_deletions(labels, signs, third, fourth, scopes, candidates):
+    """Route the signed children that blind both matchings."""
+    for pins in candidates:
         if any(a not in pins and b not in pins for a, b in scopes):
             continue
         narrowed = signs | {v: SIGNS[v] for v in pins}
         routed = stationary_step(labels, narrowed, third)
         if routed is None:
             raise ValueError('The selected pins do not blind layer three')
-        if stationary_step(routed, narrowed, fourth) is not None:
-            return pins
-    return None
+        routed = stationary_step(routed, narrowed, fourth)
+        if routed is not None:
+            yield pins, routed, narrowed
+
+
+def blind_deletion(labels, signs, third, fourth, scopes):
+    """Find a narrower support preserved by both middle matchings."""
+    if len(scopes) > 3:
+        return None
+    witness = next(stationary_deletions(labels, signs, third, fourth, scopes, DELETIONS), None)
+    return None if witness is None else witness[0]
 
 
 def audit():
     totals = Counter()
     for _, start, middle, _ in budget_prefixes():
         flags = set()
-        for pins in combinations(range(WIDTH), 4):
-            parts = comparison_components(*start, set(range(WIDTH)) - set(pins))
-            if parts is None:
-                continue
-            placements = packing(tuple(shape for shape, _ in parts), REAL)
-            if placements is None:
-                continue
-            labels, signs = placed_support(start, pins, parts, placements)
+        for labels, signs in cut_two_supports(start):
             third, fourth = middle
-            scopes = tuple((labels[a], labels[b]) for a, b in third if unordered(labels[a], labels[b], signs))
+            scopes = unordered_comparisons(labels, signs, third)
             flags.add('starts with a cut-two placement')
             totals['cut-two pin sets'] += 1
             if not scopes:
