@@ -1945,6 +1945,57 @@ after layer seven. These deadlines constrain
 possible tails and leave all 411 starts open
 under this argument.
 
+#### Keeping both certificate sizes at the middle boundary
+
+At cut six, write $(a,b)$ for the upper bounds on
+the one- and zero-certificate sizes of a wire,
+each clipped at ten. A comparison of $(a,b)$
+with $(c,d)$ gives the two types
+
+$$
+(\min(10,a+c),\min(b,d)),\qquad
+(\min(a,c),\min(10,b+d)).
+$$
+
+If no comparator crosses the middle boundary after
+layer six, an input with nine zeros must already put
+every zero in the left half at that cut. Thus a wire
+on the left must have $a=10$, and a wire on the right
+must have $b=10$. A terminal type with both entries
+below ten is forbidden. At most nine wires can be
+eligible only for the left half, and at most nine
+can be eligible only for the right half.
+
+For each of the four free matchings, count the
+comparisons of each unordered pair of types and
+the idle wires of each type. These counts are
+nonnegative integers. Each matching must consume
+exactly what the previous matching produced.
+The first matching consumes the given two-layer
+profile, and the final matching is subject to
+the terminal conditions above. This relaxes
+wire positions and reuses the same calculation
+for every start with the same multiset of types.
+
+The proof files establish infeasibility for eight
+profiles shared by 161 starts. Every one of these
+starts needs a comparison across boundary nine
+in layers seven through ten. This adds 113 starts
+to the 48 already covered by the scalar test.
+The [replayer](rank_boundary_joint.py)
+rebuilds the integer flow from the original cover
+and checks its equality with each certificate's
+input constraints before invoking the independent
+[VIPR checker](https://github.com/scipopt/vipr/tree/35f6fbf69e2765ebb8a195cf53c04d0d24f7f10c).
+The proof files were generated with SCIP in exact
+LP mode, with presolving, separation and conflict
+analysis disabled. Replay uses neither SCIP nor SAT.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/rank_boundary_joint.py --checker /path/to/viprchk
+~~~
+
 #### Deleting the only late crossing
 
 Suppose just one comparison crosses boundary $c$
