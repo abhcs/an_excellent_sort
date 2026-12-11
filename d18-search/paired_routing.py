@@ -11,7 +11,7 @@ from late_pair_acceptance import evaluate, has_required_contacts
 from netsat import verify_all
 from opposite_sentinel_cones import first_shortfall, opposite_histories
 from prefix_compression import variable_tables
-from rank_activity import bit_positions, covers_required_wires
+from rank_activity import bit_positions, required_cover_search
 from two_layer_topology import adjacent_matchings, matching_blocks, normal_last_two
 
 
@@ -33,30 +33,55 @@ def minimum_input_support(width, remaining):
     return max(1, width + 1 - (1 << remaining))
 
 
-def next_matching_possible(supports, remaining, *, columns=None, variables=None, normalized=True):
-    """Test the next-cut bound, optionally with exact supports of comparison outputs."""
+def next_matching_possible(supports, remaining, *, columns=None, variables=None, normalized=True,
+                           two_outputs_at_least=None):
+    """Test a next matching, with an optional quota of two larger output supports."""
     if remaining < 1:
         raise ValueError('A next matching is required')
     width = len(supports)
     needed = minimum_input_support(width, remaining - 1)
     required = sum(1 << wire for wire, inputs in enumerate(supports) if inputs.bit_count() < needed)
-    if not required:
+    if not required and two_outputs_at_least is None:
         return True
+
     span = (1 << remaining) - 1 if normalized else width - 1
     mates = [0] * width
+    one = []
+    two = []
+    if two_outputs_at_least is not None:
+        one.extend(1 << wire for wire, inputs in enumerate(supports)
+                   if inputs.bit_count() >= max(needed, two_outputs_at_least))
     for a in range(width):
         for b in range(a + 1, min(width, a + span + 1)):
-            if not ((required >> a) & 1 or (required >> b) & 1):
+            activity = (1 << a) | (1 << b)
+            if not required & activity and two_outputs_at_least is None:
                 continue
-            if (supports[a] | supports[b]).bit_count() < needed:
+            capacity = (supports[a] | supports[b]).bit_count()
+            if capacity < needed:
                 continue
+            sizes = (capacity, capacity)
             if columns is not None:
                 left, right = columns[a], columns[b]
-                if min(essential_inputs(left & right, variables), essential_inputs(left | right, variables)) < needed:
+                sizes = (essential_inputs(left & right, variables), essential_inputs(left | right, variables))
+                if min(sizes) < needed:
                     continue
             mates[a] |= 1 << b
             mates[b] |= 1 << a
-    return covers_required_wires(mates, required)
+            if two_outputs_at_least is not None:
+                good = sum(size >= two_outputs_at_least for size in sizes)
+                if good == 1:
+                    one.append(activity)
+                elif good == 2:
+                    two.append(activity)
+
+    cover = required_cover_search(mates, required)
+    full = (1 << width) - 1
+    if two_outputs_at_least is None:
+        return cover(full)
+    return any(cover(full ^ activity) for activity in two) or any(
+        not left & right and cover(full ^ left ^ right)
+        for i, left in enumerate(one) for right in one[i + 1:]
+    )
 
 
 def pair_routes(width, pair, layers):

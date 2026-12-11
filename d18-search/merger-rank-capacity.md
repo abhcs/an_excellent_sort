@@ -1112,6 +1112,150 @@ columns, the replay can also check the exact supports of
 each prospective minimum and maximum.
 [Ending normal form](https://arxiv.org/abs/1507.01428)
 
+#### Tight cut bounds force order statistics
+
+Suppose a wire can depend only on a set $A$ of $m$ inputs,
+and its reachable output ranks lie in the interval $[l,u]$.
+Fix the input values on $A$. The selected value is then fixed.
+If it has local rank $r$ within $A$, the other $n-m$ inputs
+can be placed around it independently. Its global rank can
+take every value from $r$ through $r+n-m$. Consequently
+
+$$
+l\le r\le u-(n-m).
+$$
+
+At equality in the cut bound, $u-l+1=n-m+1$, the wire must
+compute the exact local order statistic $l$ on $A$. This
+holds for a structural support or for the essential inputs
+of the Boolean column. In the latter case, thresholding shows
+that changing an inessential input cannot change the real
+value on the wire.
+
+Two wires cannot be forced to select the same input. For
+supports $A,C$ and local ranks $r,s$, a shared input can
+occupy both ranks exactly when the interval
+
+$$
+[0,|A\cap C|-1]\ \cap[r-|A\setminus C|,r]\ \cap[s-|C\setminus A|,s]
+$$
+
+is nonempty. Choose that many common inputs below the shared
+input and supply the remaining lower ranks from the two
+exclusive sets. In particular, overlapping supports of the
+same size cannot both compute the same local rank.
+
+The same argument counts simultaneous values in a short
+band. Suppose several wires have supports of the same size
+$m$ and share $[l,u]$, and the allowed local band has size
+$q=u-l+1-(n-m)$. If their common support is $I$, reserve
+$q$ common inputs for the whole band. When $l\le |I|-q$,
+put all inputs outside $I$ above the reserved values. When
+$l\ge m-|I|$, put all of them below. In either case the
+reserved values can occupy the same local band in every
+support. More than $q$ wires would require a repeated value.
+
+#### Two large supports before the last three layers
+
+In the eighteen-wire cover, supports come in whole first
+pairs. At cut eight a support therefore has size sixteen
+or eighteen. A size-sixteen support on a wire with three
+reachable output ranks forces an exact statistic of sixteen
+inputs. If a penultimate comparison joins a final singleton
+and a final pair, both of its inputs have the same triple
+of reachable output ranks. At least one of those inputs
+must have full support. Otherwise both would have the same
+local rank on overlapping sixteen-input sets.
+
+If two penultimate comparisons connect the same two final
+pairs, all four wires share four possible output ranks.
+At most two of them can have size-sixteen supports. Three
+such supports share at least twelve inputs, and the local
+band for each has size two. For every band position the
+band argument above can synchronize the same two values
+across all three wires.
+
+These constraints imply **at least two full eighteen-input
+supports at cut eight**. If the last layer has an idle
+wire, it has at least two because the width is even. Each
+idle final wire requires a distinct full support at cut
+eight. It either stays idle through the penultimate layer,
+joins another singleton so that both inputs need full
+support, or joins a final pair and charges the full support
+on that penultimate comparison. Penultimate comparisons
+are disjoint. If the last layer is perfect, it consists of
+nine pairs, and effective penultimate comparisons join
+consecutive pairs. The five odd blocks have ten wires and
+the four even blocks have eight. At least two wires miss
+the penultimate matching and need full support.
+
+There is also a requirement at cut seven. At least two
+cut-eight wires reach at most three final ranks. Final
+singletons give two such wires if there are any. Otherwise
+the two penultimate idle wires give them. Follow the two
+wires one layer backward. If they belong to the same eighth
+comparison, both of its inputs have at most six reachable
+ranks and need at least fourteen inputs. If they belong to
+different comparisons, each of those comparisons has a
+common output reach set of size at most seven. If it is
+seven, the two inputs cannot both have size-twelve support.
+They would compute the same exact order statistic on
+overlapping twelve-input sets. If it is smaller, both
+need at least fourteen inputs by the cut capacity bound.
+An idle eighth-layer wire with at most three reachable
+ranks already has at least sixteen inputs. Thus **at least
+two wires at cut seven have supports of size at least
+fourteen**. Both quotas apply to all 411 starts.
+
+Each connected component of the last two matchings with
+more than one wire needs at least two full supports at cut
+eight. In the graph of final blocks, a double connection
+between two pairs uses up both ports of both blocks and
+requires two full supports by the band argument. A path
+with only single connections has a charge at each endpoint.
+A paired endpoint leaves one penultimate wire idle and a
+singleton endpoint uses the singleton-to-pair rule. A path
+consisting of two singleton blocks requires both inputs
+full directly. A lone final pair needs two full supports,
+and a completely idle wire needs one. In particular, if
+exactly two full supports exist, the ending must be connected.
+One full support lies in the first three ranks and the other
+in the last three.
+
+The matching check uses the quotas one layer before the
+cut. To make at least two large outputs, a matching must
+use one activity that supplies two or two disjoint
+activities that each supply one. Once these activities are
+fixed, the same matching-cover calculation checks all other
+required wires. For two remaining layers, the checker
+builds the final matching from left to right. Its state
+keeps the current final block and which of its ports
+were used by the preceding block. It tests the local
+saturation conditions when assigning the next interface.
+This avoids enumerating complete penultimate matchings.
+
+The replay has a cut-eight prefix with sixteen-input
+supports everywhere. The previous extent bounds admit a
+normal ending for it, but the two-saturation condition
+excludes every ending. A constructed cut-seven prefix
+also passes the earlier next-matching bound. The eighth
+comparison span prevents it from making even one full
+support, ruling out all three remaining layers. In a
+sample of 3,630 extensions of 363 stored cut-five prefixes,
+the ending test additionally excludes one cut-eight
+continuation of $\texttt{n18-r0063}$. The archive records
+that continuation. The sample contains 2,514 continuations
+that already have full support on every wire, so this rule
+does not constrain their endings by support size alone.
+No full start is closed.
+
+[Saturation replay](saturated_cut_capacity.py) ·
+[Checked prefixes](results/saturated-cut-capacity-witnesses.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/saturated_cut_capacity.py
+~~~
+
 #### The two values of an isolated pair must get there together
 
 The two distinct values of a sorted isolated pair can take
