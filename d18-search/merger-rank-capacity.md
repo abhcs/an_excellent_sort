@@ -1843,7 +1843,7 @@ zero-certificate can always be extended to exactly
 $c$ zeros when it uses at most $c$ inputs.
 
 For zero-certificate sizes, a comparison with input
-bounds $p,q$ gives output bounds $min(p,q)$ and
+bounds $p,q$ gives output bounds $\min(p,q)$ and
 $p+q$. To count the entries at most $c$, replace
 every larger bound by $c+1$ and set those entries
 aside. A comparison involving an entry above $c$
@@ -1897,24 +1897,59 @@ feeding each of its two input ports.
 
 The same recurrence with four open matchings after
 the original two layers gives later deadlines on
-the full cover.
+the full cover. For a threshold $k+1$, give each
+size $a$ a weight $f_j(a)$ when $j$ layers remain.
+Use $f_0(a)=1$ for $a\le k$ and $f_j(k+1)=0$.
+An idle wire requires $f_j(a)\le f_{j-1}(a)$.
+A pair with $a\le b$ requires
+
+$$
+f_j(a)+f_j(b)\le f_{j-1}(a)+f_{j-1}(\min(a+b,k+1)).
+$$
+
+Summing over the pairs and idle wires and iterating
+shows that the current total weight is a lower
+bound on the final count of sizes at most $k$.
+A total above $k$ rules out the current multiset.
+The replay checks each inequality with integers
+after scaling the [stored weights](results/rank-boundary-potentials.json).
+It uses the weights to prune the exact recurrence.
 
 | Boundary | Starts needing a crossing after layer six |
 | ---: | ---: |
+| 1 | 0 |
+| 2 | 48 |
+| 3 | 48 |
+| 4 | 369 |
+| 5 | 293 |
+| 6 | 369 |
 | 7 | 293 |
 | 8 | 219 |
+| 9 | 48 |
 | 10 | 199 |
 | 11 | 200 |
+| 12 | 352 |
+| 13 | 216 |
+| 14 | 352 |
+| 15 | 15 |
+| 16 | 15 |
+| 17 | 0 |
 
-These are requirements on the remaining matchings.
-They apply to arbitrary tail choices that might
-complete a start.
+In 369 starts, at least two distinct boundaries
+must be crossed in layers seven through ten. In
+352 starts, those layers must cross every boundary
+in $\{4,6,12,14\}$. A single comparison can cross
+several boundaries. With five open matchings, the
+scalar recurrence gives zero crossing deadlines
+after layer seven. These deadlines constrain
+possible tails and leave all 411 starts open
+under this argument.
 
 #### Deleting the only late crossing
 
 Suppose just one comparison crosses boundary $c$
 after layer five on eighteen wires. For
-$3le cle16$, its lower port cannot carry the
+$3\le c\le16$, its lower port cannot carry the
 global minimum. If it could, fix the input that
 sends the minimum there to a low sentinel. This
 sentinel has stayed in the left block since layer
@@ -1923,10 +1958,10 @@ the boundary. It stays there at the crossing.
 Deleting its track leaves a seventeen-wire sorting
 network with no late real comparison across its
 boundary $c-1$, contrary to the width-seventeen
-bound. For $2le cle15$, the dual argument excludes
+bound. For $2\le c\le15$, the dual argument excludes
 the global maximum at the upper port.
 
-There is a two-crossing version for $5le cle13$.
+There is a two-crossing version for $5\le c\le13$.
 Suppose a low sentinel starts in the left block at
 cut five and stays on the lower port at one
 crossing. Suppose a high sentinel starts in the
@@ -1943,7 +1978,7 @@ excludes it.
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
-  python3 -X faulthandler d18-search/rank_boundary_cuts.py --layer-six
+  python3 -X faulthandler d18-search/rank_boundary_cuts.py --layer-six --layer-seven
 ~~~
 
 ### Coupling the eight-wire preparations of an endpoint release
