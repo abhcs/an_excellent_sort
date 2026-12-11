@@ -73,6 +73,20 @@ def components(prefix):
     return blocks, paths, cycles
 
 
+def endpoint_placements(blocks, paths, cycles):
+    """Yield the input signs and the released output ports."""
+    cycle_marks = tuple(blocks[edge][v] for vertices, edges in cycles for v, edge in zip(vertices, edges, strict=True))
+    choices = []
+    for vertices, edges in paths:
+        left = tuple(blocks[e][v] for v, e in zip(vertices[1:], edges, strict=True))
+        right = tuple(blocks[e][v] for v, e in zip(vertices[:-1], edges, strict=True))
+        choices.append(((vertices[0], left), (vertices[-1], right)))
+    for selected in product(*choices):
+        omitted = {v for v, _ in selected}
+        signs = dict((*cycle_marks, *(pin for _, pins in selected for pin in pins)))
+        yield tuple(signs.get(v, 0) for v in range(len(RUN))), omitted
+
+
 def check_releases(prefix, counts):
     blocks, paths, cycles = components(prefix)
     if len(cycles) > 1 or any(len(vertices) != 2 for vertices, _ in cycles):
@@ -84,17 +98,8 @@ def check_releases(prefix, counts):
     lows = {v for v, (_, b) in enumerate(counts) if b == 1}
     highs = {v for v, (a, _) in enumerate(counts) if a == 1}
     base = tuple(1 if v in highs else -1 if v in lows else 0 for v in range(len(RUN)))
-    cycle_marks = tuple(blocks[edge][v] for vertices, edges in cycles for v, edge in zip(vertices, edges, strict=True))
-    choices = []
-    for vertices, edges in paths:
-        left = tuple(blocks[e][v] for v, e in zip(vertices[1:], edges, strict=True))
-        right = tuple(blocks[e][v] for v, e in zip(vertices[:-1], edges, strict=True))
-        choices.append(((vertices[0], left), (vertices[-1], right)))
     checked = 0
-    for selected in product(*choices):
-        omitted = {v for v, _ in selected}
-        signs = dict((*cycle_marks, *(pin for _, pins in selected for pin in pins)))
-        placed = tuple(signs.get(v, 0) for v in range(len(RUN)))
+    for placed, omitted in endpoint_placements(blocks, paths, cycles):
         if any(placed[a] == placed[b] == 0 for a, b in prefix[0]):
             raise ValueError('The release leaves a first-layer comparison')
         placed = type_step(placed, prefix[0])

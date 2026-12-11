@@ -917,6 +917,80 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/endpoint_cube_descent.py
 ~~~
 
+### Coupling the eight-wire preparations of an endpoint release
+
+Let $C_5(r)$ be the minimum number of preparation comparisons
+before five sorting layers on $r$ wires. The
+[seven-wire first-layer bound](../depth-hand-proofs/h9.md#75-a-proof-of-p7)
+gives $C_5(7)\ge2$. A preparation with at most one comparison
+fits into a single layer and leaves a six-layer network with
+at most one first-layer comparison.
+
+Consequently $C_5(8)=3$, and an eight-wire preparation at
+equality consists of three disjoint comparisons after
+removing deterministic gates and tracking their fixed
+permutations. If a preparation with at most two comparisons
+has a gate, a signed singleton through its first gate leaves
+at most one comparison on seven wires. With three comparisons,
+if a track is reused, take the earliest reuse. Pin the input of
+that track with the sign that keeps the singleton on the track
+through its first comparator. This erases both comparisons
+and again leaves at most one on seven wires. The
+[six-layer eight-wire sorter](../depth-hand-proofs/results/eight-wire-first-layer-profile.json)
+attains the bound. With five layers left, any preparation at
+equality needs four effective comparisons in its next layer.
+Three would leave at most six comparisons before the final
+four layers, below the [bound $C_4(8)=7$](proof-reuse-review.md#a-sharp-four-layer-preparation-bound).
+
+An endpoint release retains nine real inputs, including the
+isolated pair. Make two further restrictions. In one, pin the
+lower input of the pair to a low sentinel. In the other, pin
+the upper input to a high sentinel. Use sentinels inside the
+two outer sentinel bands so that the new sentinel travels
+with the original nine real slots. The low and high paths
+are on distinct slots after the comparison of the pair. A
+matching keeps them distinct. If a gate compares both of their
+current slots, the low path takes the low output and the high
+path takes the high output. Therefore the two eight-wire
+supports at cut five intersect in seven slots.
+
+If both preparations have three effective comparisons at cut
+five, the sixth matching must pair each eight-wire support
+internally. Their intersection would then also be a union of
+matching edges, which is impossible with seven slots. At
+least one of the two preparations needs four comparisons by
+cut five.
+
+This gives a requirement on the fifth matching before any
+sixth matching is chosen. At cut four, let $g_-,g_+$ be the
+two counts and $E_-,E_+$ their effective comparison sets.
+For a fifth matching $M$, set $q_i=g_i+|M\cap E_i|$.
+Require both $q_i\ge3$ and at least one $q_i\ge4$.
+Every view with $q_i=3$ must also have disjoint preparation
+comparisons. In particular, any reused track already
+present at cut four raises its view's fifth-layer quota
+from $3-g_i$ to $4-g_i$.
+
+The checker tests one archived five-layer prefix per start.
+Among the 220 starts represented by this reduction, there
+are 47,128 distinct signed releases when the surviving pair
+is included in the key. The eight-wire count excludes 46
+release views. The equality shape excludes 407, and the
+common sixth matching excludes 109. The paired obstruction
+acts alone among the three eight-wire tests on 42 releases.
+In 35 releases across 15 starts an eight-wire test fails
+while that release meets the nine-wire cut-five count.
+Other normalized nine-wire restrictions already reject
+each of those archived prefixes. The audit gives no new
+exclusion beyond all the previous count checks on this
+sample and no fully excluded two-layer start.
+[Preparation budget checker](endpoint_preparation_budgets.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/endpoint_preparation_budgets.py
+~~~
+
 ### Projecting the singleton deadline across two matchings
 
 Take a signed cut two layers before the deadline. Store the
