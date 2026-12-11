@@ -944,6 +944,113 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/repeated_pair_obstruction.py
 ~~~
 
+#### Transporting the repeated-pair obstruction across thirds
+
+Fix the four signed placements at cut two. Keep the
+seed third's projection on edges that are effective in
+a view or that have conflicting deterministic orders
+among the views. Each of the other chosen edges acts as
+one common swap or identity. Undoing the seed's such
+swaps and applying those of the new third gives the same
+four signed column arrays up to one common permutation.
+
+Pull the required fourth projection through that
+permutation. When a mapped edge reverses orientation,
+its two outgoing columns are exchanged in every view.
+This preserves the comparison count and the multiset of
+membership words. The nonredundancy of the physical
+fourth must still be checked on the new third. The two
+endpoint columns come directly from their cut-two
+columns and third-layer mates. Cache the fourth count by
+the resulting mate graph after removing the required
+edges' endpoints. Count perfect matchings on that graph,
+and separately count them after specifying the two idle
+wires of a size-eight fourth.
+
+The 80 third families from the two archives have
+disjoint projections within each start. The census
+covers 426,976 size-eight thirds and 18,542 perfect
+thirds across 76 starts. These are compatible labelled
+thirds for the obstruction, with the following numbers
+of excluded legal third–fourth pairs before the earlier
+screens.
+
+| Third size | Fourth size eight | Fourth size nine |
+| --- | ---: | ---: |
+| 8 | 6,563,680,717 | 301,123,855 |
+| 9 | 313,338,577 | 13,643,599 |
+
+Direct binary replay agreed with the cut-three transport
+on 64 sampled thirds. Direct restriction of 783 of their
+transported fourths recovered the four tight supports.
+For the fixed count-witness thirds of `n18-r0293` and
+`n18-r0331`, explicit fourth enumeration after the
+single-sentinel and normalized nine-real count scopes
+and the tight three-view lookup retains 1,973 and 3,853
+of the size-eight and size-nine fourths in the original
+families. The four-view lemma excludes those 5,826
+fourths. On the fixed crown-witness thirds for
+`n18-r0315` and `n18-r0366`, the earlier scopes
+already exclude their whole original families.
+The census leaves every two-layer start open.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/repeated_pair_obstruction.py --transport
+~~~
+
+#### Transferring the type proof between starts
+
+The repeated-pair proof only needs four effective
+comparison counts of three at cut four. An upper bound
+of three in all four views suffices. If a view is below
+three, it violates the six-layer preparation bound
+$C_6(9)=3$. Otherwise all four are tight and the
+repeated-pair proof applies. Counting every real-real
+comparison gives a structural upper bound, so this form
+uses just the low, real and high entries of each wire's
+four-view column.
+
+Assign a four-bit sign choice to every first pair of
+another start. These choices determine the type columns
+at cut one. Each second comparison emits two columns
+and charges the views in which both entries are real.
+An idle second port emits its original column. Process
+the first pairs in their contracted path or cycle order
+and discard a partial assignment as soon as its
+emissions or charges exceed the seed totals. A match
+gives the seed's cut-two type population and structural
+counts in another two-layer image.
+
+Relabel the seed third to the new type columns and
+update the relabelling after each reversed comparator
+by exchanging its two outgoing labels. Do the same for
+the fourth. Every real-real comparison count and the
+final membership population are preserved under this
+transport. Removing globally redundant comparisons
+preserves the restricted images. The checker directly
+replays the four restrictions after removing those
+comparisons. It tries up to 128 relabellings within
+equal type classes to retain dense middle matchings.
+
+| Seed | Starts with a checked exclusion | Both middle matchings have size at least eight |
+| --- | ---: | ---: |
+| `n18-r0293` count witness | 47 | 47 |
+| `n18-r0331` count witness | 204 | 189 |
+| `n18-r0315` crown witness | 317 | 315 |
+| `n18-r0366` crown witness | 9 | 9 |
+| Distinct starts in the union | 333 | 326 |
+
+This establishes cross-start reuse for the same
+obstruction. Each checked lift fixes a third and fourth.
+The other matchings at those starts are still proof
+obligations.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/repeated_pair_cross_start.py
+~~~
+
 #### Exact ten-wire preparation at equality
 
 The lower bound $C_5(10)ge9$ is sharp. An explicit
