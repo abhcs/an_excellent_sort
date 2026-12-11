@@ -10,11 +10,13 @@ from check_common_merger_three import Clauses, check_lrat_cnf
 from common_endpoint_merger import SYMMETRIC_ROWS, WIDTH, full_words
 from common_merger_host_cover import SORTERS, align, census, select
 from common_merger_host_search import HostModel
+from late_pair_acceptance import maximal_chain_rows
 from netsat import neg, window
 from paired_rank_paths import pack_rows
 from prefix_compression import variable_tables
 from rank_activity import bit_positions
 from two_layer_profiles import accepted_inputs
+from two_matching_tail_ranks import TwoMatchingRanks, ranks_on_chains, weight_masks
 
 
 DATA = Path(__file__).with_name('results')
@@ -68,10 +70,7 @@ def host_membership(images):
 
 def forbidden_words(width, records):
     """Pack the union of all weight-specific forbidden patterns."""
-    words_by_weight = [[] for _ in range(width + 1)]
-    for word in range(1 << width):
-        words_by_weight[word.bit_count()].append(word)
-    weights = tuple(pack_rows(width, rows) for rows in words_by_weight)
+    weights = weight_masks(width)
     columns = variable_tables(width)
     forbidden = 0
     for row, mask, pattern in records:
@@ -84,13 +83,13 @@ def forbidden_words(width, records):
     return forbidden
 
 
-def avoids_patterns(width, tail, forbidden):
-    """Test the union of the pattern bans by exact reverse replay."""
+def packed_acceptance(width, tail):
+    """Compute the full Boolean acceptance set by exact reverse replay."""
     if any(not 0 <= a < b < width for layer in tail for a, b in layer):
         raise ValueError('The tail contains an invalid comparator')
     if any(len({wire for edge in layer for wire in edge}) != 2 * len(layer) for layer in tail):
         raise ValueError('A layer of the tail is not a matching')
-    return not pack_rows(width, accepted_inputs(width, tail)) & forbidden
+    return pack_rows(width, accepted_inputs(width, tail))
 
 
 def encode_patterns(width, depth, host_count, membership, patterns, clauses):
@@ -136,6 +135,28 @@ def nearby_tails(width, tail):
             yield (*tail[:index], edit, *tail[index + 1:])
 
 
+def check_variants(width, tails, supports, images):
+    rank_requirements = TwoMatchingRanks(width, images)
+    columns, weights = variable_tables(width), weight_masks(width)
+    for name, tail in tails:
+        candidates = (tail, *nearby_tails(width, tail))
+        raw_bans = chain_bans = rank_exclusions = 0
+        for candidate in candidates:
+            accepted = packed_acceptance(width, candidate)
+            if any(not accepted & support for support in supports):
+                raw_bans += 1
+                continue
+            chains = maximal_chain_rows(accepted, columns)
+            if any(not chains & support for support in supports):
+                chain_bans += 1
+                continue
+            if not rank_requirements.survives(ranks_on_chains(width, chains, columns, weights)):
+                rank_exclusions += 1
+        total = raw_bans + chain_bans + rank_exclusions
+        print(f'{name}: {total} of {len(candidates)} tails excluded, including the control.'
+              f' Raw bans {raw_bans}, added by full chains {chain_bans}, added by rank matching {rank_exclusions}.')
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--checker', type=Path, required=True, help='path to the independent lrat-check executable')
@@ -143,13 +164,15 @@ def main():
     args = parser.parse_args()
     data = census()
     covered, hosts, _ = select(data, align(data, SYMMETRIC_ROWS))
-    membership = host_membership(full_words(host['ordinary']) for host in hosts)
+    images = tuple(full_words(host['ordinary']) for host in hosts)
+    membership = host_membership(images)
     nets = json.loads(SORTERS.read_text())
+    tails, supports = [], []
     for record in json.loads((DATA / 'common-merger-tail-certs.json').read_text()):
         name, depth, patterns = record['control'], record['depth'], record['patterns']
         tail = tuple(tuple(map(tuple, layer)) for layer in nets[name][depth:])
         forbidden = forbidden_words(WIDTH, patterns)
-        if not avoids_patterns(WIDTH, tail, forbidden):
+        if packed_acceptance(WIDTH, tail) & forbidden:
             raise ValueError('The tail accepts a supposedly forbidden pattern')
         sink = Clauses()
         model, _ = encode_patterns(WIDTH, depth, len(hosts), membership, patterns, sink)
@@ -158,11 +181,10 @@ def main():
         check_lrat_cnf(args.checker.resolve(), DATA / record['proof'], cnf, record['cnf_sha256'])
         print(f'{name} has no choice of its first {depth} merger matchings on any of'
               f' {len(hosts)} images covering {covered} starts. Verified {len(patterns)} pattern bans.')
-        if args.variants:
-            variants = tuple(nearby_tails(WIDTH, tail))
-            excluded = sum(avoids_patterns(WIDTH, variant, forbidden) for variant in variants)
-            print(f'The same {name} proof excludes every early prefix for {excluded} of'
-                  f' {len(variants)} changed tails.')
+        tails.append((name, tail))
+        supports.append(forbidden)
+    if args.variants:
+        check_variants(WIDTH, tails, supports, images)
 
 
 if __name__ == '__main__':

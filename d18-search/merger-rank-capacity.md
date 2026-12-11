@@ -1643,6 +1643,75 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/check_common_merger_tails.py --checker /path/to/lrat-check --variants
 ~~~
 
+### Full threshold chains constrain both early matchings
+
+Every word in a complete preparation image belongs to a
+full threshold chain in that image. Extend a Boolean
+preimage to a chain on the original inputs. A comparator
+network preserves inclusion and weight, so its image is
+still a chain with one word of each weight. The same
+argument applies to the two open merger matchings. Hence
+the earlier proof remains valid when its pattern union
+avoids the words on full chains of the tail's acceptance
+set. Boolean words accepted in isolation cannot help.
+
+Full chains also give the exact possible ranks of each
+wire at the tail input. A wire can have rank $n-1-w$
+when two accepted chain words of weights $w$ and $w+1$
+differ only at that wire. The lower word can be reached
+from zero and the upper word can reach the all-one word,
+so concatenating these paths realizes the rank even
+when the two words were found on different chains.
+
+Each activity of the second matching is either idleness
+or a comparison. Only the first-layer activities at
+its ports can affect the corresponding output columns.
+Compute their minimum and maximum by AND and OR on the
+host rows. The [rank interval argument](#ranks-forced-after-the-first-matching)
+then gives an interval for each column, and intersecting
+the host intervals gives ranks required at every host.
+Discard a local combination if either interval includes
+a rank absent from the tail's accepted chains.
+
+For each second-layer activity, keep only compatible
+first-layer activities that meet these interval tests.
+An activity must have such support on each of its ports.
+Project the two resulting domain graphs to activities
+that occur in a matching, using a shared covering table
+for each graph, and repeat. An empty domain excludes
+every choice of the two open matchings. The normalization
+moves a second comparison earlier if both ports are idle
+in the first layer and drops repeated comparisons. Both
+changes preserve the image at the tail input. A first
+comparison that never swaps on the host can be dropped.
+
+| Tail family | Tails tested | Forbidden patterns | Added by full chains | Added by rank matching | Total excluded |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 945 | 465 | 164 | 25 | 55 | 244 |
+| 1,122 | 497 | 149 | 51 | 37 | 237 |
+
+The matching tests use the full images on the same
+100-host cover. They replay without SAT, and the two
+pattern certificates need only be checked once. The
+chain and rank calculations agree with direct
+enumeration on width-four controls.
+
+The unrestricted search can also impose each certified
+pattern union as an existential witness at the tail
+input. The circuit asks the entire suffix to sort that
+witness while respecting its weight and pattern. This
+applies while all eight matchings are open. A bounded
+run on the complete projected host family remained
+inconclusive.
+[Matching replay](two_matching_tail_ranks.py) ·
+[Unrestricted search](common_merger_host_search.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/common_merger_host_search.py \
+  --core 945 --endgame --paired-rank-paths --first-rank-paths --tail-patterns --seconds 75
+~~~
+
 ### Coupling the eight-wire preparations of an endpoint release
 
 Let $C_5(r)$ be the minimum number of preparation comparisons

@@ -292,6 +292,29 @@ class HostModel(Model):
             self.condition = None
         self.ninputs += 1
 
+    def require_tail_pattern(self, depth, patterns):
+        """Require the tail to sort a row in a certified union of cut patterns."""
+        cut = {wire: self.new_var() for wire in range(self.n)}
+        output = cut
+        for layer in range(depth, self.r):
+            following = {wire: self.new_var() for wire in output}
+            self._evolve(output, following, layer, 0, self.n - 1)
+            output = following
+        for wire in range(self.n - 1):
+            self.add([-output[wire], output[wire + 1]])
+        selectors = []
+        for weight, mask, pattern in sorted({(row.bit_count(), mask, pattern) for row, mask, pattern in patterns}):
+            selector = self.new_var()
+            selectors.append(selector)
+            zeros = self.n - weight
+            if zeros:
+                self.add([-selector, -output[zeros - 1]])
+            if weight:
+                self.add([-selector, output[zeros]])
+            for wire in bit_positions(mask):
+                self.add([-selector, cut[wire] if pattern >> wire & 1 else -cut[wire]])
+        self.add(selectors)
+
     def normalize_first(self, rows, selector):
         """Choose a maximal nonredundant first matching for this host."""
         active = set(fastcore.nonredundant(self.n, rows))
@@ -340,7 +363,8 @@ def row_cover(indices, membership, all_hosts, spans):
 
 
 def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
-           paired_rank_paths=False, first_rank_paths=False, shared_ending=False):
+           paired_rank_paths=False, first_rank_paths=False, shared_ending=False, tail_patterns=()):
+    """Extra tail certificates must apply to every host in the supplied bank."""
     sets = tuple(full_words(host['ordinary']) for host in bank)
     sorted_chain = frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1))
     if endgame and any(not sorted_chain <= rows for rows in sets):
@@ -364,6 +388,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
     model.add(selectors)
     for rows, selector in zip(sets, selectors, strict=True):
         model.normalize_first(rows, selector)
+    for record in tail_patterns:
+        model.require_tail_pattern(record['depth'], record['patterns'])
     pair_requirements = common_pair_requirements(WIDTH, sets) if paired_rank_paths else ()
     if rank_paths or paired_rank_paths or first_rank_paths:
         requirements = tuple(required_output_ranks(WIDTH, rows) for rows in sets)
@@ -480,6 +506,8 @@ def main():
                         help='constrain the ranks reachable after each first activity')
     parser.add_argument('--shared-ending', action='store_true',
                         help='share the last-two-layer acceptance test by Boolean state')
+    parser.add_argument('--tail-patterns', action='store_true',
+                        help='apply the certified tail conditions for the 945 host cover')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     if args.seconds <= 0:
@@ -488,15 +516,21 @@ def main():
         parser.error('Rank-path constraints require --endgame')
     if args.shared_ending and not args.endgame:
         parser.error('--shared-ending requires --endgame')
+    if args.tail_patterns and args.core != '945':
+        parser.error('--tail-patterns uses the certified 945 host cover')
     data = census()
     extra = SYMMETRIC_ROWS if args.core == '945' else MAJORITY_ROWS
     covered, rows, _ = select(data, align(data, extra))
     print(f'Searching {len(rows)} complete hosts covering {covered} starts.', flush=True)
     seeds = tuple(json.loads(SORTERS.read_text()).values())
+    tail_patterns = ()
+    if args.tail_patterns:
+        certificates = Path(__file__).with_name('results') / 'common-merger-tail-certs.json'
+        tail_patterns = json.loads(certificates.read_text())
     result = search(rows, seeds, seconds=args.seconds, solver=args.solver,
                     endgame=args.endgame, rank_paths=args.rank_paths,
                     paired_rank_paths=args.paired_rank_paths, first_rank_paths=args.first_rank_paths,
-                    shared_ending=args.shared_ending)
+                    shared_ending=args.shared_ending, tail_patterns=tail_patterns)
     print(result['outcome'], flush=True)
     if args.output:
         args.output.write_text(json.dumps(result, separators=(',', ':')) + '\n')

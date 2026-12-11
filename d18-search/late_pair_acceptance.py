@@ -58,13 +58,13 @@ def accepted_ordinary(suffix):
     return FULL ^ bad
 
 
-def maximal_chain_rows(image):
+def maximal_chain_rows(image, variables=VARIABLES):
     """Keep words on some increasing path from all zero to all one."""
     up = rising = image & 1
-    down = falling = image & (1 << (WORDS - 1))
-    for _ in RUN:
+    down = falling = image & (1 << ((1 << len(variables)) - 1))
+    for _ in variables:
         next_rise = next_fall = 0
-        for wire, ones in enumerate(VARIABLES):
+        for wire, ones in enumerate(variables):
             step = 1 << wire
             next_rise |= (rising & ~ones) << step
             next_fall |= (falling & ones) >> step
