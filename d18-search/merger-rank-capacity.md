@@ -1256,6 +1256,69 @@ No full start is closed.
 PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/saturated_cut_capacity.py
 ~~~
 
+#### One matching must satisfy every signed cut
+
+Fix both inputs of either two or four first-layer pairs to
+signed infinities. Each deleted pair has three possible ordered
+signs, so there are 324 fourteen-wire views and 10,206 ten-wire
+views. Reversing unlike signs gives the same state after the
+first comparison. The surviving inputs still have a perfect
+first matching, so their Boolean supports have even size.
+With three layers left, the cut bound forces every real wire
+to support at least eight inputs on fourteen reals and at
+least four inputs on ten reals. With two layers left, the
+respective bounds are twelve and eight.
+
+At a fixed six-layer prefix, evaluate the restricted Boolean
+function on each real wire. For each view, record which real
+wires are below its support bound and must compare in layer
+seven. An edge is allowed in a view exactly when all of its
+real outputs meet that bound. A real-real edge takes the
+minimum and maximum of its functions, a real-sentinel edge
+routes one real function unchanged, and a sentinel-sentinel
+edge has no real outputs to test. Use the ambient span bound
+of fifteen for layer seven after removing redundant suffix
+comparisons. Every feasible layer seven covers the union of
+the required wires using the intersection of the allowed
+edges. If that graph has no matching covering the required
+wires, the prefix has no four-layer ending.
+
+The same three- and four-rank arguments above give two
+supports of size at least ten before the last three layers
+on fourteen reals, and two full supports before the last two
+layers on either signed width. Thus a view can also require
+two large outputs from the next matching within the common
+graph. The replay exercises the two-full-output condition on
+a constructed seven-layer prefix. The six-layer exclusions
+below use only the local edge and idle-wire conditions.
+
+The sample uses one fixed sixth matching for each of the
+first 115 archived five-layer prefixes of the [extremal image
+barrier](results/extreme-image-barrier.json.gz). Fourteen-wire
+views exclude 26 of the 115 extensions. Adding a sample of
+ten-wire views excludes another 40. For each of the remaining
+49, find a matching that meets the current requirements and
+test it against the other views. On failure, add that view's
+edge and idle-wire conditions and repeat. Each added view
+excludes the offered matching, and refinement stops when the
+combined graph has no covering matching.
+
+The replay verifies all 115 exclusions without SAT. Each
+saved proof contains five to twenty views and becomes feasible
+if any one is removed. Each view on its own admits a matching
+under the local support conditions, and the full-width
+support and quota test also admits a seventh matching on all
+115 prefixes. The 115 extensions represent distinct two-layer
+starts, with one sixth-layer continuation checked per start.
+The sample gives no complete two-layer exclusion.
+
+[Signed cut replay](signed_cut_capacity.py) ·
+[115 obstruction cores](results/signed-cut-capacity-witnesses.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/signed_cut_capacity.py
+~~~
+
 #### The two values of an isolated pair must get there together
 
 The two distinct values of a sorted isolated pair can take

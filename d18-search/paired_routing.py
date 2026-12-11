@@ -33,6 +33,14 @@ def minimum_input_support(width, remaining):
     return max(1, width + 1 - (1 << remaining))
 
 
+def two_output_activities(full, cover, one, two):
+    """Find a cover that uses one weight-two or two disjoint weight-one activities."""
+    return any(cover(full ^ activity) for activity in two) or any(
+        not left & right and cover(full ^ left ^ right)
+        for i, left in enumerate(one) for right in one[i + 1:]
+    )
+
+
 def next_matching_possible(supports, remaining, *, columns=None, variables=None, normalized=True,
                            two_outputs_at_least=None):
     """Test a next matching, with an optional quota of two larger output supports."""
@@ -78,10 +86,7 @@ def next_matching_possible(supports, remaining, *, columns=None, variables=None,
     full = (1 << width) - 1
     if two_outputs_at_least is None:
         return cover(full)
-    return any(cover(full ^ activity) for activity in two) or any(
-        not left & right and cover(full ^ left ^ right)
-        for i, left in enumerate(one) for right in one[i + 1:]
-    )
+    return two_output_activities(full, cover, one, two)
 
 
 def pair_routes(width, pair, layers):

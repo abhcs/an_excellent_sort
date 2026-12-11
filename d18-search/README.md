@@ -34,6 +34,12 @@ selected branches measure the reach of their lemmas on those
 branches. The denominator for complete exclusions is the
 [411-start cover](results/complete18-d10/audit.json).
 
+[Joint signed cut requirements](merger-rank-capacity.md#one-matching-must-satisfy-every-signed-cut)
+exclude all four remaining layers on 115 sampled six-layer
+prefixes. For each prefix, five to twenty ten- and fourteen-wire
+restrictions have no common seventh matching. The sample
+checks one continuation from each of 115 different starts.
+
 A [single-sentinel descent](proof-reuse-review.md#descending-a-nonperfect-second-layer-to-an-isolated-pair)
 reduces 298 of the starts to one open seventeen-wire property. Each
 obtains an isolated first-layer pair through layer two. Proving that
