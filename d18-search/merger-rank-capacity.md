@@ -914,11 +914,34 @@ to seven on 13 endings. This gives structural exclusions and
 finer constraints on candidate matchings. The census is bounded
 and the isolated-pair branch remains open.
 
+A second ending meets the five-layer rank bound using genuine
+three-real cubes throughout the necessary rank corridors. Its
+reference component has 4,480 chains and supports exchanges
+across all eight required boundaries. Even without propagating
+rank domains, the four-real test forbids ordinary wire 7 from
+exchanging across either boundary of the band $[6,7]$. This
+gives certificate demands $(8,7)$ and forces six preparation
+layers. Any valid five-layer ending must allow a four-real
+merger for this wire and some ordinary partner into the block
+starting at rank 5 or rank 7. This is a shared disjunction over
+the possible partners that does not use the earlier matchings.
+
+The four-real test also applies directly to the 100 aligned
+complete hosts reaching 208 starts. Each contains an ordinary
+square on physical wires 1 and 16 with ten ones on the fixed
+ordinary wires. With the sorted pair on wires 14 and 15, this
+requires a four-real merger into ranks 3 through 6. Both
+recorded eight-layer endings allow the three separate meetings
+of wires 1 and 16 and fail this same four-real requirement.
+Both endings already fail other common-host tests. The new
+constraint is shared across the entire aligned cover.
+
 [Projection replay](pair_merger_projections.py) ·
-[Five-layer witness](results/late-pair-projection-witness.json)
+[Five-layer witness](results/late-pair-projection-witness.json) ·
+[Corridor witness](results/late-pair-corridor-witness.json)
 
 ~~~sh
-PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/pair_merger_projections.py --trace
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/pair_merger_projections.py --trace --hosts
 ~~~
 
 ### Three cubes and their facets at the isolated-pair start

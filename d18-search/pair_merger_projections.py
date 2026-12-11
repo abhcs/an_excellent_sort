@@ -9,13 +9,15 @@ import json
 from pathlib import Path
 
 from late_pair_acceptance import VARIABLES, accepted_ordinary, has_required_contacts, weight_masks
-from pair_chain_components import DEPTH, PAIR, TRACE, WIDTH
+from pair_chain_components import DEPTH, PAIR, TRACE, WIDTH, chain_component
 from paired_rank_paths import adjacent_pair_meetings
 from rank_activity import bit_positions
 from tail_certificate_profiles import certificate_depth, rank_demands
 
 
-WITNESS = Path(__file__).with_name('results') / 'late-pair-projection-witness.json'
+RESULTS = Path(__file__).with_name('results')
+WITNESS = RESULTS / 'late-pair-projection-witness.json'
+CORRIDOR_WITNESS = RESULTS / 'late-pair-corridor-witness.json'
 
 
 def projected_rank_blocks(width, layers, pair, ordinary_count):
@@ -153,20 +155,23 @@ def depth_bound(ranks):
     return max(certificate_depth(ones, zeros) for ones, zeros in rank_demands(ranks))
 
 
+def cube_ranks(image, free, weights):
+    """Read output blocks of genuine ordinary cubes from the accepted image."""
+    width = len(VARIABLES)
+    bases = image
+    for wire in free:
+        step = 1 << wire
+        bases &= (bases >> step) & ~VARIABLES[wire]
+    fixed = width - len(free)
+    return sum(1 << rank for rank in range(fixed + 1) if bases & weights[fixed - rank])
+
+
 def check_cubes(image, projected):
     """Directly verify that the routing relaxation allows every accepted cube."""
     weights = weight_masks()
-    width = len(weights) - 1
     for free, ranks in projected.items():
-        bases = image
-        for wire in free:
-            ordinary = wire - 1
-            step = 1 << ordinary
-            bases &= (bases >> step) & ~VARIABLES[ordinary]
-        for rank in range(width - len(free) + 1):
-            if bases & weights[width - len(free) - rank] and not ranks >> rank & 1:
-                raise ValueError('The projection lost an accepted cube')
-
+        if cube_ranks(image, tuple(wire - 1 for wire in free), weights) & ~ranks:
+            raise ValueError('The projection lost an accepted cube')
 
 def check(tail, *, verify_cubes=False):
     before, separate_squares = meeting_constraints(WIDTH, tail, PAIR)
@@ -188,9 +193,39 @@ def check(tail, *, verify_cubes=False):
     return tuple(map(depth_bound, (separate, ranks, four_only, together))), ranks, four_only
 
 
+def check_shared_host_square():
+    """Replay one four-real constraint for all hosts in the 945-row cover."""
+    from common_endpoint_merger import SYMMETRIC_ROWS
+    from common_merger_host_cover import SORTERS, align, select
+    from isolated_pair_descent import census
+    from late_pair_acceptance import PAIR as HOST_PAIR, RUN
+
+    data = census()
+    covered, hosts, _ = select(data, align(data, SYMMETRIC_ROWS))
+    if (covered, len(hosts)) != (208, 100):
+        raise ValueError('The projected host cover changed')
+    free = (1, 16)
+    rank = 3
+    left, right = (1 << RUN.index(wire) for wire in free)
+    toggles = (0, left, right, left | right)
+    ones = len(RUN) - len(free) - rank
+    for host in hosts:
+        rows = set(host['ordinary'])
+        if not any(not row & (left | right) and row.bit_count() == ones
+                   and all((row | toggle) in rows for toggle in toggles) for row in rows):
+            raise ValueError('A host lacks the common square')
+    for tail in json.loads(SORTERS.read_text()).values():
+        meetings = adjacent_pair_meetings(WIDTH, tail)
+        projected = projected_rank_blocks(WIDTH, tail, HOST_PAIR, 2)
+        if meetings[free] >> rank & 7 != 7 or projected[free] >> rank & 1:
+            raise ValueError('The shared square no longer separates the route tests')
+    print('A single four-real projection excludes both recorded mergers for all 100 aligned hosts.')
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--trace', action='store_true', help='include the 300 earlier candidate endings')
+    parser.add_argument('--hosts', action='store_true', help='rebuild the 208-start aligned host cover')
     args = parser.parse_args()
     with WITNESS.open() as stream:
         tail = json.load(stream)
@@ -203,13 +238,34 @@ def main():
     print(f'Delayed merger witness depth bounds {bounds}. '
           f'Four-real projection confines ordinary wire 6 to ranks {list(bit_positions(four_only[6]))}.')
 
+    corridor_tail = json.loads(CORRIDOR_WITNESS.read_text())
+    bounds, _, _ = check(corridor_tail, verify_cubes=True)
+    image = accepted_ordinary(corridor_tail, PAIR)
+    weights = weight_masks()
+    actual = tuple(cube_ranks(image, (wire,), weights) for wire in range(len(VARIABLES)))
+    component = chain_component(image, VARIABLES)
+    if (bounds != (5, 5, 6, 6) or depth_bound(actual) != DEPTH or component.size != 4_480
+            or not set(range(4, 12)) <= component.swap_boundaries):
+        raise ValueError('The corridor witness no longer separates the three- and four-real tests')
+    projected = projected_rank_blocks(WIDTH, corridor_tail, PAIR, 2)
+    blocked = (1 << 5) | (1 << 7)
+    if any(ranks & blocked for pair, ranks in projected.items() if 8 in pair):
+        raise ValueError('An exchange escaped the witness rank band')
+    print('The corridor witness meets the three-real depth bound with genuine cubes. '
+          'The four-real test confines ordinary wire 7 to ranks 6 and 7, requiring six preparation layers.')
+
     if args.trace:
         with gzip.open(TRACE, 'rt') as stream:
             records = json.load(stream)
         results = Counter(check(record['layers'])[0] for record in records)
-        if sum(results.values()) != 300 or any(bounds[-1] <= DEPTH for bounds in results):
+        improved = sum(count for (_, three, _, combined), count in results.items() if combined > three)
+        if (sum(results.values()) != 300 or improved != 13
+                or any(bounds[-1] <= DEPTH for bounds in results)):
             raise ValueError('Unexpected preparation depth on the earlier trace')
         print('Meeting, three-real, four-real, and combined depth bounds', dict(sorted(results.items())))
+
+    if args.hosts:
+        check_shared_host_square()
 
 
 if __name__ == '__main__':
