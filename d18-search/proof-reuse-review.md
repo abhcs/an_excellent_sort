@@ -852,6 +852,83 @@ These four complete fifth families refute their fixed
 four-layer prefixes. The other third and fourth choices
 of each two-layer start remain proof obligations.
 
+#### A four-view obstruction forces a repeated comparator
+
+Suppose four signed nine-real views retain exactly three
+effective comparisons at cut four. Write $A,B,C,D$ for
+their real supports. A four-layer tail requires at least
+$C_4(9)=11$ effective preparation comparisons, so layers
+five and six must each supply four in every view. Each
+matching can omit at most one real wire per view.
+
+The following membership populations at cut four give a
+common obstruction. Every class absent from the table is
+empty.
+
+| Membership | Wires |
+| --- | ---: |
+| Outside all four supports | 7 |
+| $A$ only | 1 |
+| $ABC, ABD, ACD$ | 1 each |
+| $BCD$ | 2 |
+| $ABCD$ | 5 |
+
+For counting, complete each matching arbitrarily on its
+idle wires. These added edges can be treated as identities
+when routing the supports. They cannot add any real-real
+pair in a view that already has four such pairs. In a
+perfect matching, the one omitted real wire corresponds
+to one crossing of its support boundary. Thus the sum of
+Hamming distances between the endpoint membership words
+is four. A class of odd size must have an edge to another
+class.
+
+At layer five, six classes are odd, so at least three
+edges have distinct endpoint memberships. Any edge from
+the empty class to a class other than $A$ costs at
+least three crossings. Such an edge would use too much
+of the budget. The empty class therefore pairs one wire
+with the $A$-only wire and exhausts the crossing of
+$A$. The two $BCD$ wires must then be paired together.
+They keep their memberships through that comparison.
+
+Four odd classes in $A$ still need crossings after the
+empty-class edge. At least two edges serve them on the
+three remaining crossing bits. A one-bit crossing
+preserves the unordered endpoint memberships under any
+routing. At most one edge can cross two bits. A change
+on that edge toggles the four corners of a square in
+those two coordinates. At least one of $ABC, ABD, ACD$
+lies outside this square, since the remaining coordinate
+has both values across those three classes. Hence some
+proper nonempty $BCD$ pattern in $A$ remains odd
+after layer five.
+
+At layer six, an edge from the empty class to either
+$BCD$ wire would spend all three crossings of $B,C,D$.
+Every wire of that surviving odd proper pattern would
+then need a mate with the same $BCD$ pattern. There
+are none with that pattern outside $A$, so this is
+impossible. The odd empty class must again cross into
+$A$, exhausting its budget. The same two $BCD$
+wires must again pair with each other. This comparator
+is real-real in three views and cannot come from padding
+idle wires. It repeats the comparison in layer five and
+cannot be effective in layer six, giving a contradiction.
+
+The membership profile closes **65 of 411** four-layer
+count witnesses and **15 of 254** alternative crown
+witnesses. These are 80 fixed four-layer prefixes across
+76 two-layer starts in the cover. The checker replays the profile once using
+the independent two-matching search with free routing,
+then recognizes it by the routed supports. No whole
+two-layer start is excluded by this census.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/repeated_pair_obstruction.py
+~~~
+
 #### Exact ten-wire preparation at equality
 
 The lower bound $C_5(10)ge9$ is sharp. An explicit
