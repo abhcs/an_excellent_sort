@@ -1785,6 +1785,75 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/check_common_merger_tails.py --checker /path/to/lrat-check --profile-variants
 ~~~
 
+#### Reusing a tail on contiguous rank intervals
+
+Fix a proposed tail and start with singleton rank
+domains at its output. Work backward through its
+comparisons, taking unions at their input ports.
+Before taking a union, the lower output can keep
+only ranks strictly below the upper output's maximum
+possible rank. The upper output can keep only ranks
+strictly above the lower output's minimum possible
+rank. At the same cut an assignment of rank $r$ to
+wire $v$ needs a directed cycle through the arc
+$v\to r$ in the domain graph. Indeed any actual
+assignment is a permutation and its arcs decompose
+into cycles. Iterate these two deletions before
+rewinding each matching. Every rank in a permutation
+that the tail can sort survives the deletions.
+
+The resulting domains give certificate demands at
+every cut of the known tail. If the unknown preparation
+has depth $h$, start with available depth $h$ at
+each wire. An idle wire retains its available depth.
+Each comparison gives both ports one plus the
+larger of their two available depths. Comparing
+the demands to these depths can rule out a tail even
+when the first cut of the tail passes the test.
+
+For a contiguous interval $[l,u)$, fix the exterior
+inputs below $l$ to a common low sentinel and those
+at or above $u$ to a common high sentinel. Exterior
+comparisons are then ordered whenever they touch the
+interval. The network restricted to comparisons
+inside the interval must sort its $u-l$ free inputs.
+The same backward check applies to this narrower
+tail. One such contradiction excludes the wide tail
+for every preparation.
+
+For example, in the last five layers of the
+[second eleven-layer control](results/e18_4_d11.json),
+replace $(0,9),(7,11)$ in the first of those layers
+by $(0,7),(9,11)$. The modified tail passes the
+full-width check with a five-layer preparation. On
+the interval $[1,18)$, wire 7 at cut five needs
+certificate sizes at least six and five. Their
+rounded depth bound is six, so this tail cannot
+complete any depth-ten candidate.
+
+| Tail source | Tail layers | Candidates | Structural rank bounds at first cut | Added at full width | Added on proper intervals |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dobbelaere | 3 | 397 | 2 | 2 | 0 |
+| Dobbelaere | 4 | 501 | 139 | 10 | 0 |
+| Dobbelaere | 5 | 605 | 223 | 31 | 0 |
+| Second control | 3 | 229 | 0 | 0 | 0 |
+| Second control | 4 | 376 | 2 | 3 | 0 |
+| Second control | 5 | 523 | 50 | 27 | 59 |
+
+Each family contains the control tail and the
+same single-layer edits used for the earlier
+tests. Both unedited controls pass at their
+actual total depth of eleven. All excluded
+candidates are ruled out for all 411 starts.
+The tail families tested here leave unrestricted
+completions open.
+[Tail rank-depth replay](tail_rank_depth.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/tail_rank_depth.py
+~~~
+
 #### A rank-band obstruction for the original eighteen-wire cover
 
 The profile calculation also runs directly on the
