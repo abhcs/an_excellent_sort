@@ -48,12 +48,13 @@ def evaluate(columns, suffix):
     return columns
 
 
-def accepted_ordinary(suffix):
+def accepted_ordinary(suffix, pair=PAIR):
     """Words of the ordinary wires accepted with all three pair states."""
-    baseline = dict(zip(RUN, VARIABLES, strict=True))
+    run = (wire for wire in range(WIDTH) if wire not in pair)
+    baseline = dict(zip(run, VARIABLES, strict=True))
     bad = 0
     for lo, hi in ((0, 0), (0, FULL), (FULL, FULL)):
-        inputs = baseline | {PAIR[0]: lo, PAIR[1]: hi}
+        inputs = baseline | {pair[0]: lo, pair[1]: hi}
         bad |= inversion(evaluate((inputs[v] for v in range(WIDTH)), suffix))
     return FULL ^ bad
 
@@ -85,8 +86,8 @@ def score(image, weights):
     return max(leaves), sum(max(0, count - 32) for count in leaves), -image.bit_count()
 
 
-def has_required_contacts(suffix):
-    first = tuple(set(edge) for edge in suffix[0] if len(set(edge).intersection(PAIR)) == 1)
+def has_required_contacts(suffix, pair=PAIR):
+    first = tuple(set(edge) for edge in suffix[0] if len(set(edge).intersection(pair)) == 1)
     if len(first) != 2:
         return False
     outside = set(range(WIDTH)) - first[0] - first[1]

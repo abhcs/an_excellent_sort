@@ -739,6 +739,102 @@ python3 d18-search/late_pair_acceptance.py --order raw
 python3 d18-search/late_pair_acceptance.py --order chain --rounds 12 --beam 48
 ~~~
 
+#### The component of the sorted reference chain
+
+Join two full chains in $Y$ when their sequences of flips differ by
+one exchange of consecutive flips. The two chains then differ in
+exactly one row. All distinct-rank outputs of an ordinary
+preparation lie in the component of its sorted reference chain.
+Indeed, exchanging two consecutive values at the input either
+leaves the output unchanged or exchanges those values there.
+A comparison seeing both values puts them in the same order in both
+runs. A comparison seeing only one sees the same order relative to
+its other value. Adjacent rank exchanges connect all input
+permutations, so their images are connected inside $Y$.
+
+We can put the sorted pair at the two endpoints for this test.
+Keep the ordinary wires in their relative order. The ordinary
+reference chain with the three pair states contains every full
+sorted binary word in that layout. The
+[untangling argument](stationary-rank-prefix.md#rank-tests-on-subsets-and-relabelled-images)
+then makes the suffix standard in these coordinates. The reference
+chain is still attainable, and a fixed wire relabelling preserves
+adjacency of rank orders.
+
+Two consequences constrain the reference component. First, if
+an ordinary wire's ranks there range from $l$ to $u$, starting at
+zero, the actual preparation needs certificate sizes at least
+$15-u$ and $l+1$. The
+[rounded certificate bound](rank-formula-bound.md#rounding-the-two-certificate-bounds-separately)
+requires depth at least
+$\lceil\log_2(15-u)\rceil+\lceil\log_2(l+1)\rceil$.
+Second, a five-layer preparation uses at most 35 comparisons.
+Each comparison gives at most two preimages to a distinct-rank
+output. Thus the component must contain at least
+$\lceil 15! / 2^{35}\rceil=39$ maximal chains.
+
+A further test uses the eight rank boundaries from 4 through 11.
+The scalar recurrence in [the boundary checker](rank_boundary_cuts.py)
+gives at least $1,2,3,5,6,7,8$ zero-capable wires on inputs with
+$1,2,3,4,5,6,7$ zeros, respectively. At each size from 4 through 7,
+some output therefore places a low rank outside the first wires
+of that size. Reflection gives the corresponding result at cuts
+8 through 11. The preparation must exhibit an adjacent rank
+exchange across each cut along a path from the reference chain.
+For a first such exchange at cut $c$, the row with $c$ zeros is
+still the reference row $S$ just before the exchange. If the
+moving ranks are on $i<c\le j$, the two chains contain the rows
+$S\setminus\{j\}$, $(S\setminus\{j\})\cup\{i\}$ and
+$S\cup\{i\}$ in addition to $S$. This makes a square with both
+chains in the reference component.
+
+The component can be computed without listing the full chains.
+At each word $x$ in increasing weight order, group partial paths
+by their last flip $i$ and their component at $x\setminus\{i\}$.
+Each group is connected. The only exchange between two such
+groups swaps the last two flips $i,j$. For each component at
+$x\setminus\{i,j\}$, join the two groups obtained by extending
+its paths in the two orders. These joins give all the components
+at $x$. Record the resulting components and path counts, then
+trace the sorted reference component backward to collect its
+ranks, exchange boundaries and neighbouring rows.
+
+**An impossible reference component gives a constraint on every
+candidate suffix in the same layout.** Collect the missing rows
+obtained by changing one flip order on a chain in that component.
+Any valid preparation, for any candidate suffix, must contain a
+chain outside the impossible component. Follow a path of actual
+preparation outputs from the reference chain to such a chain.
+At the first exit, the exchanged chain differs by one row. That
+row was absent from $Y$, since otherwise the exchange would stay
+inside the old component. The new suffix must therefore sort
+at least one of these missing rows with all three pair states.
+The disjunction can be reused across different ordinary
+preparations and proposed endings.
+
+A bounded SAT pilot generated 300 distinct five-layer endings.
+It imposed the two late contact rules, six of the anchored
+square conditions, and every previously learned frontier
+disjunction. Direct replay verifies a rank depth of six for nine
+reference components and seven for the other 291. The rounded
+rank bound on all accepted chains also excludes these 300
+endings. The component yields the reusable frontier cuts. Fifty also
+have fewer than 39 chains. Of the 108 endings with global
+square witnesses for all eight boundaries, 96 miss a required
+exchange in the reference component. The saved example at step
+seven has 48 reference chains and misses cuts 4, 10 and 11.
+The 300 checked disjunctions use 486 distinct rows. The replay
+uses no SAT solver. The pilot leaves the delayed branch open,
+so it closes no two-layer D(18) start. This branch is part of
+the [isolated-pair reduction for 298 starts](extreme-wire-lift.md).
+
+[Chain-component replay](pair_chain_components.py) ·
+[Refinement trace](results/late-pair-chain-refinements.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/pair_chain_components.py
+~~~
+
 ### Three cubes and their facets at the isolated-pair start
 
 At layer two of the isolated-pair descent, the ordinary fifteen
