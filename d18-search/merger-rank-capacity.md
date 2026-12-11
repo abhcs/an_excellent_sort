@@ -1587,6 +1587,62 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/check_common_merger_two.py --checker /path/to/lrat-check --orbit
 ~~~
 
+### Forbidden cut patterns constrain the tail before choosing early matchings
+
+Work backward from a fixed six-layer tail $T$. Let
+$A_w(T)$ be the weight-$w$ binary rows that $T$ sorts.
+A pattern specifies bits on a subset of wires. If no
+row of $A_w(T)$ has that pattern, the first two merger
+matchings must avoid the pattern on every host input
+row of weight $w$.
+
+Encode only the first two matchings and the needed row
+trajectories up to that cut. Each obstruction consists
+of an input row and a forbidden pattern on its output.
+One selector chooses a complete host. Every selector
+implies the constraints for the proof rows it contains.
+Other matchings at the front remain open. A comparison
+repeated in both can be deleted from the first layer,
+since the two copies commute past the disjoint edges
+between them and have the effect of a single copy.
+
+If this formula is unsatisfiable, **every** feasible
+six-layer tail for a host in the disjunction must accept
+at least one row in the union of the certified
+weight-specific patterns. The same prefix refutation
+therefore applies to any other tail that avoids the
+union. Testing another tail needs only its backwards
+Boolean image, with no new prefix search.
+
+| Six-layer tail of the control | Pattern bans in the checked proof | Edited tails that avoid the same patterns |
+| --- | ---: | ---: |
+| 945 | 82 | 163 of 464 |
+| 1,122 | 656 | 148 of 496 |
+
+Both proofs cover the same 100 complete projected
+images reaching 208 starts. They exclude every choice
+of the first two merger matchings for the listed
+tails. The edited tails delete one edge or re-pair
+one or two edges in one of the first five tail layers.
+Each edited tail is checked against its entire
+accepted row set. Exact reverse replay validates all
+pattern bans, and independent LRAT replay checks the
+two early-matching refutations. The conditional
+encoding agrees with exhaustive enumeration on 120
+width-four host disjunctions with one or two open
+matchings.
+
+The same search left three and four open matchings
+inconclusive in bounded runs. Ruling out the full set
+of six-layer tails remains open.
+[Tail replay](check_common_merger_tails.py) ·
+[Pattern supports](results/common-merger-tail-certs.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/check_common_merger_tails.py --checker /path/to/lrat-check --variants
+~~~
+
 ### Coupling the eight-wire preparations of an endpoint release
 
 Let $C_5(r)$ be the minimum number of preparation comparisons

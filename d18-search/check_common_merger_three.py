@@ -96,6 +96,10 @@ def check_lrat(checker, archive, width, rows, digest, *, depth=5, cosat=False):
         model.add_input(row)
     cnf = (f'p cnf {model.nv} {len(sink.rows)}\n' +
            ''.join(' '.join(map(str, clause)) + ' 0\n' for clause in sink.rows)).encode()
+    check_lrat_cnf(checker, archive, cnf, digest)
+
+
+def check_lrat_cnf(checker, archive, cnf, digest):
     if sha256(cnf).hexdigest() != digest:
         raise ValueError('The regenerated comparator formula differs from the certified formula')
     with TemporaryDirectory() as directory:
