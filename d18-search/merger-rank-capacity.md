@@ -1116,6 +1116,76 @@ python3 -X faulthandler d18-search/check_common_merger_endgame.py
 python3 -X faulthandler d18-search/common_merger_host_search.py --core 945 --endgame --seconds 45
 ~~~
 
+### Two changed bits require disjoint routes
+
+Suppose a host contains $x$ and $x\cup\{a,b\}$, with $a,b$
+zero in $x$. Their outputs after every layer are comparable
+by monotonicity and their weights differ by two. Mark the
+two wires on which they differ. Each comparator preserves
+the number of marks on its two endpoints. A single mark
+must continue at one of its outputs, and two marks must
+continue at separate outputs. A sorting suffix therefore
+has two wire-disjoint routes through its layers, from
+$\{a,b\}$ to $\{z-2,z-1\}$, where $z$ counts the zeros in
+$x$. The destination order of the marks is free. The
+one-mark version forces an individual wire-to-rank path.
+
+At any cut, intersect the wires reachable from the input
+pair with the wires that can reach the output pair. This
+intersection must contain at least two wires. The condition
+over all cuts is also sufficient for two structural routes.
+Give each wire occurrence unit vertex capacity in the
+layered reachability graph. With fewer than two disjoint
+paths there is a separator of at most one vertex. If one
+vertex separates all paths, its cut has intersection size
+one. If there is no path, the intersection is empty.
+
+These constraints can be shared even when each host supplies
+a different witnessing row pair. The following counts
+intersect the requirements of the complete aligned images.
+They count each wire or pair and destination once.
+
+| Common row family | Starts covered | Shared single routes | Shared two-route requirements |
+| --- | ---: | ---: | ---: |
+| 945 rows | 208 | 246 | 1,507 |
+| 1,122 rows | 206 | 248 | 1,528 |
+
+Both recorded eight-layer mergers pass every single-route
+requirement in either cover. Across the two mergers, there
+are three first-cut failures, each witnessed by every host
+in both covers.
+
+| Recorded merger | Starting pair | Output ranks | Only available wire after layer one |
+| --- | --- | --- | ---: |
+| 945 rows | 10, 12 | 5, 6 | 10 |
+| 945 rows | 15, 16 | 5, 6 | 15 |
+| 1,122 rows | 9, 13 | 5, 6 | 9 |
+
+In each test the first matching compares the starting pair.
+When a first-layer comparison joins any required input
+pair, both of its outputs need a path into the required
+output pair. The search imposes this on every shared
+requirement using its existing wire-to-rank path variables.
+It checks the full two-route condition by backward replay
+on candidate networks and adds explicit disjoint paths
+only for a violated requirement. This avoids storing
+separate path circuits for all 1,507 demands.
+
+The replay and Boolean encoding were checked against
+exhaustive swap choices on 80 pinned two-route requests.
+The combined conditional encoding also agrees with direct
+enumeration on 108 small host disjunctions. The 45-second
+run began with 369,537 clauses on 223 rows. It reached 813
+encoded rows and added one explicit two-route circuit. The
+full eight-layer host obligation remains open.
+[Route replay](paired_rank_paths.py) · [Checks](check_common_merger_endgame.py)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 -X faulthandler d18-search/common_merger_host_search.py \
+  --core 945 --endgame --paired-rank-paths --seconds 45
+~~~
+
 ### Coupling the eight-wire preparations of an endpoint release
 
 Let $C_5(r)$ be the minimum number of preparation comparisons
