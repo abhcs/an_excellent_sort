@@ -241,6 +241,14 @@ transported back to every start with that signed
 projection. The census records all these dependencies.
 [Checker](isolated_pair_descent.py) · [Cover census](results/isolated-pair-descent-census.json.gz)
 
+The [three-cube rule](merger-rank-capacity.md#three-cubes-and-their-facets-at-the-isolated-pair-start)
+gives a narrower sufficient goal that still reaches a majority.
+For 220 starts, one projection gives at least twelve extremal
+destinations at cut two. Its ordinary image contains both
+extreme cubes, their intervening cube, and the facets from path
+endpoints. The rank-profile assignment and these cubes jointly
+constrain any eight-layer merger for that projection.
+
 #### What a continuation must do with the pair
 
 The existing saturated rank-interval lemma gives

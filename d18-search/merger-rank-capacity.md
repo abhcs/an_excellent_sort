@@ -739,6 +739,102 @@ python3 d18-search/late_pair_acceptance.py --order raw
 python3 d18-search/late_pair_acceptance.py --order chain --rounds 12 --beam 48
 ~~~
 
+### Three cubes and their facets at the isolated-pair start
+
+At layer two of the isolated-pair descent, the ordinary fifteen
+wires have seven first-layer pairs and one singleton. In all the
+checked projections, the singleton compares in layer two. Let
+$P$ be the possible cut positions of a lone maximum and $N$ the
+positions of a lone minimum on the ordinary wires. The two sets
+are disjoint. A wire touched by a comparison can carry a lone
+minimum only at its last minimum output, and a lone maximum only
+at its last maximum output.
+
+The ordinary image contains the cube on $P$ with zeros elsewhere.
+For each selected destination, choose an input whose lone one
+lands there. These inputs are distinct. Set them all to one.
+Monotonicity forces the selected destinations, and conservation
+of weight rules out additional ones. The dual cube varies $N$
+with ones elsewhere. The image also contains the **entire cube
+with $P$ fixed high and $N$ fixed low**.
+
+To prove the third cube, form a bipartite multigraph on $P$ and
+$N$. Each first-layer pair gives an edge between the destinations
+of its lone maximum and its lone minimum. Its two inputs have the
+same destinations. The first-layer singleton gives one edge of
+its own. Each vertex has degree at most two, since at most two
+first-layer ports can reach an extreme output of the second
+matching. The singleton's edge meets a pair edge because its
+second-layer comparator merges one kind of extreme with that
+pair. Thus every path component has a first-pair edge.
+
+Mark each vertex with one input that lands there as the specified
+sentinel. On a cycle, use one mark per edge in cyclic order. On a
+path, choose a first-pair edge and mark both ends using its two
+inputs. Mark along both sides out toward the endpoints, using
+one input of each other edge. Each first-layer pair receives at
+least one sentinel, and the singleton is fixed. No comparison of
+layer two retains two reals. Two same-role ports merge at one
+extremum vertex, so at least one port must supply its mark.
+Opposite-role ports from first-layer pairs each supply a different
+degree-one extremum, so both are marked. A comparator using the
+singleton already meets a sentinel. The free tracks therefore pass
+through both layers without real-real comparisons and their image
+is the claimed cube.
+
+For any degree-one vertex, omit its mark and orient its path
+away from that endpoint. Each edge of the path now provides one
+mark, which again leaves no real comparison in either layer.
+A same-role comparator still has its mark at a degree-two
+vertex, and opposite-role comparisons have lost at most one
+mark. **The middle cube can therefore be enlarged by freeing
+any one degree-one extremum position.** Call these the facets
+required by the extremal destinations.
+
+The two-layer profile records a wire's smallest one and zero
+certificate sizes $(a,b)$. The first layer gives $(2,1)$ and
+$(1,2)$ at the paired ports and $(1,1)$ at the singleton. Every
+second comparison combines disjoint first-layer inputs. Its
+minimum adds the one-certificate sizes and takes the smaller
+zero size. Its maximum uses the dual rule. A maximum destination
+has $a=1$ and a minimum destination has $b=1$. A destination
+from merging two ordinary extremum ports has type $(1,4)$ or
+$(4,1)$. The singleton's one merge gives type $(1,3)$ or
+$(3,1)$. Consequently the facets are mandatory for types
+$(1,2)$ and $(2,1)$, and for types $(1,3)$ and $(3,1)$ with at
+most one exception in total.
+
+Against an eight-layer suffix, compute the ordinary accepted
+chain set as before. Require an assignment of the cut-two
+profile to its coordinates that meets the rank bounds and
+admits the three cubes and the required facets. The cover has
+20 oriented profiles, or 13 up to reflection. The verifier
+checks the exact Boolean profiles and signed cube constructions
+on all 1,710 projections. **220 starts have a projection with
+at least 12 extremal destinations.** Proving that no eight-layer
+merger meets these requirements for those profiles would close
+all 220 starts, including continuations that contact the pair
+before layer six.
+
+Deleting two layers and relabeling the two saved seventeen-wire
+controls gives 56 eight-layer mergers of the sorted pair and a
+sorted fifteen-wire run. Their one-step neighborhoods contain
+24,168 valid mergers. Of these, 1,227 pass the scalar bound,
+525 also pass the two separate cube dimensions, and 161 pass
+the profile assignment with disjoint extreme supports. Each of
+the 525 contacts the pair in the first suffix layer. None
+of the 161 contains the required middle cube at a compatible
+assignment. A further explicit merger passes all three cubes
+for four profiles in the 220-start target. All four fail the
+required facets. These checks leave unrestricted eight-layer
+mergers open.
+[Cover checker and bounded merger probe](two_layer_pair_acceptance.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/two_layer_pair_acceptance.py --probe
+~~~
+
 ### Projecting the singleton deadline across two matchings
 
 Take a signed cut two layers before the deadline. Store the
