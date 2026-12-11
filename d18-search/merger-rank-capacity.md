@@ -917,7 +917,7 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/endpoint_cube_descent.py
 ~~~
 
-### One merger obligation for a majority of starts
+### One merger row family shared by a majority of starts
 
 Keep six positive and six negative extremal positions
 in the ordinary fifteen-wire preparation from an
@@ -966,13 +966,15 @@ include the full sorted chain, so a relabelled sorting
 suffix can be standardized without a terminal
 permutation of the output ranks.
 
-It would suffice to prove that the 945-row problem
-cannot be sorted in eight layers. This would exclude
-all continuations at the 208 starts, regardless of their
-third or fourth comparison choices. The eight-layer
-exclusion is open.
+Both common subimages admit eight-layer completions.
+Direct replay verifies one merger on all 945 rows and
+another on all 1,122 rows. Thus proving the individual
+common subimages impossible cannot settle the starts
+that contain them. The recorded mergers are positive
+controls for the reductions below.
+[Sorting witnesses](results/common-endpoint-merger-sorters.json)
 
-For the smaller target, a maximum-size first matching
+For the smaller common subimage, a maximum-size first matching
 can assume that any edge on two idle wires would send
 some row out of the original family. Otherwise the
 comparison can be added and it commutes with the first
@@ -994,6 +996,64 @@ satisfying the safe-addition requirements.
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/common_endpoint_merger.py --first
+~~~
+
+### Replaying the complete projected images
+
+Keep the entire cut-two image of each isolated-pair
+projection that contains a common row family. Relabel
+it by one checked placement of that family. The same
+relabelled suffix argument applies to its complete
+image, so each host exclusion would discard all starts
+with that signed projection, independently of their
+third and fourth matchings.
+
+| Common row family | Starts covered | Selected complete hosts | Rows shared by all hosts | Distinct rows in their union |
+| --- | ---: | ---: | ---: | ---: |
+| 945 rows | 208 | 100 | 966 | 27,888 |
+| 1,122 rows | 206 | 99 | 1,122 | 26,913 |
+
+The cover selection gives priority to a host that
+reaches the most remaining starts. Ties favor fewer
+new rows in the union. The checker verifies inclusion
+of the common rows and retains the full image of every
+chosen projection. Each stored control fails at least
+one row of every complete aligned host. This test fixes
+one alignment per host.
+
+The complete images can share a single sorting-search
+instance. Use one family of comparator variables and
+one selector per host. At least one selector must be
+true. A row's circuit is required when any selected
+host contains it. Rows common to all hosts need no
+selector. Encoding a witness row once can therefore
+reject a candidate suffix simultaneously for many
+hosts. The program tests each candidate on every host
+in parallel on packed rows and chooses counterexamples
+to cover as many hosts as possible. It checks a
+positive result against the complete host image.
+
+The encoding leaves the last layer unrestricted. Its
+first matching for a selected host can be chosen
+nonredundant and maximal under safe additions for
+that host. Later comparisons whose endpoints are
+both idle in the preceding layer commute one layer
+earlier, so choosing the lexicographically largest
+sequence of comparison counts permits the shift
+constraints. The conditional encoding agreed with
+direct enumeration on 120 disjunctions at widths
+three and four. The bounded search on the full
+host cover remains inconclusive. An independent
+certificate replay is required before a negative
+solver result can close starts.
+
+[Complete host cover checker](common_merger_host_cover.py) ·
+[Shared search](common_merger_host_search.py)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 -X faulthandler d18-search/common_merger_host_cover.py
+python3 -X faulthandler d18-search/common_merger_host_search.py --core 945 --seconds 120
 ~~~
 
 ### Coupling the eight-wire preparations of an endpoint release

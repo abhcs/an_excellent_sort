@@ -39,10 +39,11 @@ reduces 298 of the starts to one open seventeen-wire property. Each
 obtains an isolated first-layer pair through layer two. Proving that
 such a pair is impossible in a depth-ten seventeen-wire sorter would
 exclude all 298 starts.
-One [fixed eight-layer merger obligation](merger-rank-capacity.md#one-merger-obligation-for-a-majority-of-starts)
-on 945 rows embeds in signed projections at 208 of the starts.
-Proving that one row set requires nine sorting layers would
-exclude those starts. The obligation remains open.
+A [complete projected host cover](merger-rank-capacity.md#replaying-the-complete-projected-images)
+reduces 208 starts to 100 aligned seventeen-wire images.
+The 945-row and 1,122-row common subimages both have
+verified eight-layer mergers. The complete host obligations
+remain open.
 A [cut-four fan-in reduction](proof-reuse-review.md#a-cut-four-fan-in-reduction-for-388-starts)
 reaches 388 starts if every depth-ten seventeen-wire sorter must have
 a sixteen-input cone by layer four. The other 23 starts have a single

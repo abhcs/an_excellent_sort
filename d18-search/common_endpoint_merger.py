@@ -1,4 +1,4 @@
-"""Replay a single eight-layer merger obligation that reaches a majority of D(18) starts."""
+"""Verify shared row subsets of the D(18) isolated-pair merger projections."""
 
 from argparse import ArgumentParser
 from collections import Counter, defaultdict
