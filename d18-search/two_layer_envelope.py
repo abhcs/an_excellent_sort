@@ -14,6 +14,14 @@ from two_layer_topology import adjacent_matchings, normal_last_two
 from two_layer_profiles import accepted_inputs
 
 
+def window_states(n, zeros):
+    """Yield all states satisfying the two-layer displacement window at one weight."""
+    left, right = max(0, zeros - 3), min(n, zeros + 3)
+    trailing = (1 << n) - (1 << right)
+    for ones in itertools.combinations(range(left, right), right - zeros):
+        yield trailing | sum(1 << wire for wire in ones)
+
+
 def allows(n, x):
     assert 0 <= x < 1 << n
     zeros = n - x.bit_count()

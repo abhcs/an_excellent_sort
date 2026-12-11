@@ -1324,6 +1324,109 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/check_merger_rank_marginals.py
 ~~~
 
+### Joint Boolean states in the last two layers
+
+Before a normalized two-layer ending, the
+[fourteen-state lemma](two-layer-capacity-proofs.md#fourteen-possible-local-states-with-a-one-run-obstruction)
+limits each weight to a six-wire window. In the shared
+search, a flag for each state requires the same ending
+to sort that state. Fix the state and the zero count $z$.
+Every penultimate activity has a known output bit.
+Forbid an activity with a wrong output bit, except at
+wires $z-1,z$ when the final matching pairs those wires.
+Weight preservation then gives exactly one zero and one
+one on that pair. These clauses test a state's acceptance
+without constructing a separate two-layer circuit for it.
+
+Small sets of states also give reusable incompatibility
+clauses. For each row, mark every boundary strictly between
+its first one and its last zero. If no row marks a boundary,
+each row has the correct number of ones on either side.
+Comparisons crossing that boundary can be removed because
+internal sorting preserves the order across it. The marked
+boundaries split the problem into independent consecutive
+components. Within a component, every internal boundary
+needs a crossing comparator on some row. The normalized
+ending therefore has a connected graph there, so the
+[path and four-cycle test](two-layer-capacity-proofs.md#only-paths-and-four-cycles-remain)
+applies to the selected rows. This argument uses inversion
+windows to find components and also works on row subsets
+that are not full comparator images.
+
+At width seventeen the 178 possible non-sorted states
+give **4,571 incompatible pairs** and **1,950 incompatible
+triples** within a weight span of two whose pairs all fit.
+The same clauses apply to every host in the cover. The
+ending model starts with 333,790 clauses for the same
+223 input rows that use 370,595 clauses in the direct
+model. The 45-second search left the cover open.
+
+The catalogue gives a shorter rule for two nested rows
+that differ in one bit. If both rows satisfy the
+fourteen-state lemma, the pair fails precisely when
+clipping to the union of their inversion windows gives
+one of these patterns in wire order.
+
+| Lower-weight row | Higher-weight row |
+| --- | --- |
+| `10010` | `10110` |
+| `10010` | `11010` |
+| `10100` | `10110` |
+
+The clipping leaves at most seven wires because the two
+zero counts are consecutive. For three nested rows at
+consecutive weights it leaves at most eight. The finite
+path test checks the displayed classification and shows
+that in the three-row case, pairwise compatibility suffices.
+The separate exhaustive check of normalized six-wire
+endings verifies the pair and triple catalogue on that
+width. [Catalogue](ending_state_conflicts.py) ·
+[Replay](check_common_merger_endgame.py)
+
+### Small interval proofs for the first four layers of the controls
+
+Apply a fixed merger prefix to each complete projected
+host and intersect the resulting images at the cut.
+Different hosts can produce the same state from different
+input rows. A proof on the shared states therefore excludes
+that prefix at every host, including states that would be
+lost by intersecting the input images before going forward.
+
+For the two saved merger prefixes, just four fixed merger
+layers suffice. There are four unknown merger layers left.
+The certificate reuses the
+[narrow ending catalogues](three-layer-endings.md#reusing-suffix-proofs-on-contiguous-rank-intervals):
+a slice fixes all exterior bits to their sorted values,
+lists the local first matchings that still admit three
+more layers, and joins the lists against the same wide
+matching. The 945-row control has an empty catalogue in
+one seven-wire slice. The 1,122-row control has five
+nonempty six-wire catalogues with no common wide choice.
+
+| Fixed merger prefix | Shared states after four layers | Intervals, right endpoint excluded | Local catalogue sizes |
+| --- | ---: | --- | --- |
+| 945-row control | 137 | $[6,13)$ | 0 |
+| 1,122-row control | 144 | $[2,8),[3,9),[5,11),[6,12),[9,15)$ | 25, 17, 11, 12, 17 |
+
+The common images after five fixed merger layers also
+give reusable three-layer obstructions. Five non-sorted
+witness rows on nine wires exclude every final matching
+for the first control. Eight such rows on eight wires
+do the same for the second. Both five-layer replays use only the
+rank-activity test, without branching on the next matching.
+The four-layer exclusions hold at all 100 hosts covering
+208 starts for the two specified prefixes. The searches
+with only three fixed merger layers remain open.
+[Prefix replay](check_common_merger_prefixes.py)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 -X faulthandler d18-search/check_common_merger_prefixes.py
+python3 -X faulthandler d18-search/check_common_merger_endgame.py
+python3 -X faulthandler d18-search/common_merger_host_search.py \
+  --core 945 --endgame --paired-rank-paths --first-rank-paths --shared-ending --seconds 45
+~~~
+
 ### Coupling the eight-wire preparations of an endpoint release
 
 Let $C_5(r)$ be the minimum number of preparation comparisons

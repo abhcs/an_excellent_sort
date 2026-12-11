@@ -8,9 +8,14 @@ from common_merger_first_ranks import (
     accepted_rank_masks, activity_intervals, common_activity_intervals, first_matching_feasible,
 )
 from common_merger_host_search import HostModel, required_output_ranks
-from netsat import apply_layers, prefix_images, sorted_mask, verify_all
+from ending_state_conflicts import conflicts, subset_fits
+from netsat import apply_layers, prefix_images, sorted_mask, verify_all, window
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
+from rank_activity import bit_positions
 from relabel import relabel_vec, untangle
+from two_layer_envelope import allows, window_states
+from two_layer_profiles import accepted_inputs
+from two_layer_topology import normal_last_two
 
 
 NETWORKS = (
@@ -178,6 +183,76 @@ def check_first_intervals():
     print(f'{cases} first-activity intervals checked against real-rank enumeration.')
 
 
+def check_shared_ending():
+    width = 6
+    layers = tuple(matchings(range(width)))
+    model = HostModel(width, 4, range(1 << width), 'cadical195', endgame=True, shared_ending=True)
+    flags = {word: flag for group in model.ending_states.values() for word, flag in group.items()
+             if not isinstance(flag, bool)}
+    supports = {word: 0 for word in flags}
+    checked = 0
+    for i, tail in enumerate((first, last) for first in layers for last in layers
+                             if normal_last_two(width, first, last)):
+        accepted = accepted_inputs(width, tail)
+        for word in accepted & flags.keys():
+            supports[word] |= 1 << i
+        pins = [literal if edge in layer else -literal
+                for layer, gates in zip(tail, model.g[-2:], strict=True) for edge, literal in gates.items()]
+        if not model.S.solve(assumptions=pins):
+            continue
+        for word, flag in flags.items():
+            if model.S.solve(assumptions=[*pins, flag]) != (word in accepted):
+                raise ValueError('A shared state flag disagrees with direct ending replay')
+            checked += 1
+    pairs, triples = conflicts(width, flags)
+    expected_pairs = {(a, b) for a, b in combinations(sorted(flags), 2) if not supports[a] & supports[b]}
+    expected_triples = set()
+    for a, b, c in combinations(sorted(flags), 3):
+        weights = (a.bit_count(), b.bit_count(), c.bit_count())
+        if max(weights) - min(weights) <= 2 and not supports[a] & supports[b] & supports[c]:
+            if all(pair not in expected_pairs for pair in ((a, b), (a, c), (b, c))):
+                expected_triples.add((a, b, c))
+    if set(pairs) != expected_pairs or set(triples) != expected_triples or not checked:
+        raise ValueError('Local conflicts disagree with exhaustive normalized endings')
+    model.S.delete()
+    print(f'{checked} pinned ending-state flags and exact pair and triple conflicts checked.')
+
+
+def check_adjacent_thresholds():
+    expected = {('10010', '10110'), ('10010', '11010'), ('10100', '10110')}
+    seen = set()
+    pairs = triples = 0
+    for width in range(2, 12):
+        states = {word for zeros in range(width + 1) for word in window_states(width, zeros)
+                  if allows(width, word)}
+        full = (1 << width) - 1
+        for low in sorted(states):
+            for bit in bit_positions(full ^ low):
+                high = low | (1 << bit)
+                if high not in states:
+                    continue
+                pairs += 1
+                if not subset_fits(width, (low, high)):
+                    ranges = tuple(window(word, width) for word in (low, high))
+                    start, stop = min(a for a, _ in ranges), max(b for _, b in ranges) + 1
+                    pattern = tuple(''.join(str(word >> i & 1) for i in range(start, stop))
+                                    for word in (low, high))
+                    seen.add(pattern)
+                    continue
+                if width > 8:
+                    continue
+                for next_bit in bit_positions(full ^ high):
+                    top = high | (1 << next_bit)
+                    if (top in states and subset_fits(width, (low, top))
+                            and subset_fits(width, (high, top))):
+                        triples += 1
+                        if not subset_fits(width, (low, high, top)):
+                            raise ValueError('A nested triple has an irreducible ending conflict')
+    if seen != expected or not triples:
+        raise ValueError('The nested ending conflicts disagree with the three five-wire patterns')
+    print(f'{pairs} adjacent threshold pairs and {triples} pairwise feasible nested triples checked.')
+
+
 def check_encoding():
     rng = Random(113)
     cases = solutions = 0
@@ -198,7 +273,7 @@ def check_encoding():
             hosts = tuple(frozenset(chain | set(rng.sample(words, rng.randrange(len(words) + 1))))
                           for _ in range(rng.randrange(1, 5)))
             expected = any(host <= rows for rows in accepts for host in hosts)
-            model = HostModel(width, 4, set().union(*hosts), 'cadical195', endgame=True)
+            model = HostModel(width, 4, set().union(*hosts), 'cadical195', endgame=True, shared_ending=True)
             selectors = tuple(model.new_var() for _ in hosts)
             model.add(selectors)
             pair_requirements = common_pair_requirements(width, hosts)
@@ -232,4 +307,6 @@ if __name__ == '__main__':
     check_rank_paths()
     check_paired_paths()
     check_first_intervals()
+    check_shared_ending()
+    check_adjacent_thresholds()
     check_encoding()

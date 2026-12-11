@@ -13,10 +13,12 @@ from time import monotonic
 from common_endpoint_merger import MAJORITY_ROWS, SYMMETRIC_ROWS, WIDTH, full_words
 from common_merger_first_ranks import common_activity_intervals
 from common_merger_host_cover import SORTERS, align, census, select
+from ending_state_conflicts import conflicts
 from netsat import Model, Solver, neg, sorted_mask, window
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
 from preparation_image_cover import fastcore
 from rank_activity import bit_positions
+from two_layer_envelope import allows, window_states
 
 
 def required_output_ranks(width, rows):
@@ -34,9 +36,11 @@ def required_output_ranks(width, rows):
 class HostModel(Model):
     """Standard comparator matchings, with optional activation of input rows."""
 
-    def __init__(self, width, depth, rows, solver, *, endgame=False):
+    def __init__(self, width, depth, rows, solver, *, endgame=False, shared_ending=False):
         if endgame and depth < 4:
             raise ValueError('The endgame model requires an unrestricted first layer')
+        if shared_ending and not endgame:
+            raise ValueError('Shared ending states require the normalized last two layers')
         self.n, self.r = width, depth
         self.endgame = endgame
         self.nv = self.ncl = self.ninputs = 0
@@ -73,6 +77,14 @@ class HostModel(Model):
             for a, b in edges:
                 self.Down(t, a, b)
                 self.Up(t, a, b)
+        self.ending_states = self._ending_states() if shared_ending else None
+        if self.ending_states is not None:
+            flags = {pattern: flag for group in self.ending_states.values()
+                     for pattern, flag in group.items() if not isinstance(flag, bool)}
+            pairs, triples = conflicts(width, flags)
+            for group in (*pairs, *triples):
+                self.add([-flags[state] for state in group])
+            self.ending_conflicts = len(pairs), len(triples)
 
     def add(self, clause):
         super().add(clause if self.condition is None else [-self.condition, *clause])
@@ -199,30 +211,82 @@ class HostModel(Model):
                     self.add([neg(track[j]), -gate, next_track[i], next_track[j]])
             marks = following
 
+    def _ending_states(self):
+        """Share the exact acceptance test for each local two-layer input."""
+        states = {}
+        penultimate = self.r - 2
+        for zeros in range(1, self.n):
+            group = states[zeros] = {}
+            expected = sorted_mask(self.n, self.n - zeros)
+            crossing = self.L(zeros - 1)
+            exemptions = tuple(crossing if wire in (zeros - 1, zeros) else False
+                               for wire in range(self.n))
+            for word in window_states(self.n, zeros):
+                if word == expected:
+                    group[word] = True
+                    continue
+                if not allows(self.n, word):
+                    group[word] = False
+                    continue
+                accepts = group[word] = self.new_var()
+                wrong = word ^ expected
+                for wire in bit_positions(wrong):
+                    self.add([-accepts, exemptions[wire], self.used(penultimate, wire)])
+                for (a, b), gate in self.g[penultimate].items():
+                    lo, hi = bool(word >> a & 1), bool(word >> b & 1)
+                    if (lo and hi) != (a >= zeros):
+                        self.add([-accepts, exemptions[a], -gate])
+                    if (lo or hi) != (b >= zeros):
+                        self.add([-accepts, exemptions[b], -gate])
+        return states
+
+    def _evolve(self, before, after, t, low, high):
+        for wire in before:
+            self.add([neg(before[wire]), after[wire], self.Down(t, wire, high)])
+            self.add([before[wire], neg(after[wire]), self.Up(t, low, wire)])
+        for (x, y), gate in self.g[t].items():
+            if low <= x < y <= high:
+                left, right = before[x], before[y]
+                self.add([-gate, neg(left), after[y]])
+                self.add([-gate, left, right, neg(after[y])])
+                self.add([-gate, neg(left), neg(right), after[x]])
+                self.add([-gate, right, neg(after[x])])
+
+    def _add_shared_ending_input(self, row, low, high):
+        zeros = self.n - row.bit_count()
+        before = {wire: bool(row >> wire & 1) for wire in range(low, high + 1)}
+        for t in range(self.r - 2):
+            remaining = self.r - t - 1
+            reach = (1 << remaining) - 1 if remaining <= 3 else self.n
+            after = {wire: self.new_var() if zeros - reach <= wire < zeros + reach else wire >= zeros
+                     for wire in before}
+            self._evolve(before, after, t, low, high)
+            before = after
+        window_bits = {wire: before.get(wire, wire >= zeros)
+                       for wire in range(max(0, zeros - 3), min(self.n, zeros + 3))}
+        for pattern, accepts in self.ending_states[zeros].items():
+            self.add([accepts, *(neg(bit) if pattern >> wire & 1 else bit
+                                 for wire, bit in window_bits.items())])
+
     def add_input(self, row, condition=None):
         a, b = window(row, self.n)
         if a >= b:
             return
         self.condition = condition
         try:
+            if self.ending_states is not None:
+                self._add_shared_ending_input(row, a, b)
+                self.ninputs += 1
+                return
             if self.endgame:
                 super().add_input(row)
                 return
             before = {wire: bool(row >> wire & 1) for wire in range(a, b + 1)}
             output = sorted_mask(self.n, row.bit_count())
-            for t, matching in enumerate(self.g):
+            for t in range(self.r):
                 after = {wire: bool(output >> wire & 1) if t == self.r - 1 else self.new_var()
                          for wire in before}
-                for wire in before:
-                    self.add([neg(before[wire]), after[wire], self.Down(t, wire, b)])
-                    self.add([before[wire], neg(after[wire]), self.Up(t, a, wire)])
-                for (x, y), gate in matching.items():
-                    if a <= x < y <= b:
-                        low, high = before[x], before[y]
-                        self.add([-gate, neg(low), after[y]])
-                        self.add([-gate, low, high, neg(after[y])])
-                        self.add([-gate, neg(low), neg(high), after[x]])
-                        self.add([-gate, high, neg(after[x])])
+                self._evolve(before, after, t, a, b)
                 before = after
         finally:
             self.condition = None
@@ -276,7 +340,7 @@ def row_cover(indices, membership, all_hosts, spans):
 
 
 def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
-           paired_rank_paths=False, first_rank_paths=False):
+           paired_rank_paths=False, first_rank_paths=False, shared_ending=False):
     sets = tuple(full_words(host['ordinary']) for host in bank)
     sorted_chain = frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1))
     if endgame and any(not sorted_chain <= rows for rows in sets):
@@ -292,7 +356,10 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
     all_hosts = (1 << len(sets)) - 1
     host_bits = tuple(sum(1 << indices[row] for row in rows) for rows in sets)
     shared = tuple(i for i, bits in enumerate(membership) if bits == all_hosts and spans[i] > 0)
-    model = HostModel(WIDTH, 8, words, solver, endgame=endgame)
+    model = HostModel(WIDTH, 8, words, solver, endgame=endgame, shared_ending=shared_ending)
+    if shared_ending:
+        pairs, triples = model.ending_conflicts
+        print(f'{pairs} incompatible ending-state pairs and {triples} irreducible triples.', flush=True)
     selectors = tuple(model.new_var() for _ in sets)
     model.add(selectors)
     for rows, selector in zip(sets, selectors, strict=True):
@@ -411,12 +478,16 @@ def main():
                         help='require single paths and refine on shared disjoint paths')
     parser.add_argument('--first-rank-paths', action='store_true',
                         help='constrain the ranks reachable after each first activity')
+    parser.add_argument('--shared-ending', action='store_true',
+                        help='share the last-two-layer acceptance test by Boolean state')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     if args.seconds <= 0:
         parser.error('The search budget must be positive')
     if (args.rank_paths or args.paired_rank_paths or args.first_rank_paths) and not args.endgame:
         parser.error('Rank-path constraints require --endgame')
+    if args.shared_ending and not args.endgame:
+        parser.error('--shared-ending requires --endgame')
     data = census()
     extra = SYMMETRIC_ROWS if args.core == '945' else MAJORITY_ROWS
     covered, rows, _ = select(data, align(data, extra))
@@ -424,7 +495,8 @@ def main():
     seeds = tuple(json.loads(SORTERS.read_text()).values())
     result = search(rows, seeds, seconds=args.seconds, solver=args.solver,
                     endgame=args.endgame, rank_paths=args.rank_paths,
-                    paired_rank_paths=args.paired_rank_paths, first_rank_paths=args.first_rank_paths)
+                    paired_rank_paths=args.paired_rank_paths, first_rank_paths=args.first_rank_paths,
+                    shared_ending=args.shared_ending)
     print(result['outcome'], flush=True)
     if args.output:
         args.output.write_text(json.dumps(result, separators=(',', ':')) + '\n')
