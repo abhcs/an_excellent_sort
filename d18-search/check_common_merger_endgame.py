@@ -4,6 +4,9 @@ from itertools import combinations, permutations, product
 from random import Random
 
 from check_late_pair_contacts import matchings
+from common_merger_first_ranks import (
+    accepted_rank_masks, activity_intervals, common_activity_intervals, first_matching_feasible,
+)
 from common_merger_host_search import HostModel, required_output_ranks
 from netsat import apply_layers, prefix_images, sorted_mask, verify_all
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
@@ -124,6 +127,57 @@ def direct_pair_requirements(width, hosts):
     return tuple(required)
 
 
+def check_first_intervals():
+    width = 4
+    layers = tuple(matchings(range(width)))
+    real_inputs = tuple(permutations(range(width)))
+    cases = 0
+    for first, second in product(layers, repeat=2):
+        image = prefix_images(width, (first, second))
+        real = []
+        for row in real_inputs:
+            values = list(row)
+            for a, b in (*first, *second):
+                values[a], values[b] = sorted((values[a], values[b]))
+            real.append(values)
+        exact = accepted_rank_masks(width, (first, second))
+        for wire in range(width):
+            ranks = {row[wire] for row, output in zip(real_inputs, real, strict=True)
+                     if output == list(range(width))}
+            if exact[wire] != sum(1 << rank for rank in ranks):
+                raise ValueError('The tail chain traversal disagrees with real-rank enumeration')
+        bounds = activity_intervals(width, image)
+        for (wire, mate), (lo, hi) in bounds.items():
+            if wire == mate:
+                ranks = {row[wire] for row in real}
+            else:
+                choose = min if wire < mate else max
+                ranks = {choose(row[wire], row[mate]) for row in real}
+            if ranks != set(range(lo, hi + 1)):
+                raise ValueError('First-activity rank intervals disagree with real ranks')
+            cases += 1
+        for tail in layers:
+            rank_sets = reachable_ranks(width, (tail,))
+            possible = False
+            for layer in layers:
+                next_image = []
+                for row in real:
+                    values = row.copy()
+                    for a, b in layer:
+                        values[a], values[b] = sorted((values[a], values[b]))
+                    next_image.append(values)
+                fits = True
+                for wire, ranks in enumerate(rank_sets):
+                    if any(row[wire] not in ranks for row in next_image):
+                        fits = False
+                        break
+                possible |= fits
+            masks = tuple(sum(1 << rank for rank in ranks) for ranks in rank_sets)
+            if first_matching_feasible(width, bounds, masks) != possible:
+                raise ValueError('The first-activity matching check disagrees with enumeration')
+    print(f'{cases} first-activity intervals checked against real-rank enumeration.')
+
+
 def check_encoding():
     rng = Random(113)
     cases = solutions = 0
@@ -150,8 +204,8 @@ def check_encoding():
             pair_requirements = common_pair_requirements(width, hosts)
             if pair_requirements != direct_pair_requirements(width, hosts):
                 raise ValueError('Packed two-bit witnesses disagree with the row sets')
-            model.require_rank_paths(tuple(required_output_ranks(width, host) for host in hosts),
-                                     selectors, pair_requirements)
+            model.require_rank_paths(tuple(required_output_ranks(width, host) for host in hosts), selectors,
+                                     pair_requirements, common_activity_intervals(width, hosts))
             for a, b, rank in pair_requirements:
                 model.require_rank_pair(a, b, rank)
             for host, selector in zip(hosts, selectors, strict=True):
@@ -177,4 +231,5 @@ if __name__ == '__main__':
     check_transport()
     check_rank_paths()
     check_paired_paths()
+    check_first_intervals()
     check_encoding()

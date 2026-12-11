@@ -11,6 +11,7 @@ from random import Random
 from time import monotonic
 
 from common_endpoint_merger import MAJORITY_ROWS, SYMMETRIC_ROWS, WIDTH, full_words
+from common_merger_first_ranks import common_activity_intervals
 from common_merger_host_cover import SORTERS, align, census, select
 from netsat import Model, Solver, neg, sorted_mask, window
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
@@ -118,13 +119,15 @@ class HostModel(Model):
             else:
                 self.add([current[wire], self.last_two_reaches[wire, zeros - 1]])
 
-    def require_rank_paths(self, requirements, selectors, pair_requirements=()):
+    def require_rank_paths(self, requirements, selectors, pair_requirements=(), first_intervals=None):
         """Share path support for required input-to-output dependencies."""
         if not self.endgame:
             raise ValueError('Rank paths use the normalized final two layers')
         reachable = self.last_two_reaches
         for t in range(self.r - 3, -1, -1):
             if t == 0:
+                if first_intervals is not None:
+                    self._require_first_activity_ranks(first_intervals, reachable)
                 for a, b, rank in pair_requirements:
                     if (gate := self.g[0].get((a, b))) is not None:
                         for wire in (a, b):
@@ -150,6 +153,23 @@ class HostModel(Model):
                 for rank in bit_positions(ranks & ~shared):
                     self.add([-selector, reachable[wire, rank]])
         return common
+
+    def _require_first_activity_ranks(self, bounds, reachable):
+        for wire in range(self.n):
+            choices = {(wire, wire): self.used(0, wire)}
+            for edge, gate in self.g[0].items():
+                if wire in edge:
+                    mate = edge[1] if edge[0] == wire else edge[0]
+                    choices[wire, mate] = -gate
+            lo = max(bounds[activity][0] for activity in choices)
+            hi = min(bounds[activity][1] for activity in choices)
+            for rank in range(lo, hi + 1):
+                self.add([reachable[wire, rank]])
+            for activity, inactive in choices.items():
+                lower, upper = bounds[activity]
+                for rank in range(lower, upper + 1):
+                    if rank < lo or rank > hi:
+                        self.add([inactive, reachable[wire, rank]])
 
     def require_rank_pair(self, a, b, rank):
         """Route two distinct marks through the same chosen matchings."""
@@ -255,7 +275,8 @@ def row_cover(indices, membership, all_hosts, spans):
         remaining &= ~membership[chosen]
 
 
-def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False, paired_rank_paths=False):
+def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
+           paired_rank_paths=False, first_rank_paths=False):
     sets = tuple(full_words(host['ordinary']) for host in bank)
     sorted_chain = frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1))
     if endgame and any(not sorted_chain <= rows for rows in sets):
@@ -277,9 +298,10 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False, pai
     for rows, selector in zip(sets, selectors, strict=True):
         model.normalize_first(rows, selector)
     pair_requirements = common_pair_requirements(WIDTH, sets) if paired_rank_paths else ()
-    if rank_paths or paired_rank_paths:
+    if rank_paths or paired_rank_paths or first_rank_paths:
         requirements = tuple(required_output_ranks(WIDTH, rows) for rows in sets)
-        common = model.require_rank_paths(requirements, selectors, pair_requirements)
+        intervals = common_activity_intervals(WIDTH, sets) if first_rank_paths else None
+        common = model.require_rank_paths(requirements, selectors, pair_requirements, intervals)
         print(f'{sum(ranks.bit_count() for ranks in common)} shared required wire-to-rank paths.',
               flush=True)
     checked_pairs = set()
@@ -387,11 +409,13 @@ def main():
                         help='impose the wire-to-rank dependencies of each complete host')
     parser.add_argument('--paired-rank-paths', action='store_true',
                         help='require single paths and refine on shared disjoint paths')
+    parser.add_argument('--first-rank-paths', action='store_true',
+                        help='constrain the ranks reachable after each first activity')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     if args.seconds <= 0:
         parser.error('The search budget must be positive')
-    if (args.rank_paths or args.paired_rank_paths) and not args.endgame:
+    if (args.rank_paths or args.paired_rank_paths or args.first_rank_paths) and not args.endgame:
         parser.error('Rank-path constraints require --endgame')
     data = census()
     extra = SYMMETRIC_ROWS if args.core == '945' else MAJORITY_ROWS
@@ -400,7 +424,7 @@ def main():
     seeds = tuple(json.loads(SORTERS.read_text()).values())
     result = search(rows, seeds, seconds=args.seconds, solver=args.solver,
                     endgame=args.endgame, rank_paths=args.rank_paths,
-                    paired_rank_paths=args.paired_rank_paths)
+                    paired_rank_paths=args.paired_rank_paths, first_rank_paths=args.first_rank_paths)
     print(result['outcome'], flush=True)
     if args.output:
         args.output.write_text(json.dumps(result, separators=(',', ':')) + '\n')

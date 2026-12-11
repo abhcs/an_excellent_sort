@@ -1186,6 +1186,79 @@ python3 -X faulthandler d18-search/common_merger_host_search.py \
   --core 945 --endgame --paired-rank-paths --seconds 45
 ~~~
 
+### Ranks forced after the first matching
+
+Fix a wire and its first-layer activity, either idle or
+compared to a specified mate. The output column for that
+wire is determined by the activity alone. A comparator
+gives an AND at its lower endpoint and an OR at its higher
+endpoint. All other first-layer comparisons are disjoint.
+
+From the column, a zero on a row with $z$ zeros witnesses
+an attainable real rank at most $z-1$. A one witnesses a
+rank at least $z$. The extremal Boolean witnesses give the
+exact endpoints of the attained rank interval for a full
+projected image. Thresholding a permutation that attains
+an extremal rank recovers the corresponding witness, and
+the [adjacent-rank exchange argument](stationary-rank-prefix.md#rank-tests-on-subsets-and-relabelled-images)
+fills every rank between the endpoints. These intermediate
+ranks are required even if the proposed tail has a hole in
+its structural reach set.
+
+Intersect the required intervals across hosts separately
+for each wire and mate. The resulting interval is required
+whenever the activity is chosen, for every host in the
+cover. Intersect once more over a wire's activities to
+obtain ranks it needs regardless of its first mate. For a
+fixed tail, discard an edge if either output cannot reach
+its required interval. Wires whose idle activity fails
+must be covered by one matching in the remaining graph.
+
+On both covers the rule excludes the last seven layers of
+both recorded mergers, independently of the first matching.
+The failures use just one wire each.
+
+| Seven-layer tail | Wire at its input | Ranks required after every first activity | Missing structural ranks |
+| --- | ---: | --- | --- |
+| 945-row merger | 12 | Includes 5 and 6 | 5 and 6 |
+| 1,122-row merger | 13 | Includes 6 | 6 |
+
+The same rank certificates transfer to any tail with the
+corresponding missing paths. The first witness depends on
+an interior hole. Its two missing ranks lie between the
+smallest and largest ranks structurally reachable from
+wire 12, so a test using only the endpoints of that cone
+would miss this exclusion.
+
+Exact rank support for any fixed tail can also be computed
+without enumerating real permutations. Reverse the tail
+on sorted Boolean words to obtain its accepted inputs.
+Within those inputs, compute reachability upward from the
+all-zero word and downward from the all-one word through
+single-bit steps. An edge adding wire $w$ to a word of
+weight $k$ puts rank $n-1-k$ on $w$ exactly when the lower
+word is reachable from the bottom and the upper word can
+continue to the top. Such a chain specifies a real
+permutation whose every threshold the tail sorts. This
+removes fourteen additional wire-to-rank possibilities
+from the 945-row merger's seven-layer tail, leaving 265
+of its 279 structural possibilities.
+
+The rank interval and chain computations agree with direct
+real-permutation enumeration on four wires. Using the whole
+interval for each first activity adds 1,058 clauses to the
+223-row shared model. The 45-second run reaches 854
+encoded rows. The unrestricted eight-layer obligation
+remains open.
+[First-activity checker](common_merger_first_ranks.py)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 -X faulthandler d18-search/common_merger_first_ranks.py --core 945
+python3 -X faulthandler d18-search/common_merger_host_search.py \
+  --core 945 --endgame --paired-rank-paths --first-rank-paths --seconds 45
+~~~
+
 ### Coupling the eight-wire preparations of an endpoint release
 
 Let $C_5(r)$ be the minimum number of preparation comparisons
