@@ -809,6 +809,85 @@ python3 -X faulthandler d18-search/green_crown_dense_fifth.py --replay-cache /tm
 python3 -X faulthandler d18-search/green_crown_dense_fifth.py --green --replay-cache /tmp/green-crown-replays
 ~~~
 
+#### Alternative continuations and the shared sixth
+
+To test the scope of the crown rule, try up to three choices of
+nonredundant perfect thirds and fourths per start, using
+shuffled partner order. Keep a fifth that satisfies all the
+crown catalogues, preferring one that also meets the
+normalized nine-wire comparison counts before five
+remaining layers. A separate verifier checks each saved
+matching, reconstructs all its crown projections, and
+checks the fifth directly against every lifted catalogue.
+
+The [checked witness archive](results/crown-alternative-continuations.json.gz)
+has continuations at **254 distinct two-layer starts**.
+This bounds the number of whole starts that the current
+crown checker alone can exclude by **157**. Of the witnesses,
+185 also pass the normalized nine-wire comparison counts
+at cut five. Eight of those chosen fifths admit a shared
+sixth under the existing normalized four-layer counts and
+component scopes.
+
+One can check the shared sixth for every fifth on a fixed
+four-layer prefix. Join the crown catalogues to describe
+the allowed fifths, extend each partial matching on its
+unused ports, and filter by the normalized nine-wire
+comparison counts. The same signed columns at cut four
+can be used for every fifth. Intersect and unite the two
+columns of each fifth comparison, counting it only when
+both Boolean orders occur. The remaining unordered pairs
+give the sixth-matching scopes for the four-layer bound.
+The sixth matching may use the complete mate graph in
+this check, which relaxes its legal comparisons.
+
+| Start of the fixed four-layer prefix | Fifths meeting the crown catalogues and normalized counts | With a common sixth under the four-layer counts |
+| --- | ---: | ---: |
+| `n18-r0000` | 460 | 0 |
+| `n18-r0003` | 444 | 0 |
+| `n18-r0020` | 4 | 0 |
+| `n18-r0348` | 28 | 0 |
+
+These four complete fifth families refute their fixed
+four-layer prefixes. The other third and fourth choices
+of each two-layer start remain proof obligations.
+
+#### Exact ten-wire preparation at equality
+
+The lower bound $C_5(10)ge9$ is sharp. An explicit
+ten-wire preparation of nine comparisons with a five-layer
+tail sorts all 1,024 binary inputs. This gives the upper
+bound with unrestricted preparation layers.
+
+Any nine-comparison preparation admitting a five-layer
+tail allows at most two visits for each signed singleton
+path, by $C_5(9)=7$. The component recursion gives 4,260
+images at this path limit. Signed deletion excludes 79
+by the nine-wire count and another 4,144 by checked
+inclusion in the nine-wire equality refutations. Exact
+replay excludes 19 of the 37 remaining images. The
+other **18** give the allowable ten-wire equality images
+up to signed equivalence. The equivalence searches in
+this test have enough budget to cover the entire finite
+permutation tree.
+
+Pinning four independent ports of the two crowns leaves
+ten reals and five preparation comparisons. Through the
+fifth matching, this view must reach nine comparisons.
+At equality its image must appear in the ten-wire
+catalogue. This test excludes **22** of the alternative
+continuations after all their ten-wire comparison counts
+pass. Seventeen of the 22 also meet the earlier normalized
+nine-wire fifth counts. Here the ten-wire test refutes
+the recorded five-layer continuation.
+[Alternative and joint-matching verifier](crown_alternative_continuations.py) · [Ten-wire equality checker](ten_wire_equality.py)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 -X faulthandler d18-search/crown_alternative_continuations.py --ten --sixth --replay-cache /tmp/green-crown-replays
+python3 -X faulthandler d18-search/crown_alternative_continuations.py --joint --replay-cache /tmp/green-crown-replays
+~~~
+
 ### Extremal destinations can prevent signed prefix shortening
 
 On $r$ free inputs, a preparation of depth $h$ has at least
