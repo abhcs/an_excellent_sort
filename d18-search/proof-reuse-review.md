@@ -490,6 +490,53 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/joint_fanin_coverage.py
 ~~~
 
+### Extremal destinations can prevent signed prefix shortening
+
+On $r$ free inputs, a preparation of depth $h$ has at least
+$\lceil r/2^h\rceil$ possible destinations for a lone maximum,
+and the same lower bound holds for a lone minimum. Each destination
+can be reached from at most $2^h$ input wires. Relabeling the outputs
+preserves the counts. An image containing the image of a depth-$h$
+preparation has to meet both lower bounds.
+
+Call each first-layer pair's ports low and high. After a perfect
+first layer, the nine low ports are exactly the possible destinations
+for a lone minimum. The nine high ports play the same role for a lone
+maximum. A second comparison of two low ports merges two minimum
+destinations, and a comparison of two high ports merges two maximum
+destinations. A comparison of opposite roles preserves both counts.
+The two landing sets are disjoint and stay disjoint after any matching.
+
+When the second layer merges both kinds, each set has size at most
+eight. Pair wires within both sets in each of the next three layers,
+then pair any still unused wires to make a perfect matching. The two
+sets have size at most four, two, and one at cuts three, four, and
+five. Deleting a single low sentinel preserves the routes of the lone
+maximum on each surviving input, as it always wins its comparisons.
+Deleting a high sentinel gives the same result for the lone minimum.
+The retained extrema therefore have at most $8,4,2,1$ destinations
+at cuts two through five. The corresponding lower bounds for a
+seventeen-wire preparation of depths one through four are $9,5,3,2$.
+At each cut, the restriction's image cannot contain the image of a
+preparation one layer shorter, under any fixed relabeling.
+
+There are **363** starts with both kinds of second comparison,
+including **199 of the 234** whose joint cut-four fan-in capacity is
+below four. For each of the 363, the archive gives one common choice
+of layers three through five. The checker verifies the destination
+bounds for all 36 signed singleton choices, fewer than four omissions
+at cut four, and the existing three- and seven-comparison requirements
+on every first-two-blind nine-real view at cuts four and five. The
+witnesses are preparation prefixes. Their existence rules out a general
+image-inclusion shortcut at any one of these cuts based on the two
+comparison counts and the low joint fan-in alone.
+[Checker](extreme_image_barrier.py) · [Witness archive](results/extreme-image-barrier.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/extreme_image_barrier.py
+~~~
+
 ### Which preparation counts reach the third layer
 
 Let $B_d(r)$ be a proved lower bound on the preparation count

@@ -48,6 +48,10 @@ A [joint fan-in bound](proof-reuse-review.md#joint-cut-four-fan-in-for-234-start
 reaches 234 starts under a weaker open condition. It suffices for each
 depth-ten eighteen-wire sorter with a perfect first layer to have
 sixteen-input cones omitting at least four distinct first-layer pairs.
+On 199 of those 234 starts, [signed extremal destinations](proof-reuse-review.md#extremal-destinations-can-prevent-signed-prefix-shortening)
+give common continuations on which every singleton projection resists
+shortening by prefix image inclusion at cuts two through five, even
+while meeting both nine-real comparison counts.
 
 The D(17) sparse cut-three placements constrain the fourth matching.
 They leave seven layers at cut three, which exceeds the sparse
