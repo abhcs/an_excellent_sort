@@ -1415,8 +1415,7 @@ for the first control. Eight such rows on eight wires
 do the same for the second. Both five-layer replays use only the
 rank-activity test, without branching on the next matching.
 The four-layer exclusions hold at all 100 hosts covering
-208 starts for the two specified prefixes. The searches
-with only three fixed merger layers remain open.
+208 starts for the two specified prefixes.
 [Prefix replay](check_common_merger_prefixes.py)
 
 ~~~sh
@@ -1425,6 +1424,73 @@ python3 -X faulthandler d18-search/check_common_merger_prefixes.py
 python3 -X faulthandler d18-search/check_common_merger_endgame.py
 python3 -X faulthandler d18-search/common_merger_host_search.py \
   --core 945 --endgame --paired-rank-paths --first-rank-paths --shared-ending --seconds 45
+~~~
+
+### Three-layer prefix families from shared swap witnesses
+
+Start with the rows that have ones on the last two wires
+of each aligned host. These ones remain in place in every
+standard comparator layer. They allow the remaining
+fifteen wires to be tested as an interval, irrespective of
+what comparisons touch the two exterior wires. Clipping
+preserves the adjacent final pairs and the penultimate
+adjacent-block rule.
+
+For each recorded merger, apply its first three clipped
+matchings to these slices separately and intersect the
+resulting row sets. A subset of 55 rows for the 945-row
+control and 53 for the 1,122-row control suffices to refute
+five more layers. The comparator CNFs use just matchings,
+the normalized last-two-layer restrictions, and exact
+Boolean trajectories. The archive contains an independently
+checked LRAT proof for each formula. The checker regenerates
+the CNFs from the listed rows and checks that every host
+supplies every row.
+
+The first three matchings can also vary. For each proof
+row and host, choose one input trajectory that produces
+the row. Require every comparison that swaps on any of
+these chosen trajectories. An additional comparator may
+be used whenever its two values are ordered in every
+witness row **after** the required comparisons in that
+layer. Its endpoints are disjoint from the required
+comparisons, so these same values are present before it
+and it cannot change them. Induction over the layers
+preserves all proof rows. This gives the same refutation
+regardless of which such extra comparisons are chosen.
+
+The required swaps in the two families conflict in the
+first matching. Their counts are therefore disjoint.
+The matching recurrence counts all labelled choices
+independently in each of the three layers.
+
+| Witness family | Required comparisons by layer | Labelled three-layer prefixes | All three matchings have size eight |
+| --- | --- | ---: | ---: |
+| 945 | 7, 3, 3 | 335,846,016 | 7,929,900 |
+| 1,122 | 6, 7, 3 | 897,984 | 72,090 |
+
+Every one of these prefixes is excluded on the 100
+projected images covering 208 starts. Both families require
+the third-layer comparisons $(5,7),(6,10),(8,9)$ and impose
+different requirements on the first two matchings. These
+counts are for labelled prefixes of the aligned merger,
+with no symmetry quotient.
+
+After just two fixed merger layers there are 360 and 355
+common states, respectively. Both entire common state
+sets have verified six-layer sorters. Thus the common
+intersection alone cannot exclude those two-layer prefixes.
+The searches retaining the disjunction of complete hosts
+after the two fixed layers remain open.
+[Replay and matching counts](check_common_merger_three.py) ·
+[Certificate rows](results/common-merger-three-certs.json)
+
+The LRAT replays used `lrat-check` from
+[drat-trim](https://github.com/marijnheule/drat-trim/tree/2e3b2dc0ecf938addbd779d42877b6ed69d9a985).
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/check_common_merger_three.py --checker /path/to/lrat-check
 ~~~
 
 ### Coupling the eight-wire preparations of an endpoint release
