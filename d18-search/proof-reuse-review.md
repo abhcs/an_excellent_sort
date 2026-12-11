@@ -348,6 +348,139 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/isolated_pair_descent.py --controls
 ~~~
 
+### Coupling descendant counts under opposite deletions
+
+Consider a sorter on $N$ wires and two disjoint
+groups $L,H$ of $k$ input wires each. Fix $L$ to
+low sentinels in one restriction and trace the
+descendants of the free inputs in $H$. In the other
+restriction fix $H$ high and trace $L$. Use
+structural reachability in each projected network.
+A real comparison gives both outputs the union of
+its input dependencies. A sentinel comparison just
+reroutes the real track.
+
+In the low-deletion restriction, the paths taken
+by the high sentinels in the other restriction
+are among the traced paths. Set the free inputs
+in $H$ to the $k$ largest real values in the same
+relative order as their sentinels. The low
+sentinels cannot affect the routes of
+these largest values. The dual argument applies
+to the low sentinel paths.
+
+Let $r=N-k$. Just before the final matching, let
+$A,B$ be the two reachable sets, with sizes $a,b$.
+Every real output belongs to the corresponding
+final set, since a free traced input can take
+any real output rank. Thus $r-a$ wires in $A$
+must gain an outside real partner in the final
+matching, with $r-b$ wires in $B$ having the
+dual requirement. The total number of incidences
+that fail to gain such a partner is $2(a+b-r)$.
+
+The shared wires in $A\cap B$ and the $2k$
+opposite sentinel positions give $|A\cap B|+2k$
+distinct wires that need special treatment.
+The complement of $A\cup B$ has
+$N-a-b+|A\cap B|$ positions. Each special wire
+that fails to pair into that complement accounts
+for a failed incidence by the following rule.
+
+- A shared wire fails in a view whose reachable
+  set contains its partner.
+- An opposite sentinel position is real and
+  reachable in one view. If it gains an outside
+  partner in that view and that partner is in
+  the other reachable set, the partner fails in
+  the other view since it meets a sentinel.
+- An idle special wire fails in every view in
+  which it is reachable.
+
+Count a direct failure on the special wire when
+available. Otherwise count the failure on its
+partner, which is outside the special set.
+These charges use distinct incidences. An idle
+wire outside the sentinel positions contributes
+at least one extra failure. Outside $A\cup B$
+it removes a possible partner. In $A\cap B$
+it fails twice. In just one set it fails without
+being a special wire or anyone's partner.
+
+Writing $z$ for the number of such idle wires,
+we obtain
+
+$$
+2(a+b-r)\ \ge\ a+b-r+k+z,
+\qquad a+b\ \ge\ N+z.
+$$
+
+At a cut with $s\ge1$ layers remaining the two
+reachable sets therefore have total size at least
+$\lceil(N+z)/2^{s-1}\rceil$. Each separately has
+size at least $\lceil r/2^s\rceil$. If the union
+of the wide structural descendants of $L\cup H$
+has size $u$, each projected set has size at most
+$u-k$, because all $k$ fixed sentinel positions
+are in the wide union. In particular,
+
+$$
+u\ \ge\ k+\lceil(N+z)/2^s\rceil.
+$$
+
+The test can be applied before selecting the next
+matching. In either view a comparison adds one
+reachable wire if it joins a reachable real to
+an unreachable real. Precompute the two sets of
+such edges. The next matching must meet both
+individual growth quotas and their strengthened
+sum quota. One comparison can count in both.
+The inequality also bounds the number of idle
+final ranks outside the first and last $k$
+ranks using only the current prefix.
+
+For the isolated-pair descent at width seventeen,
+take $k=1$. In a depth-ten candidate the pair's
+wide descendants must occupy at least six wires
+at cut eight and ten at cut nine. In particular,
+four real descendants in each view at cut eight
+are impossible even though each view meets its
+own doubling bound. The replay constructs this
+joint obstruction on all 231 projected start
+shapes and transports it through the 1,710
+signed descents. The examples already have a
+connected interaction graph at cut six. The
+contradiction comes from the number of wires
+the pair can reach by cut eight.
+
+There is also a direct eighteen-wire rule. Take
+$k=2$ and choose any two original first-layer
+pairs for $L$ and $H$. Their four inputs must
+collectively reach at least seven wires at cut
+eight and eleven at cut nine. If their two
+projected counts at cut eight sum to nine, the
+last matching must cover every rank from 2
+through 15, using one of the two adjacent
+pairings across that interval.
+
+In every normalized two-layer start there is a
+second-layer edge joining distinct first-layer
+pairs. The four source wires of those pairs
+reach at most six wires at cut two. They must
+recruit more wires by cut eight. Among all
+choices of two first-layer pairs in the 411
+starts, there are 242 four-wire sets, 510
+five-wire sets and 3,072 six-wire sets after
+removing duplicates within each start. These
+are shared restrictions on later matchings.
+The complete starts remain open.
+[Cone and control replay](opposite_sentinel_cones.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/opposite_sentinel_cones.py
+~~~
+
 ### A cut-four fan-in reduction for 388 starts
 
 A stronger sufficient property would exclude **388 of
