@@ -604,6 +604,79 @@ local ranks. The checker computes these rank exclusions by
 routing sentinels in the larger component, without
 enumerating its real inputs.
 
+### Two new contacts after a delayed pair crossing
+
+Let $t=2^d$ with $d\ge2$. Take a sorting network on $2t+1$ wires
+whose first $h\le2d-1$ layers leave a sorted pair isolated and
+whose suffix has $d+2$ layers. In the first suffix matching each
+port of the pair must compare with an ordinary wire. In the
+second suffix matching, **each of those two crossing comparisons
+must send at least one output into a comparison with a wire
+outside their four outputs**.
+
+Write $x\le y$ for the pair and $p,q$ for their first ordinary
+partners. Fixing one of the pair's inputs to the appropriate
+extreme leaves a singleton among $2t$ reals. If the surviving
+wire misses the first suffix matching, it stays isolated with
+$d+1$ layers left. That would require the median of $2t-1$
+ordinary inputs after at most $h+1\le2d$ layers. The strict
+median bound requires $2d+1$. This proves the two first crossings.
+
+Write $P_-,P_+$ for the minimum and maximum of $x,p$, and
+$Q_-,Q_+$ for those of $y,q$. In a singleton restriction, a
+first-crossing output that does not compare with a new real
+in the second matching can carry the singleton to at most $t$
+final ranks. This includes comparing with a sentinel or comparing
+the two already ordered outputs of its own crossing. For an
+unbranched minimum output this requires the ordinary pivot always
+to have local rank at most $t-1$. For an unbranched maximum output
+its pivot must always have local rank at least $t-1$. Indeed, for
+pivot rank $j$ the singleton can take ranks $0,\ldots,j$ at the
+minimum output and $j+1,\ldots,2t-1$ at the maximum output.
+Both outputs cannot go unbranched, as that would require an
+exact median after $h$ layers.
+
+Suppose neither output of the $q$ crossing compares with a wire
+outside the four. Fix $x$ low. Then $P_-$ is a sentinel and the
+only available new real partner for the $q$ crossing is $P_+$.
+It must compare with one of $Q_-,Q_+$.
+
+* If it compares with $Q_-$, the $Q_+$ branch is unbranched, so
+  $q$ always has local rank at least $t-1$. In the full network
+  the minimum of $P_+,Q_-$ has rank $1$ when both pair values
+  are below the ordinary inputs. When both are above them, the
+  same output is $q$ at its ordinary rank. All intermediate ranks
+  are attainable by adjacent-rank exchanges. Its rank span is at
+  most $t$, so $q$'s local rank is at most $t$.
+* If it compares with $Q_+$, the $Q_-$ branch is unbranched, so
+  $q$ has local rank at most $t-1$. Fixing $y$ high makes $Q_+$ a
+  sentinel, so the $P_+$ branch is also unbranched and $p$ has
+  local rank at least $t-1$. In particular $q<p$ on distinct
+  inputs. In the full network the minimum of $P_+,Q_+$ has rank
+  $j+2$ when both pair values are below the ordinary inputs and
+  $q$ has local rank $j$. It has rank $2t-1$ when both pair values
+  are above. The rank-span bound forces $j\ge t-2$.
+
+Either case confines $q$ to a two-rank band next to the median.
+The [leaf product bound](rank-formula-bound.md#a-leaf-bound-for-rank-bands)
+requires $t(t-1)>2^{2d-1}$ leaves for either band on $2t-1$
+inputs. The pivot is produced by the first $h$ layers without
+the pair, so it has at most $2^h$ leaves. This contradiction
+proves the condition for $Q$. Reflection and complementation
+give the condition for $P$. The two required comparisons in
+the second suffix matching use distinct new ordinary wires.
+
+For the seventeen-wire projection of a depth-ten candidate,
+take $t=8$ and $h=5$. If the isolated pair has waited through
+layer five, layer six must make both first crossings. Layer
+seven then has two disjoint requirements, each to compare an
+output of one crossing with a wire outside the four. The rule
+applies to every delayed branch of the isolated-pair descent.
+An independent check enumerates the full pair interleavings
+and both singleton restrictions for all 4,200 local patterns
+at this width, and 840 patterns at width nine.
+[Rank replay](check_late_pair_contacts.py)
+
 ### Projecting the singleton deadline across two matchings
 
 Take a signed cut two layers before the deadline. Store the

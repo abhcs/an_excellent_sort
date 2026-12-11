@@ -273,6 +273,14 @@ the contacted member to the corresponding extreme
 leaves the uncontacted member a singleton.
 [No singleton on sixteen reals](merger-rank-capacity.md#consequences-for-sorting-prefixes)
 
+If the pair does wait until layer six, each of its two first
+outside comparisons must reach another ordinary wire in layer
+seven. The two new wires are distinct and lie outside the four
+outputs of the first crossings. The [late pair rule](merger-rank-capacity.md#two-new-contacts-after-a-delayed-pair-crossing)
+uses the rank spans in both signed singleton restrictions and in
+the full seventeen-wire network. It constrains the two matchings
+together without fixing the ordinary order.
+
 The five-layer lower bound is sharp on a fully prepared
 two-run image. The checker verifies an explicit five-layer
 merger of a sorted fifteen-wire run and a sorted

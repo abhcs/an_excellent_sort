@@ -94,6 +94,38 @@ $k\ell=2^{2d-2}$ leaves, so one more layer is necessary. The
 [singleton merger rule](merger-rank-capacity.md#two-components-at-power-of-two-width)
 uses this strict inequality inside a sorting prefix.
 
+### A leaf bound for rank bands
+
+For a nonconstant monotone Boolean function $F$, let $a(F)$ be the
+fewest inputs set to one that force $F=1$, and let $b(F)$ be the
+fewest set to zero that force $F=0$. A binary AND–OR formula for
+$F$ needs at least $a(F)b(F)$ leaves. Simplify any constants first.
+At an OR gate, $a(F)$ is at
+most the smaller of the two children's one-certificate sizes.
+The union of their zero certificates gives a zero certificate
+for the parent. Thus its product is at most the sum of the two
+children's products. At an AND gate the same argument interchanges
+zeros and ones. A lone input has product one.
+
+On $m$ reals, suppose a wire's attainable ranks range from $l$
+through $u$, with ranks starting at zero. Its Boolean column has
+$a=m-u$ and $b=l+1$. Threshold a real input just below the largest
+attainable rank or just above the smallest one to attain the two
+certificate sizes. Fewer fixed bits would violate the respective
+rank endpoint. Therefore a depth-$h$ prefix that produces this
+wire satisfies
+
+$$
+(m-u)(l+1)\le 2^h.
+$$
+
+In particular, no five-layer preparation on fifteen inputs can
+put an output always in ranks $6,7$, or always in ranks $7,8$.
+Either band requires at least 56 leaves. The [late pair rule](merger-rank-capacity.md#two-new-contacts-after-a-delayed-pair-crossing)
+uses this bound without requiring either pivot to be the exact median.
+
+### Limits of the spectral test
+
 The Hamming-one certificate has an early-cut ceiling.
 On any image, each positive row has at most $k$ incident
 edges and each negative row at most $n-k+1$. Hence
