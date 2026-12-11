@@ -9,6 +9,7 @@ from component_clauses import fourth_clauses
 from d17_residual_replay import normalized_residual
 from diamond_block_replay import compile_token, matching_number, run_prefix
 from diamond_classes import fastcore, mapped_image
+from four_layer_preparation import minimum_four_layer_comparisons
 from nine_wire_prefix_cover import WIDTH, budget_prefixes, cube
 from prefix_compression import restriction_state
 from preparation_image_cover import image_signature, preparation_images
@@ -20,6 +21,8 @@ NARROW = 9
 
 
 class EqualityCatalogue:
+    """Decide five-layer completion and reuse the verdict by signed equivalence."""
+
     def __init__(self, token):
         self.token = token
         self.buckets = defaultdict(list)
@@ -36,9 +39,10 @@ class EqualityCatalogue:
                 raise ValueError('The five-layer catalogue has an invalid signed equivalence')
             return allowed
         legal = frozenset(fastcore.nonredundant(NARROW, image))
-        if matching_number(legal) < 4:
+        needed = minimum_four_layer_comparisons(NARROW) - sum(map(len, prefix))
+        if matching_number(legal) < needed:
             allowed = False
-            self.counts['four-comparison requirement'] += 1
+            self.counts['first matching comparison requirement'] += 1
         else:
             clauses = fourth_clauses(NARROW, prefix[:-1], prefix[-1])
             verdict = run_prefix(self.token, prefix, channels=NARROW, depth=len(prefix) + 5,

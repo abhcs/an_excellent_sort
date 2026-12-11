@@ -23,6 +23,7 @@ from signed_fourth_cover import BITS
 
 THREE_PAIRS = 0
 FORK_AND_PAIR = 1
+REFERENCE_PREFIXES = ((((0, 1), (2, 3), (4, 5)),), (((0, 1), (3, 4)), ((0, 2),)))
 DELETIONS = tuple(pins for pins in combinations(sorted(PORTS), 5)
                   if all(edge not in CROWNS for edge in combinations(pins, 2)))
 DELETION_SET = frozenset(DELETIONS)
@@ -46,7 +47,7 @@ def fork_patterns():
 
 def fork_catalogue(token):
     """Check each next matching orbit for a fork and an independent pair."""
-    prefix = (((0, 1), (3, 4)), ((0, 2),))
+    prefix = REFERENCE_PREFIXES[FORK_AND_PAIR]
     image = fastcore.outputs(9, prefix)
     legal = set(fastcore.nonredundant(9, image))
     generators = [permutation(((1, 2),))]

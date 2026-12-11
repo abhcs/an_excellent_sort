@@ -725,6 +725,90 @@ python3 -X faulthandler d18-search/green_crown_fifth.py --saved
 python3 -X faulthandler d18-search/green_crown_fifth.py --scopes
 ~~~
 
+#### Retaining effective middle comparisons
+
+Keep the same signed nine-wire restrictions and allow
+one effective comparison across the third and fourth
+matchings. Delete deterministic comparisons after carrying
+their fixed routes. The nine-wire image at cut four is
+one of the two crown preparations followed by one
+comparison. The exact Boolean columns track the comparison
+even when it occurs in the third layer and affects the
+order at a fourth-layer gate. In the upper-fork view the
+columns use the common binary complement, with the output
+roles exchanged when the effective comparison routes.
+
+With four effective preparation comparisons and six
+layers left, a fifth matching must use three or four
+effective comparisons by $C_5(9)=7$. For each projected
+matching, apply the five-layer checker to the resulting
+image. With seven preparation comparisons, its next
+matching needs four effective comparisons by $C_4(9)=11$.
+With eight it needs three. The expanded checker uses the
+actual preparation count for this step. Every retained
+catalogue row for a four-comparison preparation has a
+five-layer completion on its own narrow image. A common
+fifth on the wide image must project into all the retained
+catalogues simultaneously.
+
+Allowing two effective middle comparisons instead leaves
+five preparation comparisons. The two may share a track,
+so the checker keeps their order. A fifth matching then
+needs at least two effective comparisons. The rows at
+equality have seven preparation comparisons in total and
+receive an exact five-layer check. The rows with more
+comparisons are all admitted for this part of the test.
+This relaxation still supplies necessary constraints on
+the common fifth matching.
+
+At a fixed third, compute the signed states once and
+reuse their columns, fixed routes, and preparation counts
+across the fourth matchings. Two resulting preparations
+share a single fifth catalogue when their images agree
+under a checked wire permutation or common complement.
+The catalogue entries then move through the same
+permutation. The census through one effective middle
+comparison uses 14 distinct nine-wire preparations and
+761 distinct five-layer image replays.
+
+| Audit | Four-layer continuations tested | Excluded with unchanged views | Additional exclusions with one effective comparison |
+| --- | ---: | ---: | ---: |
+| One saved continuation of each two-layer start | 411 | 77 | 203 |
+| Stored rank and mate frontier for `n18-r0169/4047` | 1,357 | 0 | 36 |
+| Stored transported-fourth set for `n18-r0169/4047` | 3,942 | 0 | 149 |
+
+The two-comparison equality check excludes another
+**60** of the 411 saved continuations, for a total of
+**340**. It supplies views on 397 saved continuations.
+The combined audit uses 68 catalogue representatives
+and 1,444 distinct five-layer image replays.
+
+Of the 203 additional exclusions in the first row, 177
+pass the normalized nine-wire comparison counts at cut
+four. A separate check of twelve of the 203 found six
+whose earlier normalized nine-wire comparison bounds
+admit a common fifth matching. In those six, the new
+catalogue join excludes a continuation left by that
+matching-count test. The two `4047` archives give
+independent exclusions within previously settled families.
+
+At `e18_3`, the perfect fourths with six effective
+comparisons on the crowns and pair leave one sentinel
+pair and two outer-sentinel contacts. Their assignments
+only permute the remaining real wire positions. The
+checker therefore replays one join per projected matching
+orbit, counts legal lifts separately, and excludes
+**3,080 of 1,048,448** such perfect fourths. The
+five-comparison family above is disjoint from this family.
+No whole two-layer start is excluded by these audits.
+[Dense catalogue checker](green_crown_dense_fifth.py)
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 -X faulthandler d18-search/green_crown_dense_fifth.py --replay-cache /tmp/green-crown-replays
+python3 -X faulthandler d18-search/green_crown_dense_fifth.py --green --replay-cache /tmp/green-crown-replays
+~~~
+
 ### Extremal destinations can prevent signed prefix shortening
 
 On $r$ free inputs, a preparation of depth $h$ has at least
