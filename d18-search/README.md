@@ -43,7 +43,9 @@ A [complete projected host cover](merger-rank-capacity.md#replaying-the-complete
 reduces 208 starts to 100 aligned seventeen-wire images.
 The 945-row and 1,122-row common subimages both have
 verified eight-layer mergers. The complete host obligations
-remain open.
+remain open. [Transporting suffix rank intervals](merger-rank-capacity.md#transporting-reachable-rank-intervals-into-the-shared-search)
+applies the same last-three-layer constraints to every projected
+host in the cover.
 A [cut-four fan-in reduction](proof-reuse-review.md#a-cut-four-fan-in-reduction-for-388-starts)
 reaches 388 starts if every depth-ten seventeen-wire sorter must have
 a sixteen-input cone by layer four. The other 23 starts have a single

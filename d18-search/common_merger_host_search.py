@@ -10,7 +10,7 @@ from time import monotonic
 
 from common_endpoint_merger import MAJORITY_ROWS, SYMMETRIC_ROWS, WIDTH, full_words
 from common_merger_host_cover import SORTERS, align, census, select
-from netsat import Model, Solver, is_sorted, neg, sorted_mask, window
+from netsat import Model, Solver, neg, sorted_mask, window
 from preparation_image_cover import fastcore
 from rank_activity import bit_positions
 
@@ -18,16 +18,30 @@ from rank_activity import bit_positions
 class HostModel(Model):
     """Standard comparator matchings, with optional activation of input rows."""
 
-    def __init__(self, width, depth, rows, solver):
+    def __init__(self, width, depth, rows, solver, *, endgame=False):
+        if endgame and depth < 4:
+            raise ValueError('The endgame model requires an unrestricted first layer')
         self.n, self.r = width, depth
+        self.endgame = endgame
         self.nv = self.ncl = self.ninputs = 0
         self.S = Solver(name=solver)
         self.down, self.up = {}, {}
         self.condition = None
         edges = tuple(combinations(range(width), 2))
         active = fastcore.nonredundant(width, rows)
-        self.g = [{edge: self.new_var() for edge in (active if t == 0 else edges)}
-                  for t in range(depth)]
+        last_span = {depth - 3: 7, depth - 2: 3, depth - 1: 1} if endgame else {}
+        self.g = []
+        for t in range(depth):
+            span = last_span.get(t, width - 1)
+            self.g.append({(a, b): self.new_var() for a, b in (active if t == 0 else edges)
+                           if b - a <= span})
+        if endgame:
+            self.phi = True
+            self._phi34()
+            self.last_two_reaches = self._last_two_reaches()
+            for (a, b), gate in self.g[-3].items():
+                for rank in range(a + 1, b):
+                    self.add([-gate, self.last_two_reaches[a, rank], self.last_two_reaches[b, rank]])
         for layer in self.g:
             for wire in range(width):
                 incident = tuple(v for edge, v in layer.items() if wire in edge)
@@ -47,14 +61,59 @@ class HostModel(Model):
     def add(self, clause):
         super().add(clause if self.condition is None else [-self.condition, *clause])
 
+    def _last_two_reaches(self):
+        """Exact output reachability before the penultimate layer."""
+        penultimate, last = self.g[-2:]
+        reach = {}
+        for wire in range(self.n):
+            for rank in range(self.n):
+                if rank == wire:
+                    reach[wire, rank] = True
+                    continue
+                if abs(rank - wire) > 3:
+                    reach[wire, rank] = False
+                    continue
+                direct = tuple(sorted((wire, rank)))
+                options = [layer[direct] for layer in (penultimate, last) if direct in layer]
+                for mate in (rank - 1, rank + 1):
+                    first = tuple(sorted((wire, mate)))
+                    second = tuple(sorted((mate, rank)))
+                    if first not in penultimate or second not in last:
+                        continue
+                    a, b = penultimate[first], last[second]
+                    path = self.new_var()
+                    self.add([-path, a])
+                    self.add([-path, b])
+                    self.add([-a, -b, path])
+                    options.append(path)
+                if len(options) < 2:
+                    reach[wire, rank] = next(iter(options), False)
+                    continue
+                result = reach[wire, rank] = self.new_var()
+                self.add([-result, *options])
+                for path in options:
+                    self.add([-path, result])
+        return reach
+
+    def _pen_units(self, current, a, b, zeros):
+        """A misplaced bit must reach the sorted boundary in two layers."""
+        for wire in range(a, b + 1):
+            if wire < zeros:
+                self.add([neg(current[wire]), self.last_two_reaches[wire, zeros]])
+            else:
+                self.add([current[wire], self.last_two_reaches[wire, zeros - 1]])
+
     def add_input(self, row, condition=None):
         a, b = window(row, self.n)
         if a >= b:
             return
-        before = {wire: bool(row >> wire & 1) for wire in range(a, b + 1)}
-        output = sorted_mask(self.n, row.bit_count())
         self.condition = condition
         try:
+            if self.endgame:
+                super().add_input(row)
+                return
+            before = {wire: bool(row >> wire & 1) for wire in range(a, b + 1)}
+            output = sorted_mask(self.n, row.bit_count())
             for t, matching in enumerate(self.g):
                 after = {wire: bool(output >> wire & 1) if t == self.r - 1 else self.new_var()
                          for wire in before}
@@ -120,8 +179,11 @@ def row_cover(indices, membership, all_hosts, spans):
         remaining &= ~membership[chosen]
 
 
-def search(bank, seeds, *, seconds, solver):
+def search(bank, seeds, *, seconds, solver, endgame=False):
     sets = tuple(full_words(host['ordinary']) for host in bank)
+    sorted_chain = frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1))
+    if endgame and any(not sorted_chain <= rows for rows in sets):
+        raise ValueError('Transporting the endgame requires the full sorted input chain')
     memberships = defaultdict(int)
     for i, rows in enumerate(sets):
         for row in rows:
@@ -133,7 +195,7 @@ def search(bank, seeds, *, seconds, solver):
     all_hosts = (1 << len(sets)) - 1
     host_bits = tuple(sum(1 << indices[row] for row in rows) for rows in sets)
     shared = tuple(i for i, bits in enumerate(membership) if bits == all_hosts and spans[i] > 0)
-    model = HostModel(WIDTH, 8, words, solver)
+    model = HostModel(WIDTH, 8, words, solver, endgame=endgame)
     selectors = tuple(model.new_var() for _ in sets)
     model.add(selectors)
     for rows, selector in zip(sets, selectors, strict=True):
@@ -169,6 +231,7 @@ def search(bank, seeds, *, seconds, solver):
         for i in row_cover(tuple(bit_positions(failed)), membership, all_hosts, spans):
             enforce(i)
 
+    print(f'{model.nv} variables and {model.ncl} clauses for {len(seen)} initial rows.', flush=True)
     started = monotonic()
     best = min((failures_by_seed[best_seed] & host).bit_count() for host in host_bits)
     attempts = 0
@@ -193,7 +256,7 @@ def search(bank, seeds, *, seconds, solver):
             image = sets[host]
             for layer in network:
                 image = fastcore.apply_layer(WIDTH, image, layer)
-            if image != frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1)):
+            if image != sorted_chain:
                 raise ValueError('The host sorter failed direct verification')
             return dict(outcome='verified host sorter', host=bank[host], layers=network)
 
@@ -222,6 +285,8 @@ def main():
     parser.add_argument('--core', choices=('945', '1122'), default='945')
     parser.add_argument('--seconds', type=float, default=120)
     parser.add_argument('--solver', default='cadical195')
+    parser.add_argument('--endgame', action='store_true',
+                        help='retain the projected full sorter’s output-rank intervals')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     if args.seconds <= 0:
@@ -231,7 +296,7 @@ def main():
     covered, rows, _ = select(data, align(data, extra))
     print(f'Searching {len(rows)} complete hosts covering {covered} starts.', flush=True)
     seeds = tuple(json.loads(SORTERS.read_text()).values())
-    result = search(rows, seeds, seconds=args.seconds, solver=args.solver)
+    result = search(rows, seeds, seconds=args.seconds, solver=args.solver, endgame=args.endgame)
     print(result['outcome'], flush=True)
     if args.output:
         args.output.write_text(json.dumps(result, separators=(',', ':')) + '\n')

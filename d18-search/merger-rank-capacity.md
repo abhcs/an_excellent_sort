@@ -1033,19 +1033,78 @@ in parallel on packed rows and chooses counterexamples
 to cover as many hosts as possible. It checks a
 positive result against the complete host image.
 
-The encoding leaves the last layer unrestricted. Its
-first matching for a selected host can be chosen
+The first matching for a selected host can be chosen
 nonredundant and maximal under safe additions for
-that host. Later comparisons whose endpoints are
-both idle in the preceding layer commute one layer
-earlier, so choosing the lexicographically largest
-sequence of comparison counts permits the shift
-constraints. The conditional encoding agreed with
-direct enumeration on 120 disjunctions at widths
-three and four. The bounded search on the full
-host cover remains inconclusive. An independent
-certificate replay is required before a negative
-solver result can close starts.
+that host. Among witnesses with a nonredundant first
+matching, first maximize its size, then minimize the
+total number of comparisons, then maximize the sequence
+of layer sizes lexicographically. This precludes a
+repeated comparison in consecutive layers. A later
+comparison with idle endpoints in the preceding layer
+can commute one layer earlier, or be deleted if it
+would be redundant in the first layer. Either operation
+improves the chosen witness. The unrestricted conditional
+encoding agreed with direct enumeration on 120
+disjunctions at widths three and four.
+
+### Transporting reachable rank intervals into the shared search
+
+Start with the full seventeen-wire sorter that would result
+from a signed singleton deletion. Delete redundant comparisons
+from its suffix. The [rank-gap lemma](three-layer-endings.md#closing-gaps-between-reachable-output-ranks)
+makes the structurally reachable output ranks of each suffix
+wire an interval. With $s$ layers left the interval has at most
+$2^s$ ranks.
+
+Untangle the suffix in the aligned host's layout. A swap of
+labels at a comparison renames the two output ports. Each of
+its inputs can structurally reach both outputs, so each
+reach set transfers to the terminally relabelled set. Every
+aligned host contains the whole sorted binary chain. The
+untangled suffix fixes that chain and the original suffix sorts
+it by weight. Thus the terminal relabelling fixes the chain
+pointwise and is the identity. All output-rank intervals,
+including their sizes, survive transport.
+
+In particular, the last comparator spans at most one rank and
+the penultimate comparator joins wires within the same or
+consecutive last-layer blocks. Before a third-to-last comparison,
+the union of the two endpoints' reach intervals through the
+last two layers must cover every rank between the endpoints.
+Its span is at most seven. A misplaced one or zero before the
+penultimate layer must respectively reach rank $z$ or $z-1$,
+where $z$ is the number of zeros and ranks start at zero.
+Indeed a misplaced bit must be routed to the correct side of
+the boundary, and its interval contains its starting wire.
+
+These conditions survive the search normalizations. Moving a
+comparison earlier across idle endpoints preserves each reach
+set except at the crossed cut. There it replaces the two
+copies of the union by the two old intervals. Deleting the
+later of two adjacent copies of a comparison has the same
+effect on the intervening cut. Editing the first matching by
+removing redundant edges or adding safe edges leaves all cuts
+of the last three layers unchanged.
+
+The same transport works with the isolated pair placed at the
+two ends. For an ordinary row of weight $k$ on $m$ ordinary
+wires, the pair state `01` keeps both extremes fixed. Each of
+`00` and `11` differs from this baseline at one position at
+every cut, by monotonicity and weight preservation. The
+negative difference must finish $k$ ranks from the high port
+and the positive difference $m-k$ ranks from the low port.
+If either distance is at least $2^s$, that difference must
+already have left its port with $s$ layers remaining. For
+$m=15$, all ordinary rows of weights four through eleven
+require both captures before the last two layers.
+
+With the rank constraints, the same 223 initial rows of the
+100-host search use 340,889 clauses instead of 407,721.
+Direct enumeration agrees with the conditional encoding on
+108 disjunctions at widths three through five. A 45-second
+run reaches 814 encoded rows and remains inconclusive.
+An independent certificate replay is required before a
+negative solver result can close starts.
 
 [Complete host cover checker](common_merger_host_cover.py) ·
 [Shared search](common_merger_host_search.py)
@@ -1053,7 +1112,8 @@ solver result can close starts.
 ~~~sh
 export PYTHONPATH=thin-layers:thin-layers/hand
 python3 -X faulthandler d18-search/common_merger_host_cover.py
-python3 -X faulthandler d18-search/common_merger_host_search.py --core 945 --seconds 120
+python3 -X faulthandler d18-search/check_common_merger_endgame.py
+python3 -X faulthandler d18-search/common_merger_host_search.py --core 945 --endgame --seconds 45
 ~~~
 
 ### Coupling the eight-wire preparations of an endpoint release
