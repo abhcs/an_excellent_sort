@@ -34,20 +34,37 @@ def common_pair_requirements(width, hosts):
 
 def adjacent_pair_reach(width, network):
     """Propagate the possible adjacent output pairs backward through a suffix."""
+    return _adjacent_pair_routes(width, network, require_meeting=False)
+
+
+def adjacent_pair_meetings(width, network):
+    """Keep adjacent output pairs that can share a comparator on their routes."""
+    return _adjacent_pair_routes(width, network, require_meeting=True)
+
+
+def _adjacent_pair_routes(width, network, *, require_meeting):
     pairs = tuple(combinations(range(width), 2))
     reach = {(a, b): 1 << a if b == a + 1 else 0 for a, b in pairs}
+    meetings = dict.fromkeys(pairs, 0)
     for layer in reversed(network):
-        mates = dict(enumerate(range(width)))
+        mates = list(range(width))
         for a, b in layer:
             mates[a], mates[b] = b, a
-        previous = {}
+        previous, shared = {}, {}
         for a, b in pairs:
             x, y = mates[a], mates[b]
             ranks = reach[a, b]
-            if x != b:
-                ranks |= reach[tuple(sorted((x, b)))]
-                ranks |= reach[tuple(sorted((a, y)))]
-                ranks |= reach[tuple(sorted((x, y)))]
+            if x == b:
+                shared[a, b] = ranks
+            else:
+                alternatives = (tuple(sorted((x, b))), tuple(sorted((a, y))), tuple(sorted((x, y))))
+                for positions in alternatives:
+                    ranks |= reach[positions]
+                if require_meeting:
+                    both = meetings[a, b]
+                    for positions in alternatives:
+                        both |= meetings[positions]
+                    shared[a, b] = both
             previous[a, b] = ranks
-        reach = previous
-    return reach
+        reach, meetings = previous, shared
+    return meetings if require_meeting else reach

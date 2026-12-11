@@ -835,6 +835,92 @@ the [isolated-pair reduction for 298 starts](extreme-wire-lift.md).
 PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/pair_chain_components.py
 ~~~
 
+#### Projecting a rank exchange to a four-wire merger
+
+Suppose the prefix leaves a sorted pair isolated. Take a true
+ordinary output permutation in which some wire has local rank
+$r$. Two consecutive threshold rows differ only at that wire
+and are both accepted with the three states of the pair. Fix
+the other ordinary coordinates to their common bits. Interpret
+their zeros and ones as low and high sentinels around the three
+free values. The proposed suffix must merge the sorted pair
+with this one ordinary value and deliver the three values to
+the consecutive ranks starting at $r$.
+
+Now take an adjacent exchange in the true ordinary output
+permutations. The two changed wires hold ordinary ranks $r$
+and $r+1$. The two threshold chains contain all four settings
+on these wires with the same remaining coordinates. Lifting
+each setting with the three pair states gives a four-real
+problem. **The same suffix must merge one sorted pair and two
+arbitrary values into the four ranks starting at $r$.** This
+uses all 12 miniature Boolean rows together. Separate routes
+for the exchanged values at ranks $r$, $r+1$ and $r+2$ give a
+weaker check, even if the values must meet on each route.
+An adjacent exchange leaves the comparison order with all other
+values unchanged, so only a comparison between the two values
+can make their exchanged inputs have the same sorted output.
+
+For either projection, keep the occupied real positions and
+the image of the six or twelve miniature rows. A comparator
+with both inputs occupied acts on the miniature image. If
+just one is occupied, permit either continuation of that real
+track, using the same choice for every row. A fixed sentinel
+would always make one such choice. Permitting both ignores
+consistency among sentinel signs, so every genuine projection
+is still included. At the end the reals must occupy the
+specified consecutive block and all miniature rows must be
+sorted. Repeated states with the same layer, occupancy and
+miniature image have the same possible output blocks. The
+replay stores their rank masks once and never needs the full
+seventeen-wire Boolean image for the depth bound.
+
+A three-real projection gives a rank domain for each ordinary
+wire. A four-real projection gives the possible rank boundaries
+for exchanging a pair of ordinary wires. For an exchange across
+a boundary, both wires need both of its adjacent ranks in their
+domains. If a pair has no possible exchange, its relative
+order is fixed by the reference chain. Take the transitive
+closure of these fixed orders. A wire cannot attain a rank
+below its number of fixed predecessors, or a rank closer to
+the top than its number of fixed successors permits. It also
+cannot pass any boundary for which none of its prospective
+partners can exchange with it. Apply these restrictions
+until the rank domains stop shrinking. The argument uses only
+the isolation of the pair and no choice of the ordinary
+preparation matchings.
+
+For example, the three-real test on the saved delayed merger
+confines ordinary wire 8 to ranks 4 through 8 in the interval
+containing its reference rank. The rounded certificate demands
+are $(7,5)$, requiring six preparation layers. More generally,
+any compatible five-layer ending must allow the three-real
+merger from wire 8 into a block starting at rank 3 or 9.
+A genuine ordinary preparation must leave the forbidden band
+$[4,8]$ and its first exit across either boundary visits one of
+those ranks. Moreover, the wire visits every rank between its
+reference rank and that exit, so the same three-real projection
+must succeed throughout the chosen range. Each alternative
+requires a family of small projected mergers, which can be
+imposed before the preparation is chosen.
+
+On the same saved ending, the two separate meeting tests allow
+five preparation layers even with the rank exchange restriction.
+Using the four-real tests instead confines ordinary wire 6 to
+ranks 5 through 9, requiring six layers independently of the
+three-real result. In the earlier 300-ending archive, the
+four-real bound increases the three-real depth bound from six
+to seven on 13 endings. This gives structural exclusions and
+finer constraints on candidate matchings. The census is bounded
+and the isolated-pair branch remains open.
+
+[Projection replay](pair_merger_projections.py) ·
+[Five-layer witness](results/late-pair-projection-witness.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/pair_merger_projections.py --trace
+~~~
+
 ### Three cubes and their facets at the isolated-pair start
 
 At layer two of the isolated-pair descent, the ordinary fifteen
