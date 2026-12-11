@@ -1048,6 +1048,156 @@ The delayed branch remains open.
 PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/reference_row_components.py
 ~~~
 
+### Cut capacity from simultaneous rank assignments
+
+At any cut of a sorter on $n$ wires, let $A_v$ be the
+possible input origins of the value on wire $v$, and let
+$B_v$ be its reachable output ranks. For a set $U$ of cut
+wires, write $A_U=\bigcup_{v\in U} A_v$ and
+$B_U=\bigcup_{v\in U} B_v$. Then
+
+$$
+|A_U|+|B_U|\ \ge\ n+|U|.
+$$
+
+To see this, assign ranks to input positions so that as few
+ranks of $B_U$ as possible are on inputs from $A_U$. Their
+intersection can have size $\max(0,|A_U|+|B_U|-n)$.
+The $|U|$ distinct values on the cut wires must all belong to
+that intersection. The argument allows structural cones or
+exact semantic input support. If an input can be the value
+on a wire for a distinct-valued input, thresholding just
+below and above that value changes the wire's Boolean
+output while changing only that input bit.
+
+With $s$ layers left, a single wire has at most $2^s$ reachable
+output ranks. Its input support therefore has size at least
+$n+1-2^s$. In particular, **any $2^s$ input values collectively
+reach every wire at that cut**. Before the last matching two
+chosen inputs reach every wire. Before the last two matchings
+four chosen inputs reach every wire. This strengthens the
+descendant count obtained from the opposite sentinel deletions.
+
+In the normalized eighteen-wire cover, the support of any
+cut wire consists of whole first-layer pairs. Even for
+semantic support, exchanging those two input values never
+changes the ordered outputs of their first comparison.
+The cutoff bounds for layers six through nine are therefore
+
+| Cut | Layers left | Minimum supported inputs per wire |
+| --- | ---: | ---: |
+| 6 | 4 | 4 |
+| 7 | 3 | 12 |
+| 8 | 2 | 16 |
+| 9 | 1 | 18 |
+
+All nine first-layer pairs reach every wire at cut nine.
+At cut eight the sets of wires missed by any two different
+first-layer pairs are disjoint. These statements apply to
+all 411 two-layer starts.
+
+The bounds also constrain a matching before it is chosen.
+For example, at cut seven a wire missing two or three first
+pairs must compare in layer eight. Its partner's missing
+set must intersect its own in at most one first pair.
+At cut eight every incomplete wire must compare in layer
+nine with a wire missing a different first pair or with a
+wire that already sees all pairs. A matching must meet these
+requirements simultaneously. With $s$ layers remaining,
+either endpoint of a comparison has at most $2^{s-1}$ output
+descendants after it. Under the usual ending normal form,
+the union of those reach sets is an interval containing both
+endpoints, so their distance is at most $2^s-1$. Given Boolean
+columns, the replay can also check the exact supports of
+each prospective minimum and maximum.
+[Ending normal form](https://arxiv.org/abs/1507.01428)
+
+#### The two values of an isolated pair must get there together
+
+The two distinct values of a sorted isolated pair can take
+any two ranks $r<t$. Track their **ordered** positions.
+At a comparison meeting one value, allow it to use either
+output. At a comparison meeting both, the smaller value
+goes to the lower output. This propagation deliberately
+relaxes the comparisons with ordinary values. It retains
+every actual pair of paths while recording when two paths
+can occur together.
+
+For a proposed final matching, regard each adjacent pair
+and each idle wire as a block. Just before that matching,
+the position relation must supply an internal placement
+in every size-two block. It must also supply a placement
+with the lower value in the earlier block and the higher
+value in the later block for every two different blocks.
+These demands refer to the same final matching. If the
+matching has $m$ comparisons on $n$ wires, the relation
+therefore has at least
+$\binom{n-m}{2}+m$ ordered positions. At width seventeen
+the minimum is 44, and two layers from the end the minimum
+is 11 since a placement branches at most four ways per layer.
+
+The same blocks must serve both opposite singleton deletions.
+Every real block in a view must meet that view's footprint,
+and each sentinel has to leave through its proper extreme
+block. The checker scans final blocks from left to right
+and stops as soon as a block cannot share one matching with
+those already placed. It can enforce the known penultimate
+matching by the neighboring-block rule. Marginal support
+checks each value's reachable ranks separately. The joint
+test keeps the relative order and the simultaneous placement
+each rank pair needs.
+
+The four saved prefixes begin their first outside contacts
+in layers three, four, five and six. Each passes the earlier
+opposite-sentinel footprint bounds, has all seventeen wires
+in the joint footprint, meets the pair position count, and
+has a normal final matching for the separate views and
+marginals. The joint test eliminates every normal final
+matching for each prefix. The layer-six example also meets
+both required outside contacts in layer seven. Any ordinary
+comparisons before first contact leave this calculation
+unchanged, so these exclusions transfer through the
+isolated-pair descent without selecting those matchings.
+Other continuations at all four contact timings remain open.
+
+#### Routing through the last two matchings
+
+The same requirement can be imposed before choosing either
+of the last two layers. For a fixed candidate final matching,
+the normal form only allows penultimate comparisons between
+consecutive final blocks. Build those comparisons along the
+path of blocks. Once both interfaces of a block are assigned,
+each wire in it can receive a value from itself or its
+penultimate mate.
+
+For two different blocks, require an ordered placement in
+the union of those predecessors on each side. If the two
+sources meet in the penultimate layer, the comparison sends
+the smaller value into the earlier block. Otherwise they can
+take their routes independently in the relaxation. For two
+values to end in a single final pair, require two sources
+that can reach its two distinct input positions in either
+order. Those two predecessor sets are disjoint since the
+penultimate matching has no edge internal to the block.
+The signed footprint requirements use the same predecessor
+sets, skipping the fixed sentinel endpoint.
+
+The check rejects three saved prefixes already at cut eight.
+Their first pair contacts are in layer four, five and six.
+Each meets the cone and pair counts, and the separate signed
+and marginal checks admit a common two-layer ending. The
+joint test exhausts the normalized choices for both ending
+matchings on each prefix. This leaves other cut-eight prefixes
+and all complete two-layer starts open.
+
+[Routing replay](paired_routing.py) ·
+[Last-layer witnesses](results/paired-routing-witnesses.json) ·
+[Two-layer witnesses](results/paired-two-layer-witnesses.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/paired_routing.py
+~~~
+
 ### Three cubes and their facets at the isolated-pair start
 
 At layer two of the isolated-pair descent, the ordinary fifteen
