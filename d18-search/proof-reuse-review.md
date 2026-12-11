@@ -307,6 +307,13 @@ prefixes still need an unrestricted eight-layer
 obstruction.
 [Fixed-suffix witness data](results/isolated-pair-suffix-controls.json.gz)
 
+Deleting both ports instead gives a fifteen-wire sorter.
+The [paired restoration test](extreme-wire-lift.md#restoring-an-isolated-first-pair-through-a-common-order)
+excludes an entire ordinary comparator order at once when
+its safe contacts for the low and high ports cannot share
+one schedule. Its checked control families leave the
+general fifteen-wire restriction open.
+
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/isolated_pair_descent.py --controls

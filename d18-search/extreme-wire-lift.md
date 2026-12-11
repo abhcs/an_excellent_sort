@@ -248,3 +248,84 @@ For $D(18)$ this gives a necessary condition on every admissible
 residual orders fail the rank or compatibility conditions, or an
 exhaustive description of the orders that need testing. The two
 control families give no coverage fraction for that obligation.
+
+## Restoring an isolated first pair through a common order
+
+An isolated first pair on seventeen wires leaves a fifteen-wire
+sorter of depth at most ten when its low and high inputs are fixed
+to signed infinities. The [two-layer descent](proof-reuse-review.md#descending-a-nonperfect-second-layer-to-an-isolated-pair)
+reaches this situation from 298 D(18) starts. Fix the ordinary
+fifteen-wire comparator order after the deletion. The following
+test decides whether this order can restore the pair with neither
+port comparing outside the pair until at least layer three.
+
+Follow both extreme tracks through the original comparisons and
+keep their names fixed. A contact with the low track sends the
+smaller value there, and a contact with the high track sends the
+larger value there. Untangle the ordinary comparators by transporting
+each exchanged ordinary label through the rest of the network.
+This preserves gate times. An increasing input fixes the untangled
+ordinary network, so the final permutation of the ordinary ranks
+must be the identity. Conversely, an extension of this order with
+the two added wires at the ends gives a standard sorter if it sorts
+all binary inputs.
+
+The first comparison puts the added bits in one of the states
+`00`, `01` or `11`. They remain ordered because only smaller values
+move to the low track and only larger values move to the high track.
+A later comparison between these two tracks has no effect.
+
+* On `01`, both added wires are inert and the ordinary sorter runs
+  unchanged.
+* On `00`, the low wire is inert. The high wire must capture a one
+  whenever an ordinary input has one. The first capture must clear
+  its lowest occupied ordinary rank.
+* On `11`, the high wire is inert. The low wire must capture a zero
+  whenever any ordinary input bit is zero. The first capture must
+  clear the highest ordinary zero rank to one. Reflection and
+  complementation give the same test as for the high wire.
+
+Thus the two sets of captures can be computed separately, but must
+share one ordinary schedule. Each chosen contact has a fixed time
+and a gap between two ordinary gates on its track. Two simultaneous
+contacts must use different ordinary tracks and different added
+wires. Between fixed contact times it suffices to require all the
+ordinary gate path lengths. To see sufficiency, schedule each
+ordinary gate at its earliest time consistent with its predecessors
+and with the contacts preceding it. Any missed contact deadline
+would give a path from the start or from another fixed contact
+that violates one of the checked bounds. A conflict with the end
+of the schedule gives the symmetric bound.
+
+A pair of ordinary inputs gives a short obstruction when none of
+the possible first safe contacts for the low input is compatible
+with any first safe contact for the high input. More generally, the
+search keeps the covered words for each sign and the still-compatible
+slots. It tries the two contacts or idleness at each layer. To prune,
+it propagates an optimistic capture set for each sign through all
+remaining times, allowing every individually safe contact at a time
+even if these contacts cannot be scheduled together. Missing a word
+in this relaxation proves that the current choices cannot be extended.
+If a search limit is hit, the order stays open.
+
+The replay excludes all 76 normalized opposite-extreme deletions
+of each of the two saved depth-ten seventeen-wire controls. It also
+excludes all 16 singleton deletions of the Green sixteen-wire order,
+using at most 33 shared search states per deletion. The small control
+`01 | 12 | 01` can be restored in depth four with either single
+addition and first contact at layer two. Both additions together
+fail on a pair of input words because their first safe contacts
+are incompatible. An independent direct enumeration agrees with
+the paired test on 56 small cases. The positive control recovers
+a depth-eleven eighteen-wire sorter with an isolated first pair
+and verifies all its binary inputs.
+
+These results constrain specific ordinary orders. The 298-start
+exclusion still requires a reason that all possible fifteen-wire
+orders from those starts fail the paired test.
+[Paired checker](isolated_pair_lift.py) · [Control replay](check_isolated_pair_lift.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/check_isolated_pair_lift.py
+~~~
