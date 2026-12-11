@@ -944,6 +944,110 @@ constraint is shared across the entire aligned cover.
 PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/pair_merger_projections.py --trace --hosts
 ~~~
 
+#### The first crossing must be reachable on both sides
+
+Take a rank cut $c$ with reference ordinary row $S$. Its
+zeros are on wires below $c$. Follow the actual output rank
+orders from the reference order to the first exchange across
+this cut. Until that exchange, the ranks on each side stay on
+that side. The only ranks that can first cross are $c-1$ and
+$c$. Their starting carriers are wires $c-1$ and $c$.
+
+Before the crossing, rank $c-1$ changes carriers only by
+exchanging with rank $c-2$. If it moves between wires $i,j<c$,
+the two rank chains include all four rows obtained by varying
+$i,j$ with the rest of $S$ fixed. Those rows have ordinary one
+sets $S$, $S\cup\{i\}$, $S\cup\{j\}$ and $S\cup\{i,j\}$.
+Make an edge between $i$ and $j$ only when the suffix accepts
+all four rows with every pair state. For rank $c$ the dual
+graph uses two removals from $S$ on the right. Its carrier
+can move only in the component starting at wire $c$.
+
+The first crossing needs an accepted square across these
+two rooted components. This is stronger than finding any
+square at $S$ across the cut. It uses no choice of the unknown
+ordinary preparation. The same argument applies without an
+isolated pair when acceptance is tested on the full-width
+rows alone.
+
+If the two components have no crossing, a later candidate
+suffix must accept a square that extends one component or
+joins the two. Follow the carriers of its own preparation
+until the first departure from the old components or the
+first crossing, whichever comes first. At that step one
+of the boundary squares is present. For each such square
+record the conjunction of its rows missing from the old
+accepted set. The disjunction of these conjunctions is a
+necessary condition for any valid later candidate. Inclusion
+allows us to discard a term if another term requires a
+subset of the same rows.
+
+#### Closing the sets of rows at each weight
+
+Another check keeps the rank exchange conditions across
+all weights without listing the components of full rank
+chains. At a fixed weight, join two rows that differ by
+moving one bit when the rows of weight one lower and one
+higher complete their square. Keep the component of the
+sorted row at this weight. Any actual preparation's rank
+orders project to walks in these graphs. The exchange of
+consecutive ranks either fixes the row at the chosen weight
+or moves along a square, so every actual row survives.
+
+Then remove rows outside full threshold chains and repeat.
+Both operations preserve the full image of any preparation
+contained in the initial accepted set. The fixed point can
+therefore be tested by the rounded certificate bounds.
+The algorithm uses bit sets of ordinary rows and alternating
+reachability tests at adjacent weights. It avoids enumerating
+distinct-rank orders.
+
+An impossible fixed point also gives a frontier disjunction.
+Take all full chains within the fixed point and consider an
+exchange that changes one row of a chain. If the new row is
+in the original accepted set, it already belongs to the
+fixed point. Indeed, adjoining it to the fixed point keeps
+it on a full chain and connects it to the reference row by
+the exchange square. The enlarged set would survive both
+operations, contrary to maximality of the fixed point.
+Consequently a valid future preparation must accept at least
+one originally missing row that can be added by such an
+exchange. These rows can be found by intersecting the
+bit sets for the three retained vertices of each square.
+
+A bounded pilot imposed genuine four-real exchanges along
+at least one escape route from each forbidden rank band.
+Individual moves on one route could use different partners
+and different assignments to the fixed ordinary values.
+The first candidate also had global squares across all
+eight required cuts. At cut five its reachable carrier
+sets are $\{0,3,4\}$ and $\{5,6\}$. At cut seven they are
+$\{5,6\}$ and $\{7,8,10\}$. Neither pair of sets has an
+accepted crossing square. The weight and chain closure
+reduces this candidate from 408 accepted ordinary rows to
+45 and raises the preparation depth bound from five to
+seven.
+
+The pilot checked 24 distinct endings with the new
+disjunctions imposed incrementally. All 24 independently
+pass the earlier 300 frontier disjunctions. Four failed
+the rooted checks and yielded nine local disjunctions.
+The other 20 passed those checks and failed the full
+reference component. The weight and chain closure suffices
+for all 24. On 19 it raises the bound from five to six and
+on three it raises five to seven. The other two already
+have bound seven. One ending passing every rooted check
+shrinks from 572 accepted rows to 120 and then 73. The
+replay verifies the finite exclusions without a SAT solver.
+The delayed branch remains open.
+
+[Local crossing and row closure replay](reference_row_components.py) ·
+[Refinement trace](results/rooted-rank-corridors.json.gz)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 d18-search/reference_row_components.py
+~~~
+
 ### Three cubes and their facets at the isolated-pair start
 
 At layer two of the isolated-pair descent, the ordinary fifteen
