@@ -526,6 +526,109 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/joint_fanin_coverage.py
 ~~~
 
+### Signed deletion in two Green crowns
+
+Each eight-wire, three-layer Green block has the order image
+of the three-dimensional Boolean lattice. Fix its bottom
+entry low and its top entry high. The six middle entries
+retain just the relations between singletons and the
+two-element sets that contain them. Their comparison graph
+is a cycle of length six, with all edges directed from
+singletons to two-element sets. Alternating the cycle edges
+gives two matchings. They produce the whole six-wire order
+image because each comparison can only decrease a lower port
+and increase an upper port. A state that already obeys all
+the relations is fixed by both matchings. We call this
+six-port order a crown.
+
+Take two crowns and an independent sorted pair. This
+fourteen-real support needs only thirteen preparation
+comparisons in two layers. Pin any $k$ pairwise nonadjacent
+crown ports, where $1\le k\le3$. Pin a lower port low and
+an upper port high, inside any outer sentinel bands already
+present. Each deletion erases two distinct preparation
+comparisons and leaves the other relations on the free
+ports unchanged. If this narrower support passes through
+layers three and four by fixed routing, it leaves just
+$13-2k$ preparation comparisons on $14-k$ reals, with six
+layers left. This violates the existing bound
+$C_6(14-k)\ge14-2k$.
+
+Consequently every placement of the fourteen-real support
+at cut two supplies an entire family of requirements before
+the fourth matching. To blind layer three, every comparison
+that is unordered on the support must have a chosen
+sentinel endpoint. On the narrower support every other
+comparison is still ordered. Trace the fixed routing of
+the third matching to get the graph of unordered comparisons
+that layer four must hit. The placement and the list of
+independent deletion sets can be prepared before choosing
+either matching.
+
+For the complete 411-start cover, choose four normalized
+sentinels on first-layer ports. The remaining first and
+second real comparisons form paths and cycles. Embed
+them in the two crowns and the pair, respecting the lower
+and upper roles of the first comparisons. The second
+comparisons can permute the labels as they route the support.
+The checker verifies the transport on every accepted pin
+set. It finds **62,006** pin sets in **397** starts. It
+then follows one placement per pin set through the saved
+third and fourth matchings, one continuation per start.
+It finds **49** pin sets with a further deletion blinding
+both layers, across **20** saved continuations. One witness
+uses two additional deletions and the other 48 use three.
+Fourteen of those twenty continuations pass every normalized
+nine-wire comparison count at cut four. The census compares
+only against that count at this cut. No whole two-layer
+start is closed.
+
+At the fixed three-layer Green prefix `e18_3`, the same
+support occurs at cut three by pinning the two bottoms and
+two tops. A fourth matching must use at least two effective
+comparisons on it. A single effective comparison can be
+erased by fixing an endpoint on a crown, leaving too few
+comparisons on thirteen reals. If the fourth uses exactly
+two or three effective comparisons, it is excluded whenever
+the independent deletion can choose one crown port from
+each. At two comparisons the only surviving shapes are two
+pair contacts at adjacent ports of one crown, or a comparison
+between two crown ports of the same role together with a pair
+contact at their common neighbor. Two crown comparisons
+would require the crown graph to contain a four-cycle.
+
+| Effective fourth comparisons on the support | Projected matchings excluded | Projected matchings left by this test | Nonredundant labelled fourths excluded |
+| ---: | ---: | ---: | ---: |
+| 0 | 1 | 0 | 5,139 |
+| 1 | 78 | 0 | 226,206 |
+| 2 | 2,163 | 48 | 3,265,977 |
+| 3 | 25,742 | 2,802 | 18,276,030 |
+
+The count covers 21,773,352 of the 124,934,190 labelled
+nonredundant fourth matchings of this fixed prefix before
+other screens. All of its nonredundant perfect fourth
+matchings have more than three effective comparisons on
+the support. No perfect fourth is excluded by this test.
+
+On seventeen wires, use two crowns and the singleton
+instead. If layer four has no comparison between the two
+eight-wire blocks and makes no effective comparison on the
+two crowns or singleton, the six-layer suffix sorts the
+two-layer thirteen-real preparation. This would give
+$D(13)\le8$. Counting with the singleton allowed to compare
+into one specified block, the rule rejects 96,768 of
+2,001,680 fourth matchings. The general condition on the
+sixteen-input cones of depth-ten seventeen-wire sorters
+remains open.
+[Transport census](green_crown_placements.py) · [Fourth matching checker](green_crown_descent.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/green_crown_placements.py
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/green_crown_descent.py
+~~~
+
 ### Extremal destinations can prevent signed prefix shortening
 
 On $r$ free inputs, a preparation of depth $h$ has at least
