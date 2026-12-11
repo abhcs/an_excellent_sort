@@ -1521,15 +1521,70 @@ two layers, all among the six free layers.
 
 Thus the specific first two matchings of the 945 merger
 are excluded uniformly on the full projected cover.
-The three-layer certificates above still give the wider
-families of partially specified matchings. Moving this
-two-layer proof to those wider families remains open.
 [Host-specific replay](check_common_merger_two.py) ·
 [Proof row supports](results/common-merger-two-945-certs.json)
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/check_common_merger_two.py --checker /path/to/lrat-check
+~~~
+
+### Leaving three wires free in the second matching
+
+Suppose the image after two partial matchings contains
+a row set that cannot sort in six layers. If its rows
+are ordered on the wires idle in the second matching,
+every comparator between these wires fixes those rows.
+The extra comparisons commute with the specified edges
+in that layer. Thus the same obstruction works for every
+completion of the second matching on the idle wires.
+This argument only requires the proof rows to be ordered.
+
+The 945 common rows also let us change the whole prefix
+by a signed relabelling. Relabel the host, then carry the
+wire labels through each layer of a hypothetical sorter.
+When the labels reverse a comparison's orientation, swap
+its output labels. For a complemented input, the desired
+orientation reverses at every comparison. Both operations
+produce standard matchings, and the original labels can
+be recovered by the inverse signed relabelling. The
+relabeled host contains all sorted input rows because
+the common row set does. The standardized network fixes
+those rows, and the original suffix sorts them at every
+weight. The two outputs therefore agree after the
+terminal relabelling, which must fix the whole sorted
+chain. An obstruction for the standardized prefix
+therefore also excludes its inverse image.
+
+Use all eight comparisons of the original first layer
+and remove $(8,13)$ from the second. The three free
+wires are $0,8,13$. A proof support present at this
+cut and ordered on these three wires excludes all four
+ways to complete the second matching. The 72 signed
+symmetries give 36 distinct partial prefixes with
+disjoint sets of completions.
+
+Five further six-layer LRAT certificates suffice. Four
+refute supports found among the relabelled images with
+the original second matching. Their supports are ordered
+on $0,8,13$ and can be reused wherever they are also
+present with $(8,13)$ removed. The fifth uses 363
+non-sorted rows shared by the 19 images needed for the
+remaining 20 partial-prefix and host pairs. Those rows
+are already ordered on the three free wires.
+
+The replay checks all 3,600 partial-prefix and host
+pairs. For every pair there is a relabelled projection
+whose cut contains an ordered proof support. This
+excludes **144 two-layer merger prefixes** on each of the
+100 complete projected images covering 208 distinct
+starts. Other choices for the first two merger layers
+remain open at these starts.
+[Proof row supports](results/common-merger-two-orbit-certs.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 -X faulthandler d18-search/check_common_merger_two.py --checker /path/to/lrat-check --orbit
 ~~~
 
 ### Coupling the eight-wire preparations of an endpoint release
