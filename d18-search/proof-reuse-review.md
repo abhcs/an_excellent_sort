@@ -572,13 +572,99 @@ This applies after pruning fixed extremes and
 rescheduling the real comparisons by their
 dependencies. Thus one eight-layer schedule must
 supply a seven-comparison dependency path in every
-view. A depth-eight lower bound for the joint
-families remains open.
+view. Excluding depth-eight networks for a
+majority of the joint families remains open.
 [Ten-wire preparation bound](#counting-preparation-comparisons-before-a-six-layer-suffix)
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3.12 d18-search/four_rank_contexts.py
+~~~
+
+#### Robust effective depth and its limit
+
+In each ten-real view, either of the two prepared
+pairs can lose its lower port to a minimum or its
+upper port to a maximum. Either sign is possible
+on each of the six unpaired inputs. These sixteen
+restrictions have nine reals and at most two
+prepared comparisons. Since $C_6(9)=3$, each still
+needs effective depth at least seven in the eight
+layers after cut two. This supplies 68 simultaneous
+requirements from the four original views, with no
+choice of later matchings.
+
+There are also comparison counts at common cuts.
+Including the preparation, ten-real views need at
+least 4, 9, 13 and 29 effective comparisons by
+suffix layers 2, 3, 4 and 8. The corresponding
+nine-real counts are 3, 7, 11 and 25. These follow
+from the six-, five- and four-layer preparation
+bounds and the minimum total sizes.
+
+A [structural control](results/four-robust-depth-control.json)
+has seven-layer paths, meets all the comparison
+counts when every real-real gate is counted and
+places the fixed extremes correctly in all 68
+restrictions. Only 17 of the restrictions pass
+the same tests when comparisons whose outcome is
+already determined are removed. Direct evaluation
+finds 517 sorting failures, counting a row once
+per view in which it fails. The joint path and
+count conditions need information about order
+within the views.
+
+A [sortable control](results/compact-four-sortable-control.json)
+has four views in an actual two-layer image and
+satisfies both original exclusions. Its first two
+layers align the roles and prepare four ordered
+pairs among the ten remaining reals, using some
+order relations already present in the rows. The
+known six-layer tail for four prepared pairs then
+sorts all 1,698 distinct rows. The two original
+conditions therefore cannot imply a contradiction
+for every qualifying family.
+
+#### Transferring bounds on exact four-view families
+
+Discard wires fixed to the same extreme in all
+four views. Permute wires and views and allow the
+global order dual. The four-view row set depends
+only on the resulting multiset of columns and the
+isolated ordered pair. A lower bound on this row
+set applies to every start admitting the family.
+
+The reduced row set contains a chain with one row
+of each occurring weight. Choose a single view
+and order its ten reals consistently with the two
+prepared pairs. With its fixed zeros first and
+fixed ones last, this chain consists of sorted
+rows. Untangling any generalized network sorting
+the row set gives ascending comparators followed
+by a fixed permutation. The ascending comparators
+fix each chain row, so the permutation fixes each
+sorted row of an occurring weight. The ascending
+network alone sorts the row set. Padding with
+fixed maxima is equivalent, since the maxima can
+be pruned and the real wires relabeled. The
+last-layer adjacency rule for full sorters can
+fail for these restricted row sets.
+
+The [coverage archive](results/compact-four-contexts.json)
+records 26 distinct families witnessed at 206 starts.
+It omits families for which the alignment
+construction found an eight-layer sorter. The
+replay verifies every recorded placement and the
+reference chains. A uniform depth bound on these
+families would transfer to the recorded majority.
+The archive certifies coverage and closes zero
+starts.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/compact_four_contexts.py
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/four_robust_depth.py
 ~~~
 
 ### Coupling descendant counts under opposite deletions
