@@ -928,6 +928,64 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3.12 d18-search/signed_landing_majority.py
 ~~~
 
+#### Exact containment between full landing images
+
+The shared tail after a signed deletion applies to any
+second-layer comparison joining two minimum ports or two
+maximum ports. The alternating-path condition is needed for
+the ten-wire face. The full seventeen-wire union also exists
+on a cycle. The complete two-layer cover has **1,603** such
+landings across **396** starts. Each union is exactly
+the slice obtained by fixing the landing output to the
+sentinel bit and deleting that coordinate. In a row with a
+zero at the minimum of two minimum ports, at least one
+of those ports already had a zero before the comparison.
+That first pair supplies the corresponding sentinel
+origin. The maximum case uses ones.
+
+A full image from one start could give a reusable obligation
+for another if the latter contained a relabeled copy of the
+former. The search permits every coordinate permutation and
+global duality. An inclusion transfers the depth bound because
+the same comparator suffix would sort the smaller family.
+The physical layouts can be generalized layouts. A maximal
+chain in either originating branch supplies a coordinate
+order for standardizing the suffix and eliminating a terminal
+permutation.
+
+The containment checker groups rows by weight and jointly
+tracks the two counts for each coordinate in each group.
+Every proposed coordinate pair must fit the smaller group's
+zero and one counts into the larger group's counts. A
+bipartite matching first checks whether these coordinate
+choices can form a bijection. To extend a partial bijection,
+refine each current row group by the bit at the next pair
+of coordinates. Both new counts must fit. Unmatched coordinates
+can only refine these groups, so a failed count eliminates
+every extension of the partial bijection. After all coordinates
+are assigned, every group describes a single binary word.
+The resulting check is exact. Each positive map is also
+checked directly against the row sets.
+
+The weight and one-coordinate checks give a ceiling of 230
+starts for a single source image. Only ten source images
+could reach the majority threshold of 206. For a target
+start to count, at least one of its full landing images must
+contain the source. When all of that start's candidate
+landings fail, the upper bound drops by one. The audit can
+stop checking that source once its bound is below 206.
+All ten bounds dropped to 205. Thus **no single full
+landing image in the cover transfers to 206 starts** by
+containment, even after changing the landing, permuting
+the wires and allowing duality. The exact maximum below
+that cutoff remains undetermined. The audit uses only
+the first two layers and closes no sorting case.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/signed_landing_subsumption.py
+~~~
+
 ### A six-wire path restriction for 210 starts
 
 A different sufficient condition concerns just the first two

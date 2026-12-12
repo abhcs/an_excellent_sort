@@ -30,6 +30,14 @@ class LandingView(NamedTuple):
         return self.edge[self.sign < 0]
 
 
+def same_role_edges(prefix):
+    """Return second-layer comparisons joining two minima or two maxima."""
+    first, second = prefix
+    lower = {a for a, _ in first}
+    upper = {b for _, b in first}
+    return {(a, b) for a, b in second if (a in lower and b in lower) or (a in upper and b in upper)}
+
+
 def same_role_path_edges(prefix):
     """Identify second edges whose alternating component is a path."""
     first, second = prefix
@@ -44,8 +52,7 @@ def same_role_path_edges(prefix):
             if other not in reached:
                 pending.append(other)
                 reached.add(other)
-    lower = {a for a, _ in first}
-    return {edge for edge in second if edge[0] in reached and (edge[0] in lower) == (edge[1] in lower)}
+    return {edge for edge in same_role_edges(prefix) if edge[0] in reached}
 
 
 def landing_views(prefix):
