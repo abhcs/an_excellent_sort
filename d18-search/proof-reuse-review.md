@@ -721,6 +721,92 @@ third and fourth matchings.
 
 [Replay the support-union census](early_fanin_descent.py).
 
+#### The exact structural limit of the support-union transfer
+
+The **109** starts that pass the separate support bounds can all
+meet the support-union condition for every signed deletion with
+the same two added matchings. Their contracted graphs have a
+single odd cycle and otherwise even cycles. The construction
+works at any width $2^{h+1}+2$ with a perfect first matching.
+Use cut $h+1$, count supports of size at least $2^{h+1}-1$, and
+require their union to have size at least $2^{h+1}$ after every
+normalized single deletion. The following argument gives the
+exact structural criterion for a second matching with no
+repeated first comparison.
+
+A cut support of size $2^{h+1}$ on the original wires uses
+$2^{h-1}$ second-layer edges covering all but one first pair
+in the contracted graph. A projected support must lie within
+its original support. If a saturated support uses the cut-one
+port of the deleted input, it loses that whole first pair and
+falls below $2^{h+1}-1$. Otherwise it survives with at most one
+input lost. The path argument above therefore applies at these
+widths. More than one odd component forbids the requisite
+matching. On an even path, deleting the port of an endpoint
+used by its only incident edge blocks every saturated support.
+When the only path is odd, delete the port facing its endpoint
+from the next pair. Any surviving large support must omit that
+endpoint pair. If the path is an isolated pair, delete a port
+outside it and all the large supports still omit it. Thus a
+nonperfect second matching fails on at least one deletion.
+
+For a perfect second matching with one odd cycle, number its
+vertices consecutively from zero. Make four choices of second
+edges. In choice $i$, leave vertex $i$ unmatched on the odd
+cycle, taking indices modulo its length, and take alternation
+$i\bmod 2$ on every even cycle. Choices zero and one are disjoint
+as sets of second edges. The same holds for choices two and
+three. Each second edge occurs at most twice, so allocate a
+different output port to each occurrence. For each of the four
+choices, join its allocated ports by a balanced comparison
+tree. The four trees have disjoint ports, and their $h-1$
+layers produce four saturated supports.
+
+A deletion in a pair omitted by one of the choices leaves that
+support intact. For any other deletion its cut-one port belongs
+to at most two of the choices. Two choices that avoid the port
+each keep a large support. With an odd cycle of length at least
+five, the four omitted pairs are distinct. With an odd triangle,
+each triangle vertex already has an intact support. A deletion
+on an even cycle leaves the two choices using the other
+alternation. Those two choices omit different triangle vertices.
+In either case the two surviving supports omit different pairs,
+so their union reaches the required size.
+
+On eighteen wires the replay checks the construction on all
+1,962 signed projections of the 109 starts. The support property
+therefore has an exact ceiling of 302 structural exclusions on
+the two-layer cover, even when all signed deletions share the
+same added matchings. The 109 witnesses claim structural
+feasibility through layer four. The sorting premise on seventeen
+wires remains open.
+
+#### Rescheduling the seventeen-wire premise
+
+Fix a comparator order on each wire. The earliest schedule
+after fixing the first two layers maximizes every structural
+support at any later cut among schedules preserving that order.
+Each gate receives the first time after its predecessors on
+its two wires, so the earliest schedule has completed a
+superset of the gates completed by any other schedule at the
+cut. On a wire, adding its next gate can only enlarge its
+structural support. Rescheduling keeps the computed function,
+since any change of order concerns disjoint comparisons.
+
+It thus suffices for the 302-start reduction to prove the
+seventeen-wire property for the earliest schedules with the
+first two layers held fixed. The transfer already bounds the
+union over every possible next pair of matchings. This weakens
+the universal claim about the seventeen-wire sorter without
+changing which starts it would close.
+
+The opposite calculation tests a fixed comparator order for a
+counterexample to the stronger claim. Schedule each gate as
+late as its successors allow. This minimizes the cut supports.
+The two known depth-ten controls both have minimum support
+union of size sixteen. Their latest schedules sort on all
+Boolean inputs.
+
 ### A six-wire path restriction for 210 starts
 
 A different sufficient condition concerns just the first two

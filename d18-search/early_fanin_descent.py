@@ -72,18 +72,31 @@ def deletion_matching(contacts):
     return tuple(perfect(((1 << len(contacts)) - 1) ^ (1 << i)) for i in range(len(contacts)))
 
 
+def closed_cycles(contacts):
+    """Read the physical second edges around each contracted cycle."""
+    if any(len(row) != 2 for row in contacts):
+        return ()
+    remaining = set(range(len(contacts)))
+    cycles = []
+    while remaining:
+        start = current = min(remaining)
+        previous = None
+        order = []
+        while current in remaining:
+            remaining.remove(current)
+            next_vertex, edge = next(pair for pair in contacts[current] if pair[1] != previous)
+            order.append(edge)
+            current, previous = next_vertex, edge
+        if current != start:
+            raise ValueError('A contracted cycle reached a different component')
+        cycles.append(tuple(order))
+    return tuple(cycles)
+
+
 def cycle_edges(contacts):
     """Read the physical second edges around a single contracted cycle."""
-    if any(len(row) != 2 for row in contacts):
-        return None
-    order = []
-    current, previous = 0, None
-    while True:
-        next_vertex, edge = next(pair for pair in contacts[current] if pair[1] != previous)
-        order.append(edge)
-        current, previous = next_vertex, edge
-        if current == 0:
-            return tuple(order) if len(order) == len(contacts) else None
+    cycles = closed_cycles(contacts)
+    return cycles[0] if len(cycles) == 1 else None
 
 
 def cyclic_layers(cycle):
@@ -93,6 +106,49 @@ def cyclic_layers(cycle):
     third = tuple((blocks[i][1], blocks[(i + 1) % size][0]) for i in range(size))
     fourth = tuple((third[i][1], third[(i + 2) % size][0]) for i in range(size))
     return tuple(tuple(sorted(tuple(sorted(edge)) for edge in layer)) for layer in (third, fourth))
+
+
+def joint_union_layers(cycles):
+    """Build common support trees for a power of two plus one first pairs."""
+    odd = [cycle for cycle in cycles if len(cycle) % 2]
+    if len(odd) != 1:
+        return None
+    cycle, = odd
+    even = tuple(part for part in cycles if len(part) % 2 == 0)
+    available = {edge: list(edge) for part in cycles for edge in part}
+    block_count = (len(available) - 1) // 2
+    if block_count < 1 or block_count & (block_count - 1):
+        raise ValueError('The contracted graph does not have a power of two plus one vertices')
+    layers = [[] for _ in range(block_count.bit_length() - 1)]
+    for offset in range(4):
+        blocks = tuple(cycle[(offset + i) % len(cycle)] for i in range(1, len(cycle), 2))
+        blocks += tuple(edge for part in even for edge in part[offset % 2::2])
+        ports = tuple(available[edge].pop() for edge in blocks)
+        for layer in layers:
+            layer.extend(tuple(sorted(edge)) for edge in zip(ports[::2], ports[1::2], strict=True))
+            ports = ports[::2]
+    return tuple(tuple(sorted(layer)) for layer in layers)
+
+
+def check_joint_union(prefix, tail):
+    """Verify the common support trees on every normalized deletion."""
+    width = 2 * len(prefix[0])
+    for layer in tail:
+        if len({wire for edge in layer for wire in edge}) != 2 * len(layer):
+            raise ValueError('The support union construction did not realize matchings')
+    for a, b in prefix[0]:
+        for deleted, sign in ((a, -1), (b, 1)):
+            supports = support_trace(width, (*prefix, *tail), deleted, sign)
+            if large_support_union(supports, width - 3).bit_count() < width - 2:
+                raise ValueError('The common layers leave a deficient signed deletion')
+
+
+def large_support_union(supports, minimum):
+    union = 0
+    for support in supports:
+        if support.bit_count() >= minimum:
+            union |= support
+    return union
 
 
 def essential_inputs(function, variables):
@@ -165,6 +221,7 @@ def audit():
     tally = Counter()
     large_support_tally = Counter()
     omitted_pair_tally = Counter()
+    joint_union = Counter()
     for record in cases:
         prefix = tuple(tuple(map(tuple, layer)) for layer in record['layers'])
         first, second = prefix
@@ -173,8 +230,8 @@ def audit():
             raise ValueError('The two-layer prefix is not in the cover normal form')
         pair_of, contacts = contracted_graph(first, second)
         possible = deletion_matching(contacts)
-        cycle = cycle_edges(contacts)
-        if all(possible) != (cycle is not None):
+        cycles = closed_cycles(contacts)
+        if all(possible) != (len(cycles) == 1):
             raise ValueError('The deletion test disagrees with the cycle characterization')
         limits = [None] * WIDTH
         large_supports = [None] * WIDTH
@@ -189,10 +246,16 @@ def audit():
         row = dict(case=record['case_id'], second=len(second), limits=limits,
                    large_supports=large_supports)
         row['six_wire_paths'] = tuple(six_wire_path_projections(prefix))
-        if cycle is not None:
-            tail = cyclic_layers(cycle)
+        if len(cycles) == 1:
+            tail = cyclic_layers(cycles[0])
             check_shared(prefix, tail)
             row['common_layers'] = tail
+        union_tail = joint_union_layers(cycles)
+        if (union_tail is not None) != (min(mask.bit_count() for mask in large_supports) >= 16):
+            raise ValueError('The common construction disagrees with the per-deletion support bounds')
+        if union_tail is not None:
+            check_joint_union(prefix, union_tail)
+            joint_union[tuple(sorted(map(len, cycles)))] += 1
         rows.append(row)
         tally[min(limits)] += 1
         large_support_tally[len(second), min(mask.bit_count() for mask in large_supports)] += 1
@@ -206,10 +269,15 @@ def audit():
             omitted_pair_tally[len(second) - 1] += 1
     return dict(cover_sha256=digest, by_limit=tally,
                 by_large_support=[(*key, n) for key, n in sorted(large_support_tally.items())],
-                by_restricted_second_size=omitted_pair_tally, cases=rows)
+                by_restricted_second_size=omitted_pair_tally,
+                joint_union=[(*key, count) for key, count in sorted(joint_union.items())], cases=rows)
 
 
 def check_controls():
+    from component_segment_barrier import dependencies
+    from extreme_wire_lift import gate_times
+    from netsat import verify_all
+
     variables = variable_tables(WIDTH - 1)
     for name in CONTROL_NETWORKS:
         path = HERE.parent / name
@@ -224,6 +292,17 @@ def check_controls():
         if not histogram[16]:
             raise ValueError('The conjecture fails on a known depth-ten sorter')
         print(f'{path.name} has {histogram[16]} sixteen-variable columns at cut four.')
+        gates = tuple(tuple(edge) for layer in layers for edge in layer)
+        predecessors, successors = dependencies(gates, 17)
+        _, latest = gate_times(predecessors, successors, 10)
+        last_schedule = tuple(tuple(gate for gate, time in zip(gates, latest, strict=True) if time == t)
+                              for t in range(1, 11))
+        if not verify_all(17, last_schedule):
+            raise ValueError('The latest schedule of the same comparator order does not sort')
+        count = large_support_union(support_trace(17, last_schedule[:4]), 15).bit_count()
+        if count != 16:
+            raise ValueError('The minimum support union for this comparator order changed')
+        print(f'{path.name} has a cut-four support union of {count} in its latest schedule.')
 
     path = HERE / 'results' / 'nine-profile-sharpness-recovery.json'
     example = read_records(path)['records'][0]['result']['network']
@@ -287,6 +366,8 @@ def main():
     print('Starts omitting a first pair by projected second-layer size',
           dict(sorted(data['by_restricted_second_size'].items())))
     print('Starts with a common four-layer continuation', sum('common_layers' in row for row in data['cases']))
+    print('Starts meeting the support-union premise on all 18 deletions with the same two matchings',
+          sum(row[-1] for row in data['joint_union']))
     check_controls()
     check_six_wire_core()
     path_cases = [row['six_wire_paths'] for row in data['cases'] if row['six_wire_paths']]
