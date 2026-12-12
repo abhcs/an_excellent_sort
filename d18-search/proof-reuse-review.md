@@ -1178,6 +1178,72 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3.12 d18-search/fanin_preparation_limits.py
 ~~~
 
+#### Sharing rank meetings and signed cubes on the same ending
+
+The same omitted-pair prefix has a 702-word cut-four image.
+Suppose the image contains all four rows obtained by varying two
+coordinates $a,b$ while fixing the other coordinates. Regard the
+fixed zeros and ones as signed sentinels. Any suffix that sorts the
+image sorts these two reals, by the zero-one principle. The two
+reals must meet in a comparison and finish at the adjacent ranks
+$r,r+1$, where $r$ is the number of low sentinels. Different
+rectangles of rows can therefore require different adjacent-rank
+meetings for the same pair of cut wires.
+
+The control gives 697 distinct requests $(a,b,r)$. They jointly
+rule out every cut-wire relabeling of three six-layer layouts.
+Fix a cut wire and a proposed position for it in the layout.
+Each of the other wires must occupy a different slot that allows
+all meetings with the fixed wire. A bipartite matching checks
+the simultaneous assignment. The table gives a cut wire for
+which every proposed position fails this test.
+
+| Six-layer layout | Cut wire with no placement |
+| --- | ---: |
+| A normalized layout with full structural reach | 8 |
+| Last six layers of the first saved depth-ten sorter | 3 |
+| Last six layers of the Dobbelaere depth-ten sorter | 4 |
+
+A separate normalized six-layer layout realizes all 697
+meetings at once. The control also contains nine six-dimensional
+cubes. For each cube, the two extreme Boolean corners determine
+the positions of all six real tracks throughout any one proposed
+ending. Propagating these corners gives exact counts of
+comparisons between two real tracks. The meeting layout yields
+counts $6,6,7,7,8,8,8,8,9$ in these nine views. Each view
+requires at least twelve comparisons by the
+[six-wire size bound](https://imada.sdu.dk/u/lcf/pubs/paper44.pdf#page=5).
+Thus even a layout that satisfies every separate rank meeting
+can violate the simultaneous signed restrictions.
+
+The [replay](fanin_rank_meetings.py) verifies these statements
+without searching over suffix matchings. The six-layer
+obligation with both families of requirements remains open.
+
+The same replay tests the three
+[shared products covering 207 starts](#one-shared-poset-and-three-signed-views).
+The saved eight-layer baseline merger passes every rectangle
+meeting request on each product. It also passes both the
+comparison-count and dependency-depth bounds on every cube with
+seven, eight or nine free coordinates, after removing comparisons
+with fixed relative order. Direct evaluation on those same signed
+inputs finds failures in every product.
+
+| Product rows | Rectangle meetings met | Seven-real cubes passing budgets | Eight-real cubes passing budgets | Nine-real cubes passing budgets | Nine-real cubes with an unsorted row |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2,048 | 1,110 | 372 | 41 | 2 | 2 |
+| 2,192 | 1,182 | 374 | 41 | 2 | 2 |
+| 2,736 | 1,281 | 471 | 47 | 2 | 1 |
+
+Thus the same layout obeys the listed conditions on all three
+products. The ordered comparison outcomes in the signed views
+impose a stronger requirement.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/fanin_rank_meetings.py
+~~~
+
 ### Joint cut-four fan-in for 234 starts
 
 The following weaker open condition would exclude **234 of the 411
