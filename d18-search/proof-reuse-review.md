@@ -1150,6 +1150,94 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   --prefix-cuts d18-search/results/six-wire-path-prefix-cuts.json.gz
 ~~~
 
+#### Five-wire state bounds shared across the products
+
+The three complete products can be covered by **159 signed five-wire
+cubes**. Each cube carries the set of products that contain it. In a
+full poset image, a cube is present exactly when the free coordinates
+form an antichain and both extreme corners are present. A relation
+between two free coordinates would lose one of their four assignments.
+For every other relation, the extreme corners already check its
+worst case. The checker verifies each selected cube by checking all
+32 corners in each product that uses it.
+
+There is also a cover by five-wire cubes for every original two-layer
+start. The [exact nine-wire cover](nine-wire-prefix-cover.md) gives
+products of disjoint sorted pairs and singletons. Fixing one member
+of a sorted pair to either signed extreme covers its three states
+using two one-real cubes. Taking the product of these choices with
+the singletons leaves at least five reals since there are at most
+four sorted pairs. Fix any extra reals in every possible way.
+This gives the full row set as a union of five-real cubes. Their
+physical comparisons and sentinel destinations still have to agree.
+
+For one cube, delete the fixed low and high tracks. Record the five
+live wires by their Boolean columns on the 32 local inputs, and
+identify states that differ by a fixed wire relabeling. A comparison
+of columns $A,B$ replaces them by $A\cap B,A\cup B$. Comparable
+columns can be left out of a minimum schedule in this representation.
+For incomparable columns the potential $\sum_A |A|^2$ increases
+by $2|A\setminus B||B\setminus A|$. The finite state graph is
+acyclic. All parallel comparison steps can be linearized, so it
+suffices to generate reachable states with single comparisons.
+In decreasing potential order, take the minimum successor cost plus
+one over single comparisons for size and over disjoint matchings for
+depth. A chain of columns has zero remaining cost. The **43,337**
+states reproduce the five-wire minima of nine comparisons and five
+layers. Allowing an arbitrary fixed ordering of the terminal columns
+can only lower the cost for any physical placement.
+
+The baseline merger retains fewer than nine real comparisons in
+20 cubes shared by all three products. The state table also finds
+two shared cubes whose images at merger cut six need three more
+layers. This exceeds the two layers available. The first obstruction
+can be identified from three sampled rows and the second from five.
+For either witness, no reachable state sortable in two layers has
+the same unordered column signature on the chosen sample. The
+second projected image contains ten distinct rows and contains no
+three-wire cube, so a three-wire cube test would miss it. Both
+obstructions reject a known schedule for the easier 1,408-row
+product. They leave the whole-start lower bound open.
+
+#### A static preparation test on the three products
+
+A signed face is the complete image of the poset induced on its free
+coordinates if both extreme corners are present. All relations
+involving a fixed coordinate follow from those two corners. The
+induced order can be prepared with one comparison for every comparable
+pair. Process the upper endpoints in increasing order, and process
+their predecessors in increasing order. Lowering a predecessor
+preserves earlier inequalities to its successors. It also preserves
+the inequalities from its own predecessors, which have already been
+compared to the current upper endpoint by transitivity. Every row
+satisfying the order is fixed by these comparisons.
+
+If a width-$r$ face has a preparation of fewer than
+$2r-18-\lfloor r/2\rfloor$ comparisons, the face cannot be sorted
+in eight layers. Appending the first matching of a hypothetical
+completion to the preparation would contradict the [seven-layer
+preparation bound](#seven-comparisons-in-arbitrary-preparation-layers).
+This test only uses the shared images at the two-layer cut.
+
+The replay computes the minimum induced relation count over all valid
+signed faces at widths 13 through 17. The table gives its excess over
+the eight-layer preparation lower bound.
+
+| Product rows | 13 reals | 14 reals | 15 reals | 16 reals | 17 reals |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 2,048 | 7 | 9 | 11 | 15 | 20 |
+| 2,192 | 7 | 9 | 11 | 14 | 17 |
+| 2,736 | 6 | 8 | 9 | 12 | 14 |
+
+The direct comparison-per-relation test leaves all three products open.
+The relation count is the cost of this particular preparation, and
+the calculation gives no lower bound on a different preparation.
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3.12 d18-search/five_wire_cube_cover.py
+~~~
+
 ### A limit of the six-layer preparation budgets
 
 Use the first four layers of the
