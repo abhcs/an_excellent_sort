@@ -104,6 +104,10 @@ matchings open. Refuting the four would raise $C_8(17)$ to nine.
 The probes with a 22-second limit per image were all inconclusive.
 This equality reduction leaves the 411 full D(18) obligations open.
 
+The [shared signed matching check](preparation-equality-scopes.md)
+subsequently refutes 55 of these sixteen-wire hosts and covers
+the remaining 86 by three thirteen-wire images.
+
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3.12 d18-search/eight_layer_preparation.py
