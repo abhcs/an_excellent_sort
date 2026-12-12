@@ -262,6 +262,53 @@ The depth-optimal 9-sorter on Dobbelaere's list shows the bound is tight. Its gr
 single path ending at the idle channel 6, so the placement of Lemma 1 is forced: $X=\{3,4,5,7\}$. Its
 five reals then meet in exactly layers 3 to 7, five layers, as $D(5)=5$ requires.
 
+### The exact limit of a two-layer restriction
+
+For any two matching layers, let $G$ be the union of their edges. The largest
+set of output coordinates on which their image realizes every Boolean
+assignment has size
+
+$$
+\alpha(G)=\sum_{C\text{ a component of }G}\left\lceil |C|/2\right\rceil.
+$$
+
+This upper bound allows the other output bits and the entire preimage to
+depend on the chosen assignment. The same maximum is attained with all
+other output coordinates fixed. To attain it, select a larger color class
+in each alternating path or cycle. Fix each unselected input to a signed
+extreme, choosing the sign to keep it on its port of the first comparison
+when it has one. Each comparison in either layer meets a fixed value.
+The selected inputs arrive in distinct output positions by fixed routing,
+giving the full signed cube.
+
+For the upper bound, no set with all assignments can include both
+outputs of a second-layer comparison, since the minimum cannot exceed the
+maximum. This gives the required bound on each cycle, each isolated
+vertex and each path with at least one end edge in the second layer.
+
+The remaining component is a path on $2m$ wires that begins and ends
+with a first-layer edge. Selecting more than $m$ coordinates requires
+both end wires and exactly one output of each of the $m-1$ second-layer
+comparisons. Label the first idle endpoint 1 if it is a minimum port
+in its first-layer comparison, and 0 if it is a maximum port. This
+forces the bit at the opposite port of that comparison to be the same.
+Walk along the path. At each second-layer comparison one of its input
+bits is now forced. If this bit is 0 and the selected output is the
+minimum, request a 1 there and obtain an impossibility. If the forced
+bit is 1 and the selected output is the maximum, request a 0 to obtain
+an impossibility. In the other two cases, the selected output equals
+the other input bit. Use it to force that bit to the extremum that
+propagates across the next first-layer comparison. If the walk reaches
+the last endpoint, request the opposite of its forced bit. In every
+case there is a missing assignment on the selected coordinates. □
+
+All 411 normalized eighteen-wire starts have a perfect first matching.
+Their two-layer images therefore have maximum signed-cube dimension
+nine. Even allowing a different preimage for every assignment cannot
+extract ten free coordinates there. Blinding two layers and applying
+the depth bound for the free coordinates can give only $2+D(9)=9$
+on these starts.
+
 ---
 
 ## 3. Why seven is different

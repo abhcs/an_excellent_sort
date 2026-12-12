@@ -34,6 +34,12 @@ selected branches measure the reach of their lemmas on those
 branches. The denominator for complete exclusions is the
 [411-start cover](results/complete18-d10/audit.json).
 
+The [exact two-layer restriction bound](../depth-hand-proofs/README.md#the-exact-limit-of-a-two-layer-restriction)
+shows that nine is the maximum number of arbitrary output coordinates
+in every start. Even allowing the other coordinates to vary with each
+assignment cannot yield a larger cube. A stronger whole-start
+reduction needs to retain information about the prepared coordinates.
+
 [Joint signed cut requirements](merger-rank-capacity.md#one-matching-must-satisfy-every-signed-cut)
 exclude all four remaining layers on 115 sampled six-layer
 prefixes. For each prefix, five to twenty ten- and fourteen-wire
