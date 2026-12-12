@@ -1,7 +1,8 @@
 """Verify a single eight-layer merger obligation shared by 206 D(18) starts."""
 
 from argparse import ArgumentParser
-from collections import defaultdict
+from collections import Counter, defaultdict
+from itertools import combinations
 import json
 from pathlib import Path
 
@@ -9,13 +10,22 @@ from common_endpoint_merger import (
     ENDPOINTS, EXTRA, HIGH, LOW, MAJORITY_ROWS, ORDINARY, SYMMETRIC_ROWS, WIDTH,
     full_words, ordinary_words,
 )
+from common_merger_first_ranks import common_activity_intervals, rank_masks
 from common_merger_host_cover import SORTERS, align, census, replay_sorters
 from diamond_classes import mapped_image
+from netsat import apply_layers, sorted_mask
+from ordered_rank_paths import common_ordered_requirements, failed_ordered_requirements
+from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
 from preparation_image_cover import fastcore
 from two_layer_cover import network
 
 
 WITNESS = Path(__file__).with_name('results') / 'common-merger-majority-1449.json'
+MERGER = WITNESS.with_name('common-merger-majority-1449-sorter.json')
+ROUTED = WITNESS.with_name('common-merger-majority-1449-routed.json')
+SHARED = WITNESS.with_name('common-merger-majority-1449-shared.json')
+CLAUSES = WITNESS.with_name('common-merger-majority-1449-host-clauses.json')
+HOST_PAIR = (124032, 124160)
 
 
 def check_fixed_alignment(data, accepted):
@@ -37,7 +47,106 @@ def check_fixed_alignment(data, accepted):
               f'in the fixed {size}-row alignment.')
 
 
-def replay(*, fixed_alignments=False):
+def check_merger(rows, path):
+    layers = json.loads(path.read_text())['layers']
+    if len(layers) != 8 or any(
+        len({v for edge in layer for v in edge}) != 2 * len(layer)
+        or any(not 0 <= a < b < WIDTH for a, b in layer) for layer in layers
+    ):
+        raise ValueError('The common-row merger must have eight valid matchings')
+    if any(apply_layers(layers, word) != sorted_mask(WIDTH, word.bit_count()) for word in rows):
+        raise ValueError('The common-row merger does not sort all 1449 rows')
+    return layers
+
+
+def has_interval_reaches(layers):
+    for t in range(len(layers)):
+        for ranks in rank_masks(WIDTH, layers[t:]):
+            span = ranks.bit_length() - (ranks & -ranks).bit_length() + 1
+            if ranks.bit_count() != span:
+                return False
+    return True
+
+
+def check_complete_routes(layers, required, pairs, bounds):
+    if failed_ordered_requirements(layers, required):
+        raise ValueError('The routed merger fails a shared ordered triple')
+    reach = adjacent_pair_reach(WIDTH, layers)
+    if any(not (reach[a, b] >> rank & 1) for a, b, rank in pairs):
+        raise ValueError('The routed merger fails a shared two-route requirement')
+    mates = {a: b for x, y in layers[0] for a, b in ((x, y), (y, x))}
+    for wire, ranks in enumerate(rank_masks(WIDTH, layers[1:])):
+        lo, hi = bounds[wire, mates.get(wire, wire)]
+        required_ranks = (1 << (hi + 1)) - (1 << lo)
+        if required_ranks & ~ranks:
+            raise ValueError('The routed merger fails a shared first-activity interval')
+
+
+def check_complete_images(hosts, rows, merger):
+    controls = json.loads(SORTERS.read_text())
+    smaller = controls['1122']
+    former = adjacent_pair_reach(WIDTH, smaller)
+    if any(not (former[a, b] >> rank & 1) for a, b, rank in common_pair_requirements(WIDTH, (rows,))):
+        raise ValueError('The 1122-row merger does not pass the older pair test on the common rows')
+    required = common_ordered_requirements(WIDTH, hosts)
+    size = sum(ranks.bit_count() for ranks in required.values())
+    if size != 24_311 or not (required[(3, 7, 14)] >> 7 & 1):
+        raise ValueError('The shared ordered rank requirements changed')
+    core = common_ordered_requirements(WIDTH, (rows,))
+    if sum(ranks.bit_count() for ranks in core.values()) != 18_958:
+        raise ValueError('The common row family has different ordered rank requirements')
+    failed = failed_ordered_requirements(smaller, core)
+    if ((3, 7, 14), 7) not in failed:
+        raise ValueError('The shared three-route witness ceased to separate the tests')
+    print(f'{size:,} ordered three-route demands hold on all complete images, '
+          f'including {sum(ranks.bit_count() for ranks in core.values()):,} from the common rows.')
+    print('The 1122-row merger passes the common rows’ pair checks and fails their ordered triple check.')
+    if failed_ordered_requirements(merger, core):
+        raise ValueError('The common-row merger fails its own ordered route requirements')
+    missed = len(failed_ordered_requirements(merger, required))
+    if not missed:
+        raise ValueError('The complete images no longer strengthen the shared row family')
+    print(f'The 1449-row merger fails {missed} ordered three-route demands from the complete images.')
+    pairs = common_pair_requirements(WIDTH, hosts)
+    bounds = common_activity_intervals(WIDTH, hosts)
+    routed = check_merger(rows, ROUTED)
+    check_complete_routes(routed, required, pairs, bounds)
+    if has_interval_reaches(routed) or not has_interval_reaches(routed[-3:]):
+        raise ValueError('The routed merger no longer separates the tail interval scopes')
+
+    combined = check_merger(rows, SHARED)
+    check_complete_routes(combined, required, pairs, bounds)
+    if not has_interval_reaches(combined):
+        raise ValueError('The combined merger must meet every rank-interval condition')
+    if (any(not host.intersection(HOST_PAIR) for host in hosts)
+            or tuple(sum(word in host for host in hosts) for word in HOST_PAIR) != (96, 91)):
+        raise ValueError('The two-row disjunction does not cover the complete images')
+    if any(apply_layers(combined, word) == sorted_mask(WIDTH, word.bit_count()) for word in HOST_PAIR):
+        raise ValueError('The two-row disjunction no longer separates the combined merger')
+    print('Another merger passes the shared routes and every interval cut. '
+          f'It fails both rows of the {HOST_PAIR[0]}/{HOST_PAIR[1]} disjunction shared by all complete images.')
+
+    membership = defaultdict(int)
+    for i, host in enumerate(hosts):
+        for word in host:
+            membership[word] |= 1 << i
+    all_hosts = (1 << len(hosts)) - 1
+    if {word for word, mask in membership.items() if mask == all_hosts} != rows:
+        raise ValueError('The intersection of the complete images changed')
+    groups = Counter(mask for mask in membership.values() if mask != all_hosts)
+    covers = tuple((a, b) for a, b in combinations(groups, 2) if a | b == all_hosts)
+    used = {mask for cover in covers for mask in cover}
+    expanded = sum(groups[a] * groups[b] for a, b in covers)
+    if (len(covers), len(used), sum(groups[mask] for mask in used), expanded) != (334, 173, 2205, 117720):
+        raise ValueError('The complete-image bundle count changed')
+    print(f'The {expanded:,} covering row pairs factor into {len(covers)} disjunctions of row bundles.')
+    clauses = json.loads(CLAUSES.read_text())
+    if len(clauses) != 7 or any(not host.intersection(clause) for host in hosts for clause in clauses):
+        raise ValueError('A saved row disjunction misses a complete image')
+    print(f'All {len(clauses)} saved row disjunctions cover every complete image.')
+
+
+def replay(*, fixed_alignments=False, ordered_routes=False, verify_routes=True):
     proof = json.loads(WITNESS.read_text())
     data = census()
     if proof['cover_sha256'] != data['cover_sha256']:
@@ -48,10 +157,12 @@ def replay(*, fixed_alignments=False):
     if len(ordinary) != 483 or not original < ordinary:
         raise ValueError('The strengthened row family changed')
     sorted_chain = {(1 << WIDTH) - (1 << i) for i in range(WIDTH + 1)}
-    if not sorted_chain <= full_words(ordinary):
+    rows = full_words(ordinary)
+    if not sorted_chain <= rows:
         raise ValueError('The standardization requires the whole sorted chain')
 
     checked = set()
+    hosts = []
     for entry in proof['placements']:
         shape, order, dual = entry['shape'], entry['order'], entry['dual']
         if (not 0 <= shape < len(data['shapes']) or shape in checked
@@ -62,6 +173,9 @@ def replay(*, fixed_alignments=False):
         image = fastcore.outputs(ORDINARY, network(tuple(ordinary_shape)))
         if not mapped_image(ordinary, order, dual) <= image:
             raise ValueError(f'The placement in shape {shape} omits a required row')
+        if ordered_routes:
+            inverse = tuple(sorted(range(ORDINARY), key=order.__getitem__))
+            hosts.append(full_words(mapped_image(image, inverse, dual)))
         checked.add(shape)
     covered = {case for case, projections in data['witnesses'].items()
                if any(shape in checked for _, _, shape in projections)}
@@ -74,25 +188,48 @@ def replay(*, fixed_alignments=False):
         raise ValueError('The two saved mergers no longer separate the row families')
     print(f'Verified 1449 rows in signed projections of {len(covered)} starts via {len(checked)} shapes.')
     print('The 945- and 1122-row mergers fail on 15 and 14 ordinary words, respectively.')
+    merger = check_merger(rows, MERGER)
+    if not has_interval_reaches(merger):
+        raise ValueError('The common-row merger has a gap in its structural rank reach')
+    print('An eight-layer merger sorts all 1449 rows and has interval reaches at every cut.')
     if fixed_alignments:
         check_fixed_alignment(data, controls['1122'])
-    return dict(ordinary=sorted(ordinary), cases=sorted(covered))
+    result = dict(ordinary=sorted(ordinary), cases=sorted(covered))
+    if ordered_routes:
+        if verify_routes:
+            check_complete_images(hosts, rows, merger)
+        result['route_hosts'] = tuple(hosts)
+    return result
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--fixed-alignments', action='store_true', help='also check the previous alignments')
+    parser.add_argument('--ordered-rank-paths', action='store_true',
+                        help='verify and use requirements on ordered triples of rank paths')
+    parser.add_argument('--interval-cuts', action='store_true',
+                        help='keep structural rank reaches as intervals at every later cut in the search')
+    parser.add_argument('--host-clauses', action='store_true',
+                        help='learn shared disjunctions from rows that fail on every complete image')
     parser.add_argument('--search-seconds', type=float, help='test the single shared merger with a time limit')
     args = parser.parse_args()
     if args.search_seconds is not None and args.search_seconds <= 0:
         parser.error('--search-seconds must be positive')
-    core = replay(fixed_alignments=args.fixed_alignments)
+    ordered_routes = args.ordered_rank_paths or args.host_clauses
+    core = replay(fixed_alignments=args.fixed_alignments, ordered_routes=ordered_routes,
+                  verify_routes=args.search_seconds is None)
+    route_hosts = core.pop('route_hosts', ())
     if args.search_seconds is not None:
         from common_merger_host_search import search
 
-        controls = tuple(json.loads(SORTERS.read_text()).values())
+        controls = (*json.loads(SORTERS.read_text()).values(), json.loads(MERGER.read_text())['layers'])
+        if route_hosts:
+            controls = (json.loads(SHARED.read_text())['layers'], json.loads(ROUTED.read_text())['layers'], *controls)
         print(search((core,), controls, seconds=args.search_seconds, solver='cadical195', endgame=True,
-                     rank_paths=True, paired_rank_paths=True, first_rank_paths=True, shared_ending=True))
+                     rank_paths=True, paired_rank_paths=True, first_rank_paths=True, shared_ending=True,
+                     ordered_rank_paths=ordered_routes, route_hosts=route_hosts,
+                     interval_cuts=args.interval_cuts,
+                     host_clauses=json.loads(CLAUSES.read_text()) if args.host_clauses else None))
 
 
 if __name__ == '__main__':

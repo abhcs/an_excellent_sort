@@ -47,9 +47,12 @@ such a pair is impossible in a depth-ten seventeen-wire sorter would
 exclude all 298 starts.
 A [single 1,449-row merger problem](merger-rank-capacity.md#one-strengthened-row-family-for-206-starts)
 is shared by 206 of those starts after signed projection and
-relabelling. Both saved eight-layer mergers fail on it. Proving
-that it needs nine layers would exclude all 206 starts. The
-common merger bound remains open.
+relabelling. An eight-layer merger sorts the common rows.
+Another also passes the shared rank-route and rank-interval
+checks. The complete projections impose a further
+[two-row disjunction](merger-rank-capacity.md#a-disjunction-from-the-complete-images)
+that both mergers violate. The full eight-layer obligation
+remains open.
 A [complete projected host cover](merger-rank-capacity.md#replaying-the-complete-projected-images)
 reduces 208 starts to 100 aligned seventeen-wire images.
 The 945-row and 1,122-row common subimages both have

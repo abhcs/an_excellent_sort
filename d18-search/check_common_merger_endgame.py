@@ -10,6 +10,7 @@ from common_merger_first_ranks import (
 from common_merger_host_search import HostModel, required_output_ranks
 from ending_state_conflicts import conflicts, subset_fits
 from netsat import apply_layers, prefix_images, sorted_mask, verify_all, window
+from ordered_rank_paths import common_ordered_requirements, ordered_paths, require_ordered_paths
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
 from rank_activity import bit_positions
 from relabel import relabel_vec, untangle
@@ -302,10 +303,107 @@ def check_encoding():
     print(f'{cases} host disjunctions agree with enumeration, including {solutions} positive controls.')
 
 
+def check_ordered_paths():
+    def chase(order, network):
+        states = {order}
+        for layer in network:
+            for a, b in layer:
+                after = set()
+                for positions in states:
+                    if a in positions and b in positions:
+                        i, j = sorted((positions.index(a), positions.index(b)))
+                        updated = list(positions)
+                        updated[i], updated[j] = a, b
+                        after.add(tuple(updated))
+                    else:
+                        after.add(positions)
+                        if (a in positions) != (b in positions):
+                            after.add(tuple(b if wire == a else a if wire == b else wire for wire in positions))
+                states = after
+        return states
+
+    width = 5
+    cases = 0
+    for network in NETWORKS:
+        starts = ordered_paths(network)
+        for order in permutations(range(width), 3):
+            ends = chase(order, network)
+            for rank in range(width - 2):
+                target = tuple(range(rank, rank + 3))
+                expected = target in ends
+                if (order in starts(target)) != expected:
+                    raise ValueError('Forward and backward ordered-route replay disagree')
+                model = HostModel(width, 4, range(1 << width), 'cadical195', endgame=True)
+                pins = [literal if edge in layer else -literal
+                        for layer, gates in zip(network, model.g, strict=True) for edge, literal in gates.items()]
+                require_ordered_paths(model, order, rank)
+                if model.S.solve(assumptions=pins) != expected:
+                    raise ValueError('The ordered-route SAT encoding disagrees with forward replay')
+                model.S.delete()
+                cases += 1
+
+    network = (((0, 3), (1, 2)), ((0, 1), (2, 3)), ((0, 2), (1, 3)))
+    order, target = (1, 2, 0), (0, 1, 2)
+    starts = ordered_paths(network)
+    if (order in starts(target) or not any(choice in starts(target) for choice in permutations(order))
+            or not all((order[i], order[j]) in starts((target[i], target[j]))
+                       for i, j in combinations(range(3), 2))):
+        raise ValueError('The width-four witness stopped separating ordered triples from pair tests')
+
+    rng = Random(2307)
+    words = tuple(range(1 << width))
+    for _ in range(32):
+        hosts = tuple(set(rng.sample(words, rng.randrange(8, len(words) + 1))) for _ in range(3))
+        masks = common_ordered_requirements(width, hosts)
+        expected = set()
+        for order in permutations(range(width), 3):
+            for rank in range(width - 2):
+                offsets = (0, 1 << order[2], (1 << order[2]) | (1 << order[1]), sum(1 << v for v in order))
+                if all(any(not (base & offsets[-1]) and base.bit_count() == width - 3 - rank
+                           and all(base | offset in host for offset in offsets) for base in host) for host in hosts):
+                    expected.add((order, rank))
+        if {(order, rank) for order, ranks in masks.items() for rank in bit_positions(ranks)} != expected:
+            raise ValueError('Packed ordered-chain requirements disagree with the input rows')
+    print(f'{cases} pinned ordered triples and 32 packed host intersections checked.')
+
+
+def check_interval_cuts():
+    from json import loads
+
+    from common_merger_majority import MERGER, ROUTED, WITNESS
+    from common_endpoint_merger import WIDTH, full_words
+
+    rows = full_words(loads(WITNESS.read_text())['ordinary'])
+    histories = [loads(path.read_text())['layers'] for path in (MERGER, ROUTED)]
+    for interval_cuts in (False, True):
+        model = HostModel(WIDTH, 8, rows, 'cadical195', endgame=True, interval_cuts=interval_cuts)
+        for i, layers in enumerate(histories):
+            comparisons = tuple(set(map(tuple, layer)) for layer in layers)
+            if any(not layer <= gates.keys() for layer, gates in zip(comparisons, model.g, strict=True)):
+                raise ValueError('A pinned interval example contains an unavailable comparison')
+            pins = [literal if edge in layer else -literal
+                    for layer, gates in zip(comparisons, model.g, strict=True) for edge, literal in gates.items()]
+            sorts_ranks = model.S.solve(assumptions=pins)
+            if sorts_ranks != (i == 0 or not interval_cuts):
+                raise ValueError('The encoded intervals disagree with the two merger replays')
+            if sorts_ranks and interval_cuts:
+                assignment = set(model.S.get_model())
+                for cut, reach in model.interval_reaches.items():
+                    expected = reachable_ranks(WIDTH, layers[cut:])
+                    for (wire, rank), flag in reach.items():
+                        value = flag if isinstance(flag, bool) else flag in assignment
+                        if value != (rank in expected[wire]):
+                            raise ValueError('An encoded interval cut has incorrect reach bits')
+        model.S.delete()
+    print('Pinned checks distinguish the two merger witnesses and verify every encoded interval cut.')
+
+
 if __name__ == '__main__':
     check_transport()
     check_rank_paths()
     check_paired_paths()
+    check_ordered_paths()
+    check_interval_cuts()
     check_first_intervals()
     check_shared_ending()
     check_adjacent_thresholds()

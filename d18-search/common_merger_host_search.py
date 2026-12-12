@@ -5,7 +5,7 @@ from collections import defaultdict
 from functools import reduce
 from itertools import combinations
 import json
-from operator import and_
+from operator import and_, or_
 from pathlib import Path
 from random import Random
 from time import monotonic
@@ -15,6 +15,7 @@ from common_merger_first_ranks import common_activity_intervals
 from common_merger_host_cover import SORTERS, align, census, select
 from ending_state_conflicts import conflicts
 from netsat import Model, Solver, neg, sorted_mask, window
+from ordered_rank_paths import common_ordered_requirements, failed_ordered_requirements, require_ordered_paths
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
 from preparation_image_cover import fastcore
 from rank_activity import bit_positions
@@ -36,11 +37,12 @@ def required_output_ranks(width, rows):
 class HostModel(Model):
     """Standard comparator matchings, with optional activation of input rows."""
 
-    def __init__(self, width, depth, rows, solver, *, endgame=False, shared_ending=False):
+    def __init__(self, width, depth, rows, solver, *, endgame=False, shared_ending=False,
+                 interval_cuts=False):
         if endgame and depth < 4:
             raise ValueError('The endgame model requires an unrestricted first layer')
-        if shared_ending and not endgame:
-            raise ValueError('Shared ending states require the normalized last two layers')
+        if (shared_ending or interval_cuts) and not endgame:
+            raise ValueError('Ending states and interval cuts require the normalized last two layers')
         self.n, self.r = width, depth
         self.endgame = endgame
         self.nv = self.ncl = self.ninputs = 0
@@ -50,11 +52,14 @@ class HostModel(Model):
         edges = tuple(combinations(range(width), 2))
         active = fastcore.nonredundant(width, rows)
         last_span = {depth - 3: 7, depth - 2: 3, depth - 1: 1} if endgame else {}
+        if interval_cuts and depth > 4:
+            last_span[depth - 4] = 15
         self.g = []
         for t in range(depth):
             span = last_span.get(t, width - 1)
             self.g.append({(a, b): self.new_var() for a, b in (active if t == 0 else edges)
                            if b - a <= span})
+        self.interval_reaches = {}
         if endgame:
             self.phi = True
             self._phi34()
@@ -62,6 +67,8 @@ class HostModel(Model):
             for (a, b), gate in self.g[-3].items():
                 for rank in range(a + 1, b):
                     self.add([-gate, self.last_two_reaches[a, rank], self.last_two_reaches[b, rank]])
+            if interval_cuts:
+                self._add_interval_cuts()
         for layer in self.g:
             for wire in range(width):
                 incident = tuple(v for edge, v in layer.items() if wire in edge)
@@ -131,12 +138,43 @@ class HostModel(Model):
             else:
                 self.add([current[wire], self.last_two_reaches[wire, zeros - 1]])
 
+    def _add_interval_cuts(self):
+        """Keep exact structural reaches at every cut after the first matching."""
+        later = self.last_two_reaches
+        for t in range(self.r - 3, 0, -1):
+            earlier = {}
+            for wire in range(self.n):
+                for rank in range(self.n):
+                    following = later[wire, rank]
+                    if following is True:
+                        earlier[wire, rank] = True
+                        continue
+                    flag = earlier[wire, rank] = self.new_var()
+                    self.add([neg(following), flag])
+                    self.add([-flag, self.used(t, wire), following])
+            for (a, b), gate in self.g[t].items():
+                for wire, mate in ((a, b), (b, a)):
+                    for rank in range(self.n):
+                        own, other = later[wire, rank], later[mate, rank]
+                        flag = earlier[wire, rank]
+                        self.add([-gate, neg(other), flag])
+                        self.add([-gate, neg(flag), own, other])
+            for (wire, rank), flag in earlier.items():
+                if wire != rank:
+                    inward = rank + (1 if rank < wire else -1)
+                    self.add([neg(flag), earlier[wire, inward]])
+            self.interval_reaches[t] = earlier
+            later = earlier
+
     def require_rank_paths(self, requirements, selectors, pair_requirements=(), first_intervals=None):
         """Share path support for required input-to-output dependencies."""
         if not self.endgame:
             raise ValueError('Rank paths use the normalized final two layers')
         reachable = self.last_two_reaches
         for t in range(self.r - 3, -1, -1):
+            if t in self.interval_reaches:
+                reachable = self.interval_reaches[t]
+                continue
             if t == 0:
                 if first_intervals is not None:
                     self._require_first_activity_ranks(first_intervals, reachable)
@@ -362,10 +400,65 @@ def row_cover(indices, membership, all_hosts, spans):
         remaining &= ~membership[chosen]
 
 
+def complete_host_clauses(model, hosts, saved):
+    """Learn a common row disjunction when a merger fails every complete host."""
+    membership_by_word = defaultdict(int)
+    for i, rows in enumerate(hosts):
+        for word in rows:
+            membership_by_word[word] |= 1 << i
+    words = tuple(sorted(membership_by_word))
+    columns, outputs, membership = column_data(words, membership_by_word)
+    spans = tuple(b - a for a, b in (window(word, WIDTH) for word in words))
+    all_hosts = (1 << len(hosts)) - 1
+    flags = {}
+    learned = set()
+
+    def add(selected):
+        if reduce(or_, (membership[i] for i in selected), 0) != all_hosts:
+            raise ValueError('The failed rows do not cover every complete host')
+        if selected not in learned:
+            for i in selected:
+                if i not in flags:
+                    flags[i] = model.new_var()
+                    model.add_input(words[i], flags[i])
+            model.add([flags[i] for i in selected])
+            learned.add(selected)
+            print(f'Added a {len(selected)}-row disjunction shared by all {len(hosts)} complete images.',
+                  flush=True)
+
+    indices = {word: i for i, word in enumerate(words)}
+    for clause in saved:
+        add(tuple(sorted({indices[word] for word in clause})))
+
+    def refine(network):
+        wrong = tuple(bit_positions(failing_rows(network, columns, outputs)))
+        covered = reduce(or_, (membership[i] for i in wrong), 0)
+        if covered != all_hosts:
+            remaining = next(bit_positions(all_hosts ^ covered))
+            rows = hosts[remaining]
+            for layer in network:
+                rows = fastcore.apply_layer(WIDTH, rows, layer)
+            if rows != frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1)):
+                raise ValueError('The complete host sorter failed direct verification')
+            return False
+        selected = tuple(sorted(row_cover(wrong, membership, all_hosts, spans)))
+        add(selected)
+        return True
+
+    return refine, learned, words
+
+
 def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
-           paired_rank_paths=False, first_rank_paths=False, shared_ending=False, tail_patterns=()):
+           paired_rank_paths=False, first_rank_paths=False, shared_ending=False, tail_patterns=(),
+           ordered_rank_paths=False, route_hosts=(), interval_cuts=False, host_clauses=None):
     """Extra tail certificates must apply to every host in the supplied bank."""
     sets = tuple(full_words(host['ordinary']) for host in bank)
+    if route_hosts and (len(sets) != 1 or any(not sets[0] <= host for host in route_hosts)):
+        raise ValueError('Every route host must contain the single shared row family')
+    learn_host_clauses = host_clauses is not None
+    if learn_host_clauses and not route_hosts:
+        raise ValueError('Learning host clauses requires the complete projected images')
+    route_sets = route_hosts or sets
     sorted_chain = frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1))
     if endgame and any(not sorted_chain <= rows for rows in sets):
         raise ValueError('Transporting the endgame requires the full sorted input chain')
@@ -380,26 +473,36 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
     all_hosts = (1 << len(sets)) - 1
     host_bits = tuple(sum(1 << indices[row] for row in rows) for rows in sets)
     shared = tuple(i for i, bits in enumerate(membership) if bits == all_hosts and spans[i] > 0)
-    model = HostModel(WIDTH, 8, words, solver, endgame=endgame, shared_ending=shared_ending)
+    first_domain = set().union(*route_hosts) if route_hosts else words
+    model = HostModel(WIDTH, 8, first_domain, solver, endgame=endgame, shared_ending=shared_ending,
+                      interval_cuts=interval_cuts)
     if shared_ending:
         pairs, triples = model.ending_conflicts
         print(f'{pairs} incompatible ending-state pairs and {triples} irreducible triples.', flush=True)
     selectors = tuple(model.new_var() for _ in sets)
     model.add(selectors)
-    for rows, selector in zip(sets, selectors, strict=True):
-        model.normalize_first(rows, selector)
+    if not route_hosts:
+        for rows, selector in zip(sets, selectors, strict=True):
+            model.normalize_first(rows, selector)
     for record in tail_patterns:
         model.require_tail_pattern(record['depth'], record['patterns'])
-    pair_requirements = common_pair_requirements(WIDTH, sets) if paired_rank_paths else ()
+    pair_requirements = common_pair_requirements(WIDTH, route_sets) if paired_rank_paths else ()
+    ordered_requirements = common_ordered_requirements(WIDTH, route_sets) if ordered_rank_paths else {}
     if rank_paths or paired_rank_paths or first_rank_paths:
-        requirements = tuple(required_output_ranks(WIDTH, rows) for rows in sets)
-        intervals = common_activity_intervals(WIDTH, sets) if first_rank_paths else None
+        requirements = tuple(required_output_ranks(WIDTH, rows) for rows in route_sets)
+        if route_hosts:
+            requirements = (tuple(reduce(and_, ranks) for ranks in zip(*requirements, strict=True)),)
+        intervals = common_activity_intervals(WIDTH, route_sets) if first_rank_paths else None
         common = model.require_rank_paths(requirements, selectors, pair_requirements, intervals)
         print(f'{sum(ranks.bit_count() for ranks in common)} shared required wire-to-rank paths.',
               flush=True)
     checked_pairs = set()
+    checked_orders = set()
     if pair_requirements:
         print(f'{len(pair_requirements)} two-route requirements shared by all hosts.', flush=True)
+    if ordered_requirements:
+        count = sum(ranks.bit_count() for ranks in ordered_requirements.values())
+        print(f'{count} ordered three-route requirements shared by all hosts.', flush=True)
     failures_by_seed = tuple(failing_rows(seed, columns, output) for seed in seeds)
     best_seed = min(range(len(seeds)),
                     key=lambda j: min((failures_by_seed[j] & host).bit_count() for host in host_bits))
@@ -407,6 +510,11 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
     phases = [v if edge in layer else -v
               for layer, gates in zip(preferred, model.g, strict=True) for edge, v in gates.items()]
     model.S.set_phases(phases)
+    if learn_host_clauses:
+        refine_hosts, learned, complete_words = complete_host_clauses(model, route_hosts, host_clauses)
+        for seed in seeds:
+            if not refine_hosts(seed):
+                return dict(outcome='verified full host merger', layers=seed)
 
     seen = set()
     encoded = 0
@@ -446,7 +554,10 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         if not result:
             return dict(outcome='solver UNSAT, certificate unverified', attempts=attempts,
                         encoded=[words[i] for i in sorted(seen)],
-                        enforced_pair_requirements=sorted(checked_pairs))
+                        enforced_pair_requirements=sorted(checked_pairs),
+                        enforced_ordered_requirements=sorted(checked_orders),
+                        host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]
+                        if learn_host_clauses else [])
         literals = model.S.get_model()
         network = model.network(literals)
         if pair_requirements:
@@ -458,6 +569,13 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
             if violations:
                 model.require_rank_pair(*violations[0])
                 checked_pairs.add(violations[0])
+        if ordered_requirements:
+            failed = failed_ordered_requirements(network, ordered_requirements)
+            if any(request in checked_orders for request in failed):
+                raise ValueError('Direct replay disagrees with a required ordered rank route')
+            if failed:
+                require_ordered_paths(model, *failed[0])
+                checked_orders.add(failed[0])
         bad = failing_rows(network, columns, output)
         counts = [(bad & host).bit_count() for host in host_bits]
         best = min(best, min(counts))
@@ -468,6 +586,17 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                 image = fastcore.apply_layer(WIDTH, image, layer)
             if image != sorted_chain:
                 raise ValueError('The host sorter failed direct verification')
+            if route_hosts:
+                if (pair_requirements and violations) or (ordered_requirements and failed):
+                    continue
+                if learn_host_clauses:
+                    before = len(learned)
+                    if not refine_hosts(network):
+                        return dict(outcome='verified full host merger', layers=network)
+                    if before == len(learned):
+                        raise ValueError('The merger violates a previously encoded host clause')
+                    continue
+                return dict(outcome='verified common-row merger passing the shared route tests', layers=network)
             return dict(outcome='verified host sorter', host=bank[host], layers=network)
 
         positive = {v for v in literals if v > 0}
@@ -488,7 +617,10 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         print(f'Round {attempts}, {len(seen)} rows, {min(counts)} failures on the closest host, '
               f'{elapsed}s', flush=True)
     return dict(outcome='limit', attempts=attempts, rows=len(seen), closest_failures=best,
-                enforced_pair_requirements=sorted(checked_pairs))
+                enforced_pair_requirements=sorted(checked_pairs),
+                enforced_ordered_requirements=sorted(checked_orders),
+                host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]
+                if learn_host_clauses else [])
 
 
 def main():
@@ -504,6 +636,10 @@ def main():
                         help='require single paths and refine on shared disjoint paths')
     parser.add_argument('--first-rank-paths', action='store_true',
                         help='constrain the ranks reachable after each first activity')
+    parser.add_argument('--ordered-rank-paths', action='store_true',
+                        help='refine on ordered paths witnessed by four-row threshold chains')
+    parser.add_argument('--interval-cuts', action='store_true',
+                        help='keep structural rank reaches as intervals at every later cut')
     parser.add_argument('--shared-ending', action='store_true',
                         help='share the last-two-layer acceptance test by Boolean state')
     parser.add_argument('--tail-patterns', action='store_true',
@@ -514,8 +650,8 @@ def main():
         parser.error('The search budget must be positive')
     if (args.rank_paths or args.paired_rank_paths or args.first_rank_paths) and not args.endgame:
         parser.error('Rank-path constraints require --endgame')
-    if args.shared_ending and not args.endgame:
-        parser.error('--shared-ending requires --endgame')
+    if (args.shared_ending or args.interval_cuts) and not args.endgame:
+        parser.error('--shared-ending and --interval-cuts require --endgame')
     if args.tail_patterns and args.core != '945':
         parser.error('--tail-patterns uses the certified 945 host cover')
     data = census()
@@ -530,7 +666,8 @@ def main():
     result = search(rows, seeds, seconds=args.seconds, solver=args.solver,
                     endgame=args.endgame, rank_paths=args.rank_paths,
                     paired_rank_paths=args.paired_rank_paths, first_rank_paths=args.first_rank_paths,
-                    shared_ending=args.shared_ending, tail_patterns=tail_patterns)
+                    shared_ending=args.shared_ending, tail_patterns=tail_patterns,
+                    ordered_rank_paths=args.ordered_rank_paths, interval_cuts=args.interval_cuts)
     print(result['outcome'], flush=True)
     if args.output:
         args.output.write_text(json.dumps(result, separators=(',', ':')) + '\n')

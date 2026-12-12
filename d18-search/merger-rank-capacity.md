@@ -1692,14 +1692,19 @@ projections cover **206 of the 411 distinct D(18) starts**.
 The family still contains the full sorted chain, so it uses
 the same suffix standardization as above.
 
-Ruling out an eight-layer merger for this single family would
-exclude all 206 starts with every later matching unrestricted.
-A bounded search for a merger was inconclusive. The certificate
-proves the transfer to those starts. The common eight-layer
-obligation remains open.
+An eight-layer merger sorts all 1,449 rows. After deleting
+two redundant comparisons and moving comparisons as early
+as their dependencies allow, every wire still reaches an
+interval of ranks at every cut. The row family and the
+rank-interval requirement therefore admit a common witness.
+The [ordered rank requirements of the complete projections](#ordered-routes-for-three-consecutive-ranks)
+exclude this merger. A separate merger also passes those
+requirements and the rank-interval checks. The complete
+images yield further row disjunctions.
 
 [Majority placement replay](common_merger_majority.py) ·
-[Row family and checked placements](results/common-merger-majority-1449.json)
+[Row family and checked placements](results/common-merger-majority-1449.json) ·
+[Eight-layer merger](results/common-merger-majority-1449-sorter.json)
 
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand python3 -X faulthandler d18-search/common_merger_majority.py --fixed-alignments
@@ -1891,6 +1896,106 @@ full eight-layer host obligation remains open.
 export PYTHONPATH=thin-layers:thin-layers/hand
 python3 -X faulthandler d18-search/common_merger_host_search.py \
   --core 945 --endgame --paired-rank-paths --seconds 45
+~~~
+
+### Ordered routes for three consecutive ranks
+
+Take four rows $x_0\subset x_1\subset x_2\subset x_3$,
+with one new bit in each step. A comparator preserves
+their coordinatewise order and the weight of each row.
+Each consecutive pair therefore differs at exactly one
+wire after every layer. The three changes occupy distinct
+wires because a coordinate can change only once along the
+chain. When two changes reach the same comparison, AND
+takes the later change and OR takes the earlier change.
+The change added last must finish at the lowest of three
+consecutive output ranks, and the other changes must
+finish at the next two ranks in reverse addition order.
+
+For a fixed sequence of matchings, trace the three labelled
+changes backward from those ranks. If just one change
+occupies a comparison, it may come from either endpoint.
+If both endpoints carry a change, the output labels must be
+in the specified order and both input placements are possible.
+This relaxes interactions with other wires. An absent ordered
+route rules out the whole threshold chain. A four-wire control
+has each of the three ordered pair routes separately and can
+route the three marks with unrestricted labels. It cannot
+route them together in the required order.
+
+The 1,449 common rows witness 18,958 ordered three-route
+requirements. Intersecting the requirements of the 99
+complete projected images gives **24,311**. The witnessing
+chain can vary among images. All 206 starts in this cover
+must meet every one of those demands. The 1,122-row
+merger passes every two-route check on the 1,449 rows and
+fails their three-route test. The new 1,449-row merger
+passes the demands from the common rows and fails 54
+of the ordered demands from the complete images.
+
+The search requires the common rows and the shared routes
+in a single eight-layer model. It keeps first comparisons
+active in any complete image, so comparisons that happen to
+be redundant on the common rows are still available. It
+checks ordered triples by backward replay and adds a route
+circuit only for a violated requirement. Each route circuit
+uses the same eight matchings as the common row constraints.
+The exact interval check propagates the union of the two
+endpoint reach sets at each comparison. Reaching a rank
+forces reachability of every rank between it and the wire's
+own rank. This applies at every cut after the first matching.
+
+One merger of the common rows passes all the shared route
+tests and has a reach gap four layers from the end. A
+further merger passes both the shared routes and every
+rank-interval check. These conditions, even in combination,
+leave the eight-layer obligation open.
+
+[Ordered route replay](ordered_rank_paths.py) ·
+[Exhaustive small checks](check_common_merger_endgame.py) ·
+[Merger with a reach gap](results/common-merger-majority-1449-routed.json) ·
+[Merger meeting the combined conditions](results/common-merger-majority-1449-shared.json)
+
+#### A disjunction from the complete images
+
+Suppose row $x$ belongs to 96 of the 99 complete images,
+row $y$ belongs to 91, and together they occur in all 99.
+Any merger for any of the images must sort at least one
+of $x,y$. The replay checks this with $x=124032$ and
+$y=124160$. The merger that passes the shared route and
+interval conditions fails both rows. Thus the two-row
+disjunction gives a separate obligation common to all
+206 starts.
+
+Group the rows outside the common family by the set of
+complete images containing them. If two groups' membership
+sets cover all 99 images, every image contains all rows of
+at least one group. Thus the cross-product of pairwise
+row conditions is equivalent to one disjunction requiring
+all of either group's rows to sort. The complete images
+intersect in exactly the 1,449 common rows. The replay
+counts 117,720 covering row pairs outside this intersection,
+factored into 334 disjunctions involving 2,205 distinct rows.
+
+More generally, if a candidate merger fails every complete
+image, choose a set of its failing rows that meets every
+image. A candidate completing any of those images must
+sort at least one of the chosen rows. A row's sorting
+circuit is shared by every disjunction that uses it. This
+lets the eight matchings remain free under all the learned
+disjunctions. Checking the candidate against the full
+images either supplies a further disjunction or verifies a
+full image merger. An independently verified refutation of
+the shared constraints would close all 206 starts. The
+bounded run learned seven distinct clauses, including five
+two-row disjunctions, and remained inconclusive. The
+[saved clauses](results/common-merger-majority-1449-host-clauses.json)
+are checked against all 99 images and loaded into later runs.
+
+~~~sh
+export PYTHONPATH=thin-layers:thin-layers/hand
+python3 d18-search/common_merger_majority.py --ordered-rank-paths
+python3 d18-search/common_merger_majority.py --interval-cuts --host-clauses --search-seconds 42
 ~~~
 
 ### Ranks forced after the first matching
