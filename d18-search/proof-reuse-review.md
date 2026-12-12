@@ -892,6 +892,62 @@ one or two cut wires while keeping all eight matchings open.
 A 90-second run used 21 such constraints and remained
 inconclusive. The 207-start refutation remains open.
 
+#### Rank transport through several cuts
+
+Take two input rows $Y\subset Z$ from the same image. Through
+a comparator network their difference consists of $|Z\setminus
+Y|$ bits at every cut. A comparison with two differences
+retains both. A comparison with one sends that difference to
+one of its two outputs. If the merger sorts both rows, the
+differences therefore follow vertex-disjoint paths from
+$Z\setminus Y$ to the rank interval $[17-|Z|,17-|Y|)$.
+The replay checks for these paths by working backward from
+the output interval, allowing either switch setting at every
+comparison.
+
+A failed demand yields a separating region in the graph of
+wire positions over time. Split each wire position into an
+entry and an exit, joined by a capacity-one arc. The region
+can be chosen so that no straight wire arc leaves it. Let $m$
+be the number of capacity-one arcs leaving the region. For
+any legal rank order, count its values that start inside the
+region and finish outside. Each such value must cross the
+boundary. A comparison can contribute at most one crossing
+because both straight arcs remain available. Thus if the
+largest such count over the legal orders is $q$, the merger
+must use at least $q-m$ crossing comparisons. The threshold
+chain calculation finds this maximum for each product.
+
+The baseline can route at most five of the six required
+values from input mask 84,520 to ranks 11 through 16. The
+two rows witnessing this demand occur in every strengthened
+product. The separator uses positions at four different
+times. For one legal rank order realizing the demand, every
+individual cut has a full matching of origins to cut wires.
+This verifies that even the full single-cut Hall test can
+miss the obstruction. The baseline routes every band on its
+own 1,408-row image.
+
+For a single Boolean row, a one can move only toward the
+higher-numbered wire of a comparison. This gives a directed
+version of the separating-region rule. For a row $Y$, count
+its ones at input positions inside the region and subtract
+the number of ones of its sorted word at output positions
+inside. At least that many ones must cross the region.
+Only upward comparison arcs can contribute to this bound.
+The checker maximizes the difference over the rows of each
+product and subtracts the fixed wire capacity.
+
+A [control schedule](results/rank-band-flow-control.json)
+routes every consecutive band of the third product when
+switches may move either way. It fails to sort that product.
+The directed test rejects the same schedule and yields a
+strictly stronger requirement for that control.
+
+The joint search learns the resulting comparison quotas with
+all eight matchings open. The 207-start refutation remains
+open.
+
 ### A limit of the six-layer preparation budgets
 
 Use the first four layers of the

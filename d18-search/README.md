@@ -97,6 +97,9 @@ give additional comparison bounds on the same whole-start cover.
 [Simultaneous rank assignments](proof-reuse-review.md#distinct-rank-assignments-at-a-merger-cut)
 give an independent constraint that rejects the baseline merger
 for each strengthened product.
+[Rank transport through several cuts](proof-reuse-review.md#rank-transport-through-several-cuts)
+rejects the baseline on one demand shared by all three products,
+even when a legal rank order meets the Hall test at every cut.
 A [joint fan-in bound](proof-reuse-review.md#joint-cut-four-fan-in-for-234-starts)
 reaches 234 starts under a weaker open condition. It suffices for each
 depth-ten eighteen-wire sorter with a perfect first layer to have

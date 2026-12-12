@@ -24,8 +24,10 @@ from poset_rank_hall import (
     RankChains, deficient_cut, input_reaches, rank_chain_membership, require_rank_cut, support_cuts,
 )
 from preparation_image_cover import fastcore
+from prefix_compression import variable_tables
 from rank_activity import bit_positions
-from signed_ten_wire_budget import passes as passes_preparation, require_view
+from rank_band_flow import failed_band, rank_bands, separating_cut
+from signed_ten_wire_budget import passes as passes_preparation, require_at_least, require_view
 from two_layer_envelope import allows, window_states
 
 
@@ -552,7 +554,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
            paired_rank_paths=False, first_rank_paths=False, shared_ending=False, tail_patterns=(),
            ordered_rank_paths=False, route_hosts=(), interval_cuts=False, host_clauses=None,
            bundle_probes=None, first_cut_routes=None, host_first_intervals=False, initial_rows=(),
-           preparation_views=(), checked_tight_lift=False, rank_hall=False):
+           preparation_views=(), checked_tight_lift=False, rank_hall=False, rank_flow=False):
     """Extra tail certificates must apply to every host in the supplied bank."""
     sets = tuple(frozenset(host['rows']) if 'rows' in host else full_words(host['ordinary'])
                  for host in bank)
@@ -667,7 +669,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                 model.add([-selectors[host], guard])
         return guard
 
-    rank_chains = tuple(RankChains(WIDTH, rows) for rows in sets) if rank_hall else ()
+    rank_chains = tuple(RankChains(WIDTH, rows) for rows in sets) if rank_hall or rank_flow else ()
     forward_reaches = input_reaches(model) if rank_hall else {}
     checked_rank_cuts = set()
 
@@ -692,6 +694,49 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
     if rank_hall:
         refine_rank_cuts(seeds[best_seed], range(len(sets)))
         print(f'{len(checked_rank_cuts)} rank capacity cuts from the initial merger.', flush=True)
+
+    bands = tuple(rank_bands(WIDTH, rows) for rows in sets) if rank_flow else ()
+    common_bands = {key: reduce(and_, (host.get(key, 0) for host in bands))
+                    for key in bands[0]} if bands else {}
+    band_columns = variable_tables(WIDTH) if rank_flow else ()
+    checked_flow_cuts = {}
+
+    def refine_flow_cuts(network, hosts, *, upward=False):
+        cache = {}
+        failed = failed_band(network, common_bands, band_columns, cache, upward=upward)
+        if failed is None:
+            for host in sorted(hosts):
+                failed = failed_band(network, bands[host], band_columns, cache, upward=upward)
+                if failed is not None:
+                    break
+        if failed is None:
+            return
+        origins, ranks = failed
+        cut = separating_cut(WIDTH, network, model.g, origins, ranks, upward=upward)
+        low = (ranks & -ranks).bit_length() - 1
+        band = low, ranks.bit_length()
+        if upward:
+            needs = tuple(cut.upward_comparisons_needed(WIDTH, rows) for rows in sets)
+        else:
+            needs = tuple(max(cut.comparisons_needed(WIDTH, chains),
+                              origins.bit_count() - cut.wire_capacity if host.get(band, 0) >> origins & 1 else 0)
+                          for host, chains in zip(bands, rank_chains, strict=True))
+        previous = checked_flow_cuts.get(cut)
+        if previous is not None:
+            needs = tuple(map(max, zip(needs, previous, strict=True)))
+            if needs == previous:
+                raise ValueError('The merger violates an encoded rank flow cut')
+        flags = [model.g[t][a, b] for t, a, b in cut.moves]
+        for need in sorted(set(needs) - {0}):
+            mask = sum(1 << i for i, quota in enumerate(needs) if quota >= need)
+            guard = True if mask == all_hosts else row_guard(mask)
+            require_at_least(model, flags, need, (guard,))
+        checked_flow_cuts[cut] = needs
+
+    if rank_flow:
+        refine_flow_cuts(seeds[best_seed], range(len(sets)))
+        refine_flow_cuts(seeds[best_seed], range(len(sets)), upward=True)
+        print(f'{len(checked_flow_cuts)} rank flow cuts from the initial merger.', flush=True)
 
     def enforce(i):
         nonlocal encoded
@@ -734,6 +779,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                         enforced_pair_requirements=sorted(checked_pairs),
                         enforced_ordered_requirements=sorted(checked_orders),
                         enforced_rank_cuts=[asdict(request) for request in sorted(checked_rank_cuts)],
+                        enforced_flow_cuts=[(asdict(cut), needs) for cut, needs in checked_flow_cuts.items()],
                         first_cut_routes=[asdict(request) for request in sorted(checked_first)],
                         bundle_rows=[bundle_words[i] for i in sorted(bundle_encoded)] if bundle_cover else [],
                         host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]
@@ -801,6 +847,9 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
             raise ValueError('Native replay disagrees with a selected host')
         if rank_hall:
             refine_rank_cuts(network, selected)
+        if rank_flow:
+            refine_flow_cuts(network, selected)
+            refine_flow_cuts(network, selected, upward=True)
         if preparation_views:
             for h in sorted(selected):
                 if any(not passes_preparation(network, view, checked_lift=checked_tight_lift)
@@ -831,6 +880,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                 enforced_pair_requirements=sorted(checked_pairs),
                 enforced_ordered_requirements=sorted(checked_orders),
                 enforced_rank_cuts=[asdict(request) for request in sorted(checked_rank_cuts)],
+                enforced_flow_cuts=[(asdict(cut), needs) for cut, needs in checked_flow_cuts.items()],
                 first_cut_routes=[asdict(request) for request in sorted(checked_first)],
                 bundle_rows=[bundle_words[i] for i in sorted(bundle_encoded)] if bundle_cover else [],
                 host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]

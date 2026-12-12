@@ -631,6 +631,108 @@ def check_rank_capacity_cuts():
     print('Pinned rank capacity cuts exclude the baseline in all three strengthened products.')
 
 
+def check_rank_flow_cuts():
+    from json import loads
+    from pathlib import Path
+
+    from poset_rank_hall import RankChains, rank_chain_membership, support_cuts
+    from prefix_compression import variable_tables
+    from rank_band_flow import failed_band, rank_bands, routed_inputs, separating_cut
+    from signed_ten_wire_budget import require_at_least
+    from six_wire_path_core import replay
+
+    small_layers = tuple(matchings(range(4)))
+    small_columns = variable_tables(4)
+    for network in product(small_layers, repeat=2):
+        for output in range(16):
+            for upward in (False, True):
+                explicit = {output}
+                for layer in reversed(network):
+                    for a, b in layer:
+                        explicit |= {word ^ (1 << a) ^ (1 << b) for word in explicit
+                                     if (word >> a ^ word >> b) & 1 and (not upward or word >> b & 1)}
+                if routed_inputs(network, output, small_columns, upward=upward) != sum(1 << word for word in explicit):
+                    raise ValueError('Packed rank flow differs from explicit switch choices')
+
+    small_edges = tuple(combinations(range(4), 2))
+    empty_cut = separating_cut(4, ((), ()), (small_edges, small_edges), 3, 12)
+    if empty_cut.wire_capacity or empty_cut.comparisons_needed(4, RankChains(4, range(16))) != 2:
+        raise ValueError('Two displaced values no longer require two crossing comparisons')
+
+    data = replay()
+    layers = data['baseline_merger']
+    hosts = tuple(host['rows'] for host in data['bank'])
+    columns = variable_tables(17)
+    cache = {}
+    if failed_band(layers, rank_bands(17, data['baseline_rows']), columns, cache) is not None:
+        raise ValueError('The verified control fails a rank band on its own image')
+    demand = failed_band(layers, rank_bands(17, data['common']), columns, cache)
+    if demand is None or demand[0].bit_count() != 6 or demand[1] != (1 << 17) - (1 << 11):
+        raise ValueError('The shared six-rank transport obstruction changed')
+    order = (7, 8, 0, 2, 6, 12, 4, 10, 13, 15, 1, 11, 3, 5, 9, 16, 14)
+    if (not rank_chain_membership(order, dict.fromkeys(data['common'], 1), 17)
+            or sum(1 << origin for origin in order[11:]) != demand[0]):
+        raise ValueError('The separation order is outside the shared product')
+    incoming = support_cuts(17, layers)
+    outgoing = support_cuts(17, reversed(layers))[::-1]
+    for before, after in zip(incoming, outgoing, strict=True):
+        possible = [tuple(origin for rank, origin in enumerate(order)
+                          if before[v] >> origin & 1 and after[v] >> rank & 1) for v in range(17)]
+        matched = {}
+
+        def augment(wire, seen):
+            for origin in possible[wire]:
+                if origin in seen:
+                    continue
+                seen.add(origin)
+                if origin not in matched or augment(matched[origin], seen):
+                    matched[origin] = wire
+                    return True
+            return False
+
+        if not all(augment(wire, set()) for wire in range(17)):
+            raise ValueError('The separation order no longer passes each individual cut')
+
+    model = HostModel(17, 8, set().union(*hosts), 'cadical195', endgame=True, interval_cuts=True)
+    cut = separating_cut(17, layers, model.g, *demand)
+    needs = [cut.comparisons_needed(17, RankChains(17, rows)) for rows in hosts]
+    if cut.wire_capacity != 5 or min(needs) != 1:
+        raise ValueError('The rank flow cut no longer gives one common constraint')
+    guard = model.new_var()
+    require_at_least(model, [model.g[t][a, b] for t, a, b in cut.moves], 1, (guard,))
+    performed = tuple(set(map(tuple, layer)) for layer in layers)
+    pins = [flag if edge in layer else -flag
+            for layer, gates in zip(performed, model.g, strict=True) for edge, flag in gates.items()]
+    if model.S.solve(assumptions=[*pins, guard]) or not model.S.solve(assumptions=[*pins, -guard]):
+        raise ValueError('The common rank flow constraint does not reject the pinned merger')
+    path = Path(__file__).with_name('results') / 'rank-band-flow-control.json'
+    control = loads(path.read_text())
+    layers = control['layers']
+    rows = hosts[control['host']]
+    required = rank_bands(17, rows)
+    if failed_band(layers, required, columns, {}) is not None:
+        raise ValueError('The control no longer routes every consecutive band')
+    failures = sum(apply_layers(layers, row) != sorted_mask(17, row.bit_count()) for row in rows)
+    if failures != control['failed_rows']:
+        raise ValueError('The undirected control has a different exact sorting outcome')
+    demand = failed_band(layers, required, columns, {}, upward=True)
+    if demand is None:
+        raise ValueError('Directed rank flow no longer distinguishes the band control')
+    cut = separating_cut(17, layers, model.g, *demand, upward=True)
+    need = cut.upward_comparisons_needed(17, rows)
+    if need < 1:
+        raise ValueError('The directed cut does not require a crossing comparison')
+    directed_guard = model.new_var()
+    require_at_least(model, [model.g[t][a, b] for t, a, b in cut.moves], need, (directed_guard,))
+    performed = tuple(set(map(tuple, layer)) for layer in layers)
+    pins = [flag if edge in layer else -flag
+            for layer, gates in zip(performed, model.g, strict=True) for edge, flag in gates.items()]
+    if model.S.solve(assumptions=[*pins, directed_guard]) or not model.S.solve(assumptions=[*pins, -directed_guard]):
+        raise ValueError('The directed cut disagrees with the pinned band control')
+    model.S.delete()
+    print('Rank flow rejects the baseline on a shared band and the directed test rejects the undirected control.')
+
+
 if __name__ == '__main__':
     check_transport()
     check_rank_paths()
@@ -642,6 +744,7 @@ if __name__ == '__main__':
     check_guarded_first_routes()
     check_signed_preparation_budgets()
     check_rank_capacity_cuts()
+    check_rank_flow_cuts()
     check_first_intervals()
     check_shared_ending()
     check_adjacent_thresholds()
