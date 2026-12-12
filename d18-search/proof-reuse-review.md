@@ -1823,6 +1823,14 @@ The direct comparison-per-relation test leaves all three products open.
 The relation count is the cost of this particular preparation, and
 the calculation gives no lower bound on a different preparation.
 
+The [order-component bound](eight-layer-preparation.md#the-forced-order-graph-limits-a-direct-signed-projection)
+also bounds the cost of every alternative preparation contained
+in a cut-two signed slice. Its full-cover replay establishes a
+limit of the current comparison-count bounds. A separate
+[equality descent](eight-layer-preparation.md#four-shared-projections-of-the-seventeen-wire-equality-case)
+reduces the weakest remaining seventeen-wire preparation count
+to four shared thirteen-wire images.
+
 ~~~sh
 PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
   python3.12 d18-search/five_wire_cube_cover.py
