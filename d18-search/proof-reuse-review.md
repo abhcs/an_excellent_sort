@@ -693,7 +693,10 @@ every first-layer pair belongs to some cut-four support of size at
 least fifteen. The premise is open. Both saved depth-ten
 seventeen-wire sorters meet the unrestricted version, since each
 has a cut-four function that depends on sixteen inputs. They both
-have eight second-layer comparisons.
+have eight second-layer comparisons. The
+[sharp limit below](#even-sharp-scalar-preparation-bounds-allow-the-omitted-pair)
+shows that improving independent signed comparison and depth
+budgets cannot prove the premise.
 
 Support diversity matters for this transfer. A demand for a
 sixteen-input support or at least eight wires with fifteen-input
@@ -1123,6 +1126,56 @@ Whether it has a six-layer completion remains unproved here.
 ~~~sh
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/early_fanin_descent.py --budget-control
+~~~
+
+#### Even sharp scalar preparation bounds allow the omitted pair
+
+Use the first four layers of the
+[budget control](results/budget-counterexample18.json) and fix
+input 2 high. The first two layers descend from a start equivalent
+to `n18-r0002`. The projection has eight first-layer comparisons
+and seven second-layer comparisons. Its two large cut-four cones
+have the same fifteen-input support, omitting the surviving
+first-layer pair on original wires 0 and 17.
+
+For **every** normalized signed restriction of this prefix to
+nine through seventeen inputs, a genuine sorter on the restricted
+width fits within both of its preparation budgets and uses at
+most six further layers. The checker removes comparisons whose
+inputs have fixed relative order and accounts for fixed swaps
+before computing effective count and dependency height. It checks
+all 498,589 normalized restrictions.
+
+| Reals | Sorter preparation comparisons | Sorter preparation depth | Control minimum effective comparisons | Control minimum dependency height |
+| ---: | ---: | ---: | ---: | ---: |
+| 9 | 3 | 1 | 4 | 1 |
+| 10 | 4 | 1 | 6 | 2 |
+| 11 | 8 | 2 | 9 | 3 |
+| 12 | 10 | 2 | 12 | 3 |
+| 13 | 15 | 3 | 15 | 4 |
+| 14 | 18 | 3 | 19 | 4 |
+| 15 | 21 | 3 | 23 | 4 |
+| 16 | 24 | 3 | 27 | 4 |
+| 17 | 31 | 4 | 31 | 4 |
+
+The thirteen- through sixteen-wire witnesses come from signed
+restrictions of a [nine-layer sixteen-wire sorter](https://bertdobbelaere.github.io/sorting_networks_extended.html#N16L61D9).
+To obtain the seventeen-wire witness, move the comparison
+$8$–$12$ from layer five to six in the saved
+[depth-ten sorter](../thin-layers/results/controls/sorter17_depth10.json),
+then move $8$–$16$ from layer four to five. The checker validates
+all nine witnesses on their full Boolean cubes.
+
+Thus even exact feasible preparation budgets cannot exclude this
+prefix by a test that uses only width, total effective comparisons
+and dependency height on each signed restriction and is monotone in
+the two budgets. The witnesses realize the budgets with their own
+preparations. The control still needs a common six-layer completion
+for its actual images, which is open.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/fanin_preparation_limits.py
 ~~~
 
 ### Joint cut-four fan-in for 234 starts
