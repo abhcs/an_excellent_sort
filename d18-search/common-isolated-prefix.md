@@ -442,6 +442,81 @@ Endings with denser terminal graphs can still pass the test.
 python3.12 d18-search/pair_pivot_intervals.py
 ~~~
 
+### Both tags must fit the same terminal matching
+
+On one maximal chain of ordinary contexts, a wire has at most
+one interval carrying tag $1$ and one carrying tag $2$. Before
+any tag meeting, it carries at most one of the two tags. To see
+this, consider a comparison between two wires carrying tags in
+disjoint context intervals. During the earlier interval the
+other wire carries $0$, and during the later interval the other
+wire carries $3$. The tags therefore remain on separate output
+wires. Overlapping intervals of different tags would give a
+meeting. A comparison with an untagged wire can split one tag
+interval and still leaves each output carrying one type of tag.
+
+Use a wire's threshold for the predicate “value at least 2” as
+its key. The 17 keys are $0,\dots,16$ in some order throughout,
+since comparisons apply minimum and maximum to their threshold
+columns. Mark a key on the left if its wire carries tag $1$ and
+on the right if it carries tag $2$. A left-marked key $q$ carries
+its tag from the preceding left mark through weight $q-1$.
+A right-marked key $p$ carries its tag from weight $p$ up to the
+following right mark. Use 0 and 16 as the outer interval ends.
+Before any meeting the two mark sets are disjoint. The final
+left marks are $1,\dots,16$ and the final right marks are
+$0,\dots,15$.
+
+A comparison of keys $p<q$ preserves all existing marks. It can
+add a left mark at $p$ only if $q$ is the next left-marked key
+above $p$. It can add a right mark at $q$ only if $p$ is the
+previous right-marked key below $q$. The statement follows by
+taking componentwise minimum and maximum of the three threshold
+columns. It also shows that a split on the reference chain
+leaves a permanent mark. If the guaranteed interval recursion
+proposes a split, its reference-chain threshold must be an
+existing cut-eight mark, and the two resulting intervals must
+each have enough reachable wires for their marked groups.
+This lets both tag recursions use the same disjoint mark sets.
+
+The last comparison on adjacent keys $k,k+1$ can gain only the
+left mark at $k$ and the right mark at $k+1$. All other marks
+required at the output must already exist after the penultimate
+layer. Each missing required mark at cut eight has a unique
+possible mate there, given by the preceding or following
+marked key. These required mates must form one matching, using
+ports of adjoining final blocks. The check reserves one bridge
+for every other present interface and checks the port counts.
+It uses the block interfaces directly, without choosing a
+penultimate matching.
+
+If the two tags have yet to meet at cut eight and the remaining
+graph has exactly ten gap weights, the joint test leaves six
+of the 38 gap masks from the interval bound. Every survivor
+includes weights $1,7,8,14$ and omits both $0$ and $15$.
+
+There is a stronger count once the ending is co-saturated. Add
+a final comparison between consecutive idle wires while any
+exist. Then add a penultimate comparison between unused wires
+of adjoining final blocks wherever possible. Both additions
+are redundant on the current image and preserve the first
+eight layers. The final matching is maximal, and one of every
+two adjoining final blocks must use all its ports in the
+penultimate layer. For a given bridge graph, two comparisons
+can use the same interface only between two paired blocks
+with no other incident bridge. The replay includes all such
+available doublings in the port bound. With these conditions,
+the ten-gap masks are all excluded, and exactly eight profiles
+with eleven gaps pass the joint test. The restriction holds
+for the 298 isolated-pair starts. Completions with earlier
+meetings or denser endings remain open.
+[Terminal mark replay](pair_terminal_marks.py)
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3.12 -X faulthandler d18-search/pair_terminal_marks.py
+~~~
+
 ## Known-network controls
 
 The replay also tests the last nine layers of the two saved
