@@ -509,7 +509,7 @@ def check_signed_preparation_budgets():
     from netsat import Solver
     from signed_ten_wire_budget import View, passes, require_view
     from six_layer_preparation import sparse_eleven_sorter
-    from six_wire_path_core import FOUR_PAIR_SORTER
+    from six_wire_path_core import FOUR_PAIR_SORTER, WITNESS
 
     class PinnedModel(HostModel):
         def __init__(self, width, layers):
@@ -552,7 +552,24 @@ def check_signed_preparation_budgets():
     eleven = View((-1,) * 3 + (0,) * 11 + (1,) * 3, (3, 4), (5, 6, 7))
     wider = shift(sparse_eleven_sorter(), 3)
     assert passes(wider, eleven)
-    tests.extend(((wider, eleven, False), ((*wider[:-1], ()), eleven, False)))
+    pairs = tuple((a, a + 1) for a in range(0, 10, 2))
+    short_at_third = shift((pairs[:3], pairs[:3], pairs[:2]) + (pairs,) * 5, 3)
+    assert not passes(short_at_third, eleven)
+    tests.extend(((wider, eleven, False), ((*wider[:-1], ()), eleven, False),
+                  (short_at_third, eleven, False)))
+
+    twelve_network = loads(WITNESS.with_name('twelve-wire-six-layer-preparation.json').read_text())
+    prelude = shift(twelve_network['preparation'], 2)
+    twelve = View((-1,) * 2 + (0,) * 12 + (1,) * 3, (), preparation=prelude[0])
+    sorter = (*prelude, *shift(twelve_network['suffix'], 2))
+    perfect = tuple((a, a + 1) for a in range(2, 14, 2))
+    short_at_fifth = (perfect[:3],) * 5 + (perfect,) * 3
+    assert passes(sorter, twelve) and not passes(short_at_fifth, twelve)
+    forked = View(twelve.kinds, (), preparation=((2, 3), (2, 4), (2, 5), *perfect[3:]))
+    short_at_second = (perfect[:2], perfect[:2], perfect[:5], perfect[:4], perfect[:4]) + (perfect,) * 3
+    assert passes(short_at_second, twelve) and not passes(short_at_second, forked)
+    tests.extend(((sorter, twelve, False), (short_at_fifth, twelve, False),
+                  (short_at_second, twelve, False), (short_at_second, forked, False)))
     for layers, placement, lifted in tests:
         model = PinnedModel(len(placement.kinds), layers)
         selector = model.new_var()

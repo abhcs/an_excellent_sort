@@ -2,7 +2,7 @@
 
 from argparse import ArgumentParser
 from collections import defaultdict
-from itertools import permutations
+from itertools import combinations, permutations
 import json
 from pathlib import Path
 
@@ -73,6 +73,32 @@ def check_poset(width, rows):
                    if all(not (row >> a & 1) or (row >> b & 1) for a, b in relations)}
     if order_image != rows:
         raise ValueError('The shared row family is not the full image of its poset')
+    return relations
+
+
+def twelve_real_views(rows, relations):
+    """Check faces that can be prepared with six comparisons."""
+    for free in combinations(range(WIDTH), 12):
+        renumber = {wire: i for i, wire in enumerate(free)}
+        edges = [(a, b) for a, b in relations if a in renumber and b in renumber]
+        if len(edges) != 6:
+            continue
+        if any(a >= b for a, b in edges):
+            raise ValueError('The signed face is missing its sorted chain')
+        # Insert each upper port after its predecessors. In their order, the
+        # comparisons leave earlier inequalities intact.
+        preparation = tuple(sorted(edges, key=lambda edge: (edge[1], edge[0])))
+        gates = [((renumber[a], renumber[b]),) for a, b in preparation]
+        prepared = frozenset(sum(1 << wire for i, wire in enumerate(free) if word >> i & 1)
+                             for word in fastcore.outputs(12, gates))
+        mask = sum(1 << wire for wire in free)
+        for fixed in sorted(rows):
+            if fixed & mask or (fixed | mask) not in rows:
+                continue
+            if any((fixed | word) not in rows for word in prepared):
+                raise ValueError('The six-comparison preparation leaves the signed face')
+            yield View(tuple(0 if mask >> wire & 1 else 1 if fixed >> wire & 1 else -1
+                             for wire in range(WIDTH)), (), preparation=preparation)
 
 
 def replay():
@@ -98,7 +124,7 @@ def replay():
     baseline = data['baseline']
     baseline_ordinary = frozenset(baseline['ordinary'])
     ordinary = frozenset(data['ordinary'])
-    check_poset(6, SIX_WIRE_CORE)
+    six_relations = check_poset(6, SIX_WIRE_CORE)
     check_poset(ORDINARY_WIDTH, baseline_ordinary)
     check_poset(ORDINARY_WIDTH, ordinary)
     if not baseline_ordinary < ordinary:
@@ -142,17 +168,22 @@ def replay():
             raise ValueError('The eleven-wire view is not a signed six-real cube')
         cube = {high | value for value in submasks(real)}
         extended = frozenset(record['ordinary'])
-        check_poset(ORDINARY_WIDTH, extended)
+        relations = check_poset(ORDINARY_WIDTH, extended)
         if not (ordinary | cube) <= extended:
             raise ValueError('A strengthened view omits its shared rows or its cube')
         starts = check_placements(extended, record['placements'])
         covered.update(starts)
         reach.append(len(starts))
-        bank.append(dict(rows=product_rows(SIX_WIRE_CORE, extended), real=real, high=high))
-        views.append(preparation_views(real, high, extended))
+        rows = product_rows(SIX_WIRE_CORE, extended)
+        bank.append(dict(rows=rows, real=real, high=high))
+        product_relations = (*six_relations, *((a + 6, b + 6) for a, b in relations))
+        wide = tuple(twelve_real_views(rows, product_relations))
+        views.append((*preparation_views(real, high, extended), *wide))
 
     if (len(baseline_starts), len(covered), len(bank)) != (210, 207, 3):
         raise ValueError('The whole-start coverage changed')
+    if [sum(view.kinds.count(0) == 12 for view in group) for group in views] != [8, 5, 15]:
+        raise ValueError('The twelve-real signed cover changed')
     return dict(baseline_rows=baseline_rows, baseline_merger=baseline_merger,
                 common=common, bank=bank, starts=covered, reaches=reach, views=views)
 
@@ -168,7 +199,9 @@ def main():
     print(f"The stronger product shares {len(result['common']):,} rows and three signed "
           f"ten-real views across {len(result['starts'])} starts.")
     print(f"Individual view coverage {result['reaches']}")
-    print(f"Checked eleven-wire extensions {[len(views) - 1 for views in result['views']]}")
+    for width in (11, 12):
+        print(f"Checked {width}-wire restrictions "
+              f"{[sum(view.kinds.count(0) == width for view in group) for group in result['views']]}")
     print(f"Strengthened target sizes {[len(host['rows']) for host in result['bank']]}")
     ten_layers = json.loads(FOUR_PAIR_SORTER.read_text())['layers']
     if len(ten_layers) != 7 or len(ten_layers[0]) != 4 or not verify_all(10, ten_layers):

@@ -1,9 +1,10 @@
-"""Comparison budgets for the signed views of a prepared pair and a cube."""
+"""Comparison budgets for signed restrictions of the shared merger."""
 
 from dataclasses import dataclass
+from functools import cache
 
 from netsat import neg
-from prefix_compression import restriction_state, structural_trace
+from prefix_compression import advance_landings, restriction_state, structural_trace
 from two_layer_cover import type_step
 
 
@@ -12,17 +13,20 @@ class View:
     kinds: tuple
     pair: tuple
     fork: tuple = ()
+    preparation: tuple = ()
 
     def __post_init__(self):
         real_count = self.kinds.count(0)
+        pair_sizes = {9: (0, 2), 10: (2,), 11: (2,), 12: (0,)}
         prepared = (*self.pair, *self.fork)
         if (any(kind not in (-1, 0, 1) for kind in self.kinds)
-                or real_count not in (9, 10, 11)
-                or len(self.pair) not in (0, 2)
-                or real_count >= 10 and not self.pair
+                or len(self.pair) not in pair_sizes.get(real_count, ())
                 or len(self.fork) != (3 if real_count == 11 else 0)
+                or len(self.preparation) != (6 if real_count == 12 else 0)
                 or len(set(prepared)) != len(prepared)
-                or any(not 0 <= v < len(self.kinds) or self.kinds[v] for v in prepared)):
+                or any(not 0 <= v < len(self.kinds) or self.kinds[v] for v in prepared)
+                or any(not 0 <= a < b < len(self.kinds) or self.kinds[a] or self.kinds[b]
+                       for a, b in self.preparation)):
             raise ValueError('Invalid signed preparation view')
 
     def nine_wire_views(self):
@@ -40,10 +44,22 @@ class View:
                 yield View(tuple(placed), () if i in self.pair else self.pair)
 
 
+@cache
 def bounds(view):
     real_count = view.kinds.count(0)
+    if real_count == 12:
+        lows = [0] * len(view.kinds)
+        highs = lows.copy()
+        for a, b in view.preparation:
+            advance_landings(lows, highs, a, b)
+        omitted = max(max(lows), max(highs))
+        # A singleton following this path deletes at least these comparisons.
+        return tuple((t, max(wide, narrow + omitted) - len(view.preparation))
+                     for t, wide, narrow in ((2, 10, 8), (3, 14, 12), (4, 17, 15),
+                                             (5, 22, 20), (8, 39, 35)))
     if real_count == 11:
-        return ((2, 5), (3, 8), (4, 12), (8, 32))
+        # The pair and fork prepare three comparisons, and C_5(11) >= 12.
+        return ((2, 5), (3, 9), (4, 12), (8, 32))
     if real_count == 10:
         return ((2, 3), (3, 8), (4, 12), (8, 28))
     prepared = int(bool(view.pair))

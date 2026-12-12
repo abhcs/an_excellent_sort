@@ -809,6 +809,46 @@ same checker path with `--lift-checker` to replay the proof and
 enable the strengthened first-two-layer constraint in its
 bounded joint search.
 
+#### Twelve-input restrictions of all three shared products
+
+Each shared product has signed faces on twelve real inputs whose
+induced order has six comparable pairs. Compare every such pair,
+visiting the upper endpoints in increasing order. For a fixed
+upper endpoint, visit its predecessors in increasing order too.
+The upper endpoint's value increases during these comparisons.
+The new values of ordered predecessors remain ordered because
+both arguments of their minimum operations are ordered. A
+predecessor that decreases cannot violate its inequality with
+an untouched successor. Consequently the six comparisons
+prepare a domain contained in the signed face. The replay checks
+this inclusion on the full twelve-input Boolean cube.
+
+The three products have 8, 5 and 15 such faces. Write $E_t$
+for the number of retained real-real comparisons in the first
+$t$ merger layers of a face. The known preparation bounds give
+$E_2\ge4$, $E_3\ge8$ and $E_4\ge11$. The
+[size bound on eleven inputs](https://arxiv.org/abs/2012.04400)
+gives $C_3(11)\ge35-3\cdot5=20$. The two-comparison deletion
+recurrence gives $C_3(12)\ge22$, so $E_5\ge16$.
+The twelve-input size bound of 39 gives $E_8\ge33$.
+
+In 19 of the faces, a signed singleton can remove three of
+the six preparation comparisons. The eleven-input bounds
+then raise the floors on $E_2,E_3,E_4,E_5$ to 5, 9, 12 and 17.
+These inequalities hold even if the same singleton has no
+further comparisons in the merger. The corresponding
+eleven-input fork views also use $C_5(11)\ge12$, which
+requires nine retained comparisons in their first three
+merger layers.
+
+The joint search enforces all faces of the chosen product on
+one eight-layer network. The constraints apply to every
+continuation of the 207 starts in the cover. The saved
+1,408-row baseline merger satisfies the comparison budgets of
+all three products, including their nine-real restrictions,
+while failing the stronger shared row family. The budgets alone
+therefore cannot establish the complete refutation.
+
 ### A limit of the six-layer preparation budgets
 
 Use the first four layers of the
