@@ -461,6 +461,126 @@ to relabeling. The joint test above keeps rank windows
 on several different sets of axes.
 [Verified twelve-wire sorter](results/twelve-wire-six-layer-preparation.json)
 
+#### Aligning two or three rank-window views
+
+Collect six ordinary free wires and choose spectator
+assignments for the three windows starting at ranks
+three, four and five. Keep the isolated sorted pair.
+When the three spectator assignments form a nested
+chain, their two varying wires form a second sorted
+pair. This gives a view on ten real wires with three
+fixed lows and four fixed highs.
+
+For several views, label each physical wire by its
+tuple of roles, with roles low, real and high in that
+order. A comparison replaces two tuples by their
+coordinatewise minimum and maximum. A comparison
+aligns its two output wires across all views exactly
+when its two input roles form the same unordered pair
+in every view. Consequently one matching aligns all
+views if every disagreeing role tuple uses two roles
+and occurs as often as its complement, formed by
+exchanging those roles. Tuples with three different
+roles cannot align in one comparison. Already agreed
+wires can stay idle.
+
+For two views, if that matching aligns ten real wires,
+a verified seven-layer ten-wire sorter completes the
+union in eight layers. The replay takes two six-wire
+faces with at most two axes in common, selecting one
+spectator assignment at each of the three ranks for
+each face. Of 280 distinct families on at least thirteen
+active wires in the 267-start cover, 132 have explicit
+sorters from this construction. This includes three
+concrete families on 13, 14 and 16 active wires whose
+combined start sets contain 213 starts. Only 151 starts
+have any family in this test outside the construction.
+
+There is also a two-layer construction. Use one
+matching to obtain at least eight wires which are
+already real in every view. A second matching aligns
+the remaining wires. It can simultaneously compare
+three disjoint pairs among the six already-common
+real wires outside the isolated pair. The aligned
+views then have four common sorted pairs on ten
+real wires. The tail of the verified ten-wire sorter
+with four first-layer pairs sorts those inputs in
+six more layers.
+
+For three different role assignments on at least
+thirteen active wires, the replay finds 388 joint
+profiles that resist the single matching. In 361
+of those profiles, comparisons of disagreeing wires
+can create enough common real wires in the first
+layer and allow the second alignment. Only 134 starts
+have a three-view profile outside this construction.
+Two concrete three-view controls also pass direct
+evaluation of their complete eight-layer networks.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/paired_rank_contexts.py
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/three_rank_contexts.py
+~~~
+
+#### Four joint views for 208 starts
+
+There are **208 starts** with four different nested
+views meeting both of these conditions.
+
+* After any first matching, at most seven tracks are
+  real in every view.
+* Their combined row family has too few disjoint
+  ordered pairs for the eight-layer tail after the
+  perfect first matching of the sixteen-wire
+  sorter.
+
+For the first condition, a comparison involving an
+already-common real wire cannot increase the count.
+A comparison of two other wires adds at most one.
+Join two disagreeing wires in a graph when their
+coordinatewise minimum or maximum is real in all
+views. The maximum possible increase is exactly the
+maximum matching size of this graph. A matching
+attains it while leaving all already-common wires
+idle.
+
+For the second condition, let $m$ be the number of
+wires that vary anywhere in the combined domain.
+If $m$ is at most sixteen, padding with $16-m$
+fixed extremes can prepare all sixteen inputs in one
+perfect matching exactly when the comparison order
+common to all rows contains $m-8$ disjoint pairs
+among the active wires. Each padding wire can
+supply at most one mate for an unpaired active wire.
+Include the isolated pair when counting these pairs.
+
+The replay verifies each selected face directly in
+its ordinary two-layer image. It also verifies an
+eight-layer counterexample to the seven-common-wire
+condition alone, by taking four views in the first
+matching image of the sixteen-wire sorter and using
+its eight-layer tail. The combined conditions rule
+out the two constructions above.
+
+Each of the four views separately needs effective
+comparison depth at least seven. A depth of six
+would complete the ten-wire image from just its two
+prepared comparisons, whereas $C_6(10)=4$.
+This applies after pruning fixed extremes and
+rescheduling the real comparisons by their
+dependencies. Thus one eight-layer schedule must
+supply a seven-comparison dependency path in every
+view. A depth-eight lower bound for the joint
+families remains open.
+[Ten-wire preparation bound](#counting-preparation-comparisons-before-a-six-layer-suffix)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/four_rank_contexts.py
+~~~
+
 ### Coupling descendant counts under opposite deletions
 
 Consider a sorter on $N$ wires and two disjoint
