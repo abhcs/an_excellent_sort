@@ -661,6 +661,56 @@ in the chosen layout, which allows standardizing the relabelled
 completion. This proof obligation remains open. It covers all
 suffixes of the 210 starts.
 
+#### One shared poset and three signed views
+
+Coherent relabelings of the eleven-wire remainders give an
+88-row poset image contained in a projection of each of the 210
+starts. Its product with $B$ has 1,408 rows. An explicit
+eight-layer merger sorts that product on every row, so a lower bound
+for the common product at that strength cannot exclude the starts.
+
+Relaxing the shared eleven-wire order gives a 108-row poset image
+and preserves 207 starts with the additional views below. The new
+product with $B$ has 1,728 rows and rejects the baseline merger.
+There are three ways to extend the eleven-wire poset, each containing
+all 108 shared rows and a complete six-dimensional signed cube.
+The strengthened eleven-wire images have 128, 137 and 171 rows.
+For each image, its recorded placements use one relabeling for the
+shared poset, the entire cube, and all other added rows together.
+
+| Strengthened eleven-wire image | Product rows | Starts with a placement |
+| ---: | ---: | ---: |
+| 128 | 2,048 | 171 |
+| 137 | 2,192 | 109 |
+| 171 | 2,736 | 45 |
+
+The cover sets overlap and their union contains 207 starts. One
+eight-layer merger would have to sort at least one of these three
+products if any of the 207 starts has a depth-ten completion. A
+refutation of this single disjunction would close all 207 starts
+with all later matchings unrestricted.
+
+In each product, fix wires zero and five of $B$ low and high,
+respectively. The four remaining wires are arbitrary subject only
+to the comparison order of wires two and four. Combining them
+with the eleven-wire cube leaves ten reals with one prepared pair.
+Thus every one of the three alternatives must allow at least
+three further effective real-real comparisons in the first two
+merger layers, by the [six-layer preparation bound](#counting-preparation-comparisons-before-a-six-layer-suffix).
+At equality the three comparisons and the prepared pair must be
+disjoint on the real tracks.
+
+The [finite cover](results/six-wire-path-poset-cover.json) records the
+relabellings and the baseline merger. The
+[replay](six_wire_path_core.py) checks both. A bounded joint search over
+the three strengthened products was inconclusive. None of the 207
+starts has been excluded by the reduction.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/six_wire_path_core.py
+~~~
+
 ### A limit of the six-layer preparation budgets
 
 Use the first four layers of the

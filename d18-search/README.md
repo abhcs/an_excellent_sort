@@ -77,7 +77,11 @@ A [six-wire path reduction](proof-reuse-review.md#a-six-wire-path-restriction-fo
 gives a second majority target. One fixed sixteen-row image on six
 wires combines with the eleven-wire remainders from 210 starts.
 If every resulting product requires more than eight layers, all 210
-starts are excluded. The product bound is open.
+starts are excluded. The product bound is open. A
+[shared poset with three signed views](proof-reuse-review.md#one-shared-poset-and-three-signed-views)
+reduces 207 of those starts to one disjunction of three product images.
+A verified merger sorts the earlier 1,408-row common product. The
+strengthened three-image obligation remains open.
 A [joint fan-in bound](proof-reuse-review.md#joint-cut-four-fan-in-for-234-starts)
 reaches 234 starts under a weaker open condition. It suffices for each
 depth-ten eighteen-wire sorter with a perfect first layer to have

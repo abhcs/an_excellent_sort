@@ -1,0 +1,146 @@
+"""Replay a common poset and three signed restrictions for the six-wire path descent."""
+
+from argparse import ArgumentParser
+from collections import defaultdict
+from itertools import permutations
+import json
+from pathlib import Path
+
+from diamond_classes import mapped_image
+from early_fanin_descent import CONTROL_NETWORKS, SIX_WIRE_CORE, audit, check_six_wire_core, fastcore
+from netsat import apply_layers, sorted_mask
+from two_layer_cover import network
+
+
+WITNESS = Path(__file__).with_name('results') / 'six-wire-path-poset-cover.json'
+ORDINARY_WIDTH = 11
+WIDTH = 17
+
+
+def submasks(mask):
+    value = mask
+    while value:
+        yield value
+        value = (value - 1) & mask
+    yield 0
+
+
+def product_rows(six, ordinary):
+    return frozenset(left | (right << 6) for left in six for right in ordinary)
+
+
+def check_poset(width, rows):
+    """Confirm that the pairwise comparisons recover the entire row family."""
+    relations = tuple((a, b) for a, b in permutations(range(width), 2)
+                      if all(not (row >> a & 1) or (row >> b & 1) for row in rows))
+    order_image = {row for row in range(1 << width)
+                   if all(not (row >> a & 1) or (row >> b & 1) for a, b in relations)}
+    if order_image != rows:
+        raise ValueError('The shared row family is not the full image of its poset')
+
+
+def replay():
+    check_six_wire_core()
+    cases = defaultdict(set)
+    for row in audit()['cases']:
+        for _, _, shape in row['six_wire_paths']:
+            cases[shape].add(row['case'])
+    shapes = tuple(sorted(cases))
+    images = tuple(fastcore.outputs(ORDINARY_WIDTH, network(shape)) for shape in shapes)
+
+    def check_placements(required, placements):
+        starts = set()
+        for index, perm, dual in placements:
+            if sorted(perm) != list(range(ORDINARY_WIDTH)):
+                raise ValueError('The image relabeling is not a permutation')
+            if not required <= mapped_image(images[index], perm, dual):
+                raise ValueError('A complete projected image omits a required row')
+            starts.update(cases[shapes[index]])
+        return starts
+
+    data = json.loads(WITNESS.read_text())
+    baseline = data['baseline']
+    baseline_ordinary = frozenset(baseline['ordinary'])
+    ordinary = frozenset(data['ordinary'])
+    check_poset(6, SIX_WIRE_CORE)
+    check_poset(ORDINARY_WIDTH, baseline_ordinary)
+    check_poset(ORDINARY_WIDTH, ordinary)
+    if not baseline_ordinary < ordinary:
+        raise ValueError('The new poset does not strictly extend the baseline')
+    baseline_starts = check_placements(baseline_ordinary, baseline['placements'])
+    baseline_rows = product_rows(SIX_WIRE_CORE, baseline_ordinary)
+    baseline_merger = baseline['merger']
+    if len(baseline_merger) != 8 or any(
+        any(not 0 <= a < b < WIDTH for a, b in layer)
+        or len({v for pair in layer for v in pair}) != 2 * len(layer)
+        for layer in baseline_merger
+    ):
+        raise ValueError('The baseline sorter is not eight standard matchings')
+    if any(apply_layers(baseline_merger, row) != sorted_mask(WIDTH, row.bit_count())
+           for row in baseline_rows):
+        raise ValueError('The baseline merger fails the baseline rows')
+
+    # Fix wire 0 low and wire 5 high. The four real wires have
+    # only the constraint that wire 2 is at most wire 4.
+    face = frozenset(word for word in SIX_WIRE_CORE if word & 33 == 32)
+    expected = {32 | word for word in submasks(30) if not (word & 4) or (word & 16)}
+    if face != expected:
+        raise ValueError('The six-wire factor lacks the stated four-real view')
+
+    common = product_rows(SIX_WIRE_CORE, ordinary)
+    sorted_chain = {sorted_mask(WIDTH, weight) for weight in range(WIDTH + 1)}
+    if not sorted_chain <= common:
+        raise ValueError('The shared product does not contain the sorted chain')
+    if all(apply_layers(baseline_merger, row) == sorted_mask(WIDTH, row.bit_count())
+           for row in common):
+        raise ValueError('The new product does not exclude the baseline merger')
+
+    covered = set()
+    reach = []
+    bank = []
+    for record in data['cylinders']:
+        real, high = record['real'], record['high']
+        limit = (1 << ORDINARY_WIDTH) - 1
+        if real.bit_count() != 6 or real & high or (real | high) & ~limit:
+            raise ValueError('The eleven-wire view is not a signed six-real cube')
+        cube = {high | value for value in submasks(real)}
+        extended = frozenset(record['ordinary'])
+        check_poset(ORDINARY_WIDTH, extended)
+        if not (ordinary | cube) <= extended:
+            raise ValueError('A strengthened view omits its shared rows or its cube')
+        starts = check_placements(extended, record['placements'])
+        covered.update(starts)
+        reach.append(len(starts))
+        bank.append(dict(rows=product_rows(SIX_WIRE_CORE, extended), real=real, high=high))
+
+    if (len(baseline_starts), len(covered), len(bank)) != (210, 207, 3):
+        raise ValueError('The whole-start coverage changed')
+    return dict(baseline_rows=baseline_rows, baseline_merger=baseline_merger,
+                common=common, bank=bank, starts=covered, reaches=reach)
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--seconds', type=float, default=0)
+    args = parser.parse_args()
+    result = replay()
+    print(f"The baseline sorter accepts all {len(result['baseline_rows']):,} baseline rows.")
+    print(f"The stronger product shares {len(result['common']):,} rows and three signed "
+          f"ten-real views across {len(result['starts'])} starts.")
+    print(f"Individual view coverage {result['reaches']}")
+    print(f"Strengthened target sizes {[len(host['rows']) for host in result['bank']]}")
+    if args.seconds:
+        from common_merger_host_search import search
+
+        root = WITNESS.parents[2]
+        seeds = [result['baseline_merger']]
+        for name in CONTROL_NETWORKS:
+            seeds.append(json.loads((root / name).read_text())['layers'][2:])
+        terminal = search(result['bank'], seeds, seconds=args.seconds, solver='cadical195',
+                          endgame=True, rank_paths=True, paired_rank_paths=True,
+                          first_rank_paths=True, interval_cuts=True, host_first_intervals=True)
+        print(terminal['outcome'], terminal.get('closest_failures', ''))
+
+
+if __name__ == '__main__':
+    main()

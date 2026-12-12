@@ -549,7 +549,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
            ordered_rank_paths=False, route_hosts=(), interval_cuts=False, host_clauses=None,
            bundle_probes=None, first_cut_routes=None, host_first_intervals=False, initial_rows=()):
     """Extra tail certificates must apply to every host in the supplied bank."""
-    sets = tuple(full_words(host['ordinary']) for host in bank)
+    sets = tuple(frozenset(host['rows']) if 'rows' in host else full_words(host['ordinary'])
+                 for host in bank)
     if route_hosts and (len(sets) != 1 or any(not sets[0] <= host for host in route_hosts)):
         raise ValueError('Every route host must contain the single shared row family')
     learn_host_clauses = host_clauses is not None
