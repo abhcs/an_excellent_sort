@@ -51,6 +51,10 @@ reduces 298 of the starts to one open seventeen-wire property. Each
 obtains an isolated first-layer pair through layer two. Proving that
 such a pair is impossible in a depth-ten seventeen-wire sorter would
 exclude all 298 starts.
+[One partial seventeen-wire prefix](common-isolated-prefix.md) gives
+a single more constrained depth-ten obligation for 206 starts.
+Its first layer is fixed. Four comparisons in its second layer are
+fixed, and one is forbidden. The eight later layers are unrestricted.
 A [single 1,449-row merger problem](merger-rank-capacity.md#one-strengthened-row-family-for-206-starts)
 is shared by 206 of those starts after signed projection and
 relabelling. An eight-layer merger sorts the common rows.
