@@ -8,11 +8,13 @@ from pathlib import Path
 
 from diamond_classes import mapped_image
 from early_fanin_descent import CONTROL_NETWORKS, SIX_WIRE_CORE, audit, check_six_wire_core, fastcore
-from netsat import apply_layers, sorted_mask
+from netsat import apply_layers, sorted_mask, verify_all
+from signed_ten_wire_budget import View
 from two_layer_cover import network
 
 
 WITNESS = Path(__file__).with_name('results') / 'six-wire-path-poset-cover.json'
+FOUR_PAIR_SORTER = WITNESS.with_name('ten-wire-four-pairs-depth-seven.json')
 ORDINARY_WIDTH = 11
 WIDTH = 17
 
@@ -27,6 +29,40 @@ def submasks(mask):
 
 def product_rows(six, ordinary):
     return frozenset(left | (right << 6) for left in six for right in ordinary)
+
+
+def preparation_views(real, high, ordinary):
+    def types(mask, ones):
+        return tuple(0 if mask >> wire & 1 else 1 if ones >> wire & 1 else -1
+                     for wire in range(WIDTH))
+
+    pair = (2, 4)
+    base = View(types(30 | (real << 6), 32 | (high << 6)), pair)
+    released = []
+    for wire in range(ORDINARY_WIDTH):
+        new = 1 << wire
+        if real & new:
+            continue
+        mask = real | new
+        fixed = high & ~new
+        # Releasing one spectator leaves a fork when exactly two
+        # of the old six real inputs must compare to that spectator.
+        above = bool(high & new)
+        face = {value & mask for value in ordinary if value & ~mask == fixed}
+        if above:
+            leaves = tuple(v for v in range(ORDINARY_WIDTH) if real >> v & 1 and 1 << v not in face)
+            wanted = {value for value in submasks(mask)
+                      if value & new or all(not (value >> v & 1) for v in leaves)}
+        else:
+            leaves = tuple(v for v in range(ORDINARY_WIDTH) if real >> v & 1 and mask ^ (1 << v) not in face)
+            wanted = {value for value in submasks(mask)
+                      if not value & new or all(value >> v & 1 for v in leaves)}
+        if len(leaves) == 2 and wanted <= face:
+            fork = (wire + 6, *(v + 6 for v in leaves))
+            released.append(View(types(30 | (mask << 6), 32 | (fixed << 6)), pair, fork))
+    if not released:
+        raise ValueError('The ten-wire view has no checked eleven-wire fork extension')
+    return base, *released
 
 
 def check_poset(width, rows):
@@ -98,6 +134,7 @@ def replay():
     covered = set()
     reach = []
     bank = []
+    views = []
     for record in data['cylinders']:
         real, high = record['real'], record['high']
         limit = (1 << ORDINARY_WIDTH) - 1
@@ -112,23 +149,35 @@ def replay():
         covered.update(starts)
         reach.append(len(starts))
         bank.append(dict(rows=product_rows(SIX_WIRE_CORE, extended), real=real, high=high))
+        views.append(preparation_views(real, high, extended))
 
     if (len(baseline_starts), len(covered), len(bank)) != (210, 207, 3):
         raise ValueError('The whole-start coverage changed')
     return dict(baseline_rows=baseline_rows, baseline_merger=baseline_merger,
-                common=common, bank=bank, starts=covered, reaches=reach)
+                common=common, bank=bank, starts=covered, reaches=reach, views=views)
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--seconds', type=float, default=0)
+    parser.add_argument('--without-preparation-bounds', action='store_true')
+    parser.add_argument('--lift-checker', type=Path)
     args = parser.parse_args()
     result = replay()
     print(f"The baseline sorter accepts all {len(result['baseline_rows']):,} baseline rows.")
     print(f"The stronger product shares {len(result['common']):,} rows and three signed "
           f"ten-real views across {len(result['starts'])} starts.")
     print(f"Individual view coverage {result['reaches']}")
+    print(f"Checked eleven-wire extensions {[len(views) - 1 for views in result['views']]}")
     print(f"Strengthened target sizes {[len(host['rows']) for host in result['bank']]}")
+    ten_layers = json.loads(FOUR_PAIR_SORTER.read_text())['layers']
+    if len(ten_layers) != 7 or len(ten_layers[0]) != 4 or not verify_all(10, ten_layers):
+        raise ValueError('The four-pair witness does not give a six-layer completion')
+    print('The ten-wire four-pair witness verifies C_6(10) = 4.')
+    if args.lift_checker:
+        from check_tight_ten_lift import check_tight_lift
+
+        check_tight_lift(args.lift_checker)
     if args.seconds:
         from common_merger_host_search import search
 
@@ -138,7 +187,9 @@ def main():
             seeds.append(json.loads((root / name).read_text())['layers'][2:])
         terminal = search(result['bank'], seeds, seconds=args.seconds, solver='cadical195',
                           endgame=True, rank_paths=True, paired_rank_paths=True,
-                          first_rank_paths=True, interval_cuts=True, host_first_intervals=True)
+                          first_rank_paths=True, interval_cuts=True, host_first_intervals=True,
+                          preparation_views=() if args.without_preparation_bounds else result['views'],
+                          checked_tight_lift=bool(args.lift_checker))
         print(terminal['outcome'], terminal.get('closest_failures', ''))
 
 

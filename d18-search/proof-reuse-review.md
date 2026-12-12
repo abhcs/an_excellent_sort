@@ -711,6 +711,104 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/six_wire_path_core.py
 ~~~
 
+#### Four effective comparisons in the shared ten-input restriction
+
+Every eight-layer merger for the three products must use **at least
+four effective real-real comparisons in its first two layers** on
+the associated ten-input restriction. This strengthens the earlier
+bound of three for all 207 starts in the cover.
+
+To prove it, suppose that there are only three such comparisons.
+Together with the prepared pair, the four effective gates are
+disjoint by the equality condition for $C_6(10)$. The four-pair
+preparation is attainable in isolation. An
+[four-pair preparation on ten wires with a six-layer completion](results/ten-wire-four-pairs-depth-seven.json)
+verifies $C_6(10)=4$ on all 1,024 inputs.
+
+The next merger layer has to pair the ten real inputs internally
+because $C_5(10)\ge9$. Of the 945 perfect matchings on ten wires,
+341 repeat at least one of the four prepared pairs. The remaining
+604 give 19 images up to signed equivalence. Exact five-layer replay
+allows only one class, with three labelled matchings. Each merges
+two pairs into a four-input diamond, twice, and compares the two
+unpaired wires.
+
+Release a fixed input in the eleven-wire factor of the product.
+Each of the three alternatives has such a release for which the
+local seven-input domain is a fork with two leaves and four
+unconstrained inputs. The replay checks that the full fork image
+occurs. Together with the six-wire factor's prepared pair and
+two free inputs, this gives eleven real inputs prepared by three
+comparisons. Take the released input to the appropriate signed
+extreme to recover the ten-input domain. By duality it suffices
+to consider a low released input.
+
+Follow the released input's track under this extreme choice.
+Fixing the other six spectator inputs lets us absorb their
+routing into wire labels. When the released input compares
+with an ordinary real, keep the minimum-output track labelled
+as the released input. The shadow value in the ordinary real's
+track is its maximum with the released input. The other
+ordinary real wires have the same first-layer functions as on
+the ten-input view.
+
+An ordinary real-real comparison in the first merger layer that
+is deterministic on the ten-input face can only use the prepared pair. It is also
+deterministic on the released view since the fork is disjoint
+from that pair. After the first merger layer the ten-input
+state consists of independent sorted pairs and individual
+inputs, since the three total effective comparisons and the
+prepared pair are disjoint. A deterministic second comparison
+must repeat one of these pair comparisons. A pair formed in the
+first merger layer is disjoint from the released input's first
+contact, since that layer is a matching. A repetition of the
+initial pair remains deterministic unless the released input
+met its lower port. In that event the lower shadow value may
+have increased past the upper one. Fixed permutations from
+deterministic comparisons can be carried into the later layers.
+
+Without this exceptional repetition, $C_6(11)\ge8$ forces the
+released input to compare with a real in both merger layers.
+There are then eight preparatory comparisons. In the exceptional
+case the released input meets the lower port in the first layer,
+the pair compares again in the second, and the released input
+can make one further contact in the second layer if its
+endpoints are available. There are at most nine preparatory
+comparisons. The next matching pairs exactly the ten ordinary
+real tracks in either case. It uses one of the three diamond
+matchings and leaves the released track idle in the restricted
+eleven-input network.
+
+After that matching, the two families have 51 and 21 distinct
+images up to signed equivalence. The enumeration checks every
+assignment of the three ordinary pair comparisons to the two
+merger layers and every allowable fork and merger contact. It
+prunes only by the established six-layer nine- and ten-input
+bounds. At that cut there are at most 13 or 14 preparation
+comparisons. [Harder's eleven-input size bound](https://arxiv.org/abs/2012.04400)
+therefore requires 22 or 21 comparisons in the five remaining
+layers. The two independent LRAT replays refute the two complete
+families at these size bounds.
+
+The merged search also uses the unconditional sizes of
+[25 for nine inputs and 29 for ten](https://arxiv.org/abs/1405.5754).
+If the ten-input preparation at cut two is disjoint, it fits
+in a single layer, so the depth-seven
+[31-comparison bound](https://arxiv.org/abs/1806.00305)
+applies instead. The replay transports the extrema exactly and
+conditions each scope on the corresponding product choice.
+The refutation of the three full products remains open.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/check_tight_ten_lift.py --checker /path/to/lrat-check
+~~~
+
+The [three-product checker](six_wire_path_core.py) accepts the
+same checker path with `--lift-checker` to replay the proof and
+enable the strengthened first-two-layer constraint in its
+bounded joint search.
+
 ### A limit of the six-layer preparation budgets
 
 Use the first four layers of the

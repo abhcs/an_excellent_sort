@@ -82,6 +82,10 @@ starts are excluded. The product bound is open. A
 reduces 207 of those starts to one disjunction of three product images.
 A verified merger sorts the earlier 1,408-row common product. The
 strengthened three-image obligation remains open.
+
+[Checked fork-extension proofs](proof-reuse-review.md#four-effective-comparisons-in-the-shared-ten-input-restriction)
+raise the common ten-input first-two-layer comparison bound
+from three to four effective comparisons across all 207 starts.
 A [joint fan-in bound](proof-reuse-review.md#joint-cut-four-fan-in-for-234-starts)
 reaches 234 starts under a weaker open condition. It suffices for each
 depth-ten eighteen-wire sorter with a perfect first layer to have

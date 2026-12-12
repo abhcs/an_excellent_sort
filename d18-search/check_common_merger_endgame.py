@@ -503,6 +503,67 @@ def check_guarded_first_routes():
     print('A two-comparison guard excludes the pinned merger and permits the guard-disabled control.')
 
 
+def check_signed_preparation_budgets():
+    from json import loads
+
+    from netsat import Solver
+    from signed_ten_wire_budget import View, passes, require_view
+    from six_layer_preparation import sparse_eleven_sorter
+    from six_wire_path_core import FOUR_PAIR_SORTER
+
+    class PinnedModel(HostModel):
+        def __init__(self, width, layers):
+            self.n, self.r = width, len(layers)
+            self.nv = self.ncl = 0
+            self.condition = None
+            self.down, self.up = {}, {}
+            self.S = Solver(name='cadical195')
+            self.g = [{edge: self.new_var() for edge in layer} for layer in layers]
+            for layer in self.g:
+                for flag in layer.values():
+                    self.add([flag])
+
+    first, *suffix = loads(FOUR_PAIR_SORTER.read_text())['layers']
+    kinds = (-1,) * 4 + (0,) * 10 + (1,) * 3
+
+    def shift(layers, distance):
+        return tuple(tuple((a + distance, b + distance) for a, b in layer) for layer in layers)
+
+    base = shift((first[1:], (), *suffix), 4)
+    view = View(kinds, (4, 5))
+    moved_kinds = list(kinds)
+    moved_kinds[3], moved_kinds[4] = moved_kinds[4], moved_kinds[3]
+    moved_kinds[13], moved_kinds[14] = moved_kinds[14], moved_kinds[13]
+    moved = ((*base[0], (3, 4)), ((13, 14),), *base[2:])
+    moved_view = View(tuple(moved_kinds), (3, 5))
+    more = ((*base[0], (12, 13)), *base[1:])
+    assert passes(base, view) and passes(moved, moved_view)
+    assert not passes(base, view, checked_lift=True)
+    assert passes(more, view, checked_lift=True)
+
+    tests = [(base, v, False) for v in (view, *view.nine_wire_views())]
+    tests.extend(((base, view, True), (moved, moved_view, False), (moved, moved_view, True),
+                  (more, view, True), (more, view, False)))
+    # Deleting a mixed comparison changes which physical wires carry the reals.
+    tests.extend(((base, moved_view, False), ((moved[0], (), *moved[2:]), moved_view, False)))
+    for t, layer in enumerate(base):
+        if layer:
+            tests.append(((*base[:t], layer[:-1], *base[t+1:]), view, False))
+    eleven = View((-1,) * 3 + (0,) * 11 + (1,) * 3, (3, 4), (5, 6, 7))
+    wider = shift(sparse_eleven_sorter(), 3)
+    assert passes(wider, eleven)
+    tests.extend(((wider, eleven, False), ((*wider[:-1], ()), eleven, False)))
+    for layers, placement, lifted in tests:
+        model = PinnedModel(len(placement.kinds), layers)
+        selector = model.new_var()
+        require_view(model, selector, placement, checked_lift=lifted)
+        if (not model.S.solve(assumptions=[-selector])
+                or model.S.solve(assumptions=[selector]) != passes(layers, placement, checked_lift=lifted)):
+            raise ValueError('The signed preparation encoding disagrees with direct replay')
+        model.S.delete()
+    print(f'{len(tests)} pinned signed preparation budgets agree with direct replay.')
+
+
 if __name__ == '__main__':
     check_transport()
     check_rank_paths()
@@ -512,6 +573,7 @@ if __name__ == '__main__':
     check_bundle_profiles()
     check_host_first_intervals()
     check_guarded_first_routes()
+    check_signed_preparation_budgets()
     check_first_intervals()
     check_shared_ending()
     check_adjacent_thresholds()

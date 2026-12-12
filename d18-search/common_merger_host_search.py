@@ -22,6 +22,7 @@ from ordered_rank_paths import common_ordered_requirements, failed_ordered_requi
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
 from preparation_image_cover import fastcore
 from rank_activity import bit_positions
+from signed_ten_wire_budget import passes as passes_preparation, require_view
 from two_layer_envelope import allows, window_states
 
 
@@ -41,7 +42,7 @@ class HostModel(Model):
     """Standard comparator matchings, with optional activation of input rows."""
 
     def __init__(self, width, depth, rows, solver, *, endgame=False, shared_ending=False,
-                 interval_cuts=False):
+                 interval_cuts=False, clause_sink=None):
         if endgame and depth < 4:
             raise ValueError('The endgame model requires an unrestricted first layer')
         if (shared_ending or interval_cuts) and not endgame:
@@ -49,7 +50,7 @@ class HostModel(Model):
         self.n, self.r = width, depth
         self.endgame = endgame
         self.nv = self.ncl = self.ninputs = 0
-        self.S = Solver(name=solver)
+        self.S = Solver(name=solver) if clause_sink is None else clause_sink
         self.down, self.up = {}, {}
         self.condition = None
         self.first_switches = {}
@@ -547,7 +548,8 @@ def projected_bundle_rows(model, groups, profiles, saved):
 def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
            paired_rank_paths=False, first_rank_paths=False, shared_ending=False, tail_patterns=(),
            ordered_rank_paths=False, route_hosts=(), interval_cuts=False, host_clauses=None,
-           bundle_probes=None, first_cut_routes=None, host_first_intervals=False, initial_rows=()):
+           bundle_probes=None, first_cut_routes=None, host_first_intervals=False, initial_rows=(),
+           preparation_views=(), checked_tight_lift=False):
     """Extra tail certificates must apply to every host in the supplied bank."""
     sets = tuple(frozenset(host['rows']) if 'rows' in host else full_words(host['ordinary'])
                  for host in bank)
@@ -590,6 +592,14 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         print(f'{pairs} incompatible ending-state pairs and {triples} irreducible triples.', flush=True)
     selectors = tuple(model.new_var() for _ in sets)
     model.add(selectors)
+    checked_views = [set(views) for views in preparation_views]
+    nine_views = [tuple(views[0].nine_wire_views()) for views in preparation_views]
+    if preparation_views:
+        for checked, subviews, selector in zip(checked_views, nine_views, selectors, strict=True):
+            checked.update(subview for subview in subviews if not subview.pair)
+            for restriction in sorted(checked, key=lambda v: (v.kinds, v.pair)):
+                require_view(model, selector, restriction, checked_lift=checked_tight_lift)
+        print(f'{sum(map(len, checked_views))} signed preparation bounds at initialization.', flush=True)
     if host_first_intervals:
         for a, b in combinations(selectors, 2):
             model.add([-a, -b])
@@ -757,6 +767,17 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         selected = {h for h, v in enumerate(selectors) if v in positive}
         if not selected or any(bad & host_bits[h] & encoded for h in selected):
             raise ValueError('Native replay disagrees with a selected host')
+        if preparation_views:
+            for h in sorted(selected):
+                if any(not passes_preparation(network, view, checked_lift=checked_tight_lift)
+                       for view in checked_views[h]):
+                    raise ValueError('Signed projection replay disagrees with the preparation model')
+                failing = next((view for view in nine_views[h]
+                                if view not in checked_views[h] and not passes_preparation(network, view)), None)
+                if failing is not None:
+                    require_view(model, selectors[h], failing)
+                    checked_views[h].add(failing)
+                    print(f'Added a nine-wire preparation bound for view {h + 1}.', flush=True)
         available = tuple(bit_positions(bad & ~encoded))
         chosen = tuple(row_cover(available, membership, all_hosts, spans))
         if not any(membership[i] & (1 << host) for i in chosen for host in selected):
