@@ -356,8 +356,18 @@ exact threshold over all input orders. Each of $6,8,10$ needs
 seven ordinary layers, although the mate is already present at
 cut six. This contradiction forces **an actual tag comparison
 after outside contact and by layer nine** on some ordinary
-context. The condition holds throughout the shared start for
-206 cases. It leaves open completions with earlier meetings.
+context.
+
+The deadline uses only the isolation of the pair through layer
+two and its placement at the highest ports. It thus applies to
+all 298 starts with an isolated-pair descent. Keep the ordinary
+wires in their relative order, put the isolated pair at 15 and
+16, and untangle the later comparators as in the transfer above.
+The first two layers have no crossing between the pair and the
+ordinary wires, so the relabelling preserves their directions.
+The count of 612 meeting contexts uses the more constrained
+206-start image. Completions with earlier meetings remain open.
+[Isolated-pair descent](proof-reuse-review.md#descending-a-nonperfect-second-layer-to-an-isolated-pair)
 
 ~~~sh
 PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
