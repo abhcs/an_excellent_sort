@@ -56,6 +56,10 @@ a single more constrained depth-ten obligation for 206 starts.
 Its first layer is fixed. Four comparisons in its second layer are
 fixed, and ten are forbidden. A two-row disjunction also holds for
 every completing suffix. The eight later layers are unrestricted.
+The [joint exchange-capacity bound](exchange-contact-capacity.md)
+adds layer-wide requirements for equal-weight input exchanges.
+It can exclude a cut by the joint partner demand even when
+every individual demand fits.
 A [single 1,449-row merger problem](merger-rank-capacity.md#one-strengthened-row-family-for-206-starts)
 is shared by 206 of those starts after signed projection and
 relabelling. An eight-layer merger sorts the common rows.

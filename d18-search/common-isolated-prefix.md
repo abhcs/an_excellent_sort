@@ -119,6 +119,25 @@ disjunctions. One verified eight-layer suffix sorts the entire
 union. A proof using this construction must couple the effects
 of several edges or impose another condition on the suffix.
 
+Allow a guard to contain all the edges incident to one free
+port. Keep every row whose possible inversions share that
+port, then let the port's mate determine the action on
+the whole row set. The union over the ports gives 2,058
+rows before the optional comparisons. One legal second
+matching sends them to 1,299 rows, and one eight-layer
+suffix sorts that entire image. This meets all one-port
+conditions with a common second matching and a common
+suffix.
+
+The [joint exchange-capacity bound](exchange-contact-capacity.md)
+gives a different way to couple the suffix. It follows where
+opposite bit changes must meet and bounds how many of their
+origin groups can use the same layer. It excludes every
+ending of one legal layer-eight preparation even though
+that preparation passes the individual exchange-degree
+tests. A contradiction starting from the common two-layer
+prefix remains open.
+
 ## Comparison and depth bounds alone
 
 A four-layer prefix that meets all ten absences still meets

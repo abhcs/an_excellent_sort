@@ -5,6 +5,7 @@ from argparse import ArgumentParser
 from common_isolated_prefix import ADDITIONAL_ABSENCES, FIRST, FORBIDDEN, REQUIRED, WIDTH
 from convex_prefix_rewrite import track_heights
 from diamond_classes import fastcore
+from exchange_contact_capacity import ContactOverload, exchange_constraints, neighborhoods
 from fanin_preparation_limits import known_sorter_budgets
 from late_layer_rules import matchings
 from merger_rank_capacity import normalized_placements
@@ -36,6 +37,25 @@ SINGLE_EDGE_SORTER = (
     ((0, 1), (2, 5), (3, 4), (6, 7), (8, 13), (9, 11), (10, 12), (14, 15)),
     ((1, 2), (3, 5), (4, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16)),
     ((0, 1), (2, 3), (4, 5), (6, 7), (8, 9), (10, 11), (12, 13), (14, 15)),
+)
+ONE_PORT_MATCHING = ((1, 7), (4, 6), (5, 10), (11, 13))
+ONE_PORT_SORTER = (
+    ((0, 6), (1, 10), (2, 5), (3, 16), (4, 11), (7, 9), (8, 15), (12, 13)),
+    ((0, 4), (1, 3), (2, 12), (5, 7), (6, 9), (8, 11), (10, 16), (13, 15)),
+    ((0, 8), (2, 3), (5, 11), (6, 14), (7, 12), (9, 16), (10, 13)),
+    ((0, 1), (2, 8), (3, 4), (5, 10), (6, 13), (7, 11), (9, 14), (12, 15)),
+    ((1, 8), (3, 5), (4, 10), (6, 7), (9, 12), (11, 13), (14, 16)),
+    ((0, 2), (1, 3), (4, 8), (5, 6), (7, 11), (9, 10), (12, 14), (13, 15)),
+    ((2, 3), (4, 5), (6, 8), (7, 9), (10, 11), (12, 13), (14, 15)),
+    ((1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16)),
+)
+CONTACT_CONTROL_TAIL = (
+    ((0, 6), (1, 10), (2, 5), (7, 9), (8, 15), (12, 13), (11, 16), (3, 4)),
+    ((0, 4), (1, 3), (2, 12), (5, 7), (6, 9), (8, 11), (10, 16), (13, 15)),
+    ((0, 8), (2, 3), (5, 11), (7, 12), (6, 15), (13, 16), (9, 10)),
+    ((0, 1), (2, 8), (3, 4), (5, 10), (6, 13), (7, 11), (9, 14), (12, 15)),
+    ((1, 8), (3, 5), (4, 10), (6, 7), (9, 12), (11, 13), (14, 16)),
+    ((0, 2), (1, 3), (4, 8), (5, 6), (7, 11), (9, 10), (12, 14), (13, 15)),
 )
 ROW_WITHOUT_EDGE = (1 << 6) | (1 << 9)
 ROW_WITH_EDGE = (1 << 2) | (1 << 13)
@@ -93,6 +113,47 @@ def common_rows():
     print('One eight-layer suffix sorts all 660 rows in all single-edge bundles.')
 
 
+
+def check_one_port():
+    """Keep all rows whose possible inversions share one endpoint."""
+    options = second_matchings()
+    if ONE_PORT_MATCHING not in options:
+        raise ValueError('The one-port control uses an inadmissible second matching')
+    edges = frozenset().union(*options)
+    fixed = fastcore.outputs(WIDTH, (FIRST, tuple(sorted(REQUIRED))))
+    covered = set()
+    for row in fixed:
+        common_ports = (1 << WIDTH) - 1
+        for a, b in edges:
+            if row >> a & 1 and not row >> b & 1:
+                common_ports &= (1 << a) | (1 << b)
+        if common_ports:
+            covered.add(row)
+    image = fastcore.apply_layer(WIDTH, covered, ONE_PORT_MATCHING)
+    if (len(covered), len(image)) != (2058, 1299):
+        raise ValueError('The one-port image changed')
+    if any(not is_sorted(apply_layers(ONE_PORT_SORTER, row), WIDTH) for row in image):
+        raise ValueError('The one-port control fails on its input')
+    full = fastcore.apply_layer(WIDTH, fixed, ONE_PORT_MATCHING)
+    if all(is_sorted(apply_layers(ONE_PORT_SORTER, row), WIDTH) for row in full):
+        raise ValueError('The one-port control unexpectedly sorts the entire image')
+    print('A single legal second matching and eight-layer suffix satisfy all one-port guards.')
+
+
+def check_joint_contacts():
+    """Separate the joint capacity rule from every individual degree bound."""
+    second = tuple(sorted(REQUIRED | set(ONE_PORT_MATCHING)))
+    layers = (FIRST, second, *CONTACT_CONTROL_TAIL)
+    image = fastcore.outputs(WIDTH, layers)
+    for row in image:
+        if any(mask.bit_count() > 3 for mask in neighborhoods(WIDTH, image, row)):
+            raise ValueError('The contact control fails an individual degree bound')
+    failure, _ = exchange_constraints(WIDTH, image, 2)
+    if len(image) != 150 or failure != (115712, 0, ContactOverload(1, 5, 4)):
+        raise ValueError('The contact control no longer separates the joint rule')
+    print('An admissible layer-eight prefix passes individual degree bounds and fails joint capacity.')
+
+
 def scalar_limits():
     first, second, *_ = CUT_FOUR_CONTROL
     optional = tuple(edge for edge in second if edge not in REQUIRED)
@@ -121,6 +182,8 @@ def main():
     parser.add_argument('--scalar', action='store_true', help='also check every normalized signed restriction')
     args = parser.parse_args()
     common_rows()
+    check_one_port()
+    check_joint_contacts()
     if args.scalar:
         scalar_limits()
 
