@@ -623,6 +623,101 @@ The transfer is proved. The seventeen-wire premise is open. The
 [joint checker](joint_fanin_coverage.py) checks the signed cone count
 on one constructed four-layer prefix for each of the 411 starts.
 
+### Diversity of large cut-four supports reaches 302 starts
+
+The following open property of depth-ten seventeen-wire sorters
+would exclude **302 of the 411 normalized eighteen-wire starts**.
+
+> After layer four, the union of the structural input supports of
+> size at least fifteen contains at least sixteen inputs.
+
+Equivalently, for every pair of inputs there is a support of size at
+least fifteen that contains one of them. One support of size sixteen
+or two different supports of size fifteen suffice.
+
+For each first-layer port $d$, fix an extreme that keeps it at $d$
+through layer one. Compute the structural supports of the seventeen
+remaining wires at cut two. A cut-four support is the union of at
+most four such supports. Adding cut-two wires can only enlarge the
+union, and every union of four is realizable by two layers of a
+binary comparison tree. Thus the union of the four-wire unions of
+size at least fifteen is an exact upper bound on the inputs that
+can occur in large supports. Its computation uses only the two
+given matchings. The bound applies even when different unions would
+need different trees.
+
+The contracted graph explains the bound for every nonperfect
+second layer. It has a path component since its degrees are at most
+two. When several components have odd order, no four-edge matching
+can cover eight first-layer pairs, so no large cone is possible.
+If a path has even order, deleting an endpoint makes a perfect
+matching of the other eight pairs impossible. Every four-edge
+matching therefore uses the only incident edge at that pair.
+Delete its port at the endpoint pair. Every wide cone loses the
+whole pair's contribution. Thus an even-order path
+also gives a deletion with no large support.
+
+For the remaining starts the sole odd component is an odd-order
+path. If it consists of an isolated pair, all wide cones omit that
+pair. Deleting a port outside it leaves at most one possible
+support of size fifteen. For a nontrivial odd path, use the second
+vertex of the path. Each four-edge matching must include that
+vertex. A matching using its edge toward the interior of the path
+must omit the first vertex, since that vertex has no other edge.
+Delete the port at the second vertex used by the edge toward the
+first vertex. Any surviving large support must come from a matching
+using the edge toward the interior, and all such supports omit the
+same first-layer pair. Their union has at most fifteen inputs.
+
+| Second-layer comparisons | Union bound 0 | Union bound 15 | Union bound 17 |
+| ---: | ---: | ---: | ---: |
+| 6 | 1 | 0 | 0 |
+| 7 | 30 | 0 | 0 |
+| 8 | 61 | 206 | 0 |
+| 9 | 4 | 0 | 109 |
+
+The minimum is over the eighteen normalized deletions. This transfer
+reaches all 298 starts with a nonperfect second layer and four with a
+perfect second layer. Each witness can use a deleted port that is
+active in layer two, so the residual second layer loses one
+comparison. In particular the **267** starts with eight second-layer
+comparisons all project to eight first-layer comparisons and exactly
+seven second-layer comparisons. In these projections, a surviving
+first-layer pair is absent in its entirety from every possible large
+support. At this width a large support uses at least seven whole
+first-layer pairs, and it can use the singleton left by the deletion.
+
+It suffices for a majority to prove the premise just for seventeen
+wires with layer sizes eight and seven. In that form it says that
+every first-layer pair belongs to some cut-four support of size at
+least fifteen. The premise is open. Both saved depth-ten
+seventeen-wire sorters meet the unrestricted version, since each
+has a cut-four function that depends on sixteen inputs. They both
+have eight second-layer comparisons.
+
+Support diversity matters for this transfer. A demand for a
+sixteen-input support or at least eight wires with fifteen-input
+supports reaches only the 96 starts in the first column. In every
+other start the contracted graph has one odd component. It is
+either the only path or an odd cycle. In the cycle case, drop one
+of its edges. Alternating the edges of the odd-order path and
+each even cycle divides the remaining eight edges into two
+four-edge matchings. For each group of four second-layer edges,
+use two layers on their eight physical wires to make all eight
+wires depend structurally on the same sixteen inputs. Pair the
+blocks two at a time in layer three using both ports of each
+block. In layer four compare the four outputs from one block
+pair with the four from the other.
+
+For a deleted first-layer port, either one group omits its pair
+and retains sixteen inputs, or both groups include that pair
+through different ports and one group retains eight cones of size
+fifteen. The same two matchings give these guarantees for every
+deletion. The census needs no search over these or any other
+third and fourth matchings.
+
+[Replay the support-union census](early_fanin_descent.py).
+
 ### A six-wire path restriction for 210 starts
 
 A different sufficient condition concerns just the first two

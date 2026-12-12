@@ -79,6 +79,12 @@ A [weaker seventeen-wire premise](proof-reuse-review.md#a-weaker-fan-in-premise-
 would reach the same 388 starts. When no wire has structural fan-in
 sixteen at cut four, it would suffice to require ten wires with
 fan-in at least fifteen. This premise remains open.
+[Diversity of large cut-four supports](proof-reuse-review.md#diversity-of-large-cut-four-supports-reaches-302-starts)
+gives a separate majority target. If the cut-four supports of size
+at least fifteen in every depth-ten seventeen-wire sorter together
+cover at least sixteen inputs, all 302 starts are excluded. Their
+two-layer matchings alone certify the transfer. The seventeen-wire
+premise remains open.
 A [six-wire path reduction](proof-reuse-review.md#a-six-wire-path-restriction-for-210-starts)
 gives a second majority target. One fixed sixteen-row image on six
 wires combines with the eleven-wire remainders from 210 starts.

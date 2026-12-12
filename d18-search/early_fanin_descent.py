@@ -35,10 +35,17 @@ def support_trace(width, layers, deleted=None, sign=0):
     return tuple(cones)
 
 
-def fanin_capacity(cones):
-    """The maximum structural fan-in after two more unrestricted layers."""
-    return max((a | b | c | d).bit_count()
-               for a, b, c, d in combinations((mask for mask in cones if mask), 4))
+def fanin_bounds(cones):
+    """Maximum fan-in and union of all possible supports of size at least fifteen."""
+    maximum = 0
+    large_support = 0
+    for a, b, c, d in combinations((mask for mask in cones if mask), 4):
+        support = a | b | c | d
+        size = support.bit_count()
+        maximum = max(maximum, size)
+        if size >= 15:
+            large_support |= support
+    return maximum, large_support
 
 
 def contracted_graph(first, second):
@@ -156,6 +163,8 @@ def audit():
         raise ValueError('The complete D(18) cover changed')
     rows = []
     tally = Counter()
+    large_support_tally = Counter()
+    omitted_pair_tally = Counter()
     for record in cases:
         prefix = tuple(tuple(map(tuple, layer)) for layer in record['layers'])
         first, second = prefix
@@ -168,14 +177,17 @@ def audit():
         if all(possible) != (cycle is not None):
             raise ValueError('The deletion test disagrees with the cycle characterization')
         limits = [None] * WIDTH
+        large_supports = [None] * WIDTH
         for a, b in first:
             for deleted, sign in ((a, -1), (b, 1)):
                 cones = support_trace(WIDTH, prefix, deleted, sign)
-                limit = fanin_capacity(cones)
+                limit, large_support = fanin_bounds(cones)
                 if (limit == 16) != possible[pair_of[deleted]]:
                     raise ValueError('The exact support union disagrees with the contracted matching')
                 limits[deleted] = limit
-        row = dict(case=record['case_id'], second=len(second), limits=limits)
+                large_supports[deleted] = large_support
+        row = dict(case=record['case_id'], second=len(second), limits=limits,
+                   large_supports=large_supports)
         row['six_wire_paths'] = tuple(six_wire_path_projections(prefix))
         if cycle is not None:
             tail = cyclic_layers(cycle)
@@ -183,7 +195,18 @@ def audit():
             row['common_layers'] = tail
         rows.append(row)
         tally[min(limits)] += 1
-    return dict(cover_sha256=digest, by_limit=tally, cases=rows)
+        large_support_tally[len(second), min(mask.bit_count() for mask in large_supports)] += 1
+        second_ports = {wire for edge in second for wire in edge}
+        pair_masks = tuple((1 << a) | (1 << b) for a, b in first)
+        for deleted, support in enumerate(large_supports):
+            missing_pair = any(not pair & (support | (1 << deleted)) for pair in pair_masks)
+            if missing_pair != (support.bit_count() < 16):
+                raise ValueError('The support-union bound disagrees with the surviving-pair test')
+        if any(large_supports[wire].bit_count() < 16 for wire in second_ports):
+            omitted_pair_tally[len(second) - 1] += 1
+    return dict(cover_sha256=digest, by_limit=tally,
+                by_large_support=[(*key, n) for key, n in sorted(large_support_tally.items())],
+                by_restricted_second_size=omitted_pair_tally, cases=rows)
 
 
 def check_controls():
@@ -258,6 +281,11 @@ def main():
     args = parser.parse_args()
     data = audit()
     print('Best singleton restriction across the 411 starts', dict(sorted(data['by_limit'].items())))
+    print('Second-layer size, minimum union of large supports, starts')
+    for row in data['by_large_support']:
+        print(*row)
+    print('Starts omitting a first pair by projected second-layer size',
+          dict(sorted(data['by_restricted_second_size'].items())))
     print('Starts with a common four-layer continuation', sum('common_layers' in row for row in data['cases']))
     check_controls()
     check_six_wire_core()
