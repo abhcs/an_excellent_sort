@@ -623,6 +623,73 @@ The transfer is proved. The seventeen-wire premise is open. The
 [joint checker](joint_fanin_coverage.py) checks the signed cone count
 on one constructed four-layer prefix for each of the 411 starts.
 
+### A six-wire path restriction for 210 starts
+
+A different sufficient condition concerns just the first two
+layers of a depth-ten seventeen-wire sorter.
+
+> With eight first comparisons and seven second comparisons,
+> the union of the two matchings cannot have a six-wire path component.
+
+Among the 411 eighteen-wire starts, **210** have a signed singleton
+deletion with this structure. The deletion keeps the sentinel on
+its port in layer one, as in the isolated-pair descent. The path
+then uses three first comparisons and two second comparisons. The
+other eleven wires use five in each layer. These five-edge matchings
+leave one idle wire each, so their union consists of cycles and
+one path containing the first-layer idle wire. A path of length
+zero accounts for an input idle in both layers.
+
+The cut-two image factors into the images of the path and the
+eleven-wire remainder. The six-wire paths have three forms up to
+reversal and duality. They all contain the same sixteen rows up to
+relabeling. On wires numbered from zero, with wire zero the least
+significant bit, the rows are
+
+$$
+B=\{0,16,32,34,40,42,48,50,52,54,56,58,59,60,62,63\}.
+$$
+
+The checker enumerates the six-input cube for each path to check
+the three embeddings. The set $B$ contains the sorted chain and
+is invariant under complementation followed by a wire permutation.
+This lets us use one representative of each remainder image up
+to relabeling and duality. The census gives 43 remainder signatures.
+It suffices to show that none of their products with $B$ has an
+eight-layer completion. The product contains all sorted words
+in the chosen layout, which allows standardizing the relabelled
+completion. This proof obligation remains open. It covers all
+suffixes of the 210 starts.
+
+### A limit of the six-layer preparation budgets
+
+Use the first four layers of the
+[78-comparison eighteen-wire sorter](results/dobbelaere18-78-11.json)
+and fix input 0 low. The resulting seventeen-wire prefix has
+maximum structural fan-in fourteen at cut four. This prefix meets
+the six-layer preparation counts and dependency-height bounds on
+every signed restriction to nine through seventeen reals.
+
+In the original four layers every comparator joins disjoint input
+cones. The two real inputs of a retained comparison under any
+signed restriction are therefore nonconstant functions of disjoint
+sets of free inputs. Both relative orders occur and the comparison
+is effective. The checker can count and schedule the effective
+gates exactly with the signed structural trace.
+
+The minimum effective counts at widths nine through seventeen
+are $4,6,8,11,13,16,20,24,28$. The checker also verifies the
+dependency height and ten-wire equality condition on all 498,589
+normalized signed placements. So these separate comparison-count
+and height bounds do not imply the proposed seventeen-wire
+fan-in premise. The prefix comes from an eleven-layer sorter.
+Whether it has a six-layer completion remains unproved here.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3 d18-search/early_fanin_descent.py --budget-control
+~~~
+
 ### Joint cut-four fan-in for 234 starts
 
 The following weaker open condition would exclude **234 of the 411

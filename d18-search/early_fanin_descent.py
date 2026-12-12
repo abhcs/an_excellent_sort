@@ -8,11 +8,13 @@ from itertools import combinations
 import json
 from pathlib import Path
 
-from isolated_pair_descent import CONTROL_NETWORKS, HERE, isolated_pairs
+from diamond_classes import mapped_image
+from isolated_pair_descent import CONTROL_NETWORKS, HERE, isolated_pairs, project
 from nine_wire_prefix_cover import COVER, WIDTH
-from prefix_compression import restriction_state, variable_tables
+from prefix_compression import restriction_state, structural_trace, variable_tables
 from r0381_obligation_cover import fastcore
 from sparse_third_projections import read_records, write_records
+from two_layer_cover import network, reflection, signature
 
 
 def support_trace(width, layers, deleted=None, sign=0):
@@ -107,6 +109,44 @@ def check_shared(prefix, tail):
                 raise ValueError('A singleton restriction lacks a shared sixteen-input cone')
 
 
+SIX_WIRE_CORE = frozenset((0, 16, 32, 34, 40, 42, 48, 50, 52, 54, 56, 58, 59, 60, 62, 63))
+SIX_WIRE_EMBEDDINGS = {
+    '121212': (3, 0, 1, 5, 4, 2),
+    '121221': (1, 3, 0, 4, 2, 5),
+    '122112': (2, 1, 0, 4, 5, 3),
+}
+
+
+def check_six_wire_core():
+    if {(1 << 6) - (1 << i) for i in range(7)} - SIX_WIRE_CORE:
+        raise ValueError('The shared six-wire image lacks the sorted chain')
+    if mapped_image(SIX_WIRE_CORE, (5, 1, 4, 3, 2, 0), True) != SIX_WIRE_CORE:
+        raise ValueError('The shared six-wire image is not invariant under the recorded duality')
+    for word, order in SIX_WIRE_EMBEDDINGS.items():
+        image = fastcore.outputs(6, network((('S', word),)))
+        if not mapped_image(SIX_WIRE_CORE, order, False) <= image:
+            raise ValueError(f'The shared six-wire image does not embed in {word}')
+
+
+def six_wire_path_projections(prefix):
+    for deleted in range(WIDTH):
+        first, second = project(prefix, deleted)
+        if len(second) != 7:
+            continue
+        sentence = signature(WIDTH - 1, first, second)
+        for i, (kind, word) in enumerate(sentence):
+            if kind != 'S' or len(word) != 6:
+                continue
+            path = (kind, word)
+            if min(path, reflection((path,))[0])[1] not in SIX_WIRE_EMBEDDINGS:
+                raise ValueError('An isolated six-wire path lacks a checked embedding')
+            rest = sentence[:i] + sentence[i + 1:]
+            left, right = network(rest)
+            if len(left) != 5 or len(right) != 5:
+                raise ValueError('The eleven-wire remainder has a different preparation profile')
+            yield deleted, word, min(rest, reflection(rest))
+
+
 def audit():
     source = COVER.read_bytes()
     digest = sha256(source).hexdigest()
@@ -136,6 +176,7 @@ def audit():
                     raise ValueError('The exact support union disagrees with the contracted matching')
                 limits[deleted] = limit
         row = dict(case=record['case_id'], second=len(second), limits=limits)
+        row['six_wire_paths'] = tuple(six_wire_path_projections(prefix))
         if cycle is not None:
             tail = cyclic_layers(cycle)
             check_shared(prefix, tail)
@@ -173,14 +214,59 @@ def check_controls():
     print('The seven-layer nine-wire sorter isolates a pair and has cut-three fan-in six.')
 
 
+def check_budget_control():
+    from component_depth_bound import LOWER
+    from convex_prefix_rewrite import track_heights
+    from merger_rank_capacity import normalized_placements
+    from preparation_comparisons import minimum_comparisons
+
+    name = 'dobbelaere18-78-11.json'
+    layers = read_records(HERE / 'results' / name)['layers'][:4]
+    first = layers[0]
+    for t, layer in enumerate(layers):
+        supports = support_trace(WIDTH, layers[:t])
+        if any(supports[a] & supports[b] for a, b in layer):
+            raise ValueError('The budget control has overlapping comparator inputs')
+    if max(mask.bit_count() for mask in support_trace(WIDTH, layers, 0, -1)) != 14:
+        raise ValueError('The budget control has a different cut-four fan-in')
+    # Fix input 0 low. Its first-layer mate is an unpaired input
+    # when choosing the additional sentinels.
+    pairs = [(a - 1, b - 1) for a, b in first if a != 0]
+    minima = {}
+    checked = 0
+    for real_signs in normalized_placements(pairs, WIDTH - 1, range(9, WIDTH)):
+        signs = (-1, *real_signs)
+        reals = real_signs.count(0)
+        gates, _ = structural_trace(layers, signs)
+        count = len(gates)
+        height = max(track_heights(gates, WIDTH))
+        if (count < minimum_comparisons(reals) or height + 6 < LOWER[reals]
+                or (reals == 10 and count == 4 and height > 1)):
+            raise ValueError(f'The budget control fails on {signs}')
+        minima[reals] = min(minima.get(reals, count), count)
+        checked += 1
+    if checked != 498_589:
+        raise ValueError('The signed budget control placement census changed')
+    print(f'{name} with input 0 fixed low passes {checked:,} normalized signed tests.')
+    print(f'Minimum effective counts by retained width {minima}')
+
+
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--budget-control', action='store_true')
     args = parser.parse_args()
     data = audit()
     print('Best singleton restriction across the 411 starts', dict(sorted(data['by_limit'].items())))
     print('Starts with a common four-layer continuation', sum('common_layers' in row for row in data['cases']))
     check_controls()
+    check_six_wire_core()
+    path_cases = [row['six_wire_paths'] for row in data['cases'] if row['six_wire_paths']]
+    remainder_shapes = {shape for rows in path_cases for _, _, shape in rows}
+    print(f'Six-wire path descent covers {len(path_cases)} starts with {len(remainder_shapes)} '
+          'eleven-wire remainder shapes.')
+    if args.budget_control:
+        check_budget_control()
     if args.output:
         write_records(args.output, data)
 
