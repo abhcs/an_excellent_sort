@@ -374,6 +374,74 @@ PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
   python3.12 -X faulthandler d18-search/pair_meeting_cover.py
 ~~~
 
+### A gap bound for any proposed meeting deadline
+
+Suppose the pair has had no meeting after outside contact through
+cut $c$. Remove any redundant meetings while the pair was still
+isolated. Draw the graph of the comparisons after the cut on the
+17 physical wires. Let $G$ contain weight $k$ when the adjacent
+output ranks $15-k$ and $16-k$ are in the same connected
+component of this graph. Any later meeting at weight $k$
+requires $k\in G$. The two-split rule also means that $G$ must
+contain at least one of every two consecutive weights.
+
+Keep an interval $[l,u)$ of ordinary weights at which the same
+tag is on the same physical wire for every ordinary input order.
+Both tags start with $[0,16)$. Before the cut, the tag's mate in
+a comparison is an ordinary value throughout this interval,
+since there are no meetings. Its threshold agrees there with
+the ordinary program obtained by setting both upper values high.
+A mate on a permanently high port gives a deterministic route.
+An ordinary mate has a contiguous interval $[a,b]$ of attainable
+thresholds as the input order varies. It needs at least
+$\lceil\log_2 a\rceil+\lceil\log_2(16-b)\rceil$ preparation
+layers, with the strict seven-layer bound when $a=b=8$.
+
+For any attainable $p$ strictly between $l$ and $u$, the mate
+switches from $0$ to $3$ between weights $p-1$ and $p$. These
+two contexts therefore have the whole unsplit interval $[0,3]$
+on its wire before the comparison. This comparison makes the
+first split for that boundary. It requires $p-1\in G$ for tag
+$1$ or $p\in G$ for tag $2$. After the comparison the two
+output wires are guaranteed the subintervals
+$[l,\min(u,a))$ and $[\max(l,b),u)$. Allowing the weights
+between them to take any route gives a necessary condition.
+
+At cut $c$, every guaranteed interval must fit inside one
+component of the remaining graph, and its size is at most
+$2^{10-c}$. For tag $1$, two consecutive weights $k,k+1$ in
+that interval give adjacent destination ranks with gap index
+$k+1$ in $G$. For tag $2$ the gap index is $k$. These tests
+give the base of the recursion. In each earlier layer, keep the
+interval or choose a permitted pivot band and check both
+guaranteed subintervals recursively. The state is just the
+layer and the two interval endpoints. No prefix or suffix
+matching is chosen by the recursion.
+
+| Cut with no meeting yet | Minimum number of gap weights in the remaining comparison graph |
+| ---: | ---: |
+| 4 | 14 |
+| 5 | 14 |
+| 6 | 12 |
+| 7 | 12 |
+| 8 | 10 |
+
+At cut four the graph must contain every gap from weight 1 to
+weight 14. At cut eight, if it has exactly ten gap weights they
+include both 7 and 8. In the last-two-layer normal form each
+gap comes from a final comparison or from a penultimate
+comparison bridging adjoining final blocks. Thus any ending
+with fewer than ten such gaps forces a meeting by layer eight.
+The last layer alone cannot supply a surviving mask at cut nine,
+which gives an independent replay of the last-layer obstruction.
+The same recursion applies to all 298 isolated-pair starts.
+Endings with denser terminal graphs can still pass the test.
+[Gap recurrence and minimal covers](pair_pivot_intervals.py)
+
+~~~sh
+python3.12 d18-search/pair_pivot_intervals.py
+~~~
+
 ## Known-network controls
 
 The replay also tests the last nine layers of the two saved

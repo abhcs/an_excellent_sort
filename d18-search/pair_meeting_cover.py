@@ -7,6 +7,7 @@ from common_isolated_prefix import FIRST, ISOLATED, REQUIRED, WIDTH
 from common_isolated_prefix_limits import second_matchings
 from diamond_classes import fastcore
 from late_pair_acceptance import CONTROL, PAIR, RUN, TWO_RUN_MERGER
+from pair_pivot_intervals import pivot_depth
 
 
 def changed_intervals(*tracks):
@@ -61,17 +62,13 @@ def check_mergers():
 
 def check_pivot_bands():
     """Check the parity and depth arithmetic of the last-layer obstruction."""
-    def depth(threshold):
-        rounded = (threshold - 1).bit_length() + (15 - threshold).bit_length()
-        return 7 if threshold == 8 else rounded
-
-    first = tuple(p for p in range(2, 16, 2) if depth(p) <= 5)
-    if first != (2, 14) or min(map(depth, first)) != 5 or depth(8) != 7:
+    first = tuple(p for p in range(2, 16, 2) if pivot_depth(p, p) <= 5)
+    if first != (2, 14) or min(pivot_depth(p, p) for p in first) != 5 or pivot_depth(8, 8) != 7:
         raise ValueError('The first even pivot deadlines changed')
     for p, expected in ((2, (8, 10)), (14, (6, 8))):
         lo, hi = (p, 16) if p < 8 else (0, p)
         second = tuple(q for q in range(lo + 1, hi) if q % 2 == 0 and max(q - lo, hi - q) <= 8)
-        if second != expected or min(map(depth, second)) != 7:
+        if second != expected or min(pivot_depth(q, q) for q in second) != 7:
             raise ValueError('The second even pivot deadlines changed')
     print('Last-layer-only meetings force an ordinary pivot needing seven layers by layer six.')
 
