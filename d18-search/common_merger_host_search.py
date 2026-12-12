@@ -20,6 +20,9 @@ from host_row_bundles import bundle_profiles, covering_bundles, require_bundle_p
 from netsat import Model, Solver, neg, sorted_mask, window
 from ordered_rank_paths import common_ordered_requirements, failed_ordered_requirements, require_ordered_paths
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
+from poset_rank_hall import (
+    RankChains, deficient_cut, input_reaches, rank_chain_membership, require_rank_cut, support_cuts,
+)
 from preparation_image_cover import fastcore
 from rank_activity import bit_positions
 from signed_ten_wire_budget import passes as passes_preparation, require_view
@@ -549,7 +552,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
            paired_rank_paths=False, first_rank_paths=False, shared_ending=False, tail_patterns=(),
            ordered_rank_paths=False, route_hosts=(), interval_cuts=False, host_clauses=None,
            bundle_probes=None, first_cut_routes=None, host_first_intervals=False, initial_rows=(),
-           preparation_views=(), checked_tight_lift=False):
+           preparation_views=(), checked_tight_lift=False, rank_hall=False):
     """Extra tail certificates must apply to every host in the supplied bank."""
     sets = tuple(frozenset(host['rows']) if 'rows' in host else full_words(host['ordinary'])
                  for host in bank)
@@ -561,6 +564,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         raise ValueError('Host clauses and bundle profiles require the complete projected images')
     if host_first_intervals and (route_hosts or not interval_cuts):
         raise ValueError('Host-specific first intervals require the complete image choice and interval cuts')
+    if rank_hall and not interval_cuts:
+        raise ValueError('Rank capacity at a cut requires exact output reaches')
     route_sets = route_hosts or sets
     sorted_chain = frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1))
     if endgame and any(not sorted_chain <= rows for rows in sets):
@@ -662,6 +667,32 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                 model.add([-selectors[host], guard])
         return guard
 
+    rank_chains = tuple(RankChains(WIDTH, rows) for rows in sets) if rank_hall else ()
+    forward_reaches = input_reaches(model) if rank_hall else {}
+    checked_rank_cuts = set()
+
+    def refine_rank_cuts(network, hosts):
+        incoming = support_cuts(WIDTH, network)
+        outgoing = support_cuts(WIDTH, reversed(network))[::-1]
+        requests = defaultdict(int)
+        for host in hosts:
+            request = deficient_cut(WIDTH, incoming, outgoing, rank_chains[host])
+            if request is not None:
+                requests[request] |= 1 << host
+        for request in sorted(requests):
+            if request in checked_rank_cuts:
+                raise ValueError('The merger violates an encoded rank capacity cut')
+            mask = rank_chain_membership(request.order, memberships, WIDTH)
+            if mask & requests[request] != requests[request]:
+                raise ValueError('A rank cut lacks a threshold-chain witness')
+            guard = True if mask == all_hosts else row_guard(mask)
+            require_rank_cut(model, forward_reaches, request, guard)
+        checked_rank_cuts.update(requests)
+
+    if rank_hall:
+        refine_rank_cuts(seeds[best_seed], range(len(sets)))
+        print(f'{len(checked_rank_cuts)} rank capacity cuts from the initial merger.', flush=True)
+
     def enforce(i):
         nonlocal encoded
         if i in seen:
@@ -702,6 +733,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                         encoded=[words[i] for i in sorted(seen)],
                         enforced_pair_requirements=sorted(checked_pairs),
                         enforced_ordered_requirements=sorted(checked_orders),
+                        enforced_rank_cuts=[asdict(request) for request in sorted(checked_rank_cuts)],
                         first_cut_routes=[asdict(request) for request in sorted(checked_first)],
                         bundle_rows=[bundle_words[i] for i in sorted(bundle_encoded)] if bundle_cover else [],
                         host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]
@@ -767,6 +799,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         selected = {h for h, v in enumerate(selectors) if v in positive}
         if not selected or any(bad & host_bits[h] & encoded for h in selected):
             raise ValueError('Native replay disagrees with a selected host')
+        if rank_hall:
+            refine_rank_cuts(network, selected)
         if preparation_views:
             for h in sorted(selected):
                 if any(not passes_preparation(network, view, checked_lift=checked_tight_lift)
@@ -796,6 +830,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                 closest_complete_failures=best_full,
                 enforced_pair_requirements=sorted(checked_pairs),
                 enforced_ordered_requirements=sorted(checked_orders),
+                enforced_rank_cuts=[asdict(request) for request in sorted(checked_rank_cuts)],
                 first_cut_routes=[asdict(request) for request in sorted(checked_first)],
                 bundle_rows=[bundle_words[i] for i in sorted(bundle_encoded)] if bundle_cover else [],
                 host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]

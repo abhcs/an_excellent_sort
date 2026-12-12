@@ -221,8 +221,10 @@ def main():
         terminal = search(result['bank'], seeds, seconds=args.seconds, solver='cadical195',
                           endgame=True, rank_paths=True, paired_rank_paths=True,
                           first_rank_paths=True, interval_cuts=True, host_first_intervals=True,
+                          rank_hall=True,
                           preparation_views=() if args.without_preparation_bounds else result['views'],
                           checked_tight_lift=bool(args.lift_checker))
+        print(f"{len(terminal.get('enforced_rank_cuts', ()))} simultaneous rank capacity cuts.")
         print(terminal['outcome'], terminal.get('closest_failures', ''))
 
 

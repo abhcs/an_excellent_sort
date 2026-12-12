@@ -849,6 +849,49 @@ all three products, including their nine-real restrictions,
 while failing the stronger shared row family. The budgets alone
 therefore cannot establish the complete refutation.
 
+#### Distinct rank assignments at a merger cut
+
+Fix a rank order of the 17 input positions and require all its
+Boolean threshold rows to belong to the chosen product image.
+Any merger of that image must sort the corresponding
+distinct-valued input. At a cut, write $A_v$ for the structural
+input support of wire $v$ and $B_v$ for its reachable output ranks.
+For any set $U$ of wires at that cut, at least $|U|$ distinct
+origins $i$ must satisfy
+
+$$
+\text{there is a }v\in U\text{ with }i\in A_v
+\text{ and the rank of }i\text{ in }B_v.
+$$
+
+Indeed, each wire of $U$ carries one value. Its origin must
+reach the wire and its rank must be reachable from there. These
+values have distinct origins. The requirement uses the two
+reach sets at the same wire before taking a union over $U$.
+
+The checker finds a violating order by a minimum-cost path in
+the graph of threshold rows. Start at the all-zero row. Adding
+the bit at origin $i$ to a row of weight $w$ gives that origin
+rank $16-w$. This step costs one if the origin can serve any
+wire of $U$ at that rank, and zero otherwise. Every path to the
+all-one row is a valid threshold chain. A path of cost less
+than $|U|$ is a certificate of the failure.
+
+The baseline merger passes the signed comparison budgets and
+fails this test on all three strengthened products. On the
+third product, after two merger layers, wires 0 and 1 each
+have one possible origin on the witnessing order. Both would
+need input 7. The checker also verifies the baseline as a
+positive control on its own 1,408-row image.
+
+Each learned constraint uses only the cut, its wire set and
+one witnessed order. It applies to every proposed schedule
+for any of the products containing that order's threshold
+rows. The shared search learns these constraints for sets of
+one or two cut wires while keeping all eight matchings open.
+A 90-second run used 21 such constraints and remained
+inconclusive. The 207-start refutation remains open.
+
 ### A limit of the six-layer preparation budgets
 
 Use the first four layers of the

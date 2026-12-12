@@ -581,6 +581,56 @@ def check_signed_preparation_budgets():
     print(f'{len(tests)} pinned signed preparation budgets agree with direct replay.')
 
 
+def check_rank_capacity_cuts():
+    from poset_rank_hall import (
+        RankChains, deficient_cut, input_reaches, rank_chain_membership, require_rank_cut, support_cuts,
+    )
+    from six_wire_path_core import replay
+
+    width = 17
+    data = replay()
+    layers = data['baseline_merger']
+    hosts = tuple(host['rows'] for host in data['bank'])
+    incoming = support_cuts(width, layers)
+    outgoing = support_cuts(width, reversed(layers))[::-1]
+    if deficient_cut(width, incoming, outgoing, RankChains(width, data['baseline_rows'])) is not None:
+        raise ValueError('The rank capacity check excluded a verified merger')
+
+    model = HostModel(width, 8, set().union(*hosts), 'cadical195', endgame=True, interval_cuts=True)
+    forward = input_reaches(model)
+    pins = [flag if edge in set(map(tuple, layer)) else -flag
+            for layer, gates in zip(layers, model.g, strict=True) for edge, flag in gates.items()]
+    if not model.S.solve(assumptions=pins):
+        raise ValueError('The pinned baseline is outside the reachability model')
+    values = set(model.S.get_model())
+    for cut, reaches in forward.items():
+        for (wire, origin), flag in reaches.items():
+            actual = flag if isinstance(flag, bool) else flag in values
+            if actual != bool(incoming[cut][wire] >> origin & 1):
+                raise ValueError('The encoded input reach does not match direct replay')
+
+    membership = row_memberships(hosts)
+    pair_conflict = False
+    for host, rows in enumerate(hosts):
+        request = deficient_cut(width, incoming, outgoing, RankChains(width, rows))
+        if request is None or not (rank_chain_membership(request.order, membership, width) >> host & 1):
+            raise ValueError('The baseline lost its rank capacity witness')
+        sources = [{origin for rank, origin in enumerate(request.order)
+                    if incoming[request.cut][wire] >> origin & 1 and outgoing[request.cut][wire] >> rank & 1}
+                   for wire in request.wires]
+        if len(set().union(*sources)) >= len(request.wires):
+            raise ValueError('The recorded cut is not deficient')
+        pair_conflict |= len(sources) == 2 and all(sources)
+        guard = model.new_var()
+        require_rank_cut(model, forward, request, guard)
+        if model.S.solve(assumptions=[*pins, guard]) or not model.S.solve(assumptions=[*pins, -guard]):
+            raise ValueError('The guarded rank capacity clause disagrees with the witness')
+    if not pair_conflict:
+        raise ValueError('The witness no longer distinguishes joint rank capacity')
+    model.S.delete()
+    print('Pinned rank capacity cuts exclude the baseline in all three strengthened products.')
+
+
 if __name__ == '__main__':
     check_transport()
     check_rank_paths()
@@ -591,6 +641,7 @@ if __name__ == '__main__':
     check_host_first_intervals()
     check_guarded_first_routes()
     check_signed_preparation_budgets()
+    check_rank_capacity_cuts()
     check_first_intervals()
     check_shared_ending()
     check_adjacent_thresholds()

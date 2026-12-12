@@ -94,6 +94,9 @@ raise the common ten-input first-two-layer comparison bound
 from three to four effective comparisons across all 207 starts.
 [Twelve-input signed faces](proof-reuse-review.md#twelve-input-restrictions-of-all-three-shared-products)
 give additional comparison bounds on the same whole-start cover.
+[Simultaneous rank assignments](proof-reuse-review.md#distinct-rank-assignments-at-a-merger-cut)
+give an independent constraint that rejects the baseline merger
+for each strengthened product.
 A [joint fan-in bound](proof-reuse-review.md#joint-cut-four-fan-in-for-234-starts)
 reaches 234 starts under a weaker open condition. It suffices for each
 depth-ten eighteen-wire sorter with a perfect first layer to have
