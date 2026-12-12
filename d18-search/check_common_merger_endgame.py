@@ -7,8 +7,9 @@ from check_late_pair_contacts import matchings
 from common_merger_first_ranks import (
     accepted_rank_masks, activity_intervals, common_activity_intervals, first_matching_feasible,
 )
-from common_merger_host_search import HostModel, required_output_ranks
+from common_merger_host_search import HostModel, projected_bundle_rows, required_output_ranks
 from ending_state_conflicts import conflicts, subset_fits
+from host_row_bundles import bundle_profiles, covering_bundles, require_bundle_profile
 from netsat import apply_layers, prefix_images, sorted_mask, verify_all, window
 from ordered_rank_paths import common_ordered_requirements, ordered_paths, require_ordered_paths
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
@@ -398,12 +399,53 @@ def check_interval_cuts():
     print('Pinned checks distinguish the two merger witnesses and verify every encoded interval cut.')
 
 
+def check_bundle_profiles():
+    from json import loads
+
+    from common_merger_majority import SHARED, replay
+    from common_endpoint_merger import WIDTH, full_words
+
+    profiles, minimal = bundle_profiles((9, 11, 14, 4), 4)
+    if profiles != (3, 6, 12, 7) or minimal != (3, 6, 12):
+        raise ValueError('A dominated bundle profile was not removed')
+    model = HostModel(4, 1, range(16), 'cadical195')
+    flags = require_bundle_profile(model, 4, minimal)
+    for available in range(16):
+        assumptions = [-flag for i, flag in enumerate(flags) if not (available >> i & 1)]
+        expected = any(profile & available == profile for profile in profiles)
+        if model.S.solve(assumptions=assumptions) != expected:
+            raise ValueError('A bundle selection disagrees with the original profiles')
+    model.S.delete()
+
+    record = replay(ordered_routes=True, verify_routes=False)
+    hosts = record['route_hosts']
+    _, groups, _ = covering_bundles(hosts)
+    _, minimal = bundle_profiles(groups, len(hosts))
+    rows = full_words(record['ordinary'])
+    model = HostModel(WIDTH, 8, rows, 'cadical195', endgame=True, shared_ending=True, interval_cuts=True)
+    layers = tuple(set(map(tuple, layer)) for layer in loads(SHARED.read_text())['layers'])
+    pins = [literal if edge in layer else -literal
+            for layer, gates in zip(layers, model.g, strict=True) for edge, literal in gates.items()]
+    if not model.S.solve(assumptions=pins):
+        raise ValueError('The combined merger must pass before adding bundle probes')
+    refine, encoded, _ = projected_bundle_rows(model, groups, minimal, ())
+    if refine(layers) or not encoded or model.S.solve(assumptions=pins):
+        raise ValueError('Bundle probes did not exclude the combined merger')
+    count = len(encoded)
+    if refine(layers) or count != len(encoded):
+        raise ValueError('Bundle refinement repeated an existing probe')
+    model.S.delete()
+    print('16 bundle selections agree with enumeration. '
+          f'{count} lazy probes exclude the pinned merger from every projected profile.')
+
+
 if __name__ == '__main__':
     check_transport()
     check_rank_paths()
     check_paired_paths()
     check_ordered_paths()
     check_interval_cuts()
+    check_bundle_profiles()
     check_first_intervals()
     check_shared_ending()
     check_adjacent_thresholds()

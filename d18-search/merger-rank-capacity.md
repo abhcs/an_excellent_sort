@@ -1977,6 +1977,38 @@ intersect in exactly the 1,449 common rows. The replay
 counts 117,720 covering row pairs outside this intersection,
 factored into 334 disjunctions involving 2,205 distinct rows.
 
+The pair disjunctions permit inconsistent image choices.
+The same problem occurs with all three-bundle disjunctions.
+The bundles containing rows 80584, 79436, 13456 and 14996
+together meet every image. Each triple misses some image.
+Declaring just these four bundles unsorted passes the pair
+and triple conditions, while no image is eligible.
+
+Require one consistent image on all 173 of the covering
+bundles. Each image determines a profile, namely the set of
+bundles it contains. A profile containing a second profile
+can be dropped from the disjunction, since sorting the
+larger profile also sorts the smaller. The 99 images give
+93 distinct profiles and **78 inclusion-minimal profiles**.
+Any completion of any of the 206 starts must sort the common
+rows and every bundle of at least one of these profiles.
+This is a condition on the same eight matchings throughout.
+
+The search chooses one profile with Boolean selectors, then
+checks all its row obligations by packed replay. It adds a
+row simulation when that row witnesses failure of a still
+eligible profile. A probe keeps the same activation flag
+even when several profiles need its bundle. The eager check
+started with about 3.64 million clauses. Starting with four
+probes reduced this to about 380,000, with the same projected
+acceptance criterion. The bounded lazy run reached 26 probes
+and was inconclusive. The follow-up reached 40 probes, all
+[saved](results/common-merger-majority-1449-bundle-probes.json)
+for replay. A restart with these probes and the saved row
+disjunctions starts with about 420,000 clauses. First-layer
+outputs share an exact switch flag whenever they depend on
+the same set of possible comparisons.
+
 More generally, if a candidate merger fails every complete
 image, choose a set of its failing rows that meets every
 image. A candidate completing any of those images must
@@ -1987,15 +2019,16 @@ disjunctions. Checking the candidate against the full
 images either supplies a further disjunction or verifies a
 full image merger. An independently verified refutation of
 the shared constraints would close all 206 starts. The
-bounded run learned seven distinct clauses, including five
-two-row disjunctions, and remained inconclusive. The
+bounded runs remain inconclusive. Learning disjunctions
+from rows outside the common intersection increased the
+saved set from seven clauses to 23. The
 [saved clauses](results/common-merger-majority-1449-host-clauses.json)
 are checked against all 99 images and loaded into later runs.
 
 ~~~sh
 export PYTHONPATH=thin-layers:thin-layers/hand
 python3 d18-search/common_merger_majority.py --ordered-rank-paths
-python3 d18-search/common_merger_majority.py --interval-cuts --host-clauses --search-seconds 42
+python3 d18-search/common_merger_majority.py --interval-cuts --host-clauses --bundle-cover --search-seconds 42
 ~~~
 
 ### Ranks forced after the first matching

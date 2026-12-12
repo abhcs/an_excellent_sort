@@ -51,8 +51,9 @@ relabelling. An eight-layer merger sorts the common rows.
 Another also passes the shared rank-route and rank-interval
 checks. The complete projections impose a further
 [two-row disjunction](merger-rank-capacity.md#a-disjunction-from-the-complete-images)
-that both mergers violate. The full eight-layer obligation
-remains open.
+that both mergers violate. A single consistent projected
+image choice now couples 173 row bundles in the same
+eight-layer search. The full obligation remains open.
 A [complete projected host cover](merger-rank-capacity.md#replaying-the-complete-projected-images)
 reduces 208 starts to 100 aligned seventeen-wire images.
 The 945-row and 1,122-row common subimages both have

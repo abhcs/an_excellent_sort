@@ -14,6 +14,7 @@ from common_endpoint_merger import MAJORITY_ROWS, SYMMETRIC_ROWS, WIDTH, full_wo
 from common_merger_first_ranks import common_activity_intervals
 from common_merger_host_cover import SORTERS, align, census, select
 from ending_state_conflicts import conflicts
+from host_row_bundles import bundle_profiles, covering_bundles, require_bundle_profile
 from netsat import Model, Solver, neg, sorted_mask, window
 from ordered_rank_paths import common_ordered_requirements, failed_ordered_requirements, require_ordered_paths
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
@@ -49,6 +50,8 @@ class HostModel(Model):
         self.S = Solver(name=solver)
         self.down, self.up = {}, {}
         self.condition = None
+        self.first_switches = {}
+        self.input_flags = {}
         edges = tuple(combinations(range(width), 2))
         active = fastcore.nonredundant(width, rows)
         last_span = {depth - 3: 7, depth - 2: 3, depth - 1: 1} if endgame else {}
@@ -59,6 +62,11 @@ class HostModel(Model):
             span = last_span.get(t, width - 1)
             self.g.append({(a, b): self.new_var() for a, b in (active if t == 0 else edges)
                            if b - a <= span})
+        self.first_incoming = [[] for _ in range(width)]
+        self.first_outgoing = [[] for _ in range(width)]
+        for (a, b), gate in self.g[0].items():
+            self.first_outgoing[a].append((b, gate))
+            self.first_incoming[b].append((a, gate))
         self.interval_reaches = {}
         if endgame:
             self.phi = True
@@ -290,10 +298,35 @@ class HostModel(Model):
                 self.add([-gate, neg(left), neg(right), after[x]])
                 self.add([-gate, right, neg(after[x])])
 
+    def _first_row_output(self, row, wire):
+        """Reuse the exact first-layer output for rows with the same possible swaps."""
+        bit = bool(row >> wire & 1)
+        incident = self.first_outgoing[wire] if bit else self.first_incoming[wire]
+        switches = tuple(gate for mate, gate in incident if (row >> mate & 1) != bit)
+        if not switches:
+            return bit
+        if len(switches) == 1:
+            changed = switches[0]
+        else:
+            changed = self.first_switches.get(switches)
+            if changed is None:
+                changed = self.first_switches[switches] = self.new_var()
+                # The switch is defined even when this particular row is inactive.
+                super().add([-changed, *switches])
+                for gate in switches:
+                    super().add([-gate, changed])
+        return neg(changed) if bit else changed
+
     def _add_shared_ending_input(self, row, low, high):
         zeros = self.n - row.bit_count()
-        before = {wire: bool(row >> wire & 1) for wire in range(low, high + 1)}
-        for t in range(self.r - 2):
+        before = {wire: self._first_row_output(row, wire) for wire in range(low, high + 1)}
+        if self.r - 1 <= 3:
+            reach = (1 << (self.r - 1)) - 1
+            for wire, output in before.items():
+                if not zeros - reach <= wire < zeros + reach:
+                    self.add([output if wire >= zeros else neg(output)])
+                    before[wire] = wire >= zeros
+        for t in range(1, self.r - 2):
             remaining = self.r - t - 1
             reach = (1 << remaining) - 1 if remaining <= 3 else self.n
             after = {wire: self.new_var() if zeros - reach <= wire < zeros + reach else wire >= zeros
@@ -329,6 +362,14 @@ class HostModel(Model):
         finally:
             self.condition = None
         self.ninputs += 1
+
+    def input_flag(self, row):
+        """A shared flag that implies sorting this row."""
+        flag = self.input_flags.get(row)
+        if flag is None:
+            flag = self.input_flags[row] = self.new_var()
+            self.add_input(row, flag)
+        return flag
 
     def require_tail_pattern(self, depth, patterns):
         """Require the tail to sort a row in a certified union of cut patterns."""
@@ -410,54 +451,88 @@ def complete_host_clauses(model, hosts, saved):
     columns, outputs, membership = column_data(words, membership_by_word)
     spans = tuple(b - a for a, b in (window(word, WIDTH) for word in words))
     all_hosts = (1 << len(hosts)) - 1
-    flags = {}
+    outside_common = sum(1 << i for i, mask in enumerate(membership) if mask != all_hosts)
     learned = set()
 
     def add(selected):
         if reduce(or_, (membership[i] for i in selected), 0) != all_hosts:
             raise ValueError('The failed rows do not cover every complete host')
         if selected not in learned:
-            for i in selected:
-                if i not in flags:
-                    flags[i] = model.new_var()
-                    model.add_input(words[i], flags[i])
-            model.add([flags[i] for i in selected])
+            model.add([model.input_flag(words[i]) for i in selected])
             learned.add(selected)
             print(f'Added a {len(selected)}-row disjunction shared by all {len(hosts)} complete images.',
                   flush=True)
 
     indices = {word: i for i, word in enumerate(words)}
+    host_bits = tuple(sum(1 << indices[word] for word in rows) for rows in hosts)
     for clause in saved:
         add(tuple(sorted({indices[word] for word in clause})))
 
     def refine(network):
-        wrong = tuple(bit_positions(failing_rows(network, columns, outputs)))
-        covered = reduce(or_, (membership[i] for i in wrong), 0)
-        if covered != all_hosts:
-            remaining = next(bit_positions(all_hosts ^ covered))
-            rows = hosts[remaining]
+        wrong = failing_rows(network, columns, outputs)
+        counts = tuple((wrong & mask).bit_count() for mask in host_bits)
+        closest = min(counts)
+        if not closest:
+            rows = hosts[counts.index(0)]
             for layer in network:
                 rows = fastcore.apply_layer(WIDTH, rows, layer)
             if rows != frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1)):
                 raise ValueError('The complete host sorter failed direct verification')
-            return False
-        selected = tuple(sorted(row_cover(wrong, membership, all_hosts, spans)))
-        add(selected)
-        return True
+            return 0, False
+        candidates = tuple(bit_positions(wrong & outside_common))
+        if reduce(or_, (membership[i] for i in candidates), 0) != all_hosts:
+            return closest, False
+        add(tuple(sorted(row_cover(candidates, membership, all_hosts, spans))))
+        return closest, True
 
     return refine, learned, words
 
 
+def projected_bundle_rows(model, groups, profiles, saved):
+    """Encode a bundle row when it witnesses failure of a projected profile."""
+    flags = require_bundle_profile(model, len(groups), profiles)
+    row_groups = {row: j for j, rows in enumerate(groups.values()) for row in rows}
+    words = tuple(sorted(row_groups))
+    coverage = tuple(sum(1 << i for i, profile in enumerate(profiles) if profile >> j & 1)
+                     for j in range(len(groups)))
+    memberships = {row: coverage[j] for row, j in row_groups.items()}
+    columns, output, membership = column_data(words, memberships)
+    spans = tuple(b - a for a, b in (window(row, WIDTH) for row in words))
+    all_profiles = (1 << len(profiles)) - 1
+    encoded = set()
+
+    def enforce(i):
+        model.add([-flags[row_groups[words[i]]], model.input_flag(words[i])])
+        encoded.add(i)
+
+    indices = {word: i for i, word in enumerate(words)}
+    for row in sorted(set(saved)):
+        enforce(indices[row])
+
+    def refine(network):
+        wrong = tuple(bit_positions(failing_rows(network, columns, output)))
+        if reduce(or_, (membership[i] for i in wrong), 0) != all_profiles:
+            return True
+        covered = reduce(or_, (membership[i] for i in wrong if i in encoded), 0)
+        for i in row_cover(tuple(i for i in wrong if i not in encoded), membership, all_profiles ^ covered, spans):
+            enforce(i)
+        return False
+
+    return refine, encoded, words
+
+
 def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
            paired_rank_paths=False, first_rank_paths=False, shared_ending=False, tail_patterns=(),
-           ordered_rank_paths=False, route_hosts=(), interval_cuts=False, host_clauses=None):
+           ordered_rank_paths=False, route_hosts=(), interval_cuts=False, host_clauses=None,
+           bundle_probes=None):
     """Extra tail certificates must apply to every host in the supplied bank."""
     sets = tuple(full_words(host['ordinary']) for host in bank)
     if route_hosts and (len(sets) != 1 or any(not sets[0] <= host for host in route_hosts)):
         raise ValueError('Every route host must contain the single shared row family')
     learn_host_clauses = host_clauses is not None
-    if learn_host_clauses and not route_hosts:
-        raise ValueError('Learning host clauses requires the complete projected images')
+    bundle_cover = bundle_probes is not None
+    if (learn_host_clauses or bundle_cover) and not route_hosts:
+        raise ValueError('Host clauses and bundle profiles require the complete projected images')
     route_sets = route_hosts or sets
     sorted_chain = frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1))
     if endgame and any(not sorted_chain <= rows for rows in sets):
@@ -476,6 +551,14 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
     first_domain = set().union(*route_hosts) if route_hosts else words
     model = HostModel(WIDTH, 8, first_domain, solver, endgame=endgame, shared_ending=shared_ending,
                       interval_cuts=interval_cuts)
+    if bundle_cover:
+        _, groups, _ = covering_bundles(route_hosts)
+        _, minimal = bundle_profiles(groups, len(route_hosts))
+        refine_bundles, bundle_encoded, bundle_words = projected_bundle_rows(model, groups, minimal, bundle_probes)
+        for seed in seeds:
+            refine_bundles(seed)
+        print(f'{len(minimal)} minimal profiles on {len(groups)} row bundles '
+              f'containing {sum(map(len, groups.values()))} rows.', flush=True)
     if shared_ending:
         pairs, triples = model.ending_conflicts
         print(f'{pairs} incompatible ending-state pairs and {triples} irreducible triples.', flush=True)
@@ -510,11 +593,13 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
     phases = [v if edge in layer else -v
               for layer, gates in zip(preferred, model.g, strict=True) for edge, v in gates.items()]
     model.S.set_phases(phases)
+    best_full = None
     if learn_host_clauses:
         refine_hosts, learned, complete_words = complete_host_clauses(model, route_hosts, host_clauses)
-        for seed in seeds:
-            if not refine_hosts(seed):
-                return dict(outcome='verified full host merger', layers=seed)
+        initial_failures = tuple(refine_hosts(seed)[0] for seed in seeds)
+        best_full = min(initial_failures)
+        if not best_full:
+            return dict(outcome='verified full host merger', layers=seeds[initial_failures.index(0)])
 
     seen = set()
     encoded = 0
@@ -525,12 +610,12 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
             return
         seen.add(i)
         encoded |= 1 << i
-        condition = None
-        if membership[i] != all_hosts:
-            condition = model.new_var()
+        flag = model.input_flag(words[i])
+        if membership[i] == all_hosts:
+            model.add([flag])
+        else:
             for host in bit_positions(membership[i]):
-                model.add([-selectors[host], condition])
-        model.add_input(words[i], condition)
+                model.add([-selectors[host], flag])
 
     rng = Random(18117)
     for i in sorted(rng.sample(shared, min(220, len(shared)))):
@@ -540,6 +625,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
             enforce(i)
 
     print(f'{model.nv} variables and {model.ncl} clauses for {len(seen)} initial rows.', flush=True)
+    if bundle_cover:
+        print(f'{len(bundle_encoded)} row probes initially constrain the bundle profiles.', flush=True)
     started = monotonic()
     best = min((failures_by_seed[best_seed] & host).bit_count() for host in host_bits)
     attempts = 0
@@ -556,10 +643,25 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                         encoded=[words[i] for i in sorted(seen)],
                         enforced_pair_requirements=sorted(checked_pairs),
                         enforced_ordered_requirements=sorted(checked_orders),
+                        bundle_rows=[bundle_words[i] for i in sorted(bundle_encoded)] if bundle_cover else [],
                         host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]
                         if learn_host_clauses else [])
         literals = model.S.get_model()
         network = model.network(literals)
+        if learn_host_clauses:
+            before = len(learned)
+            complete_failures, clause_available = refine_hosts(network)
+            if not complete_failures:
+                return dict(outcome='verified full host merger', layers=network)
+            best_full = min(best_full, complete_failures)
+            if clause_available and before == len(learned):
+                raise ValueError('The merger violates a previously encoded host clause')
+        bundle_pass = True
+        if bundle_cover:
+            before = len(bundle_encoded)
+            bundle_pass = refine_bundles(network)
+            if not bundle_pass and before == len(bundle_encoded):
+                raise ValueError('The merger violates already encoded bundle rows in every profile')
         if pair_requirements:
             reach = adjacent_pair_reach(WIDTH, network)
             violations = [(a, b, rank) for a, b, rank in pair_requirements
@@ -587,14 +689,9 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
             if image != sorted_chain:
                 raise ValueError('The host sorter failed direct verification')
             if route_hosts:
-                if (pair_requirements and violations) or (ordered_requirements and failed):
+                if not bundle_pass or (pair_requirements and violations) or (ordered_requirements and failed):
                     continue
                 if learn_host_clauses:
-                    before = len(learned)
-                    if not refine_hosts(network):
-                        return dict(outcome='verified full host merger', layers=network)
-                    if before == len(learned):
-                        raise ValueError('The merger violates a previously encoded host clause')
                     continue
                 return dict(outcome='verified common-row merger passing the shared route tests', layers=network)
             return dict(outcome='verified host sorter', host=bank[host], layers=network)
@@ -614,11 +711,14 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                         key=lambda i: (-membership[i].bit_count(), spans[i], i))
         for i in extras[:18]:
             enforce(i)
-        print(f'Round {attempts}, {len(seen)} rows, {min(counts)} failures on the closest host, '
-              f'{elapsed}s', flush=True)
+        margin = (f'{min(counts)} common-row failures and {complete_failures} failures on the closest complete image'
+                  if learn_host_clauses else f'{min(counts)} failures on the closest target')
+        print(f'Round {attempts}, {len(seen)} rows, {margin}, {elapsed}s', flush=True)
     return dict(outcome='limit', attempts=attempts, rows=len(seen), closest_failures=best,
+                closest_complete_failures=best_full,
                 enforced_pair_requirements=sorted(checked_pairs),
                 enforced_ordered_requirements=sorted(checked_orders),
+                bundle_rows=[bundle_words[i] for i in sorted(bundle_encoded)] if bundle_cover else [],
                 host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]
                 if learn_host_clauses else [])
 

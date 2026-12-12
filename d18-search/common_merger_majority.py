@@ -1,9 +1,11 @@
 """Verify a single eight-layer merger obligation shared by 206 D(18) starts."""
 
 from argparse import ArgumentParser
-from collections import Counter, defaultdict
+from collections import defaultdict
+from functools import reduce
 from itertools import combinations
 import json
+from operator import or_
 from pathlib import Path
 
 from common_endpoint_merger import (
@@ -13,6 +15,7 @@ from common_endpoint_merger import (
 from common_merger_first_ranks import common_activity_intervals, rank_masks
 from common_merger_host_cover import SORTERS, align, census, replay_sorters
 from diamond_classes import mapped_image
+from host_row_bundles import bundle_profiles, covering_bundles
 from netsat import apply_layers, sorted_mask
 from ordered_rank_paths import common_ordered_requirements, failed_ordered_requirements
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
@@ -25,7 +28,9 @@ MERGER = WITNESS.with_name('common-merger-majority-1449-sorter.json')
 ROUTED = WITNESS.with_name('common-merger-majority-1449-routed.json')
 SHARED = WITNESS.with_name('common-merger-majority-1449-shared.json')
 CLAUSES = WITNESS.with_name('common-merger-majority-1449-host-clauses.json')
+BUNDLE_PROBES = WITNESS.with_name('common-merger-majority-1449-bundle-probes.json')
 HOST_PAIR = (124032, 124160)
+HOST_FOUR = (80584, 79436, 13456, 14996)
 
 
 def check_fixed_alignment(data, accepted):
@@ -126,24 +131,33 @@ def check_complete_images(hosts, rows, merger):
     print('Another merger passes the shared routes and every interval cut. '
           f'It fails both rows of the {HOST_PAIR[0]}/{HOST_PAIR[1]} disjunction shared by all complete images.')
 
-    membership = defaultdict(int)
-    for i, host in enumerate(hosts):
-        for word in host:
-            membership[word] |= 1 << i
-    all_hosts = (1 << len(hosts)) - 1
-    if {word for word, mask in membership.items() if mask == all_hosts} != rows:
+    common, groups, covers = covering_bundles(hosts)
+    if common != rows:
         raise ValueError('The intersection of the complete images changed')
-    groups = Counter(mask for mask in membership.values() if mask != all_hosts)
-    covers = tuple((a, b) for a, b in combinations(groups, 2) if a | b == all_hosts)
-    used = {mask for cover in covers for mask in cover}
-    expanded = sum(groups[a] * groups[b] for a, b in covers)
-    if (len(covers), len(used), sum(groups[mask] for mask in used), expanded) != (334, 173, 2205, 117720):
+    expanded = sum(len(groups[a]) * len(groups[b]) for a, b in covers)
+    if (len(covers), len(groups), sum(map(len, groups.values())), expanded) != (334, 173, 2205, 117720):
         raise ValueError('The complete-image bundle count changed')
     print(f'The {expanded:,} covering row pairs factor into {len(covers)} disjunctions of row bundles.')
+    profiles, minimal = bundle_profiles(groups, len(hosts))
+    if (len(set(profiles)), len(minimal)) != (93, 78):
+        raise ValueError('The minimum projected bundle cover changed')
+    membership = {row: mask for mask, words in groups.items() for row in words}
+    failed = tuple(membership[row] for row in HOST_FOUR)
+    all_hosts = (1 << len(hosts)) - 1
+    if reduce(or_, failed, 0) != all_hosts or any(reduce(or_, three, 0) == all_hosts
+                                                 for three in combinations(failed, 3)):
+        raise ValueError('The four-bundle obstruction no longer separates the logical tests')
+    print('The 99 projected profiles reduce to 78 by inclusion. '
+          'Four failed bundles can meet every host while each triple leaves a host.')
     clauses = json.loads(CLAUSES.read_text())
-    if len(clauses) != 7 or any(not host.intersection(clause) for host in hosts for clause in clauses):
+    if (not clauses or len({tuple(clause) for clause in clauses}) != len(clauses)
+            or any(not host.intersection(clause) for host in hosts for clause in clauses)):
         raise ValueError('A saved row disjunction misses a complete image')
     print(f'All {len(clauses)} saved row disjunctions cover every complete image.')
+    probes = json.loads(BUNDLE_PROBES.read_text())
+    if len(probes) != len(set(probes)) or any(row not in membership for row in probes):
+        raise ValueError('A saved probe is outside the covering bundles')
+    print(f'All {len(probes)} saved probes belong to the projected bundles.')
 
 
 def replay(*, fixed_alignments=False, ordered_routes=False, verify_routes=True):
@@ -211,11 +225,13 @@ def main():
                         help='keep structural rank reaches as intervals at every later cut in the search')
     parser.add_argument('--host-clauses', action='store_true',
                         help='learn shared disjunctions from rows that fail on every complete image')
+    parser.add_argument('--bundle-cover', action='store_true',
+                        help='require a consistent complete-image choice on every covering row bundle')
     parser.add_argument('--search-seconds', type=float, help='test the single shared merger with a time limit')
     args = parser.parse_args()
     if args.search_seconds is not None and args.search_seconds <= 0:
         parser.error('--search-seconds must be positive')
-    ordered_routes = args.ordered_rank_paths or args.host_clauses
+    ordered_routes = args.ordered_rank_paths or args.host_clauses or args.bundle_cover
     core = replay(fixed_alignments=args.fixed_alignments, ordered_routes=ordered_routes,
                   verify_routes=args.search_seconds is None)
     route_hosts = core.pop('route_hosts', ())
@@ -229,7 +245,8 @@ def main():
                      rank_paths=True, paired_rank_paths=True, first_rank_paths=True, shared_ending=True,
                      ordered_rank_paths=ordered_routes, route_hosts=route_hosts,
                      interval_cuts=args.interval_cuts,
-                     host_clauses=json.loads(CLAUSES.read_text()) if args.host_clauses else None))
+                     host_clauses=json.loads(CLAUSES.read_text()) if args.host_clauses else None,
+                     bundle_probes=json.loads(BUNDLE_PROBES.read_text()) if args.bundle_cover else None))
 
 
 if __name__ == '__main__':
