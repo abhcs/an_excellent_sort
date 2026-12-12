@@ -1099,6 +1099,57 @@ them with `--prefix-cuts`. Adding `--prefix-flow` grows the
 checkpoint using the cut-only search. The shared eight-layer
 obligation for 207 starts remains open.
 
+#### Exact sorting constraints from neighboring rows
+
+Fix a Boolean row $x$ and compare it with $x$ with one
+bit flipped. Their images differ at exactly one position
+throughout a comparator network. At a comparison touching
+that position, read the other input bit from the trace of
+$x$. If it is one, the difference goes to the minimum
+output. If it is zero, the difference goes to the maximum
+output. The rule follows directly from AND and OR and holds
+whether the flip increases or decreases the weight.
+
+Suppose the merger sorts $x$, and $x$ has $k$ ones.
+A flip that increases the weight can only be sorted if the
+change reaches the last zero at rank $17-k-1$. A flip that
+decreases the weight can only be sorted if it reaches the
+first one at rank $17-k$. A comparison preserves the
+direction of a one-bit change. Hence a single backward
+propagation from the two boundary positions checks both
+directions at once. At each comparison, it uses the same
+trace of $x$ to choose the appropriate successor.
+
+In each product, cover the rows by selected centers and
+their neighbors at Hamming distance one. Sorted rows are
+already fixed. The checker assigns every remaining row to
+a center in the same product. A product choice requires
+the corresponding center to sort and its assigned flips to
+reach the boundary. This is equivalent to sorting all its
+rows. When a center serves several products, the Boolean
+trace and backward requirements are shared. A candidate
+merger still gets checked directly on every row of the
+selected product.
+
+The three-product disjunction has 3,424 distinct rows and
+uses **538 center traces**. With the same matching and
+signed preparation constraints, separate row propagation
+uses 7,671,018 clauses. The neighbor cover uses 3,788,937
+clauses. The comparison measures encoding size. Bounded
+searches with the exact cover remain inconclusive.
+
+The replay used 64,000 one-bit flips over all three-layer
+four-wire schedules and checked 1,164 fixed-network and
+selected-host combinations against direct Boolean sorting.
+The full cover uses [the same three verified product
+placements](#one-shared-poset-and-three-signed-views).
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/six_wire_path_core.py --exact-neighbors --seconds 60 \
+  --prefix-cuts d18-search/results/six-wire-path-prefix-cuts.json.gz
+~~~
+
 ### A limit of the six-layer preparation budgets
 
 Use the first four layers of the

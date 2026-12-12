@@ -17,6 +17,7 @@ from common_merger_host_cover import SORTERS, align, census, select
 from ending_state_conflicts import conflicts
 from guarded_first_routes import failed_guarded_route, guarded_chain_hosts, require_first_cut_route, row_memberships
 from host_row_bundles import bundle_profiles, covering_bundles, require_bundle_profile
+from merger_neighbor_rows import neighbor_cover, require_neighbors
 from netsat import Model, Solver, neg, sorted_mask, window
 from ordered_rank_paths import common_ordered_requirements, failed_ordered_requirements, require_ordered_paths
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
@@ -572,7 +573,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
            ordered_rank_paths=False, route_hosts=(), interval_cuts=False, host_clauses=None,
            bundle_probes=None, first_cut_routes=None, host_first_intervals=False, initial_rows=(),
            preparation_views=(), checked_tight_lift=False, rank_hall=False, rank_flow=False,
-           prefix_flow=False, prefix_cuts=()):
+           prefix_flow=False, prefix_cuts=(), exact_neighbors=False):
     """Extra tail certificates must apply to every host in the supplied bank."""
     sets = tuple(frozenset(host['rows']) if 'rows' in host else full_words(host['ordinary'])
                  for host in bank)
@@ -588,6 +589,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         raise ValueError('Rank capacity at a cut requires exact output reaches')
     if (prefix_flow or prefix_cuts) and not endgame:
         raise ValueError('Prefix flow requires an adjacent last matching')
+    if exact_neighbors and (prefix_flow or route_hosts):
+        raise ValueError('The exact neighbor cover requires the complete host choice without cut refinement')
     route_sets = route_hosts or sets
     sorted_chain = frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1))
     if endgame and any(not sorted_chain <= rows for rows in sets):
@@ -802,6 +805,37 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
             raise ValueError('The saved prefix flow demand is outside the host or the layer range')
         cut = region_cut(WIDTH, model.g[depth:], region, upward=True)
         add_prefix_cut(row, depth, cut, seed=True)
+
+    if exact_neighbors:
+        cover = tuple(neighbor_cover(WIDTH, sets))
+        for row, covered in cover:
+            require_neighbors(model, row, covered, selectors)
+        print(f'{len(cover)} center traces cover {len(words):,} distinct rows. '
+              f'{model.nv:,} variables and {model.ncl:,} clauses.', flush=True)
+        started = monotonic()
+        result = dict(outcome='limit',
+                      enforced_rank_cuts=[asdict(request) for request in sorted(checked_rank_cuts)],
+                      enforced_flow_cuts=[(asdict(cut), needs) for cut, needs in checked_flow_cuts.items()],
+                      enforced_prefix_cuts=[(row, depth, asdict(cut))
+                                            for row, depth, cut in sorted(checked_prefix_cuts)])
+        while monotonic() - started < seconds:
+            model.S.conf_budget(12_000)
+            verdict = model.S.solve_limited()
+            if verdict is None:
+                continue
+            if not verdict:
+                result['outcome'] = 'solver UNSAT, certificate unverified'
+                break
+            literals = model.S.get_model()
+            network = model.network(literals)
+            failures = failing_rows(network, columns, output)
+            chosen = next(i for i, selector in enumerate(selectors) if selector in literals)
+            if failures & host_bits[chosen]:
+                raise ValueError('The exact neighbor model accepted a failing merger')
+            result.update(outcome='sorter verified on the complete product', network=network,
+                          host=chosen, closest_failures=0)
+            break
+        return result
 
     if not prefix_flow:
         rng = Random(18117)

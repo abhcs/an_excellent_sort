@@ -194,6 +194,8 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--seconds', type=float, default=0)
     parser.add_argument('--without-preparation-bounds', action='store_true')
+    parser.add_argument('--exact-neighbors', action='store_true',
+                        help='Encode the full obligation using shared traces for neighboring rows')
     parser.add_argument('--prefix-flow', action='store_true',
                         help='Refine failing rows by mandatory-prefix flow cuts')
     parser.add_argument('--prefix-cuts', type=Path,
@@ -231,7 +233,7 @@ def main():
                           endgame=True, rank_paths=True, paired_rank_paths=True,
                           first_rank_paths=True, interval_cuts=True, host_first_intervals=True,
                           rank_hall=True, rank_flow=True, prefix_flow=args.prefix_flow,
-                          prefix_cuts=prefix_cuts,
+                          prefix_cuts=prefix_cuts, exact_neighbors=args.exact_neighbors,
                           preparation_views=() if args.without_preparation_bounds else result['views'],
                           checked_tight_lift=bool(args.lift_checker))
         print(f"{len(terminal.get('enforced_rank_cuts', ()))} simultaneous rank capacity cuts.")
@@ -250,6 +252,8 @@ def main():
                 finally:
                     checkpoint.unlink(missing_ok=True)
         print(terminal['outcome'], terminal.get('closest_failures', ''))
+        if args.exact_neighbors and 'network' in terminal:
+            print(json.dumps(dict(host=terminal['host'], layers=terminal['network'])))
 
 
 if __name__ == '__main__':
