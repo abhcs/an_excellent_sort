@@ -90,30 +90,36 @@ def failed_ordered_requirements(layers, requirements):
                  for order in sorted(orders - starts(tuple(range(rank, rank + size)))))
 
 
-def require_ordered_paths(model, order, rank):
+def require_ordered_paths(model, order, rank, *, start=0, guard=()):
     """Encode each mark's path and the relative order at every shared comparison."""
     width, size = model.n, len(order)
     wires = range(width)
-    marks = tuple(tuple(wire == start for wire in wires) for start in order)
-    for t, matching in enumerate(model.g):
+    marks = tuple(tuple(wire == source for wire in wires) for source in order)
+    inactive = tuple(neg(flag) for flag in guard)
+
+    def add(*literals):
+        model.add([*inactive, *literals])
+
+    for t in range(start, model.r):
+        matching = model.g[t]
         if t == model.r - 1:
             following = tuple(tuple(wire == rank + i for wire in wires) for i in range(size))
         else:
             following = tuple(tuple(model.new_var() for _ in wires) for _ in range(size))
             for track in following:
                 for a, b in combinations(track, 2):
-                    model.add([-a, -b])
+                    add(-a, -b)
             for at_wire in zip(*following, strict=True):
                 for a, b in combinations(at_wire, 2):
-                    model.add([-a, -b])
+                    add(-a, -b)
 
         for track, after in zip(marks, following, strict=True):
             for wire in wires:
-                model.add([neg(track[wire]), model.used(t, wire), after[wire]])
+                add(neg(track[wire]), model.used(t, wire), after[wire])
             for (a, b), gate in matching.items():
                 for wire in (a, b):
-                    model.add([neg(track[wire]), -gate, after[a], after[b]])
+                    add(neg(track[wire]), -gate, after[a], after[b])
         for low, high in combinations(following, 2):
             for (a, b), gate in matching.items():
-                model.add([-gate, neg(low[b]), neg(high[a])])
+                add(-gate, neg(low[b]), neg(high[a]))
         marks = following

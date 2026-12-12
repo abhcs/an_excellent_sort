@@ -53,7 +53,10 @@ checks. The complete projections impose a further
 [two-row disjunction](merger-rank-capacity.md#a-disjunction-from-the-complete-images)
 that both mergers violate. A single consistent projected
 image choice now couples 173 row bundles in the same
-eight-layer search. The full obligation remains open.
+eight-layer search. The complete-image model also uses
+[guarded first-cut rank routes](merger-rank-capacity.md#ordered-ranks-forced-by-part-of-the-first-matching)
+that exclude known mergers passing the earlier common
+conditions. The full obligation remains open.
 A [complete projected host cover](merger-rank-capacity.md#replaying-the-complete-projected-images)
 reduces 208 starts to 100 aligned seventeen-wire images.
 The 945-row and 1,122-row common subimages both have

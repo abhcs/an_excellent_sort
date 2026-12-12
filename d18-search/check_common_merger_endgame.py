@@ -9,6 +9,8 @@ from common_merger_first_ranks import (
 )
 from common_merger_host_search import HostModel, projected_bundle_rows, required_output_ranks
 from ending_state_conflicts import conflicts, subset_fits
+from guarded_first_routes import (chain_memberships, failed_guarded_route, image_membership,
+                                  require_first_cut_route, row_memberships)
 from host_row_bundles import bundle_profiles, covering_bundles, require_bundle_profile
 from netsat import apply_layers, prefix_images, sorted_mask, verify_all, window
 from ordered_rank_paths import common_ordered_requirements, ordered_paths, require_ordered_paths
@@ -439,6 +441,68 @@ def check_bundle_profiles():
           f'{count} lazy probes exclude the pinned merger from every projected profile.')
 
 
+def check_host_first_intervals():
+    width = 5
+    words = tuple(range(1 << width))
+    chain = {sorted_mask(width, k) for k in range(width + 1)}
+    rng = Random(1760)
+    hosts = (chain, set(words), *(chain | set(rng.sample(words, n)) for n in range(3, 27, 3)))
+    for network in NETWORKS:
+        model = HostModel(width, 4, words, 'cadical195', endgame=True, interval_cuts=True)
+        selectors = tuple(model.new_var() for _ in hosts)
+        model.require_host_first_intervals(hosts, selectors)
+        pins = [literal if edge in layer else -literal
+                for layer, gates in zip(network, model.g, strict=True) for edge, literal in gates.items()]
+        mates = {a: b for x, y in network[0] for a, b in ((x, y), (y, x))}
+        ranks = reachable_ranks(width, network[1:])
+        for rows, selector in zip(hosts, selectors, strict=True):
+            bounds = activity_intervals(width, rows)
+            expected = True
+            for wire in range(width):
+                lo, hi = bounds[wire, mates.get(wire, wire)]
+                expected &= set(range(lo, hi + 1)) <= ranks[wire]
+            if model.S.solve(assumptions=[*pins, selector]) != expected:
+                raise ValueError('Host-specific rank intervals disagree with direct replay')
+        model.S.delete()
+    print(f'{len(hosts) * len(NETWORKS)} pinned host-specific rank intervals checked.')
+
+
+def check_guarded_first_routes():
+    from json import loads
+
+    from common_endpoint_merger import WIDTH, full_words
+    from common_merger_majority import SHARED, first_cut_routes, replay
+
+    record = replay(ordered_routes=True, verify_routes=False)
+    hosts = record['route_hosts']
+    membership = row_memberships(hosts)
+    all_hosts = (1 << len(hosts)) - 1
+    network = tuple(tuple(map(tuple, layer)) for layer in loads(SHARED.read_text())['layers'])
+    request, _ = first_cut_routes(controls=True)
+    for first in (network[0], request.edges):
+        requirements = chain_memberships(WIDTH, image_membership(membership, first))
+        if requirements[request.order, request.rank] != all_hosts:
+            raise ValueError('Changing the unguarded first activities lost the shared rank witness')
+    if failed_guarded_route(WIDTH, membership, all_hosts, network, ()) is None:
+        raise ValueError('The guarded first-cut check did not recover any shared failure')
+
+    rows = full_words(record['ordinary'])
+    model = HostModel(WIDTH, 8, rows, 'cadical195', endgame=True, interval_cuts=True)
+
+    def pins(layers):
+        return [literal if edge in layer else -literal
+                for layer, gates in zip(layers, model.g, strict=True) for edge, literal in gates.items()]
+
+    without_guard = (tuple(edge for edge in network[0] if edge != request.edges[0]), *network[1:])
+    if any(not model.S.solve(assumptions=pins(layers)) for layers in (network, without_guard)):
+        raise ValueError('A pinned network fails before adding the guarded route')
+    require_first_cut_route(model, request)
+    if model.S.solve(assumptions=pins(network)) or not model.S.solve(assumptions=pins(without_guard)):
+        raise ValueError('The guarded rank condition was applied under the wrong first activities')
+    model.S.delete()
+    print('A two-comparison guard excludes the pinned merger and permits the guard-disabled control.')
+
+
 if __name__ == '__main__':
     check_transport()
     check_rank_paths()
@@ -446,6 +510,8 @@ if __name__ == '__main__':
     check_ordered_paths()
     check_interval_cuts()
     check_bundle_profiles()
+    check_host_first_intervals()
+    check_guarded_first_routes()
     check_first_intervals()
     check_shared_ending()
     check_adjacent_thresholds()

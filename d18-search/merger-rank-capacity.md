@@ -1956,6 +1956,40 @@ leave the eight-layer obligation open.
 [Merger with a reach gap](results/common-merger-majority-1449-routed.json) ·
 [Merger meeting the combined conditions](results/common-merger-majority-1449-shared.json)
 
+#### Ordered ranks forced by part of the first matching
+
+Fix the first-layer activities of three marked wires, including
+idleness where appropriate. Apply only the comparisons in
+those activities to a complete image. Suppose the resulting
+image contains four nested rows whose three changes are on
+the marked wires. The other comparisons in the first
+matching avoid these wires and their fixed mates. Their
+inputs are identical in the four rows, so their outputs
+remain identical across the rows. Every completion of the
+fixed activities therefore preserves the three marked
+changes and the weights of the four rows. The remaining
+seven layers must provide the ordered routes for that chain.
+
+For example, keep $(6,9)$ and $(11,12)$ in the first layer.
+Applying just those comparisons gives a witnessing chain in
+each of the 99 complete projected images. Its three changes
+start at wires $(11,12,9)$ in increasing rank order and
+must reach ranks $(8,9,10)$. The merger that passed the
+earlier common rows, rank routes and interval checks has
+both comparisons. Its last seven layers cannot route the
+three changes in the required order. The condition depends
+on two comparisons and allows every other first-layer
+activity to vary.
+
+The replay checks all 13 saved rank requirements against
+all 99 complete images. In each case, fixing at most three
+activities is enough to make the requirement apply to all
+206 starts. The search checks a proposed first matching by
+transporting its complete images forward and routing the
+marks backward from the required ranks. On failure it
+saves a guard only after confirming the chain with the
+guarded comparisons alone. [Saved first-cut requirements](results/common-merger-majority-1449-first-cut-routes.json)
+
 #### A disjunction from the complete images
 
 Suppose row $x$ belongs to 96 of the 99 complete images,
@@ -2029,6 +2063,29 @@ are checked against all 99 images and loaded into later runs.
 export PYTHONPATH=thin-layers:thin-layers/hand
 python3 d18-search/common_merger_majority.py --ordered-rank-paths
 python3 d18-search/common_merger_majority.py --interval-cuts --host-clauses --bundle-cover --search-seconds 42
+~~~
+
+#### Choosing the complete projected image in one search
+
+The complete-image model uses one selector for each of the
+99 projections and one family of eight comparison matchings.
+The selected image supplies the first matching's allowed
+nonredundant comparisons, its maximality conditions and the
+rank intervals after each possible first activity. Exact
+reach intervals reduce the latter check to its two endpoints.
+Rows belonging to the same projections share one activation
+flag. The model adds row circuits only after finding a
+counterexample and verifies positive candidates on every
+row of the corresponding complete image.
+
+A bounded complete-image run started with 278 row circuits,
+reached 487 and learned eleven additional guarded rank
+requirements. It remained inconclusive. An independently
+checked refutation would cover the 206 starts with all
+eight matchings free.
+
+~~~sh
+python3 d18-search/common_merger_majority.py --complete-images --guarded-first-routes --search-seconds 60
 ~~~
 
 ### Ranks forced after the first matching

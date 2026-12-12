@@ -15,9 +15,11 @@ from common_endpoint_merger import (
 from common_merger_first_ranks import common_activity_intervals, rank_masks
 from common_merger_host_cover import SORTERS, align, census, replay_sorters
 from diamond_classes import mapped_image
+from guarded_first_routes import FirstCutRoute, guarded_chain_hosts, row_memberships
 from host_row_bundles import bundle_profiles, covering_bundles
+from late_pair_acceptance import PAIR, RUN
 from netsat import apply_layers, sorted_mask
-from ordered_rank_paths import common_ordered_requirements, failed_ordered_requirements
+from ordered_rank_paths import common_ordered_requirements, failed_ordered_requirements, ordered_paths
 from paired_rank_paths import adjacent_pair_reach, common_pair_requirements
 from preparation_image_cover import fastcore
 from two_layer_cover import network
@@ -29,8 +31,26 @@ ROUTED = WITNESS.with_name('common-merger-majority-1449-routed.json')
 SHARED = WITNESS.with_name('common-merger-majority-1449-shared.json')
 CLAUSES = WITNESS.with_name('common-merger-majority-1449-host-clauses.json')
 BUNDLE_PROBES = WITNESS.with_name('common-merger-majority-1449-bundle-probes.json')
+FIRST_CUT_ROUTES = WITNESS.with_name('common-merger-majority-1449-first-cut-routes.json')
 HOST_PAIR = (124032, 124160)
 HOST_FOUR = (80584, 79436, 13456, 14996)
+
+
+def first_cut_routes(*, controls=False):
+    return tuple(FirstCutRoute(tuple(row['order']), row['rank'], tuple(map(tuple, row['edges'])), tuple(row['idle']))
+                 for row in json.loads(FIRST_CUT_ROUTES.read_text()) if not controls or row['separates_control'])
+
+
+def complete_image_bank(hosts):
+    pair = sum(1 << wire for wire in PAIR)
+    bank = []
+    for i, host in enumerate(hosts):
+        ordinary = sorted(sum(1 << j for j, wire in enumerate(RUN) if row >> wire & 1)
+                          for row in host if not row & pair)
+        if full_words(ordinary) != host:
+            raise ValueError('A complete image does not factor as the ordinary rows and sorted pair')
+        bank.append(dict(ordinary=ordinary, projected_index=i))
+    return tuple(bank)
 
 
 def check_fixed_alignment(data, accepted):
@@ -130,6 +150,23 @@ def check_complete_images(hosts, rows, merger):
         raise ValueError('The two-row disjunction no longer separates the combined merger')
     print('Another merger passes the shared routes and every interval cut. '
           f'It fails both rows of the {HOST_PAIR[0]}/{HOST_PAIR[1]} disjunction shared by all complete images.')
+    memberships = row_memberships(hosts)
+    all_hosts = (1 << len(hosts)) - 1
+    starts = ordered_paths(combined[1:])
+    first = tuple(map(tuple, combined[0]))
+    requirements = first_cut_routes()
+    if (len(requirements) != len(set(requirements))
+            or any(guarded_chain_hosts(WIDTH, memberships, request) != all_hosts for request in requirements)):
+        raise ValueError('A saved first-cut rank requirement is duplicated or lacks a host witness')
+    control_requirements = first_cut_routes(controls=True)
+    if len(control_requirements) != 2:
+        raise ValueError('The shared merger should have two saved first-cut controls')
+    for request in control_requirements:
+        target = tuple(range(request.rank, request.rank + 3))
+        if not request.applies(first) or request.order in starts(target):
+            raise ValueError('A saved short first-cut route no longer separates the shared merger')
+    print(f'All {len(requirements)} saved first-cut rank requirements cover all 99 images. '
+          'The combined merger fails the two control requirements.')
 
     common, groups, covers = covering_bundles(hosts)
     if common != rows:
@@ -227,11 +264,16 @@ def main():
                         help='learn shared disjunctions from rows that fail on every complete image')
     parser.add_argument('--bundle-cover', action='store_true',
                         help='require a consistent complete-image choice on every covering row bundle')
+    parser.add_argument('--guarded-first-routes', action='store_true',
+                        help='learn rank requirements that depend on up to three first-layer activities')
+    parser.add_argument('--complete-images', action='store_true',
+                        help='require a single compatible choice of a complete projected image')
     parser.add_argument('--search-seconds', type=float, help='test the single shared merger with a time limit')
     args = parser.parse_args()
     if args.search_seconds is not None and args.search_seconds <= 0:
         parser.error('--search-seconds must be positive')
-    ordered_routes = args.ordered_rank_paths or args.host_clauses or args.bundle_cover
+    ordered_routes = (args.ordered_rank_paths or args.host_clauses or args.bundle_cover
+                      or args.guarded_first_routes or args.complete_images)
     core = replay(fixed_alignments=args.fixed_alignments, ordered_routes=ordered_routes,
                   verify_routes=args.search_seconds is None)
     route_hosts = core.pop('route_hosts', ())
@@ -241,12 +283,20 @@ def main():
         controls = (*json.loads(SORTERS.read_text()).values(), json.loads(MERGER.read_text())['layers'])
         if route_hosts:
             controls = (json.loads(SHARED.read_text())['layers'], json.loads(ROUTED.read_text())['layers'], *controls)
-        print(search((core,), controls, seconds=args.search_seconds, solver='cadical195', endgame=True,
-                     rank_paths=True, paired_rank_paths=True, first_rank_paths=True, shared_ending=True,
-                     ordered_rank_paths=ordered_routes, route_hosts=route_hosts,
-                     interval_cuts=args.interval_cuts,
-                     host_clauses=json.loads(CLAUSES.read_text()) if args.host_clauses else None,
-                     bundle_probes=json.loads(BUNDLE_PROBES.read_text()) if args.bundle_cover else None))
+        bank = complete_image_bank(route_hosts) if args.complete_images else (core,)
+        saved_rows = json.loads(CLAUSES.read_text()) if args.host_clauses or args.complete_images else None
+        bundle_probes = json.loads(BUNDLE_PROBES.read_text()) if args.bundle_cover or args.complete_images else None
+        initial_rows = (tuple(sorted(set(bundle_probes).union(*saved_rows))) if args.complete_images else ())
+        print(search(bank, controls, seconds=args.search_seconds, solver='cadical195', endgame=True,
+                     rank_paths=True, paired_rank_paths=True, first_rank_paths=not args.complete_images,
+                     shared_ending=True, ordered_rank_paths=ordered_routes,
+                     route_hosts=() if args.complete_images else route_hosts,
+                     interval_cuts=args.interval_cuts or args.complete_images,
+                     host_first_intervals=args.complete_images,
+                     host_clauses=None if args.complete_images else saved_rows,
+                     bundle_probes=None if args.complete_images else bundle_probes,
+                     first_cut_routes=first_cut_routes() if args.guarded_first_routes else None,
+                     initial_rows=initial_rows))
 
 
 if __name__ == '__main__':

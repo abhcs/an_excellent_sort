@@ -2,6 +2,7 @@
 
 from argparse import ArgumentParser
 from collections import defaultdict
+from dataclasses import asdict
 from functools import reduce
 from itertools import combinations
 import json
@@ -11,9 +12,10 @@ from random import Random
 from time import monotonic
 
 from common_endpoint_merger import MAJORITY_ROWS, SYMMETRIC_ROWS, WIDTH, full_words
-from common_merger_first_ranks import common_activity_intervals
+from common_merger_first_ranks import activity_intervals, common_activity_intervals
 from common_merger_host_cover import SORTERS, align, census, select
 from ending_state_conflicts import conflicts
+from guarded_first_routes import failed_guarded_route, guarded_chain_hosts, require_first_cut_route, row_memberships
 from host_row_bundles import bundle_profiles, covering_bundles, require_bundle_profile
 from netsat import Model, Solver, neg, sorted_mask, window
 from ordered_rank_paths import common_ordered_requirements, failed_ordered_requirements, require_ordered_paths
@@ -228,6 +230,27 @@ class HostModel(Model):
                 for rank in range(lower, upper + 1):
                     if rank < lo or rank > hi:
                         self.add([inactive, reachable[wire, rank]])
+
+    def require_host_first_intervals(self, hosts, selectors):
+        """Keep the first-activity rank endpoints of the chosen complete image."""
+        reachable = self.interval_reaches[1]
+        activations = {(wire, wire): self.used(0, wire) for wire in range(self.n)}
+        for (a, b), gate in self.g[0].items():
+            activations[a, b] = activations[b, a] = -gate
+        endpoints = defaultdict(list)
+        for rows, selector in zip(hosts, selectors, strict=True):
+            bounds = activity_intervals(self.n, rows)
+            for activity, inactive in activations.items():
+                for rank in set(bounds[activity]):
+                    flag = reachable[activity[0], rank]
+                    if flag is not True:
+                        endpoints[inactive, flag].append(selector)
+        for (inactive, flag), required in endpoints.items():
+            if len(required) == len(selectors):
+                self.add([inactive, flag])
+            else:
+                for selector in required:
+                    self.add([-selector, inactive, flag])
 
     def require_rank_pair(self, a, b, rank):
         """Route two distinct marks through the same chosen matchings."""
@@ -524,7 +547,7 @@ def projected_bundle_rows(model, groups, profiles, saved):
 def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
            paired_rank_paths=False, first_rank_paths=False, shared_ending=False, tail_patterns=(),
            ordered_rank_paths=False, route_hosts=(), interval_cuts=False, host_clauses=None,
-           bundle_probes=None):
+           bundle_probes=None, first_cut_routes=None, host_first_intervals=False, initial_rows=()):
     """Extra tail certificates must apply to every host in the supplied bank."""
     sets = tuple(full_words(host['ordinary']) for host in bank)
     if route_hosts and (len(sets) != 1 or any(not sets[0] <= host for host in route_hosts)):
@@ -533,6 +556,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
     bundle_cover = bundle_probes is not None
     if (learn_host_clauses or bundle_cover) and not route_hosts:
         raise ValueError('Host clauses and bundle profiles require the complete projected images')
+    if host_first_intervals and (route_hosts or not interval_cuts):
+        raise ValueError('Host-specific first intervals require the complete image choice and interval cuts')
     route_sets = route_hosts or sets
     sorted_chain = frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1))
     if endgame and any(not sorted_chain <= rows for rows in sets):
@@ -564,6 +589,10 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         print(f'{pairs} incompatible ending-state pairs and {triples} irreducible triples.', flush=True)
     selectors = tuple(model.new_var() for _ in sets)
     model.add(selectors)
+    if host_first_intervals:
+        for a, b in combinations(selectors, 2):
+            model.add([-a, -b])
+        model.require_host_first_intervals(sets, selectors)
     if not route_hosts:
         for rows, selector in zip(sets, selectors, strict=True):
             model.normalize_first(rows, selector)
@@ -581,6 +610,15 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
               flush=True)
     checked_pairs = set()
     checked_orders = set()
+    checked_first = set()
+    if first_cut_routes is not None:
+        route_membership = row_memberships(route_sets)
+        all_route_hosts = (1 << len(route_sets)) - 1
+        for request in first_cut_routes:
+            if guarded_chain_hosts(WIDTH, route_membership, request) != all_route_hosts:
+                raise ValueError('A first-cut rank requirement lacks a witness in a complete image')
+            checked_first.add(request)
+            require_first_cut_route(model, request)
     if pair_requirements:
         print(f'{len(pair_requirements)} two-route requirements shared by all hosts.', flush=True)
     if ordered_requirements:
@@ -603,6 +641,15 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
 
     seen = set()
     encoded = 0
+    membership_guards = {}
+
+    def row_guard(mask):
+        guard = membership_guards.get(mask)
+        if guard is None:
+            guard = membership_guards[mask] = model.new_var()
+            for host in bit_positions(mask):
+                model.add([-selectors[host], guard])
+        return guard
 
     def enforce(i):
         nonlocal encoded
@@ -614,12 +661,13 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         if membership[i] == all_hosts:
             model.add([flag])
         else:
-            for host in bit_positions(membership[i]):
-                model.add([-selectors[host], flag])
+            model.add([-row_guard(membership[i]), flag])
 
     rng = Random(18117)
     for i in sorted(rng.sample(shared, min(220, len(shared)))):
         enforce(i)
+    for row in initial_rows:
+        enforce(indices[row])
     for failed in failures_by_seed:
         for i in row_cover(tuple(bit_positions(failed)), membership, all_hosts, spans):
             enforce(i)
@@ -643,6 +691,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                         encoded=[words[i] for i in sorted(seen)],
                         enforced_pair_requirements=sorted(checked_pairs),
                         enforced_ordered_requirements=sorted(checked_orders),
+                        first_cut_routes=[asdict(request) for request in sorted(checked_first)],
                         bundle_rows=[bundle_words[i] for i in sorted(bundle_encoded)] if bundle_cover else [],
                         host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]
                         if learn_host_clauses else [])
@@ -678,6 +727,12 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
             if failed:
                 require_ordered_paths(model, *failed[0])
                 checked_orders.add(failed[0])
+        first_failure = None
+        if first_cut_routes is not None:
+            first_failure = failed_guarded_route(WIDTH, route_membership, all_route_hosts, network, checked_first)
+            if first_failure is not None:
+                require_first_cut_route(model, first_failure)
+                checked_first.add(first_failure)
         bad = failing_rows(network, columns, output)
         counts = [(bad & host).bit_count() for host in host_bits]
         best = min(best, min(counts))
@@ -689,7 +744,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
             if image != sorted_chain:
                 raise ValueError('The host sorter failed direct verification')
             if route_hosts:
-                if not bundle_pass or (pair_requirements and violations) or (ordered_requirements and failed):
+                if (not bundle_pass or first_failure is not None or (pair_requirements and violations)
+                        or (ordered_requirements and failed)):
                     continue
                 if learn_host_clauses:
                     continue
@@ -718,6 +774,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                 closest_complete_failures=best_full,
                 enforced_pair_requirements=sorted(checked_pairs),
                 enforced_ordered_requirements=sorted(checked_orders),
+                first_cut_routes=[asdict(request) for request in sorted(checked_first)],
                 bundle_rows=[bundle_words[i] for i in sorted(bundle_encoded)] if bundle_cover else [],
                 host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]
                 if learn_host_clauses else [])
