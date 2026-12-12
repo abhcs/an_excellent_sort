@@ -880,6 +880,54 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3.12 d18-search/signed_landing_union.py --check-ten-wire
 ~~~
 
+#### One shared obligation from the full landing images
+
+Keep every ordinary input on a same-landing restriction. For
+each of **206 starts**, the replay gives one signed landing
+and one coordinate placement used for both sentinel origins.
+The resulting seventeen-wire unions contain 4,320 through
+7,938 rows. Each adds 468 through 882 rows over its larger
+single-origin image. They have an exact intersection of
+**762 rows**.
+A depth-ten completion of any of these starts would provide
+one eight-layer comparator network sorting an entire image
+in this bank.
+
+The coordinate placement allows one global duality. Each of
+the two constituent images contains the full sorted chain in
+the chosen coordinates. To standardize the projected suffix,
+transport a swap of the outgoing labels after every reversed
+comparison. This gives an ordinary suffix and a fixed
+permutation of its terminal ranks. Its standard comparisons
+fix every word of the common sorted chain, so the terminal
+permutation must fix that chain and hence every rank.
+The attainable ranks on a wire in either constituent image
+form an interval by adjacent-rank exchanges on the original
+free inputs. Both intervals contain the wire's own rank
+through the presence of the common sorted chain. Their union
+is therefore an interval as well. The
+[ending normalization](stationary-rank-prefix.md#rank-tests-on-subsets-and-relabelled-images)
+applies to the full union in this layout.
+
+The 762-row intersection has a verified eight-layer sorter.
+It fails on both rows 98,161 and 111,680. Of the aligned
+images, 146 contain both rows, 42 contain only the first, and
+18 contain only the second. Thus a putative common completion
+must sort the intersection and satisfy the disjunction of the
+two row tests. The placements stay fixed throughout the proof,
+so subsequent clauses can be combined on the same unknown
+network. A bounded pilot with one selected complete image
+used 418 extra row probes and remained inconclusive. The
+full-image disjunction still needs a proof.
+
+[Full-image placements, probes and control](results/signed-landing-majority.json.gz) ·
+[Replay](signed_landing_majority.py)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/signed_landing_majority.py
+~~~
+
 ### A six-wire path restriction for 210 starts
 
 A different sufficient condition concerns just the first two
