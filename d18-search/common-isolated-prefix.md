@@ -250,6 +250,120 @@ PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
   python3.12 -X faulthandler d18-search/common_isolated_prefix_limits.py --root
 ~~~
 
+## The deferred values must meet before the last layer
+
+Put ordered values $1,2$ on wires 15 and 16 at the cut after
+layer two. Represent each ordinary Boolean row by values $0,3$.
+A valid suffix sorts these four-valued inputs. Thresholding at
+the three gaps gives the three Boolean slices with pair states
+`11`, `01` and `00`.
+
+### Two successive splits for each ordinary bit change
+
+Take two ordinary rows at the cut that differ by increasing one
+bit. At each wire record the two values, lower context first.
+Whenever they differ, the pair gives an interval of changed
+thresholds. Initially there is one interval $[0,3]$. At the
+sorted outputs there are three intervals $[0,1]$, $[1,2]$,
+$[2,3]$, on three successive wires.
+
+The intervals never overlap in their interiors. At every
+threshold, monotonicity and conservation give exactly one wire
+whose Boolean bit differs between the contexts. A comparison
+between two changed intervals therefore preserves both intervals,
+possibly exchanging their wires. A comparison between a changed
+interval $[a,b]$ and a common value $c$ splits the interval exactly
+when $a<c<b$. The first split uses one of the tags $1,2$. The
+second split creates $[1,2]$. If the first tag was $1$, the
+second split compares the tags in the lower-weight context. If
+the first tag was $2$, it compares them in the higher-weight
+context. These two splitting comparisons take place in distinct
+layers.
+
+The contexts with a tag meeting must therefore cover the edges
+of the ordinary image's Hamming graph. The replay constructs
+disjoint edges saturating its smaller parity class for every
+allowed second matching. This forces **at least 612 distinct
+ordinary contexts with a tag meeting** for every completion of
+the shared start. The bound ranges from 612 to 822 over the
+cut-two images. If the last matching omits both destination edges
+for weights seven and eight, at least 184 of those contexts
+already need a meeting before the last layer. Along one maximal
+chain, the meeting bound is eight contexts. Two saved mergers
+of a fully sorted ordinary run and a sorted pair attain eight,
+with all their meetings in the last layer.
+
+### An ordinary pivot would need a seventh preparation layer
+
+For the shared start, suppose all tag meetings after the first
+outside contact are in layer ten. Any redundant comparisons
+between the isolated pair before that first contact can be
+removed. Use the adjacent last-matching normal form. In a
+context with $k$ ordinary ones the tags finish at ranks
+$15-k,16-k$. Thus they can meet in layer ten exactly when that
+adjacent edge is present. Every pair of consecutive weights
+must have a meeting at one of its endpoints, by the two-split
+rule on any maximal chain. The matching cannot select
+consecutive weights, so its meeting weights are one of the two
+alternating parities. For the first split at the boundary between
+$k=p-1$ and $k=p$, tag $1$ needs the lower weight in that
+parity and tag $2$ needs the higher weight in it. The two tags
+therefore have opposite required split parities for $p$.
+
+Fix any order of the 15 ordinary inputs and take its maximal
+chain of thresholds, numbered by the ordinary weight $k$.
+Each wire value is monotone along this chain. The contexts in
+which it carries a given tag form an interval. A comparator that
+splits such an interval must compare the tag to a wire that
+switches from $0$ to $3$ inside the interval, since prior tag
+meetings are forbidden by assumption. Monotonicity then makes
+that mate a pure $0$-to-$3$ threshold $p$ along the entire chain.
+The adjacent contexts at this threshold still differ on one
+wire by the full interval $[0,3]$, so this split is their first.
+It must have the parity of the tag making it.
+
+In the `11` slice both top wires stay at one and all their
+comparisons leave the ordinary wires unchanged. A pure mate
+therefore comes from the ordinary program with the two upper
+wires deleted. For each input order the pure mate has local
+rank $15-p$ in that program. Its attainable ranks form an
+interval, since exchanging adjacent ranks at the input changes
+any output rank by at most one. In particular, a required parity
+on a pivot threshold over all input orders forces an exact rank.
+
+Apply this to the tag with even split parity. Its first contact
+uses the same wire in every chain. Until then the tag is on its
+original wire in all contexts. Its first mate ranges from $0$
+to $3$ across every chain and splits the full 16 contexts at
+an even threshold. The [rounded certificate depth bound](rank-formula-bound.md#rounding-the-two-certificate-bounds-separately)
+requires depth at least
+$\lceil\log_2 p\rceil+\lceil\log_2(16-p)\rceil$ for an exact
+ordinary threshold $p$. The [strict median bound](rank-formula-bound.md#strict-leaf-bound-at-power-of-two-rank-parameters)
+requires seven layers at $p=8$. This tag cannot first split
+by layer five. A first split in layer seven would have to
+split $16$ ranks into two groups of $8$ with three layers
+remaining, requiring the median by layer six. A later first
+split has insufficient reach. Thus it first splits in layer
+six, at even threshold $2$ or $14$, the only even thresholds
+available to a five-layer ordinary program.
+
+The larger branch carries the tag over 14 contexts on one
+fixed wire. It must split again in layer seven into intervals
+of size at most eight. This requires a pure mate with even
+threshold in $\{8,10\}$ when $p=2$, or in $\{6,8\}$ when
+$p=14$. In either case the attainable-rank interval forces one
+exact threshold over all input orders. Each of $6,8,10$ needs
+seven ordinary layers, although the mate is already present at
+cut six. This contradiction forces **an actual tag comparison
+after outside contact and by layer nine** on some ordinary
+context. The condition holds throughout the shared start for
+206 cases. It leaves open completions with earlier meetings.
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3.12 -X faulthandler d18-search/pair_meeting_cover.py
+~~~
+
 ## Known-network controls
 
 The replay also tests the last nine layers of the two saved
