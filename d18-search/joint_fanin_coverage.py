@@ -94,11 +94,17 @@ def check_witness(prefix, tail, omitted):
     wide = {pair_masks[full ^ mask] for mask in supports if mask.bit_count() == 16}
     if max(mask.bit_count() for mask in supports) > 16 or wide != set(omitted):
         raise ValueError('The constructed matchings have a different omission set')
+    cut_one_cones = support_trace(WIDTH, layers[1:])
     for i, (a, b) in enumerate(prefix[0]):
         for deleted, sign in ((a, -1), (b, 1)):
-            capacity = max(mask.bit_count() for mask in support_trace(WIDTH, layers, deleted, sign))
+            projected = support_trace(WIDTH, layers, deleted, sign)
+            capacity = max(mask.bit_count() for mask in projected)
             if (capacity == 16) != (i in wide):
                 raise ValueError('A signed singleton restriction disagrees with the wide cones')
+            for original, cut_one, restricted in zip(supports, cut_one_cones, projected, strict=True):
+                expected_large = original.bit_count() == 16 and not cut_one & (1 << deleted)
+                if (restricted.bit_count() >= 15) != expected_large:
+                    raise ValueError('A signed fifteen-input cone disagrees with its cut-one ports')
 
 
 def audit():

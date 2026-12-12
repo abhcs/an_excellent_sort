@@ -69,6 +69,10 @@ reaches 388 starts if every depth-ten seventeen-wire sorter must have
 a sixteen-input cone by layer four. The other 23 starts have a single
 alternating cycle and meet that requirement on all singleton deletions
 with common third and fourth matchings.
+A [weaker seventeen-wire premise](proof-reuse-review.md#a-weaker-fan-in-premise-for-the-same-388-starts)
+would reach the same 388 starts. When no wire has structural fan-in
+sixteen at cut four, it would suffice to require ten wires with
+fan-in at least fifteen. This premise remains open.
 A [joint fan-in bound](proof-reuse-review.md#joint-cut-four-fan-in-for-234-starts)
 reaches 234 starts under a weaker open condition. It suffices for each
 depth-ten eighteen-wire sorter with a perfect first layer to have

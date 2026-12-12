@@ -579,6 +579,50 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/early_fanin_descent.py
 ~~~
 
+### A weaker fan-in premise for the same 388 starts
+
+The following statement about depth-ten seventeen-wire sorters would
+also exclude all 388 starts in the cut-four reduction.
+
+> After layer four, at least one wire has structural fan-in sixteen,
+> or at least ten wires have structural fan-in at least fifteen.
+
+To see the transfer, take a putative depth-ten eighteen-wire sorter
+with a perfect first layer. Fix a first-layer pair $P$. Compare the
+two restrictions that delete its minimum port with a low sentinel or
+its maximum port with a high sentinel. In each restriction the
+sentinel stays on the deleted port through layer one. Removing its
+fixed routes and relabelling the real tracks preserves the cone sizes
+of the projected network.
+
+Every wide cut-four cone is a union of whole first-layer pairs.
+Its size is even and at most sixteen. A projected cone of size at
+least fifteen must therefore come from a wide cone of size sixteen.
+Such a cone uses eight distinct cut-one ports, one from each of
+eight distinct first-layer pairs. This follows from equality at each
+of the four doubling steps.
+
+If the wide cone omits $P$, both projections preserve its sixteen
+inputs. If it includes $P$, one projection deletes the cut-one port
+it uses from $P$. The whole contribution of $P$ then disappears
+from the cone, leaving at most fourteen inputs. The other projection
+deletes the unused port of $P$. The surviving member of $P$ reaches
+the cone's used port at cut one, and the sentinel stays outside its
+dependency tree. This leaves fifteen inputs.
+
+If no wide sixteen-input cone omits $P$, neither projection has a
+sixteen-input cone. The two projections' sets of wires with fan-in
+at least fifteen are disjoint subsets of the eighteen physical wires.
+At most one set can contain ten wires. Both projections would be
+depth-ten seventeen-wire sorters, so the proposed premise requires
+ten in both. This contradiction forces a wide cone omitting $P$ for
+every first-layer pair. The contracted-graph argument then applies
+without choosing any third or fourth matching.
+
+The transfer is proved. The seventeen-wire premise is open. The
+[joint checker](joint_fanin_coverage.py) checks the signed cone count
+on one constructed four-layer prefix for each of the 411 starts.
+
 ### Joint cut-four fan-in for 234 starts
 
 The following weaker open condition would exclude **234 of the 411
