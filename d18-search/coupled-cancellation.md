@@ -67,6 +67,10 @@ With three layers left, a gap of seven or more already forces
 the two rows to be coordinatewise ordered. For equal weights
 the corresponding one- and two-layer caps are one and two.
 
+The [rank-cone subdivision rule](rank-cone-subdivision.md#layer-six-deadlines-on-the-d18-cover)
+uses gaps of 14 and 15 to constrain layer six, and identifies
+the last two layers' shape when both outer bands remain.
+
 There is a common reference row on all two-layer D(18) starts.
 Place $01$ on each first-layer pair and follow that row through
 the second layer. At layer one, every admissible row is specified
