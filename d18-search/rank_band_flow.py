@@ -3,7 +3,7 @@
 from collections import defaultdict, deque
 from dataclasses import dataclass
 
-from netsat import sorted_mask
+from netsat import apply_layers, sorted_mask
 from paired_rank_paths import pack_rows
 from rank_activity import bit_positions
 
@@ -55,6 +55,19 @@ def failed_band(layers, required, columns, cache, *, upward=False):
     return None
 
 
+def first_blocked_prefix(layers, row, columns, cache):
+    """Run mandatory comparisons until optional remaining moves cannot sort."""
+    output = sorted_mask(len(columns), row.bit_count())
+    for depth in range(len(layers) - 1):
+        key = depth, output
+        if key not in cache:
+            cache[key] = routed_inputs(layers[depth:], output, columns, upward=True)
+        if not cache[key] >> row & 1:
+            return depth, row, output
+        row = apply_layers((layers[depth],), row)
+    return None
+
+
 @dataclass(frozen=True, order=True)
 class FlowCut:
     inputs: int
@@ -80,6 +93,29 @@ class FlowCut:
                         - (self.outputs & sorted_mask(width, row.bit_count())).bit_count()
                         for row in rows)
         return max(0, mandatory - self.wire_capacity)
+
+
+def region_cut(width, allowed, region, *, upward=False):
+    """Reconstruct a valid crossing inequality from a region alone."""
+    depth = len(allowed)
+    inside = set(region)
+    if any(not 0 <= node <= 2 * width * (depth + 1) for node in inside):
+        raise ValueError('The movement region has an invalid node')
+
+    def entry(t, wire):
+        return 2 * (t * width + wire)
+
+    if any(entry(t, wire) + 1 in inside and entry(t + 1, wire) not in inside
+           for t in range(depth) for wire in range(width)):
+        raise ValueError('A straight wire arc leaves the movement region')
+    input_side = sum(1 << wire for wire in range(width) if entry(0, wire) in inside)
+    output_side = sum(1 << wire for wire in range(width) if entry(depth, wire) + 1 in inside)
+    wire_capacity = sum(entry(t, wire) in inside and entry(t, wire) + 1 not in inside
+                        for t in range(depth + 1) for wire in range(width))
+    moves = tuple((t, a, b) for t, legal in enumerate(allowed) for a, b in legal
+                  if ((entry(t, a) + 1 in inside and entry(t + 1, b) not in inside)
+                      or (not upward and entry(t, b) + 1 in inside and entry(t + 1, a) not in inside)))
+    return FlowCut(input_side, output_side, wire_capacity, moves, tuple(sorted(inside)), upward)
 
 
 def separating_cut(width, layers, allowed, inputs, outputs, *, upward=False):
@@ -140,18 +176,9 @@ def separating_cut(width, layers, allowed, inputs, outputs, *, upward=False):
             residual[b][a] += amount
             b = a
 
-    inside = parent.keys()
-    input_side = sum(1 << wire for wire in range(width) if entry(0, wire) in inside)
-    output_side = sum(1 << wire for wire in range(width) if entry(depth, wire) + 1 in inside)
-    wire_capacity = sum(entry(t, wire) in inside and entry(t, wire) + 1 not in inside
-                        for t in range(depth + 1) for wire in range(width))
-    if (inputs & ~input_side or outputs & output_side or wire_capacity >= inputs.bit_count()
-            or any(entry(t, wire) + 1 in inside and entry(t + 1, wire) not in inside
-                   for t in range(depth) for wire in range(width))):
+    cut = region_cut(width, allowed, parent, upward=upward)
+    if inputs & ~cut.inputs or outputs & cut.outputs or cut.wire_capacity >= inputs.bit_count():
         raise ValueError('The movement cut does not separate its band')
-    moves = tuple((t, a, b) for t, legal in enumerate(allowed) for a, b in legal
-                  if ((entry(t, a) + 1 in inside and entry(t + 1, b) not in inside)
-                      or (not upward and entry(t, b) + 1 in inside and entry(t + 1, a) not in inside)))
-    if any((a, b) in selections[t] for t, a, b in moves):
+    if any((a, b) in selections[t] for t, a, b in cut.moves):
         raise ValueError('A selected comparison crosses the separating region')
-    return FlowCut(input_side, output_side, wire_capacity, moves, tuple(sorted(inside)), upward)
+    return cut

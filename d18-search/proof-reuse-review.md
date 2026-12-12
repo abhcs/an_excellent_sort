@@ -948,6 +948,59 @@ The joint search learns the resulting comparison quotas with
 all eight matchings open. The 207-start refutation remains
 open.
 
+#### Rank flow after mandatory comparisons
+
+Apply the first $c$ matchings to a threshold row $x$. Write
+$x_c$ for the resulting row and $s$ for the sorted word of
+the same weight. Find a separating region in the remaining
+directed movement graph. Let $P$ be its input positions,
+$Q$ its output positions and $m$ its wire capacity. If $G$
+is the set of possible upward comparisons crossing the
+region, a merger that sorts $x$ satisfies
+
+$$
+\sum_{g\in G} g + \sum_{v\in P}(1-x_c[v])
+   \;\ge\; |P|-|s\cap Q|-m.
+$$
+
+The prefix bits are computed from the same comparison
+variables as the path graph. The inequality therefore
+applies when either the prefix or the remaining matchings
+change. The baseline passes the directed routing test from
+the input row 94,776. After its first three layers execute,
+the resulting row 113,296 has no directed route to its
+sorted word. The input row belongs to the common product.
+
+This family of cuts can detect every sorting failure with an
+adjacent last matching. Just before the last matching, its
+only possible preimages of a sorted word are the sorted
+word and the word with the adjacent rank-boundary bits
+inverted. Suppose optional upward moves in the penultimate
+matching give one of those words. Executing all of that
+matching's comparisons on the resulting word has the same
+effect as executing them on the original input to the
+matching. The comparisons already taken are idempotent and
+disjoint. The remaining comparisons can fix the boundary
+inversion if it exists, or leave the word for the last
+matching. Thus optional directed routing through the last
+two layers agrees with actual sorting through both.
+Every failing row has a separating region after some
+mandatory prefix of at most six merger layers.
+
+The `--prefix-flow` search refines with these inequalities
+in place of full Boolean row traces. The
+`--prefix-cuts` checkpoint stores the input row, prefix
+depth and region for each cut. Replay checks membership of
+the row, reconstructs the capacity and comparison scope
+from the region, and computes the prefix bits afresh. The
+same checkpoint can supply additional constraints to the
+ordinary row-based search. The
+[saved checkpoint](results/six-wire-path-prefix-cuts.json.gz)
+contains 857 inequalities from an inconclusive run. Replay
+them with `--prefix-cuts`. Adding `--prefix-flow` grows the
+checkpoint using the cut-only search. The shared eight-layer
+obligation for 207 starts remains open.
+
 ### A limit of the six-layer preparation budgets
 
 Use the first four layers of the

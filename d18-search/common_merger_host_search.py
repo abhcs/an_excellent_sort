@@ -26,7 +26,7 @@ from poset_rank_hall import (
 from preparation_image_cover import fastcore
 from prefix_compression import variable_tables
 from rank_activity import bit_positions
-from rank_band_flow import failed_band, rank_bands, separating_cut
+from rank_band_flow import failed_band, first_blocked_prefix, rank_bands, region_cut, separating_cut
 from signed_ten_wire_budget import passes as passes_preparation, require_at_least, require_view
 from two_layer_envelope import allows, window_states
 
@@ -60,6 +60,7 @@ class HostModel(Model):
         self.condition = None
         self.first_switches = {}
         self.input_flags = {}
+        self.prefix_rows = {}
         edges = tuple(combinations(range(width), 2))
         active = fastcore.nonredundant(width, rows)
         last_span = {depth - 3: 7, depth - 2: 3, depth - 1: 1} if endgame else {}
@@ -346,6 +347,22 @@ class HostModel(Model):
                     super().add([-gate, changed])
         return neg(changed) if bit else changed
 
+    def prefix_row(self, row, depth):
+        """Bits after the first depth matchings, independent of future sorting."""
+        low, high = window(row, self.n)
+        if not depth or low >= high:
+            return tuple(bool(row >> wire & 1) for wire in range(self.n))
+        if row not in self.prefix_rows:
+            self.prefix_rows[row] = [
+                {wire: self._first_row_output(row, wire) for wire in range(low, high + 1)}]
+        states = self.prefix_rows[row]
+        while len(states) < depth:
+            previous = states[-1]
+            following = {wire: self.new_var() for wire in previous}
+            self._evolve(previous, following, len(states), low, high)
+            states.append(following)
+        return tuple(states[depth - 1].get(wire, bool(row >> wire & 1)) for wire in range(self.n))
+
     def _add_shared_ending_input(self, row, low, high):
         zeros = self.n - row.bit_count()
         before = {wire: self._first_row_output(row, wire) for wire in range(low, high + 1)}
@@ -554,7 +571,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
            paired_rank_paths=False, first_rank_paths=False, shared_ending=False, tail_patterns=(),
            ordered_rank_paths=False, route_hosts=(), interval_cuts=False, host_clauses=None,
            bundle_probes=None, first_cut_routes=None, host_first_intervals=False, initial_rows=(),
-           preparation_views=(), checked_tight_lift=False, rank_hall=False, rank_flow=False):
+           preparation_views=(), checked_tight_lift=False, rank_hall=False, rank_flow=False,
+           prefix_flow=False, prefix_cuts=()):
     """Extra tail certificates must apply to every host in the supplied bank."""
     sets = tuple(frozenset(host['rows']) if 'rows' in host else full_words(host['ordinary'])
                  for host in bank)
@@ -568,6 +586,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         raise ValueError('Host-specific first intervals require the complete image choice and interval cuts')
     if rank_hall and not interval_cuts:
         raise ValueError('Rank capacity at a cut requires exact output reaches')
+    if (prefix_flow or prefix_cuts) and not endgame:
+        raise ValueError('Prefix flow requires an adjacent last matching')
     route_sets = route_hosts or sets
     sorted_chain = frozenset(sorted_mask(WIDTH, k) for k in range(WIDTH + 1))
     if endgame and any(not sorted_chain <= rows for rows in sets):
@@ -698,7 +718,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
     bands = tuple(rank_bands(WIDTH, rows) for rows in sets) if rank_flow else ()
     common_bands = {key: reduce(and_, (host.get(key, 0) for host in bands))
                     for key in bands[0]} if bands else {}
-    band_columns = variable_tables(WIDTH) if rank_flow else ()
+    band_columns = variable_tables(WIDTH) if rank_flow or prefix_flow else ()
     checked_flow_cuts = {}
 
     def refine_flow_cuts(network, hosts, *, upward=False):
@@ -750,16 +770,59 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         else:
             model.add([-row_guard(membership[i]), flag])
 
-    rng = Random(18117)
-    for i in sorted(rng.sample(shared, min(220, len(shared)))):
-        enforce(i)
+    checked_prefix_cuts = set()
+
+    def add_prefix_cut(row, depth, cut, *, seed=False):
+        record = row, depth, cut
+        if record in checked_prefix_cuts:
+            if not seed:
+                raise ValueError('The merger violates an encoded prefix flow cut')
+            return
+        state = model.prefix_row(row, depth)
+        flags = [model.g[depth + t][a, b] for t, a, b in cut.moves]
+        flags.extend(neg(state[v]) for v in bit_positions(cut.inputs))
+        outputs = sorted_mask(WIDTH, row.bit_count())
+        need = cut.inputs.bit_count() - (cut.outputs & outputs).bit_count() - cut.wire_capacity
+        holders = memberships[row]
+        guard = True if holders == all_hosts else row_guard(holders)
+        require_at_least(model, flags, need, (guard,))
+        checked_prefix_cuts.add(record)
+
+    def enforce_prefix(i, network, cache, *, seed=False):
+        row = words[i]
+        failed = first_blocked_prefix(network, row, band_columns, cache)
+        if failed is None:
+            raise ValueError('The rank-flow check missed a failing row')
+        depth, inputs, outputs = failed
+        cut = separating_cut(WIDTH, network[depth:], model.g[depth:], inputs, outputs, upward=True)
+        add_prefix_cut(row, depth, cut, seed=seed)
+
+    for row, depth, region in prefix_cuts:
+        if row not in memberships or not 0 <= depth <= model.r - 2:
+            raise ValueError('The saved prefix flow demand is outside the host or the layer range')
+        cut = region_cut(WIDTH, model.g[depth:], region, upward=True)
+        add_prefix_cut(row, depth, cut, seed=True)
+
+    if not prefix_flow:
+        rng = Random(18117)
+        for i in sorted(rng.sample(shared, min(220, len(shared)))):
+            enforce(i)
     for row in initial_rows:
         enforce(indices[row])
-    for failed in failures_by_seed:
+    for seed, failed in zip(seeds, failures_by_seed, strict=True):
+        cache = {}
         for i in row_cover(tuple(bit_positions(failed)), membership, all_hosts, spans):
-            enforce(i)
+            if prefix_flow:
+                enforce_prefix(i, seed, cache, seed=True)
+            else:
+                enforce(i)
 
-    print(f'{model.nv} variables and {model.ncl} clauses for {len(seen)} initial rows.', flush=True)
+    def refinement_count():
+        if prefix_flow:
+            return f'{len(checked_prefix_cuts)} prefix flow cuts'
+        return f'{len(seen)} rows'
+
+    print(f'{model.nv} variables and {model.ncl} clauses for {refinement_count()}.', flush=True)
     if bundle_cover:
         print(f'{len(bundle_encoded)} row probes initially constrain the bundle profiles.', flush=True)
     started = monotonic()
@@ -771,7 +834,7 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         result = model.S.solve_limited()
         elapsed = round(monotonic() - started, 1)
         if result is None:
-            print(f'Conflict limit at round {attempts}, {len(seen)} rows, {elapsed}s', flush=True)
+            print(f'Conflict limit at round {attempts}, {refinement_count()}, {elapsed}s', flush=True)
             continue
         if not result:
             return dict(outcome='solver UNSAT, certificate unverified', attempts=attempts,
@@ -780,6 +843,8 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
                         enforced_ordered_requirements=sorted(checked_orders),
                         enforced_rank_cuts=[asdict(request) for request in sorted(checked_rank_cuts)],
                         enforced_flow_cuts=[(asdict(cut), needs) for cut, needs in checked_flow_cuts.items()],
+                        enforced_prefix_cuts=[(row, depth, asdict(cut))
+                                              for row, depth, cut in sorted(checked_prefix_cuts)],
                         first_cut_routes=[asdict(request) for request in sorted(checked_first)],
                         bundle_rows=[bundle_words[i] for i in sorted(bundle_encoded)] if bundle_cover else [],
                         host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]
@@ -865,22 +930,27 @@ def search(bank, seeds, *, seconds, solver, endgame=False, rank_paths=False,
         chosen = tuple(row_cover(available, membership, all_hosts, spans))
         if not any(membership[i] & (1 << host) for i in chosen for host in selected):
             raise ValueError('No refinement reaches a selected host')
-        for i in chosen:
-            enforce(i)
         selected_mask = sum(1 << h for h in selected)
-        extras = sorted((i for i in available if i not in seen and membership[i] & selected_mask),
+        extras = sorted((i for i in available if i not in chosen and membership[i] & selected_mask),
                         key=lambda i: (-membership[i].bit_count(), spans[i], i))
-        for i in extras[:18]:
-            enforce(i)
+        if prefix_flow:
+            cache = {}
+            for i in (*chosen, *extras[:8]):
+                enforce_prefix(i, network, cache)
+        else:
+            for i in (*chosen, *extras[:18]):
+                enforce(i)
         margin = (f'{min(counts)} common-row failures and {complete_failures} failures on the closest complete image'
                   if learn_host_clauses else f'{min(counts)} failures on the closest target')
-        print(f'Round {attempts}, {len(seen)} rows, {margin}, {elapsed}s', flush=True)
+        print(f'Round {attempts}, {refinement_count()}, {margin}, {elapsed}s', flush=True)
     return dict(outcome='limit', attempts=attempts, rows=len(seen), closest_failures=best,
                 closest_complete_failures=best_full,
                 enforced_pair_requirements=sorted(checked_pairs),
                 enforced_ordered_requirements=sorted(checked_orders),
                 enforced_rank_cuts=[asdict(request) for request in sorted(checked_rank_cuts)],
                 enforced_flow_cuts=[(asdict(cut), needs) for cut, needs in checked_flow_cuts.items()],
+                enforced_prefix_cuts=[(row, depth, asdict(cut))
+                                      for row, depth, cut in sorted(checked_prefix_cuts)],
                 first_cut_routes=[asdict(request) for request in sorted(checked_first)],
                 bundle_rows=[bundle_words[i] for i in sorted(bundle_encoded)] if bundle_cover else [],
                 host_clauses=[tuple(complete_words[i] for i in clause) for clause in sorted(learned)]

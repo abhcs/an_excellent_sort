@@ -5,11 +5,13 @@ from collections import defaultdict
 from itertools import combinations, permutations
 import json
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from diamond_classes import mapped_image
 from early_fanin_descent import CONTROL_NETWORKS, SIX_WIRE_CORE, audit, check_six_wire_core, fastcore
 from netsat import apply_layers, sorted_mask, verify_all
 from signed_ten_wire_budget import View
+from sparse_third_projections import read_records, write_records
 from two_layer_cover import network
 
 
@@ -192,6 +194,10 @@ def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--seconds', type=float, default=0)
     parser.add_argument('--without-preparation-bounds', action='store_true')
+    parser.add_argument('--prefix-flow', action='store_true',
+                        help='Refine failing rows by mandatory-prefix flow cuts')
+    parser.add_argument('--prefix-cuts', type=Path,
+                        help='Replay a cut checkpoint, updating it in prefix-flow mode')
     parser.add_argument('--lift-checker', type=Path)
     args = parser.parse_args()
     result = replay()
@@ -218,14 +224,31 @@ def main():
         seeds = [result['baseline_merger']]
         for name in CONTROL_NETWORKS:
             seeds.append(json.loads((root / name).read_text())['layers'][2:])
+        prefix_cuts = ()
+        if args.prefix_cuts and args.prefix_cuts.exists():
+            prefix_cuts = read_records(args.prefix_cuts)['cuts']
         terminal = search(result['bank'], seeds, seconds=args.seconds, solver='cadical195',
                           endgame=True, rank_paths=True, paired_rank_paths=True,
                           first_rank_paths=True, interval_cuts=True, host_first_intervals=True,
-                          rank_hall=True, rank_flow=True,
+                          rank_hall=True, rank_flow=True, prefix_flow=args.prefix_flow,
+                          prefix_cuts=prefix_cuts,
                           preparation_views=() if args.without_preparation_bounds else result['views'],
                           checked_tight_lift=bool(args.lift_checker))
         print(f"{len(terminal.get('enforced_rank_cuts', ()))} simultaneous rank capacity cuts.")
         print(f"{len(terminal.get('enforced_flow_cuts', ()))} rank flow cuts across layers.")
+        if 'enforced_prefix_cuts' in terminal and (args.prefix_flow or args.prefix_cuts):
+            records = terminal['enforced_prefix_cuts']
+            print(f'{len(records)} mandatory-prefix flow cuts.')
+            if args.prefix_cuts and args.prefix_flow:
+                cuts = {'cuts': [(row, depth, cut['region']) for row, depth, cut in records]}
+                with NamedTemporaryFile(dir=args.prefix_cuts.parent, suffix=args.prefix_cuts.suffix,
+                                        delete=False) as stream:
+                    checkpoint = Path(stream.name)
+                try:
+                    write_records(checkpoint, cuts)
+                    checkpoint.replace(args.prefix_cuts)
+                finally:
+                    checkpoint.unlink(missing_ok=True)
         print(terminal['outcome'], terminal.get('closest_failures', ''))
 
 

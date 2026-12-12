@@ -653,6 +653,10 @@ def check_rank_flow_cuts():
                                      if (word >> a ^ word >> b) & 1 and (not upward or word >> b & 1)}
                 if routed_inputs(network, output, small_columns, upward=upward) != sum(1 << word for word in explicit):
                     raise ValueError('Packed rank flow differs from explicit switch choices')
+                if (upward and output == sorted_mask(4, output.bit_count())
+                        and all(b == a + 1 for a, b in network[-1])
+                        and explicit != {word for word in range(16) if apply_layers(network, word) == output}):
+                    raise ValueError('Two-layer directed routing missed a forced comparison')
 
     small_edges = tuple(combinations(range(4), 2))
     empty_cut = separating_cut(4, ((), ()), (small_edges, small_edges), 3, 12)
@@ -733,6 +737,58 @@ def check_rank_flow_cuts():
     print('Rank flow rejects the baseline on a shared band and the directed test rejects the undirected control.')
 
 
+def check_prefix_flow_cuts():
+    from pathlib import Path
+
+    from netsat import neg
+    from prefix_compression import variable_tables
+    from rank_band_flow import first_blocked_prefix, region_cut, separating_cut
+    from signed_ten_wire_budget import require_at_least
+    from six_wire_path_core import replay
+    from sparse_third_projections import read_records
+
+    data = replay()
+    layers = data['baseline_merger']
+    row = 94_776
+    if row not in data['common']:
+        raise ValueError('The prefix-flow witness is outside the shared image')
+    demand = first_blocked_prefix(layers, row, variable_tables(17), {})
+    if demand != (3, 113_296, 130_560):
+        raise ValueError('The witness no longer needs three mandatory layers')
+    depth, inputs, outputs = demand
+    rows = set().union(*(host['rows'] for host in data['bank']))
+    model = HostModel(17, 8, rows, 'cadical195', endgame=True, interval_cuts=True)
+    cut = separating_cut(17, layers[depth:], model.g[depth:], inputs, outputs, upward=True)
+    if region_cut(17, model.g[depth:], cut.region, upward=True) != cut:
+        raise ValueError('The prefix cut cannot be reconstructed from its region')
+    state = model.prefix_row(row, depth)
+    performed = tuple(set(map(tuple, layer)) for layer in layers)
+    pins = [flag if edge in layer else -flag
+            for layer, gates in zip(performed, model.g, strict=True) for edge, flag in gates.items()]
+    if not model.S.solve(assumptions=pins):
+        raise ValueError('The pinned baseline is outside the prefix model')
+    selected = set(model.S.get_model())
+    image = sum(1 << wire for wire, flag in enumerate(state)
+                if flag is True or not isinstance(flag, bool) and flag in selected)
+    if image != inputs:
+        raise ValueError('The symbolic prefix does not implement its forced swaps')
+    flags = [model.g[depth + t][a, b] for t, a, b in cut.moves]
+    flags.extend(neg(state[wire]) for wire in bit_positions(cut.inputs))
+    need = cut.inputs.bit_count() - (cut.outputs & outputs).bit_count() - cut.wire_capacity
+    guard = model.new_var()
+    require_at_least(model, flags, need, (guard,))
+    if model.S.solve(assumptions=[*pins, guard]) or not model.S.solve(assumptions=[*pins, -guard]):
+        raise ValueError('The mandatory-prefix cut does not reject the pinned merger')
+    bank = Path(__file__).with_name('results') / 'six-wire-path-prefix-cuts.json.gz'
+    records = read_records(bank)['cuts']
+    for word, offset, region in records:
+        if word not in rows or not 0 <= offset <= 6:
+            raise ValueError('A saved prefix cut is outside the shared obligation')
+        region_cut(17, model.g[offset:], region, upward=True)
+    model.S.delete()
+    print(f'Three mandatory layers expose a shared rank bottleneck. Replayed {len(records)} saved regions.')
+
+
 if __name__ == '__main__':
     check_transport()
     check_rank_paths()
@@ -745,6 +801,7 @@ if __name__ == '__main__':
     check_signed_preparation_budgets()
     check_rank_capacity_cuts()
     check_rank_flow_cuts()
+    check_prefix_flow_cuts()
     check_first_intervals()
     check_shared_ending()
     check_adjacent_thresholds()

@@ -100,6 +100,8 @@ for each strengthened product.
 [Rank transport through several cuts](proof-reuse-review.md#rank-transport-through-several-cuts)
 rejects the baseline on one demand shared by all three products,
 even when a legal rank order meets the Hall test at every cut.
+[Mandatory-prefix rank flow](proof-reuse-review.md#rank-flow-after-mandatory-comparisons)
+also gives a reusable cut certificate for each failing row.
 A [joint fan-in bound](proof-reuse-review.md#joint-cut-four-fan-in-for-234-starts)
 reaches 234 starts under a weaker open condition. It suffices for each
 depth-ten eighteen-wire sorter with a perfect first layer to have
