@@ -3,7 +3,7 @@
 from argparse import ArgumentParser
 from collections import Counter, defaultdict
 from hashlib import sha256
-from itertools import combinations
+from itertools import combinations, product
 import json
 
 from diamond_classes import fastcore, mapped_image
@@ -22,6 +22,9 @@ ISOLATED = (15, 16)
 FIRST = ((0, 1), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14))
 REQUIRED = frozenset({(0, 2), (8, 9), (12, 14), ISOLATED})
 FORBIDDEN = (7, 10)
+ADDITIONAL_ABSENCES = frozenset({
+    (1, 3), (1, 4), (1, 13), (4, 13), (5, 13), (6, 7), (6, 10), (6, 11), (10, 11),
+})
 OTHER_FREE_PAIRS = ((3, 4), (5, 6))
 
 
@@ -66,6 +69,15 @@ def mapped_matching(layer, labels):
     return frozenset(tuple(sorted((labels[a], labels[b]))) for a, b in layer)
 
 
+def equivalent_matchings(layer):
+    """Exchange the two unmarked first pairs or the two pairs linked by 12–14."""
+    unmarked = {3: 5, 4: 6, 5: 3, 6: 4}
+    linked = {11: 13, 12: 14, 13: 11, 14: 12}
+    for first_swap, second_swap in product(({}, unmarked), ({}, linked)):
+        moves = first_swap | second_swap
+        yield frozenset(tuple(sorted((moves.get(a, a), moves.get(b, b)))) for a, b in layer)
+
+
 def coverage():
     raw = COVER.read_bytes()
     manifest = json.loads(COVER.with_suffix('.summary.json').read_text())
@@ -75,6 +87,7 @@ def coverage():
 
     results = Counter()
     strong = set()
+    narrowed = set()
     for start in starts:
         prefix = tuple(tuple(map(tuple, layer)) for layer in start['layers'])
         if len(prefix[1]) != 8:
@@ -96,15 +109,22 @@ def coverage():
                     found = True
                     if FORBIDDEN not in moved:
                         strong.add(start['case_id'])
+                        for alternative in equivalent_matchings(moved):
+                            if not REQUIRED <= alternative or FORBIDDEN in alternative:
+                                raise ValueError('A relabelling changed the original template')
+                            if ADDITIONAL_ABSENCES.isdisjoint(alternative):
+                                narrowed.add(start['case_id'])
+                                break
         if found:
             results['required edges'] += 1
     results['required edges and forbidden edge'] = len(strong)
     expected = {'tested': 267, 'required edges': 232, 'required edges and forbidden edge': 206}
     if results != expected:
         raise ValueError(f'The common partial prefix census changed: {dict(results)}')
-    print('Of 411 starts, 232 force the common partial prefix and 206 also avoid its forbidden edge.')
-    return strong
-
+    if narrowed != strong:
+        raise ValueError('The additional absences lost an original covered start')
+    print('Of 411 starts, 232 force the common partial prefix and the same 206 avoid all ten forbidden edges.')
+    return narrowed
 
 
 def four_edge_ceiling():

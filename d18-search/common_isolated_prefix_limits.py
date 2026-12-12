@@ -1,0 +1,129 @@
+"""Check the signed scalar and unconditional-row limits on the shared D(18) target."""
+
+from argparse import ArgumentParser
+
+from common_isolated_prefix import ADDITIONAL_ABSENCES, FIRST, FORBIDDEN, REQUIRED, WIDTH
+from convex_prefix_rewrite import track_heights
+from diamond_classes import fastcore
+from fanin_preparation_limits import known_sorter_budgets
+from late_layer_rules import matchings
+from merger_rank_capacity import normalized_placements
+from netsat import apply_layers, is_sorted
+from prefix_compression import restriction_state
+
+
+CUT_FOUR_CONTROL = (
+    FIRST,
+    ((0, 2), (1, 7), (3, 5), (4, 6), (8, 9), (10, 13), (12, 14), (15, 16)),
+    ((0, 12), (2, 8), (3, 7), (4, 13), (5, 14), (6, 16), (9, 11), (10, 15)),
+    ((0, 15), (1, 8), (2, 10), (3, 11), (4, 9), (5, 6), (7, 13), (12, 14)),
+)
+COMMON_ROW_SORTER = (
+    ((1, 4), (2, 15), (3, 8), (6, 9), (7, 10), (11, 16), (12, 13)),
+    ((0, 1), (2, 3), (4, 11), (5, 8), (6, 7), (9, 12), (10, 16), (13, 15)),
+    ((3, 7), (4, 5), (6, 13), (8, 11), (9, 10), (12, 16)),
+    ((0, 4), (3, 8), (5, 6), (7, 9), (10, 12), (11, 13), (14, 16)),
+    ((0, 2), (1, 3), (4, 5), (7, 8), (9, 13), (10, 11), (12, 14)),
+    ((1, 4), (3, 5), (6, 7), (8, 10), (9, 11), (12, 13), (14, 15)),
+    ((1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16)),
+)
+SINGLE_EDGE_SORTER = (
+    ((0, 3), (1, 4), (2, 5), (6, 12), (7, 15), (8, 11), (10, 14), (13, 16)),
+    ((0, 4), (1, 2), (5, 8), (6, 11), (7, 9), (10, 13), (12, 16), (14, 15)),
+    ((1, 3), (2, 4), (5, 6), (7, 8), (9, 13), (10, 14), (11, 12), (15, 16)),
+    ((1, 16), (2, 5), (3, 15), (4, 10), (6, 7), (8, 9), (11, 14), (12, 13)),
+    ((0, 2), (1, 4), (5, 6), (7, 10), (8, 11), (9, 14), (12, 15), (13, 16)),
+    ((0, 1), (2, 5), (3, 4), (6, 7), (8, 13), (9, 11), (10, 12), (14, 15)),
+    ((1, 2), (3, 5), (4, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16)),
+    ((0, 1), (2, 3), (4, 5), (6, 7), (8, 9), (10, 11), (12, 13), (14, 15)),
+)
+ROW_WITHOUT_EDGE = (1 << 6) | (1 << 9)
+ROW_WITH_EDGE = (1 << 2) | (1 << 13)
+ROW_BEFORE_EDGE = (1 << 2) | (1 << 6)
+GUARD = (6, 13)
+
+
+def second_matchings():
+    free = sorted(set(range(WIDTH)) - {v for edge in REQUIRED for v in edge})
+    forbidden = ADDITIONAL_ABSENCES | {FORBIDDEN} | set(FIRST)
+    return tuple(layer for layer in matchings(free) if len(layer) == 4 and forbidden.isdisjoint(layer))
+
+
+def guarded_bundles(fixed, edges, guard):
+    ordered_edges = edges - {guard}
+    unchanged = {row for row in fixed if all(not row >> a & 1 or row >> b & 1 for a, b in ordered_edges)}
+    compared = fastcore.apply_layer(WIDTH, unchanged, (guard,))
+    return unchanged, compared
+
+
+def common_rows():
+    """Check the exact unconditional image and the limits of a single-edge guard."""
+    options = second_matchings()
+    fixed = fastcore.outputs(WIDTH, (FIRST, tuple(sorted(REQUIRED))))
+    if not {ROW_WITHOUT_EDGE, ROW_BEFORE_EDGE} <= fixed:
+        raise ValueError('A guarded row has no preimage through the fixed prefix')
+    edges = frozenset().union(*options)
+    base_bundle, swapped_bundle = guarded_bundles(fixed, edges, GUARD)
+    if tuple(map(len, (base_bundle, swapped_bundle))) != (378, 354):
+        raise ValueError('The guarded row bundles changed')
+    common = None
+    for matching in options:
+        image = fastcore.apply_layer(WIDTH, fixed, matching)
+        common = image if common is None else common & image
+        if GUARD in matching:
+            required, bundle = ROW_WITH_EDGE, swapped_bundle
+        else:
+            required, bundle = ROW_WITHOUT_EDGE, base_bundle
+        if required not in bundle or not bundle <= image:
+            raise ValueError('The guarded bundle failed to transfer')
+    if (len(options), len(common)) != (212, 342):
+        raise ValueError('The exact common image changed')
+    if any(not is_sorted(apply_layers(COMMON_ROW_SORTER, row), WIDTH) for row in common):
+        raise ValueError('The common-row control fails on the common image')
+    if any(is_sorted(apply_layers(COMMON_ROW_SORTER, row), WIDTH)
+           for row in (ROW_WITHOUT_EDGE, ROW_WITH_EDGE)):
+        raise ValueError('The common-row control must fail both guarded rows')
+    print('The 342 shared rows sort in seven layers. The same network fails both guarded rows.')
+
+    union = set().union(*(bundle for guard in edges for bundle in guarded_bundles(fixed, edges, guard)))
+    if (len(edges), len(union)) != (24, 660):
+        raise ValueError('The single-edge bundle union changed')
+    if any(not is_sorted(apply_layers(SINGLE_EDGE_SORTER, row), WIDTH) for row in union):
+        raise ValueError('The single-edge control fails on its input')
+    print('One eight-layer suffix sorts all 660 rows in all single-edge bundles.')
+
+
+def scalar_limits():
+    first, second, *_ = CUT_FOUR_CONTROL
+    optional = tuple(edge for edge in second if edge not in REQUIRED)
+    if first != FIRST or not REQUIRED <= set(second) or optional not in second_matchings():
+        raise ValueError('The scalar control falls outside the common prefix condition')
+    for layer in CUT_FOUR_CONTROL:
+        if (any(not 0 <= a < b < WIDTH for a, b in layer)
+                or len({wire for edge in layer for wire in edge}) != 2 * len(layer)):
+            raise ValueError('The scalar control contains an invalid matching')
+    budgets = known_sorter_budgets()
+    checked = 0
+    for signs in normalized_placements(first, WIDTH, sorted(budgets)):
+        gates, _, _ = restriction_state(CUT_FOUR_CONTROL, signs)
+        width = signs.count(0)
+        count, height = budgets[width]
+        if len(gates) < count or max(track_heights(gates, WIDTH)) < height:
+            raise ValueError(f'The scalar control fails on restriction {signs}')
+        checked += 1
+    if checked != 727_467:
+        raise ValueError('The signed restriction census changed')
+    print('One legal four-layer prefix meets the known scalar budgets in all 727,467 signed restrictions.')
+
+
+def main():
+    parser = ArgumentParser(description=__doc__)
+    parser.add_argument('--scalar', action='store_true', help='also check every normalized signed restriction')
+    args = parser.parse_args()
+    common_rows()
+    if args.scalar:
+        scalar_limits()
+
+
+if __name__ == '__main__':
+    main()
