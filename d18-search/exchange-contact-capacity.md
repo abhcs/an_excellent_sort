@@ -70,6 +70,86 @@ saturates a given wire. One first matching must meet all the
 intersected requirements. These mate restrictions can also
 be intersected with rank-based matching restrictions.
 
+## Contacts reduce the size of a later group
+
+Let $P$ be the set of virtual origins on one wire before
+layer $j$. Trace the groups forming $P$ backward.
+A same-bit comparison merges two groups, so it adds their
+deficits $2^i-|P_i|$ at layer $i$ to obtain the deficit at
+layer $i+1$. An idle wire or an opposite-bit comparison
+keeps one group and increases its deficit by $2^i$.
+The total charge from all such events in the history of
+$P$ is $2^j-|P|$.
+
+An earlier opposite-bit comparison can expose at most
+$2^i$ origins of $P$ at layer $i$. Thus **at most
+$2^j-|P|$ origins in $P$ can have met an opposite origin
+before layer $j$**. Also, if a set $U$ of same-bit
+origins has joined one wire by layer $j$, its paths have
+met at most $2^j-|U|$ distinct opposite origins before
+then. Use the same backward accounting with the groups
+restricted to $U$.
+
+Write $L=2^{t-1}$. An origin with at least $L$ required
+partners must have a contact in the final layer. If a set
+$U$ of those origins shares one wire by then, put
+$D_U=|N(U)|$, the size of the union of its required mate
+sets. There are at most $L-|U|$ earlier contacts with
+distinct opposite origins, so the final partner group
+needs at least $p_U=D_U+|U|-L$ origins. If $p_U>L$, the
+group is impossible.
+
+Suppose two compulsory groups $U,V$ use distinct final
+comparisons. If the actual partner group of $V$ has size
+$p$, the paths of $U$ can meet at most $L-p$ of those
+origins before the final layer. They cannot use $V$'s
+partner group in that layer. This bounds the total for
+$U$ by $N-\max(0,2p_V-L)$, where $N$ is the number of
+opposite origins. A violation forces $U$ and $V$ to
+share their final comparison. Start with singleton
+groups and repeatedly join forced pairs, recomputing
+the partner demands after each join.
+
+On a seventeen-wire test image, the reference row has
+zeros at 0, 1, and 2. Include its exchanges with any of
+the fourteen ones except one different one for each
+zero. The three zero origins each need thirteen partners.
+Each needs at least six in its final group if four layers
+remain. Separate final comparisons would limit either
+one to $14-(12-8)=10$ partners. All three therefore
+need the same comparison, but meeting fourteen partners
+with three joined origins exceeds the capacity of sixteen.
+The earlier capacity and mate tests pass on every row.
+A five-layer suffix sorts the image.
+
+## Adjacent output boundaries
+
+With an adjacent last matching, the sorted reference row
+allows only one opposite-bit comparison in that layer.
+It is the edge joining its last zero to its first one.
+If any origin has at least $2^{t-1}$ required partners,
+that edge is compulsory. All compulsory origins of one
+bit in the reference row must share its one input wire.
+Two consecutive reference weights can therefore force
+incompatible final comparisons. The [normal form for
+sorting a full comparator-prefix image](three-layer-endings.md)
+allows the adjacent last matching in the shared proof.
+
+This gives a requirement that can be stated directly at
+cut two. Choose a reference row with eight exchange
+partners for some origin. Track those individual paths
+through layers three to six. If none has met the origin
+and no two partners have joined the same wire, there are
+still eight distinct exchanges at cut six. With four
+layers left their final boundary is compulsory. In every
+permitted cut-two image of the shared target, at least two
+distinct weights have such a star at a boundary the final
+matching must omit. Each of those weights requires a
+contact or a coalescence in its reference trace by layer
+six. One physical comparison can help more than one
+trace. This is a necessary condition from the shared
+start, and its incompatibility remains open.
+
 ## Controls
 
 On $2^t+1$ wires, use a reference row with zeros at 0 and 1
@@ -103,6 +183,15 @@ The five required opposite origins exceed the four
 available. This excludes every ending of the control
 prefix.
 
+Two further preparations of the shared start are rejected
+at layer seven. One has a 275-row image and requires that
+two origins share their final comparison even though their
+partner requirement does not fit. The other has a 147-row
+image and requires both `4–5` and `5–6` in the last
+matching. Both pass the original exchange checks, and
+the second passes the forced-group check without the
+adjacent-last condition.
+
 The replay checks the meeting criterion against direct
 Boolean evaluation of all opposite exchanges of all
 three-layer schedules on widths two through four. It also
@@ -114,5 +203,5 @@ incompatible mate control.
 PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
   python3.12 -X faulthandler d18-search/exchange_contact_capacity.py
 PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
-  python3.12 -X faulthandler d18-search/common_isolated_prefix_limits.py
+  python3.12 -X faulthandler d18-search/common_isolated_prefix_limits.py --root
 ~~~

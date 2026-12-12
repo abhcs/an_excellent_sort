@@ -5,7 +5,10 @@ from argparse import ArgumentParser
 from common_isolated_prefix import ADDITIONAL_ABSENCES, FIRST, FORBIDDEN, REQUIRED, WIDTH
 from convex_prefix_rewrite import track_heights
 from diamond_classes import fastcore
-from exchange_contact_capacity import ContactOverload, exchange_constraints, neighborhoods
+from exchange_contact_capacity import (
+    ContactGroupConflict, ContactOverload, adjacent_last_contacts, exchange_constraints,
+    forced_group_conflict, matching_can_meet, neighborhoods,
+)
 from fanin_preparation_limits import known_sorter_budgets
 from late_layer_rules import matchings
 from merger_rank_capacity import normalized_placements
@@ -56,6 +59,22 @@ CONTACT_CONTROL_TAIL = (
     ((0, 1), (2, 8), (3, 4), (5, 10), (6, 13), (7, 11), (9, 14), (12, 15)),
     ((1, 8), (3, 5), (4, 10), (6, 7), (9, 12), (11, 13), (14, 16)),
     ((0, 2), (1, 3), (4, 8), (5, 6), (7, 11), (9, 10), (12, 14), (13, 15)),
+)
+EARLIER_CONTACT_MATCHING = ((1, 6), (3, 10), (4, 5), (11, 13))
+EARLIER_CONTACT_TAIL = (
+    ((0, 4), (1, 8), (2, 5), (3, 12), (7, 11), (9, 14), (10, 15), (13, 16)),
+    ((0, 3), (1, 10), (2, 16), (4, 7), (5, 12), (6, 8), (9, 13), (11, 15)),
+    ((0, 16), (1, 13), (2, 6), (3, 8), (5, 7), (9, 15), (10, 11), (12, 14)),
+    ((0, 10), (1, 12), (2, 8), (3, 4), (5, 14), (6, 11), (7, 13), (9, 16)),
+    ((0, 11), (1, 4), (2, 5), (3, 13), (6, 7), (8, 10), (9, 12), (14, 15)),
+)
+BOUNDARY_CONTACT_MATCHING = ((1, 7), (4, 6), (5, 10), (11, 13))
+BOUNDARY_CONTACT_TAIL = (
+    ((0, 6), (1, 10), (2, 5), (3, 16), (4, 11), (7, 9), (8, 15), (12, 13)),
+    ((0, 4), (1, 3), (2, 12), (5, 7), (6, 9), (8, 11), (10, 16), (13, 15)),
+    ((0, 8), (2, 3), (5, 11), (6, 14), (7, 12), (9, 16), (10, 13)),
+    ((0, 1), (2, 8), (3, 4), (5, 10), (6, 13), (7, 11), (9, 14), (12, 15)),
+    ((1, 8), (3, 5), (4, 10), (6, 7), (9, 12), (11, 13), (14, 16)),
 )
 ROW_WITHOUT_EDGE = (1 << 6) | (1 << 9)
 ROW_WITH_EDGE = (1 << 2) | (1 << 13)
@@ -154,6 +173,59 @@ def check_joint_contacts():
     print('An admissible layer-eight prefix passes individual degree bounds and fails joint capacity.')
 
 
+def check_earlier_contacts():
+    """Exclude three layers beyond a legal preparation that passes the earlier rules."""
+    if EARLIER_CONTACT_MATCHING not in second_matchings():
+        raise ValueError('The earlier contact control uses an inadmissible second matching')
+    second = tuple(sorted(REQUIRED | set(EARLIER_CONTACT_MATCHING)))
+    image = fastcore.outputs(WIDTH, (FIRST, second, *EARLIER_CONTACT_TAIL))
+    failure, mates = exchange_constraints(WIDTH, image, 3)
+    if failure or not matching_can_meet(WIDTH, mates):
+        raise ValueError('The earlier contact tests should pass')
+    expected = (130080, 0, ContactGroupConflict(144, 97312))
+    if len(image) != 275 or forced_group_conflict(WIDTH, image, 3) != expected:
+        raise ValueError('The layer-seven contact conflict changed')
+    failure, edges = adjacent_last_contacts(WIDTH, image, 3)
+    if failure is None and len({v for edge in edges for v in edge}) == 2 * len(edges):
+        raise ValueError('The layer-seven control should also fail the adjacent last rule')
+    print('A legal layer-seven preparation has no three-layer ending by the forced-group rule.')
+
+
+def check_adjacent_endings():
+    """Compulsory last-layer boundaries give another layer-seven obstruction."""
+    if BOUNDARY_CONTACT_MATCHING not in second_matchings():
+        raise ValueError('The boundary contact control uses an inadmissible second matching')
+    second = tuple(sorted(REQUIRED | set(BOUNDARY_CONTACT_MATCHING)))
+    image = fastcore.outputs(WIDTH, (FIRST, second, *BOUNDARY_CONTACT_TAIL))
+    failure, mates = exchange_constraints(WIDTH, image, 3)
+    if failure or not matching_can_meet(WIDTH, mates) or forced_group_conflict(WIDTH, image, 3):
+        raise ValueError('The boundary example should pass the earlier contact bounds')
+    failure, edges = adjacent_last_contacts(WIDTH, image, 3)
+    if (len(image) != 147 or failure or not {(4, 5), (5, 6)} <= edges):
+        raise ValueError('The boundary contact control changed')
+    print('A second legal layer-seven preparation forces incompatible final comparisons.')
+
+
+def check_root_contact_profile():
+    """Count the rank boundaries that cannot all retain their exchange stars."""
+    fixed = fastcore.outputs(WIDTH, (FIRST, tuple(sorted(REQUIRED))))
+    least_losses = WIDTH
+    for matching in second_matchings():
+        image = fastcore.apply_layer(WIDTH, fixed, matching)
+        weights = set()
+        for row in image:
+            weight = row.bit_count()
+            if weight not in weights and any(mask.bit_count() >= 8 for mask in neighborhoods(WIDTH, image, row)):
+                weights.add(weight)
+        skip = take = 0
+        for weight in range(1, WIDTH):
+            skip, take = max(skip, take), skip + (weight in weights)
+        least_losses = min(least_losses, len(weights) - max(skip, take))
+    if least_losses != 2:
+        raise ValueError('The root exchange-boundary census changed')
+    print('Every permitted second matching needs early exchange losses at at least two weights.')
+
+
 def scalar_limits():
     first, second, *_ = CUT_FOUR_CONTROL
     optional = tuple(edge for edge in second if edge not in REQUIRED)
@@ -180,10 +252,15 @@ def scalar_limits():
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--scalar', action='store_true', help='also check every normalized signed restriction')
+    parser.add_argument('--root', action='store_true', help='also check every cut-two boundary profile')
     args = parser.parse_args()
     common_rows()
     check_one_port()
     check_joint_contacts()
+    check_earlier_contacts()
+    check_adjacent_endings()
+    if args.root:
+        check_root_contact_profile()
     if args.scalar:
         scalar_limits()
 

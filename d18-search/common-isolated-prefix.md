@@ -135,8 +135,11 @@ opposite bit changes must meet and bounds how many of their
 origin groups can use the same layer. It excludes every
 ending of one legal layer-eight preparation even though
 that preparation passes the individual exchange-degree
-tests. A contradiction starting from the common two-layer
-prefix remains open.
+tests. The stronger form excludes two legal layer-seven
+preparations through different conflicts. At cut two,
+every option already requires early exchange losses at
+two or more distinct weights. A contradiction starting
+from the common two-layer prefix remains open.
 
 ## Comparison and depth bounds alone
 
