@@ -143,6 +143,36 @@ from the common two-layer prefix remains open.
 
 ## Comparison and depth bounds alone
 
+The [forced-order graph bound](eight-layer-preparation.md#the-forced-order-graph-limits-a-direct-signed-projection)
+also applies to the shared cut-two image. For each retained set of
+$r$ wires, all signed output slices inherit its fixed orders. Any
+preparation whose image fits inside such a slice needs at least
+$r-c$ comparisons, where $c$ is the number of connected components
+of the inherited order graph. The replay minimizes this bound over
+the retained sets and over all allowed second matchings.
+
+| Retained width | Minimum comparison count required to fit a slice | Verified upper bound on $C_8(r)$ |
+| ---: | ---: | ---: |
+| 13 | 4 | 4 |
+| 14 | 6 | 5 |
+| 15 | 8 | 7 |
+| 16 | 10 | 8 |
+| 17 | 13 | 16 |
+
+Here $C_8(r)$ is the minimum number of preparation comparisons
+with which some image on $r$ wires can be sorted in eight more
+layers. The small witnesses come from rescheduling depth-nine
+sorters and their signed projections. The replay sorts every
+Boolean input for each witness. The width-17 upper bound uses the
+two initial layers of the saved depth-ten sorter. At widths 13
+through 16, **even the exact value of $C_8(r)$ would be insufficient
+for a proof using one signed slice and its preparation count**.
+A test sensitive to the smaller preparation's comparison pattern
+or to several slices sharing a suffix can still give an exclusion.
+[Small witnesses](results/common-isolated-slice-scalar-controls.json) ·
+[Depth-nine source sorters](https://bertdobbelaere.github.io/sorting_networks.html#N15L57D9) ·
+[Depth-ten witness](../thin-layers/results/controls/sorter17_depth10.json)
+
 A four-layer prefix that meets all ten absences still meets
 the independent six-layer preparation budgets on every signed
 restriction to widths 9 through 17. The replay checks all
@@ -157,6 +187,67 @@ shared suffix obligation open.
 ~~~sh
 PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
   python3.12 -X faulthandler d18-search/common_isolated_prefix_limits.py --scalar
+~~~
+
+## Joint captures by the highest two wires
+
+Delete wires 15 and 16 and retain the scheduled comparisons on
+the ordinary 15 wires. Call this program $B$. With the upper
+pair initialized to `11`, every comparison to it leaves the
+ordinary values alone. Thus $B$ must sort every ordinary input
+of the shared start. On the same ordinary input, changing the
+upper pair to `01` or `00` can only remove ordinary ones. Each
+successful crossing captures one such bit. In `01` at most one
+bit is captured, and in `00` at most two are captured.
+
+Fix an ordinary input with $k$ ones and put $j=15-k$. A capture
+has a *solitary destination* obtained by making just its deletion
+on the trace of $B$ and following the missing bit to the ordinary
+output. It takes the minimum output of an ordinary comparison
+when the other reference input is one and the maximum when it
+is zero. The `01` capture must have destination $j$ when $k>0$.
+
+For `00` and $k\ge2$, consider the two successful captures.
+Each has a solitary destination in $\{j,j+1\}$. To see this,
+impose both deletions at their successful slots on the ordinary
+trace. The resulting output is coordinatewise below the output
+from either deletion alone. It must therefore be missing each
+solitary destination. If the destinations are distinct, these
+two missing ranks suffice, because each successful capture
+removes exactly one bit. If the destinations coincide, the two
+individual paths must meet at an ordinary comparison. They were
+distinct at the second capture, whose ordinary input still held
+a one. At their first meeting both reference inputs hold ones.
+The joint trace sends a hole along each output, including the
+maximum output that neither solitary path takes. The two holes
+must still finish at $j$ and $j+1$.
+
+This also couples the two different initial states. Suppose
+the first `00` capture is by wire 16 no later than the `01`
+capture by wire 15. If that first capture has solitary
+destination $j+1$, the `00` trace must make its second capture
+at the same slot as the `01` capture. Until that slot, neither
+trace can fill wire 15, since the `00` ordinary bits are below
+those in `01`. At the slot itself the `01` trace sees a one.
+An existing hole there would give both solitary captures the
+same destination, contrary to $j+1$ and $j$. The two distinct
+destinations then give the required ordinary output. The argument
+also covers simultaneous first and second captures.
+
+A five-wire control sorts the `11` and `01` slices and fails
+only the all-ones ordinary word in the `00` slice. On the failing
+word, each of the two captures alone removes the lowest ordinary
+one, and the joint trace removes ranks zero and two. Moving the
+higher wire's first contact gives another control with the same
+two solitary destinations on that word. Its joint trace removes
+ranks zero and one and sorts every word. Both controls are
+checked exhaustively. The capture rule applies to the entire
+206-start reduction. A contradiction from it at the common
+start remains open.
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3.12 -X faulthandler d18-search/common_isolated_prefix_limits.py --root
 ~~~
 
 ## Known-network controls

@@ -1,19 +1,23 @@
 """Check the signed scalar and unconditional-row limits on the shared D(18) target."""
 
 from argparse import ArgumentParser
+from pathlib import Path
 
 from common_isolated_prefix import ADDITIONAL_ABSENCES, FIRST, FORBIDDEN, REQUIRED, WIDTH
 from convex_prefix_rewrite import track_heights
 from diamond_classes import fastcore
+from eight_layer_preparation import order_graph, retained_costs
 from exchange_contact_capacity import (
     ContactGroupConflict, ContactOverload, adjacent_last_contacts, exchange_constraints,
     forced_group_conflict, matching_can_meet, neighborhoods,
 )
 from fanin_preparation_limits import known_sorter_budgets
 from late_layer_rules import matchings
+from late_pair_acceptance import evaluate
 from merger_rank_capacity import normalized_placements
-from netsat import apply_layers, is_sorted
-from prefix_compression import restriction_state
+from netsat import apply_layers, is_sorted, sorted_mask, verify_all
+from prefix_compression import restriction_state, variable_tables
+from sparse_third_projections import read_records
 
 
 CUT_FOUR_CONTROL = (
@@ -226,6 +230,64 @@ def check_root_contact_profile():
     print('Every permitted second matching needs early exchange losses at at least two weights.')
 
 
+def check_slice_floors():
+    """Bound every signed output slice using only its inherited wire orders."""
+    columns = variable_tables(WIDTH)
+    floors = [WIDTH] * 5
+    ceilings = [0] * 5
+    for matching in second_matchings():
+        second = tuple(sorted(REQUIRED | set(matching)))
+        costs = retained_costs(order_graph(evaluate(columns, (FIRST, second))))[:len(floors)]
+        floors = [min(a, b) for a, b in zip(floors, costs, strict=True)]
+        ceilings = [max(a, b) for a, b in zip(ceilings, costs, strict=True)]
+    if floors != [13, 10, 8, 6, 4] or ceilings != [15, 12, 10, 8, 6]:
+        raise ValueError('The shared slice preparation bounds changed')
+    print(f'Shared slice preparation floors for widths 17 through 13: {floors}.')
+    return dict(zip(range(WIDTH, 12, -1), floors, strict=True))
+
+
+def check_slice_scalar_controls(floors):
+    """Certify upper bounds on the eight-layer budgets from smaller sorters."""
+    path = Path(__file__).with_name('results') / 'common-isolated-slice-scalar-controls.json'
+    controls = read_records(path)
+    if set(controls) != {'13', '14', '15', '16'}:
+        raise ValueError('The smaller scalar controls have the wrong widths')
+    for label, control in controls.items():
+        width, layers = int(label), control['layers']
+        for layer in layers:
+            if (any(not 0 <= a < b < width for a, b in layer)
+                    or len({wire for edge in layer for wire in edge}) != 2 * len(layer)):
+                raise ValueError(f'The {width}-wire scalar control has an invalid layer')
+        size = sum(map(len, layers[:-8]))
+        if size != control['preparation_comparisons'] or size > floors[width] or not verify_all(width, layers):
+            raise ValueError(f'The {width}-wire scalar control fails its bound')
+    print('Verified eight-layer preparation counts at widths 13 through 16: [4, 5, 7, 8].')
+
+
+def check_upper_pair_capture():
+    """Separate correct solitary erasures from the required paired erasure."""
+    prefix = (((0, 1),), ((1, 2), (3, 4)), ((0, 1),))
+    tail = (((1, 2),), ((0, 1), (2, 4)), ((3, 4),))
+    ordinary_tail = (((1, 2),), ((0, 1),))
+    for upper_mate, expected_failure in ((0, ()), (1, (7,))):
+        contacts = ((2, 3), (upper_mate, 4))
+        layers = (*prefix, contacts, *tail)
+        for pair in (0, 2, 3):
+            failures = tuple(row for row in range(8)
+                             if apply_layers(layers, row | pair << 3)
+                             != sorted_mask(5, row.bit_count() + pair.bit_count()))
+            if failures != (expected_failure if pair == 0 else ()):
+                raise ValueError('An upper-pair capture control changed')
+        all_ones = 7
+        for mate in (2, upper_mate):
+            if apply_layers(ordinary_tail, all_ones ^ (1 << mate)) != 0b110:
+                raise ValueError('The solitary erasures must both remove ordinary rank zero')
+        both_erased = all_ones ^ (1 << 2) ^ (1 << upper_mate)
+        if apply_layers(ordinary_tail, both_erased) != (0b010 if expected_failure else 0b100):
+            raise ValueError('The joint erasures have the wrong ordinary ranks')
+    print('Two upper-pair controls have the same solitary erasure ranks and different joint outcomes.')
+
+
 def scalar_limits():
     first, second, *_ = CUT_FOUR_CONTROL
     optional = tuple(edge for edge in second if edge not in REQUIRED)
@@ -252,7 +314,7 @@ def scalar_limits():
 def main():
     parser = ArgumentParser(description=__doc__)
     parser.add_argument('--scalar', action='store_true', help='also check every normalized signed restriction')
-    parser.add_argument('--root', action='store_true', help='also check every cut-two boundary profile')
+    parser.add_argument('--root', action='store_true', help='also check the cut-two profiles and controls')
     args = parser.parse_args()
     common_rows()
     check_one_port()
@@ -261,6 +323,8 @@ def main():
     check_adjacent_endings()
     if args.root:
         check_root_contact_profile()
+        check_slice_scalar_controls(check_slice_floors())
+        check_upper_pair_capture()
     if args.scalar:
         scalar_limits()
 
