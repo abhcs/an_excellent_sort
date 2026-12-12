@@ -45,6 +45,11 @@ reduces 298 of the starts to one open seventeen-wire property. Each
 obtains an isolated first-layer pair through layer two. Proving that
 such a pair is impossible in a depth-ten seventeen-wire sorter would
 exclude all 298 starts.
+A [single 1,449-row merger problem](merger-rank-capacity.md#one-strengthened-row-family-for-206-starts)
+is shared by 206 of those starts after signed projection and
+relabelling. Both saved eight-layer mergers fail on it. Proving
+that it needs nine layers would exclude all 206 starts. The
+common merger bound remains open.
 A [complete projected host cover](merger-rank-capacity.md#replaying-the-complete-projected-images)
 reduces 208 starts to 100 aligned seventeen-wire images.
 The 945-row and 1,122-row common subimages both have

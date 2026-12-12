@@ -1664,6 +1664,47 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 -X faulthandler d18-search/common_endpoint_merger.py --first
 ~~~
 
+#### One strengthened row family for 206 starts
+
+The earlier host cover chose a single placement per projected
+shape. With those placements fixed, an ordinary row in any
+majority-covering family must occur in projections of at
+least 206 starts. There are 334 such ordinary rows in the
+945-row alignment and 374 in the 1,122-row alignment.
+The known 1,122-row merger sorts all those rows with all
+three pair states. Consequently extending the row family
+within either fixed alignment cannot give a majority exclusion.
+
+For a stronger target, allow the six marked extrema and the
+extra release to change placements. Also permute the unmarked
+coordinates within the high, low and middle groups. A row is
+eligible for addition only if at least 206 starts still have
+a placement containing the **entire enlarged family**. Testing
+each added row separately would allow incompatible placements
+of the same start.
+
+This yields one family of 483 ordinary rows, each with all
+three states of the sorted pair, for **1,449 rows**. It contains
+the 1,122-row family and excludes both saved mergers. The
+certificate checks the whole family against a relabelled
+cut-two image in each of 99 projected shapes. Their signed
+projections cover **206 of the 411 distinct D(18) starts**.
+The family still contains the full sorted chain, so it uses
+the same suffix standardization as above.
+
+Ruling out an eight-layer merger for this single family would
+exclude all 206 starts with every later matching unrestricted.
+A bounded search for a merger was inconclusive. The certificate
+proves the transfer to those starts. The common eight-layer
+obligation remains open.
+
+[Majority placement replay](common_merger_majority.py) ·
+[Row family and checked placements](results/common-merger-majority-1449.json)
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand python3 -X faulthandler d18-search/common_merger_majority.py --fixed-alignments
+~~~
+
 ### Replaying the complete projected images
 
 Keep the entire cut-two image of each isolated-pair
