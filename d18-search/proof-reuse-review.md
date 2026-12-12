@@ -807,6 +807,79 @@ The two known depth-ten controls both have minimum support
 union of size sixteen. Their latest schedules sort on all
 Boolean inputs.
 
+### Sharing the tail after two signed deletions reach the same port
+
+A second-layer comparison between two minimum ports of first
+pairs sends a low sentinel from either input port to the same
+output. After layer two the identity of the deleted input is
+irrelevant to its trajectory. The remaining matchings project
+to one common suffix on the surviving ports. The suffix must
+sort the **union** of the two projected images. Comparing two
+maximum ports and using a high sentinel gives the dual rule.
+
+Write $x$ for the other output of this second comparison and
+$y,z$ for the first-layer mates of its two input ports. Before
+applying the other second comparisons, the two low restrictions
+give $x\le y$ and $x\le z$, respectively. Their union is
+$x\le\max(y,z)$. Every assignment satisfying either inequality
+has the indicated signed preimage. This leaves seven Boolean
+rows on the triple. Choose one free port in each of the seven
+other first pairs by fixing the mate to the appropriate extreme.
+If the other second comparisons only route the three free ports
+and the seven chosen ports, the result contains the full
+seven-row triple times a seven-wire cube. Both branches use the
+same fixed external values at the cut.
+
+Such a ten-wire view exists exactly when the same-role second
+comparison lies on an alternating **path**. Removing its two
+ports from a path leaves the two mates at separate endpoints.
+Starting with each mate free, follow its new path and choose
+the far port of each subsequent first pair. Every second edge
+then has a sentinel endpoint. The same one-port selection is
+possible independently on all other components. On a cycle,
+removing the two ports instead leaves a path between the two
+already free mates. Selecting the far port of each pair from
+one end forces a comparison of two reals at the other end.
+
+Every eight-layer completion must use **at least four effective
+comparisons in its first two layers** on this union. For a
+contradiction, suppose it uses at most three. Remove comparisons
+that only perform fixed routing on the union and keep their
+permutations in the physical track labels. Each of the two
+prepared-pair branches already has one comparison. Since
+$C_6(10)=4$, all three further effective comparisons must be
+effective on both branches. The equality rule makes those
+three comparisons disjoint from each other and from either
+prepared pair. Consequently they avoid all of $x,y,z$ and
+match six of the seven ordinary reals.
+
+There are four sorted pairs and two singleton wires in each
+branch. The [four-pair replay](#four-effective-comparisons-in-the-shared-ten-input-restriction)
+requires the two singletons to compare in the next layer to
+leave a five-layer completion. In the branch with $x\le y$,
+the remaining ordinary singleton must therefore compare with
+$z$. In the branch with $x\le z$, it must compare with $y$.
+The two obligations refer to the same physical track and the
+same matching. The dual case follows by reversing the order.
+
+The rule reaches **223 of the 411 starts**, all in the
+302-start support reduction. The replay checks the path
+criterion and both signed preimages of all **1,560** ten-wire
+placements from **627** landings. Four is sharp for these
+ten-wire images, since a full ten-wire cube has an eight-layer
+sorter using four comparisons in its first two layers. Each
+of the 223 wide starts has a common two-matching preparation
+that meets this count and the existing nine-wire counts.
+The stored controls already supply 222 of the witnesses. One
+exchange in the saved third matching supplies the witness for
+`n18-r0232`. A whole-start exclusion needs further constraints
+on the shared matchings.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/signed_landing_union.py --check-ten-wire
+~~~
+
 ### A six-wire path restriction for 210 starts
 
 A different sufficient condition concerns just the first two
