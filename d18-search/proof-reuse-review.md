@@ -348,6 +348,119 @@ PYTHONPATH=thin-layers:thin-layers/hand \
   python3 d18-search/isolated_pair_descent.py --controls
 ~~~
 
+#### Joint rank windows for an isolated pair
+
+The 267 starts with a seven-comparison second layer after
+deletion admit a common test without choosing any of the
+eight remaining matchings. The two-layer preparation
+factors into a sorted pair and a comparator prefix on
+fifteen ordinary inputs.
+
+For a comparator prefix on $m$ wires, choose $k$ output
+coordinates with pairwise disjoint input supports. For
+coordinate $i$, let $a_i$ be the fewest ones that make it
+one, and let $b_i$ be the fewest zeros that make it zero.
+A full Boolean face on the chosen coordinates occurs
+with exactly $r$ fixed zeros if and only if
+
+$$
+\sum_i (b_i-1) \le r \le m-\sum_i a_i .
+$$
+
+The lower and upper corners give the two inequalities.
+The lower corner has $r+k$ zeros, with at least $b_i$
+in each support of any preimage. The upper corner has
+$m-r$ ones, with at least $a_i$ in each support.
+Disjointness lets us add these bounds.
+
+For sufficiency, let $s_i$ be the size of support $i$.
+In the Boolean cube on that support, the coordinate has
+an increasing edge from zero to one at each lower weight
+$j$ between $a_i-1$ and $s_i-b_i$. There is a zero at
+weight $j$ and a one at weight $j+1$. The incidence graph
+of those two levels is connected. If there were no edge
+from zero to one, monotonicity would make the coordinate
+constant on this graph.
+
+Choose one such edge independently on each support.
+Together they form a face of original inputs. Flipping the
+input of one edge changes its chosen output from zero to
+one regardless of the other flips. Monotonicity and
+weight conservation force all other outputs to stay fixed
+on that edge. Thus the entire input face maps to the
+desired output face. Its base has $s_i-j-1$ fixed zeros
+from support $i$, and the unused inputs can supply any
+number of additional fixed zeros.
+
+Apply this to the ordinary preparation, then include all
+three possible Boolean states of the sorted pair. Any
+eight-layer completion must merge the pair with the $k$
+free ordinary values at every required window of $k+2$
+consecutive ranks. For a given choice of axes and rank,
+the same spectator assignment serves all the pair and
+ordinary states in that face.
+
+For a candidate merger, keep the ordinary words it sorts
+with all three pair states. The ordinary preparation image
+lies on full increasing chains of this accepted set, so
+discard words outside such chains. Check whether one
+assignment of the ordinary wires simultaneously fits all
+rank windows for faces with up to three ordinary axes.
+The two- and three-axis demands can also be computed
+directly from the Boolean image, including overlapping
+supports.
+
+The replay checks 1,584 signed deletions and 355 distinct
+ordinary prefix forms. It confirms the formula for all
+single-wire windows and for 26,232 two-wire and 47,008
+three-wire faces on disjoint supports. On the 57 saved
+eight-layer control mergers, keep the designated pair
+ports and allow every relabeling of the ordinary ports.
+The single-wire test admits 41 merger/profile pairs,
+spanning all 14 profiles. The joint two-wire test admits
+81 ordinary prefix forms. **The joint three-wire test
+rejects all 57 control mergers for every ordinary prefix
+in this cover.** The unrestricted eight-layer obstruction
+remains open.
+
+~~~sh
+PYTHONPATH=thin-layers:thin-layers/hand \
+  python3.12 d18-search/isolated_pair_rank_windows.py
+~~~
+
+#### The limit of using one set of six free wires
+
+Every one of the 267 starts has a projection with six
+ordinary axes free for each of the rank windows starting
+at ranks three, four and five. The axes are the same for
+those three windows.
+
+The replay also checks **every** six-axis choice with
+at least one admissible spectator assignment, over all
+355 ordinary prefixes. Across all spectator assignments
+for any one choice, at most four of the nine ordinary
+spectators vary.
+
+| Varying ordinary spectators | Prefix and axis choices |
+| ---: | ---: |
+| 0 | 13,476 |
+| 1 | 30,472 |
+| 2 | 22,218 |
+| 3 | 4,826 |
+| 4 | 498 |
+
+In a fixed layout with the constant low and high values
+at the ends, the sorted pair, the six free ordinary
+values and the at most four varying spectators occupy
+at most twelve wires. A verified eight-layer sorter on
+twelve wires therefore sorts the union of all faces on
+any one such axis set, after fixing additional extremes
+and pruning them if needed. This gives a constructive
+limit for proofs that keep only one six-axis family up
+to relabeling. The joint test above keeps rank windows
+on several different sets of axes.
+[Verified twelve-wire sorter](results/twelve-wire-six-layer-preparation.json)
+
 ### Coupling descendant counts under opposite deletions
 
 Consider a sorter on $N$ wires and two disjoint
