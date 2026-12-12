@@ -669,6 +669,12 @@ PYTHONPATH=thin-layers:thin-layers/hand \
 
 ### Coupling descendant counts under opposite deletions
 
+The [cross-weight cancellation lemma](coupled-cancellation.md)
+uses two ordinary binary rows instead of two sentinel views.
+It couples erased and surviving differences through a common
+rank band. The whole-cover replay finds a deadline by layer
+seven on 407 starts, with no later matchings fixed.
+
 Consider a sorter on $N$ wires and two disjoint
 groups $L,H$ of $k$ input wires each. Fix $L$ to
 low sentinels in one restriction and trace the
