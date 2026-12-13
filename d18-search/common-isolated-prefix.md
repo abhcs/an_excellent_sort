@@ -565,11 +565,62 @@ This checks individual shortest paths. A completion would
 still have to choose states for all the input orders using a
 single earlier comparator program, with the prescribed first
 two layers and the same pivot bands across its chains.
+
+There is already an obstruction at distance two when the
+reference state is shared. Take all one-step ordinary
+predecessors obtained by reversing a comparison on two
+ordinary wires in the last two layers. Also take the
+two-step orders that first reverse a penultimate bridge and
+then exchange the two ordinary labels of one final pair.
+The second exchange keeps the labels within their final
+block, so the resulting ordinary order still sorts. A common
+pure reference state must allow every first step. For each
+bridge it must then choose one state that allows every
+required second step from that bridge's order.
+
+There are respectively four, two and six reference states
+that pass the first-step test. **None passes the simultaneous
+second-step test.** Thus the full two-step family cannot be
+lifted from one reference state into a dense ending. The
+obstruction applies when the ordinary preparation realizes
+that family with the indicated adjacent input exchanges.
+A candidate preparation can collapse some exchanges already,
+and the two-step test alone leaves those candidates open.
 [Dense ending replay](pair_dense_terminal.cpp)
 
 ~~~sh
 c++ -std=c++17 -O3 d18-search/pair_dense_terminal.cpp -o /tmp/d18-dense-ending
 /tmp/d18-dense-ending
+~~~
+
+### Exact chain dynamics with one ordinal permutation
+
+The three threshold columns of a chain are determined by the
+middle keys and the two persistent mark sets from the terminal
+test. For key $p$, its left threshold equals $p$ if it is
+unmarked on the left, and otherwise equals the preceding left
+mark, with default zero. Its upper threshold equals $p$ if it
+is unmarked on the right, and otherwise equals the following
+right mark, with default 16. This representation holds both
+before and after meetings.
+
+A comparison of keys $p<q$ sends $q$ to the minimum-value port
+and $p$ to the maximum-value port. It can add a left mark at
+$p$ if the left threshold of $q$ is below $p$, and a right
+mark at $q$ if the upper threshold of $p$ is above $q$. The
+other marks persist. The meeting weights at this comparison
+are the intersection of the right interval of $p$ and the
+left interval of $q$. These updates are exact, so a full chain
+can be propagated with one middle-key permutation and two bit
+sets rather than three separate threshold columns. The same
+physical layer drives the updates on every chain. The replay
+compares the recurrence with direct evaluations on 424 traces
+of the shared start and on the five-layer merger control.
+[Ordinal recurrence and replay](pair_ordinal_marks.py)
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3.12 -X faulthandler d18-search/pair_ordinal_marks.py
 ~~~
 
 ## Known-network controls

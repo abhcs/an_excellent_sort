@@ -93,7 +93,8 @@ struct Visited {
     }
 };
 
-void check(const Layer& final, const Layer& penultimate, size_t ranks_expected, size_t seeds_expected) {
+void check(const Layer& final, const Layer& penultimate, size_t ranks_expected, size_t seeds_expected,
+           size_t one_step_expected) {
     Row left, middle, right;
     for (int i = 0; i < 17; ++i) {
         left[i] = std::max(0, 15 - i);
@@ -150,37 +151,71 @@ void check(const Layer& final, const Layer& penultimate, size_t ranks_expected, 
     }
     if (queue.size() != seeds_expected) throw std::logic_error("The sorted-chain lift count changed");
 
-    for (size_t head = 0; head < queue.size() && reached < ell.rows.size(); ++head) {
-        const uint64_t state = queue[head];
+    auto visit_next = [&](uint64_t state, int weight, auto&& visit) {
         const unsigned ordinary = state >> 32;
         const auto& a = ell.next[ordinary];
         const auto& b = mid.next[(state >> 16) & 65535];
         const auto& c = upper.next[state & 65535];
-        for (int weight = 1; weight < 15; ++weight) {
-            for (const auto x : a[weight]) {
-                if (inversions[x.index] != inversions[ordinary] + 1) continue;
-                for (const auto y : b[weight]) for (const auto z : c[weight]) {
-                    const auto& p = ell.rows[x.index];
-                    const auto& q = mid.rows[y.index];
-                    const auto& r = upper.rows[z.index];
-                    uint32_t changes = x.changed | y.changed | z.changed;
-                    bool pure = true;
-                    while (changes) {
-                        const int v = __builtin_ctz(changes);
-                        changes &= changes - 1;
-                        if (p[v] > q[v] || q[v] > r[v] || (p[v] < q[v] && q[v] < r[v])) {
-                            pure = false;
-                            break;
-                        }
+        for (const auto x : a[weight]) {
+            if (inversions[x.index] != inversions[ordinary] + 1) continue;
+            for (const auto y : b[weight]) for (const auto z : c[weight]) {
+                const auto& p = ell.rows[x.index];
+                const auto& q = mid.rows[y.index];
+                const auto& r = upper.rows[z.index];
+                uint32_t changes = x.changed | y.changed | z.changed;
+                bool pure = true;
+                while (changes) {
+                    const int v = __builtin_ctz(changes);
+                    changes &= changes - 1;
+                    if (p[v] > q[v] || q[v] > r[v] || (p[v] < q[v] && q[v] < r[v])) {
+                        pure = false;
+                        break;
                     }
-                    if (pure) add(x.index, y.index, z.index);
                 }
+                if (pure && visit(x.index, y.index, z.index)) return true;
             }
+        }
+        return false;
+    };
+
+    auto has_move = [&](uint64_t state, const std::pair<int, int>& edge) {
+        return edge.second >= 15 || visit_next(state, 14 - edge.first,
+                                                [](unsigned, unsigned, unsigned) { return true; });
+    };
+    size_t one_step = 0;
+    size_t two_step = 0;
+    for (uint64_t state : queue) {
+        const auto from_root = [&](const auto& edge) { return has_move(state, edge); };
+        if (!std::all_of(final.begin(), final.end(), from_root)
+                || !std::all_of(penultimate.begin(), penultimate.end(), from_root)) continue;
+        ++one_step;
+        const auto after_bridge = [&](const auto& edge) {
+            if (edge.second >= 15) return true;
+            return visit_next(state, 14 - edge.first, [&](unsigned i, unsigned j, unsigned k) {
+                const auto next = (uint64_t(i) << 32) | (uint64_t(j) << 16) | k;
+                return std::all_of(final.begin(), final.end(), [&](const auto& pair) {
+                    return has_move(next, pair);
+                });
+            });
+        };
+        two_step += std::all_of(penultimate.begin(), penultimate.end(), after_bridge);
+    }
+    if (one_step != one_step_expected || two_step != 0)
+        throw std::logic_error("The simultaneous two-step obstruction changed");
+
+    for (size_t head = 0; head < queue.size() && reached < ell.rows.size(); ++head) {
+        const uint64_t state = queue[head];
+        for (int weight = 1; weight < 15; ++weight) {
+            visit_next(state, weight, [&](unsigned i, unsigned j, unsigned k) {
+                add(i, j, k);
+                return false;
+            });
         }
     }
     if (reached != ranks_expected || reached != ell.rows.size())
         throw std::logic_error("The ordinary rank projection is incomplete");
-    std::cout << ranks_expected << " ordinary orders reached by shortest adjacent-rank paths.\n";
+    std::cout << ranks_expected << " orders reached individually; " << one_step
+              << " seeds cover all first steps, and none covers the required second steps.\n";
 }
 
 int main() {
@@ -189,7 +224,7 @@ int main() {
     Layer crossed = odd;
     crossed[6] = {13, 15};
     crossed[7] = {14, 16};
-    check(even, odd, 16384, 4896);
-    check(even, crossed, 8192, 3104);
-    check(odd, even, 16384, 4240);
+    check(even, odd, 16384, 4896, 4);
+    check(even, crossed, 8192, 3104, 2);
+    check(odd, even, 16384, 4240, 6);
 }
