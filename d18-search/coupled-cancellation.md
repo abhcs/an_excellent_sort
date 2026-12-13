@@ -193,3 +193,73 @@ the bit-set test against direct evaluation on a known sorter.
 PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
   python3.12 -X faulthandler d18-search/coupled_nine_sorters.py
 ~~~
+
+### Each singleton path needs seven or eight erasure ranks
+
+Fix a negative singleton origin and put $p$ positive marks on
+other first-pair indices. If its layer-two comparison crosses the
+boundary, also omit that comparison's mate, allowing $1\le p\le7$.
+Otherwise allow $1\le p\le8$. In either case none of these rows
+cancels in layer two. The first later cancellation removes a mark
+from the pure positive program. With no negative mark remaining,
+the rest of the positive program is its pure sequence of comparisons.
+
+Without the deletion, the pure result has ones at ranks $9-p$
+through $8$. With the deletion the result must have ones at
+ranks $10-p$ through $8$. Thus, writing $r=9-p$, the majority
+endpoint of the crossing must have a **pure** path to rank $r$.
+The full comparator graph must also give the crossing inputs
+reach to the interval $[r,9]$, by the cancellation lemma for the
+weight gap $p-1$. Both reach requirements use the **same crossing**
+on the negative singleton path. Reflection and complementation
+give the analogous intervals $[8,r]$ and pure destinations
+$r=9,\ldots,15$ or $9,\ldots,16$ for a positive singleton.
+
+Compute the test in one backward pass. Alongside the usual full
+rank cone, keep the rank cone of each wire in its pure program.
+For each wire, also keep the set of opposite ranks it can service
+by following its singleton path to a later crossing. An internal
+comparison copies the service set of its singleton output to
+both inputs. At a crossing, the path stays on the same wire.
+Add any opposite rank for which the other operand's pure cone
+and the common full cone pass both requirements above. At cut two
+use the singleton positions reached through layer two and the
+seven or eight ranks demanded by each original index. This tests
+the two nine-wire programs and the shared comparisons together
+without tracing individual assignments of the majority marks.
+
+The wide rank interval also pins late crossings. If the positive
+surplus is six and a cancellation remains at layer eight, its
+full interval is $[2,9]$. It has eight ranks with three layers
+left. The [full-cone rule](rank-cone-subdivision.md#the-subdivision-rule)
+splits the two output cones into $[2,5]$ and $[6,9]$. Each
+physical port belongs to its own forward cone. The negative
+operand must therefore be wire 9, with its layer-eight mate in
+$[2,5]$. At layer nine wire 9 must compare with 6 or 7, and
+layer ten must compare 8 and 9. Reflecting gives wire 8 and its
+layer-eight mate in $[12,15]$ for a negative surplus of six,
+followed by a comparison of wire 8 with 10 or 11 at layer nine.
+If both surplus signs need a layer-eight cancellation, the
+adjacent final pairs from 2 through 15 are forced. Both central
+ports are used by crossings in all three final layers. In their
+pure programs those ports must already hold their group's extreme
+rank after layer seven.
+
+The test passes two saved eighteen-wire sorters. An explicit
+three-layer ending realizes the pinned crossings for both signs.
+In the other direction, an eight-layer nine-wire sorter can
+prepare its maximum at its designated output in four layers.
+Run two oppositely oriented copies after layer two and compare
+their two prepared extreme ports in layer seven. This sorts all
+pure rows and meets every earlier heavy-row deadline for every
+start. Each central port is idle in the remaining pure rounds,
+so the crossing serves only one pure destination. The stronger
+rank test rejects all eighteen paths in all 411 versions of
+this control. It leaves the whole-start contradiction open.
+
+[Singleton rank coverage replay](singleton_rank_coverage.py)
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3.12 -X faulthandler d18-search/singleton_rank_coverage.py
+~~~
