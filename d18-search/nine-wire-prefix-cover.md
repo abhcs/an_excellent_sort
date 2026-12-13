@@ -38,6 +38,66 @@ completions of the narrow images give only a necessary test.
 This reduction retains the full eight-layer task for
 each start.
 
+## Coupling two adjacent rank orders
+
+Choose a reference ordering of distinct ranks at the cut. It gives a
+chain of Boolean rows by thresholding. Rename the wires at every layer
+by the ranks in that reference execution. This is a fixed change of
+labels for the entire program. At each comparison, its two reference
+ranks name the comparator's inputs and keep their order at the outputs.
+The resulting program uses standard comparisons on fixed rank labels.
+
+A signed face whose two extreme rows lie on the reference chain
+varies one interval of these labels. All lower labels are low
+sentinels and all higher labels are high sentinels. Consequently its
+restricted program consists exactly of the comparisons with both
+labels in that interval. The same renaming works for all such faces.
+
+There is one eight-layer program which sorts **every** interval of
+at most nine ranks on any one reference chain. In each layer, compare
+every even label $i$ with label $i+d$ when the latter exists. Use the
+offsets $-7,1,-3,1,-1,3,1,-1$ in that order. Each layer is a matching.
+An interval of nine ranks sees one of two matching patterns,
+depending on the parity of its starting label. The
+replay checks all 512 inputs in each phase. Shorter intervals follow
+by signed padding. Thus, even imposing all nine-wire cube tests on
+one reference chain cannot exclude a two-layer start.
+
+Now exchange the consecutive reference ranks $p,p+1$ at the cut.
+Every other value has the same order relative to those two ranks.
+Until they are compared with each other, the two executions therefore
+have the same ranks on all other ports, and the positions of these
+two ranks are exchanged. In the second rank-labelled program, apply
+this transposition to every comparison up through their first direct
+comparison. That comparison leaves the two executions in the same
+state. Every later comparison keeps its labels. This gives an exact
+way to transfer an interval obligation across the exchange while
+retaining the dependence on the common comparison schedule.
+
+The complete cover has 1,597 pairs of blind nine-wire faces whose
+signed arrangements differ by swapping one real and one sentinel.
+They occur in **223 of the 411 starts**. Arrange the first face's
+real interval so that the swapped real and sentinel are adjacent
+across its boundary. The transposed reference chain then supports the
+second face on the same rank interval. On the ten positions involved,
+these are two cubes with eight common free coordinates. Their union
+requires at least one of the two released ports to have the original
+sentinel's Boolean value.
+
+The periodic control passes the first cube and fails the second after
+transport at every possible boundary and parity. The replay verifies
+both full nine-wire cubes for one such pair from each of the 223
+starts. This distinguishes the coupled condition from the tests on
+one chain. Both cubes can be sorted by a full ten-wire sorter, so the
+pair condition alone leaves the complete starts open.
+
+[Ordinal window and face-exchange replay](ordinal_window_coupling.py)
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3.12 -X faulthandler d18-search/ordinal_window_coupling.py
+~~~
+
 ## Computing the cover on alternating components
 
 The first two layers decompose into paths and cycles of their
