@@ -77,6 +77,51 @@ relabeling and duality. Any one reaches at most 157 starts. A larger
 partial matching would contain four of these comparisons and obey the
 same coverage bound.
 
+### The limit of one complete projected image
+
+One possible uniform reduction is to place the complete output image
+of a fixed two-layer preparation on seventeen wires inside a signed
+singleton projection of each start. A lower bound of nine layers for
+merging that image would exclude every start it reaches. The source
+preparation may use any two layers. In particular, its comparisons
+can differ from those of every projected start.
+
+Fixing a minimum or maximum within an original first-layer pair is
+equivalent to putting it on the port where that comparison leaves
+it. Either choice of its input port gives the same projected image.
+The two signs per pair therefore give all singleton projections.
+The 411 starts produce 1,749 shapes up to wire relabelling and duality.
+The isolated-pair restriction produces 231 shapes from 298 starts.
+
+To test the source, complete its first layer to eight disjoint pairs
+if needed. The added comparisons can run before the original first
+layer and only shrink the final image. This leaves 5,469 first-two-layer
+shapes up to output relabelling and duality, allowing unsaturated
+second layers. For an inclusion, the source must have at most as many
+rows of each weight as the target. Each source coordinate must also
+map to a distinct target coordinate with at least as many zero rows
+and one rows of each weight. A bipartite matching checks the second
+condition. The replay uses both target orientations and counts each
+original start once.
+
+For the isolated-pair projections, these necessary tests cap the reach
+of one complete source at **184 of 411 starts**. They allow arbitrary
+wire permutations, including maps that move the isolated pair's ports.
+For all singleton projections, the count tests give a ceiling of 258
+and leave 27 possible source shapes that could reach 206 starts.
+Exact containment rules out majority coverage for each of the 27.
+Thus no single complete two-layer image on seventeen wires reaches a
+majority through these projections. The open partial-prefix reduction
+still reaches 206. Its condition applies to the whole completions
+of those starts.
+[Projection ceiling replay](two_layer_projection_ceiling.py)
+
+~~~sh
+export PYTHONPATH=d18-search:thin-layers:thin-layers/hand
+python3.12 -X faulthandler d18-search/two_layer_projection_ceiling.py --isolated-only
+python3.12 -X faulthandler d18-search/two_layer_projection_ceiling.py --exact
+~~~
+
 ## A uniform two-row requirement
 
 Every completing suffix must sort at least one of the two rows
