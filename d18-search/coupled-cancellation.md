@@ -109,3 +109,87 @@ exclude a complete start remains open.
 PYTHONPATH=thin-layers:thin-layers/hand \
   python3.12 d18-search/coupled_cancellation.py
 ~~~
+
+## Two sparse nine-wire starts with one shared schedule
+
+Put the first-layer minimum ports on ranks $0,\ldots,8$ and the
+maximum ports on ranks $9,\ldots,17$. Use the same index order
+for the two ports of each pair. Relabel the second layer and
+standardize the later layers by carrying comparator output
+exchanges through the network. The reference word is now nine
+zeros followed by nine ones and stays fixed through all later
+layers. A comparison within either group moves marks as a
+nine-wire comparator. A comparison across the groups cancels one
+mark of each sign if both are present. With one sign absent it
+has no effect on the other sign. The two comparator programs
+within the groups must therefore both sort nine inputs.
+
+In **240 of 411 starts**, each group has at most two comparisons
+in layer two. For either group, at least seven of layers three
+through ten must contain a comparison within that group. If its
+layer two is idle, the claim is $D(9)=7$. If its layer two is
+active and two later layers are idle, deleting those two layers
+gives a seven-layer nine-wire sorter starting with at most two
+comparisons. This contradicts the [first-layer bound for nine wires](d17_feedback_round10_order.md#2-a-seven-layer-nine-real-sorter-starts-with-at-least-three-gates).
+In particular, two later layers with at least eight crossings
+would be impossible, since each would leave both pure programs
+idle. The open obligation is to combine these limits with the
+required cancellations of mixed rows. Its scope includes all
+continuations of the 240 starts.
+
+Every one of the eighteen singleton paths needs a later crossing,
+with a deadline that follows from layer two alone. If a singleton
+origin has no crossing in layer two, give all eight other pairs
+the opposite sign. The singleton survives layer two with a weight
+gap of seven. Its cancellation needs a rank cone of size nine,
+so it must occur by layer seven. If the origin already has a
+crossing in layer two, omit the opposite mark at that crossing's
+mate and use the other seven pairs. The singleton again survives
+layer two. Its weight gap is six and its rank cone needs eight
+ranks, so the later crossing must occur by layer eight. The
+same physical crossing may meet the deadline for several origins
+whose paths have joined. The replay checks all eighteen probes
+at each of the 411 starts.
+
+### When one minority mark can be cancelled
+
+Fix one minority mark and a nonempty subset of majority origins.
+Until the first cancellation, the majority marks follow their
+pure program and the minority mark follows its singleton path.
+A crossing on that path takes effect at the first stage when the
+majority endpoint carries a mark. Erase that endpoint's mark in
+its pure trace and apply the remaining majority program. The
+result must have the correct sorted number of surviving marks.
+
+For each minority position, maintain the set of majority subsets
+for which at least one minority origin still has a live mark at
+that position. Initially its set consists of the nonempty subsets
+omitting the other member of its first pair. At an internal
+minority comparison, the two singleton paths join at the output
+that retains a mark. Take the union of their sets. At a crossing,
+intersect the set with the majority column at that endpoint.
+Check the erasure on this intersection and discharge it. When all
+minority positions have empty sets and every erasure passed, the
+program sorts all rows of the tested sign with one minority mark.
+This uses a shared continuation once the paths have joined.
+
+Every start has a control in the grouped labels that sorts the
+pure rows and every row with one mark of each sign. Apply the
+start's second layer, run seven-layer nine-wire sorters in
+parallel, and compare the two central wires in layer ten. A
+single mark of each sign either cancels in layer two or reaches
+that central comparison. Add a second majority mark, choosing
+both majority origins away from the minority's first pair and
+its mate in layer two. The three marks survive layer two. The
+central comparison erases the innermost majority mark and leaves
+the other mark out of place. Thus the singleton-erasure test
+rejects this common type of control throughout the full cover.
+The replay verifies the control rows on all 411 starts and checks
+the bit-set test against direct evaluation on a known sorter.
+
+[Coupled nine-wire replay](coupled_nine_sorters.py)
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3.12 -X faulthandler d18-search/coupled_nine_sorters.py
+~~~
