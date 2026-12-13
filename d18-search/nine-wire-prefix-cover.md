@@ -98,6 +98,61 @@ PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
   python3.12 -X faulthandler d18-search/ordinal_window_coupling.py
 ~~~
 
+### Sorting connected groups of nearby faces
+
+A cut-two wire can carry a real or one fixed sentinel polarity
+throughout the half-blind family. To see this, at cut one a minimum
+port can carry a low sentinel and a maximum port can carry a high
+sentinel. A blind comparison joining two minimum ports has a low
+sentinel at its minimum output and a low sentinel or real at its
+maximum output. The maximum-port case is dual. A comparison between
+opposite roles can place a low sentinel only at its minimum output
+and a high sentinel only at its maximum output. Idle ports keep
+their first-layer roles. Two signed faces therefore differ exactly
+on the symmetric difference of their real sets, which has even size.
+
+Join the blind faces when their signed arrangements differ in at
+most a given number of positions. An alternative graph keeps only
+the two-position exchanges that preserve the sign of the moved
+sentinel. Consider each connected group as one simultaneous sorting
+task. Wires carrying the same sentinel in every face of the group
+can be placed at the output extremes in one fixed layout. With at
+most twelve other wires, an eight-layer twelve-wire sorter handles
+the entire group, fixing extra high sentinels when the group is
+narrower.
+
+There is also a one-layer reduction. Two varying wires of the same
+polarity that never occur together as reals always carry their fixed
+sign on at least one endpoint. Their comparison fixes its low output
+for negative polarity or its high output for positive polarity.
+Use disjoint such comparisons in one layer. Assign each newly fixed
+output a low or high position in the layout, with its other endpoint
+in the middle. If at most ten wires remain free, a seven-layer
+ten-wire sorter completes the group. The replay checks the common
+layout across all faces and verifies the compressed groups on their
+Boolean rows.
+
+| Allowed transition between faces | Starts where every group has an eight-layer sorter in a fixed layout per group | Remaining starts for the independent-group test |
+| --- | ---: | ---: |
+| One exchange of the same sentinel sign | 411 | 0 |
+| At most two changed positions | 266 | 145 |
+| At most four changed positions | 210 | 201 |
+| At most six changed positions | 162 | 249 |
+
+The same-sign graph has 2,830 connected groups. Only two, in
+`n18-r0298` and `n18-r0392`, retain thirteen varying wires. Each
+admits three disjoint pinning comparisons and then the ten-wire
+sorter. Allowing up to four changed positions still leaves fewer
+than 206 starts available to a proof by independent group depth.
+Coupling the actual layouts and schedules of different groups is
+a further obligation, as is sorting the rest of the cut-two image.
+[Connected group replay](signed_face_groups.py)
+
+~~~sh
+PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
+  python3.12 -X faulthandler d18-search/signed_face_groups.py
+~~~
+
 ## Computing the cover on alternating components
 
 The first two layers decompose into paths and cycles of their
