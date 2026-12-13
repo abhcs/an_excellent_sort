@@ -517,6 +517,61 @@ PYTHONPATH=d18-search:thin-layers:thin-layers/hand \
   python3.12 -X faulthandler d18-search/pair_terminal_marks.py
 ~~~
 
+### The dense ending passes the adjacent-exchange test
+
+At cut eight, a four-valued chain is recorded by its three
+threshold columns $\ell,m,u$. Their sorted output values are
+known. Under a comparison, each column sends the larger
+threshold to the minimum-value port. Consequently the
+predecessor columns of a fixed ending can be formed by reversing
+its comparisons and taking either order at each gate where its
+outputs are ordered. Retain the states satisfying
+$\ell\le m\le u$ at each wire. A state with no earlier tag
+meeting must also have $\ell=m$ or $m=u$ on every wire, by the
+single-type interval argument above. In the $\ell$ column the
+top rails stay high, so its ordinary orders are exactly the
+preimages of sorted order for the last two layers of $B$.
+
+Swapping consecutive values in the ordinary input changes the
+four-valued chain at only one weight $k$. Each threshold column
+at the cut can therefore only exchange entries $k,k+1$, or
+stay fixed. Build a graph of valid pure states with precisely
+these possible steps. Any actual preparation yields a walk in
+this graph from one of the states with sorted ordinary ranks.
+The walk length is at most the number of adjacent value swaps
+used in the input. In particular, the minimum number of steps
+to reach an ordinary order is bounded below by the inversion
+count of that order.
+
+If all sixteen gap weights are present in the last two layers,
+there are eight final pairs and one adjacent-block bridge per
+interface. The singleton final block is an endpoint, since an
+interior singleton could not carry both incident bridges.
+Permuting ports inside the paired blocks gives representatives
+with alternating adjacent matchings. The even final matching
+has a third representative, with the bridge ports of block
+`14–15` exchanged. Wire 14 is ordinary and wire 15 is an upper
+rail, so that port exchange does not preserve the high-rail
+condition. All other port exchanges preserve it within their
+blocks.
+
+On these three representatives, the replay reaches all
+**16,384, 8,192 and 16,384** ordinary orders respectively. It
+uses only steps that increase the ordinary inversion count by
+one, starting with every valid pure state whose ordinary order
+is sorted. Thus each ordinary order admitted by the dense
+ending has a pure lift reachable at its inversion distance.
+This checks individual shortest paths. A completion would
+still have to choose states for all the input orders using a
+single earlier comparator program, with the prescribed first
+two layers and the same pivot bands across its chains.
+[Dense ending replay](pair_dense_terminal.cpp)
+
+~~~sh
+c++ -std=c++17 -O3 d18-search/pair_dense_terminal.cpp -o /tmp/d18-dense-ending
+/tmp/d18-dense-ending
+~~~
+
 ## Known-network controls
 
 The replay also tests the last nine layers of the two saved
